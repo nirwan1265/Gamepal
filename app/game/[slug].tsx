@@ -1,9 +1,10 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { games } from '@/src/data/games';
 
 export default function GameScreen() {
+  const router = useRouter();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const game = games.find((candidate) => candidate.slug === slug);
 
@@ -36,11 +37,20 @@ export default function GameScreen() {
       <Section title="How to play" items={game.rules} numbered />
       {game.houseRules.length > 0 && <Section title="Agree before playing" items={game.houseRules} />}
 
-      <View style={styles.placeholder}>
-        <Text style={styles.placeholderEyebrow}>PLAY MODE</Text>
-        <Text style={styles.placeholderTitle}>Coming in the next milestone</Text>
-        <Text style={styles.placeholderText}>The rules and structure are ready. Gameplay will be built after the visual direction and house-rule choices are approved.</Text>
-      </View>
+      {game.slug === 'marriage' ? (
+        <View style={styles.playCard}>
+          <Text style={styles.placeholderEyebrow}>PLAYABLE PROTOTYPE</Text>
+          <Text style={styles.placeholderTitle}>Deal a local table</Text>
+          <Text style={styles.placeholderText}>Set up 2–5 players, shuffle three decks, and try the private draw-and-discard turn flow.</Text>
+          <Pressable style={styles.playButton} onPress={() => router.push('/play/marriage')}><Text style={styles.playButtonText}>Play Marriage</Text></Pressable>
+        </View>
+      ) : (
+        <View style={styles.placeholder}>
+          <Text style={styles.placeholderEyebrow}>PLAY MODE</Text>
+          <Text style={styles.placeholderTitle}>Coming in a later milestone</Text>
+          <Text style={styles.placeholderText}>Marriage is the first game being prototyped. The remaining engines will follow in planned milestones.</Text>
+        </View>
+      )}
     </ScrollView>
   );
 }
@@ -82,7 +92,10 @@ const styles = StyleSheet.create({
   ruleMarker: { width: 27, color: '#A93831', fontSize: 15, fontWeight: '800' },
   ruleText: { flex: 1, color: '#33443A', fontSize: 15, lineHeight: 22 },
   placeholder: { backgroundColor: '#17261F', borderRadius: 20, padding: 20, marginTop: 25 },
+  playCard: { backgroundColor: '#246B57', borderRadius: 20, padding: 20, marginTop: 25 },
   placeholderEyebrow: { color: '#D5A94E', fontSize: 10, fontWeight: '800', letterSpacing: 1.4 },
   placeholderTitle: { color: '#FFF8EA', fontSize: 20, fontWeight: '800', marginTop: 5 },
   placeholderText: { color: '#C8D3CC', fontSize: 14, lineHeight: 21, marginTop: 7 },
+  playButton: { minHeight: 50, backgroundColor: '#D5A94E', borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 17 },
+  playButtonText: { color: '#17261F', fontSize: 15, fontWeight: '900' },
 });

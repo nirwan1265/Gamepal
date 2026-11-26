@@ -1,10 +1,12 @@
-import { Link } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { games } from '@/src/data/games';
 
 export default function HomeScreen() {
+  const router = useRouter();
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.hero}>
@@ -19,8 +21,7 @@ export default function HomeScreen() {
         contentContainerStyle={styles.list}
         ListHeaderComponent={<Text style={styles.sectionTitle}>Choose a game</Text>}
         renderItem={({ item }) => (
-          <Link href={`/game/${item.slug}`} asChild>
-            <Pressable style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}>
+          <Pressable onPress={() => router.push(`/game/${item.slug}`)} style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}>
               <View style={[styles.badge, item.kind === 'Card' ? styles.cardBadge : styles.boardBadge]}>
                 <Text style={styles.badgeText}>{item.kind}</Text>
               </View>
@@ -31,8 +32,7 @@ export default function HomeScreen() {
                 <Text style={styles.summary} numberOfLines={2}>{item.summary}</Text>
               </View>
               <Text style={styles.chevron}>›</Text>
-            </Pressable>
-          </Link>
+          </Pressable>
         )}
       />
     </SafeAreaView>

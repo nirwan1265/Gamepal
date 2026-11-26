@@ -15,6 +15,7 @@ export default function RootLayout() {
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="game/[slug]" options={{ title: 'How to play' }} />
+        <Stack.Screen name="play/marriage" options={{ title: 'Marriage table' }} />
       </Stack>
     </>
   );
