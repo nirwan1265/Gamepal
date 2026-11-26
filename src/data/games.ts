@@ -1,0 +1,104 @@
+export type Game = {
+  slug: string;
+  name: string;
+  nepaliName: string;
+  kind: 'Card' | 'Board';
+  players: string;
+  duration: string;
+  summary: string;
+  equipment: string[];
+  goal: string;
+  rules: string[];
+  houseRules: string[];
+  needsValidation?: string;
+};
+
+export const games: Game[] = [
+  {
+    slug: 'marriage', name: 'Marriage', nepaliName: 'म्यारिज', kind: 'Card', players: '2–5', duration: '30–60 min',
+    summary: 'Nepal’s 21-card rummy: reveal the hidden maal, build valid combinations, and finish your hand.',
+    equipment: ['Three standard 52-card decks; printed jokers are optional and must be agreed before dealing.', 'A way to record points.'],
+    goal: 'Arrange all 21 cards into legal combinations, discard the final extra card, and score maal points.',
+    rules: [
+      'Deal 21 cards to every player. Put the rest face down as the stock and begin a discard pile.',
+      'On a turn, draw from the stock or take the permitted top discard, then discard one card.',
+      'To “see” the maal, lay down three clean combinations—commonly pure sequences or tunnellas. A seven-dublee route may be allowed instead.',
+      'After the first player qualifies, a hidden card is revealed as the tiplu/maal. Cards of the same rank and nearby cards of that suit become wild or score-bearing according to the chosen table rules.',
+      'Complete the rest of the hand as legal sequences, sets, tunnellas, and allowed wild-card combinations.',
+      'Finish by declaring a complete hand and discarding the remaining card. Then count maal and settle winner/loser points using the selected scoring table.',
+    ],
+    houseRules: ['Whether printed jokers or a master card are included.', 'Exactly which combinations qualify a player to see maal.', 'Murder vs. kidnap rules, dublee handling, maal values, and winner/loser points.', 'Whether a discarded joker may be picked up and how a joker cut is handled.'],
+    needsValidation: 'Marriage changes from family to family and region to region. The first playable version needs a named default ruleset plus configurable house rules.',
+  },
+  {
+    slug: 'flash', name: 'Flash / Faras', nepaliName: 'फ्लास / फरास', kind: 'Card', players: '3–6', duration: '10–25 min',
+    summary: 'The Nepali name for Teen Patti: three cards, rising stakes, and the courage to play blind.',
+    equipment: ['One standard 52-card deck without jokers.', 'Tokens or a score counter; the first app version should use play tokens only.'],
+    goal: 'Win the pot by holding the best three-card hand or by being the last player who has not folded.',
+    rules: [
+      'Everyone contributes the agreed starting stake. Deal three face-down cards to each player.',
+      'Starting left of the dealer, choose to play blind, look and play seen, or fold.',
+      'A continuing player adds a legal stake; seen players usually pay more than blind players.',
+      'Play continues until all but one player folds, or the final players request a show under the agreed rule.',
+      'At a show, compare hands from strongest to weakest: trail/set, pure sequence, sequence, colour/flush, pair, then high card.',
+      'The winning player takes the pot. Rotate the dealer and begin another round.',
+    ],
+    houseRules: ['Whether A-2-3 is the highest, second-highest, or lowest sequence.', 'Blind/seen stake limits, side-show rules, show cost, and tie handling.'],
+  },
+  {
+    slug: 'kitti', name: 'Kitti', nepaliName: 'किट्टी / नौ पत्ती', kind: 'Card', players: '2–5', duration: '10–20 min',
+    summary: 'Nine cards become three three-card hands; win two rounds in a row to take the deal.',
+    equipment: ['One standard 52-card deck without jokers.'],
+    goal: 'Arrange nine cards into three hands and win two consecutive comparisons.',
+    rules: [
+      'Deal nine cards to each player.',
+      'Each player privately divides the cards into three groups of three and fixes their order.',
+      'Everyone reveals the first group. Compare it using the agreed three-card ranking.',
+      'Reveal and compare the second groups, then the third if needed.',
+      'A player wins the deal by winning two comparisons consecutively—the “kitti.” If nobody does, use the table’s draw or continuation rule.',
+    ],
+    houseRules: ['Exact three-card ranking, especially sequence order and whether A-2-3 is special.', 'How ties and a deal with no consecutive winner are resolved.'],
+    needsValidation: 'Published rules agree on nine cards and three hands, but local ranking and draw rules vary. Confirm the default with Nepali players before coding the engine.',
+  },
+  {
+    slug: 'joker', name: 'Joker', nepaliName: 'जोकर', kind: 'Card', players: 'TBD', duration: 'TBD',
+    summary: 'A community rules slot for the specific game you know as Joker.',
+    equipment: ['To be confirmed with the product owner.'],
+    goal: 'To be confirmed before gameplay development.',
+    rules: ['Collect the local name, number of players, deal, turn sequence, win condition, and scoring.', 'Compare the description against known games such as Julaam Chor, Last Card, and joker-based trick-taking games.', 'Approve one ruleset before implementing the game engine.'],
+    houseRules: [],
+    needsValidation: '“Joker” refers to several unrelated games. We need your version’s rules—or even a quick example round—to identify it correctly.',
+  },
+  {
+    slug: 'in-between', name: 'In Between', nepaliName: 'इन बिट्विन', kind: 'Card', players: '2–6', duration: '10–20 min',
+    summary: 'Predict whether the next card will fall strictly between two face-up posts.',
+    equipment: ['One standard 52-card deck.', 'Play tokens or a score counter.'],
+    goal: 'Grow your token total by correctly judging whether a third card falls between two post cards.',
+    rules: ['Create a common pot and deal two face-up post cards to the active player.', 'If the posts match or are consecutive, apply the agreed automatic outcome or redeal rule.', 'Otherwise, the player chooses a stake up to the allowed limit.', 'Deal a third card. If its rank lies strictly between the posts, the player wins the stake from the pot.', 'If it lies outside, the stake goes into the pot. Matching a post usually loses—and some tables charge double.', 'Pass the turn and continue until the agreed end condition.'],
+    houseRules: ['Whether ace is high, low, or can be either.', 'What happens on equal/consecutive posts, a post match, an empty pot, and the maximum stake.'],
+  },
+  {
+    slug: 'ludo', name: 'Ludo', nepaliName: 'लुडो', kind: 'Board', players: '2–4', duration: '20–45 min',
+    summary: 'Race four tokens from your yard around the board and safely home.',
+    equipment: ['A Ludo board, one die, and four tokens per player.'],
+    goal: 'Be the first player to move all four tokens into the home column and final home space.',
+    rules: ['Roll the die in turn. A six brings a token out of the yard onto its start square.', 'Move one available token clockwise by the rolled number.', 'Landing on an opponent outside a safe square sends that token back to its yard.', 'A six usually earns another roll; three consecutive sixes may cancel the turn.', 'After a full circuit, enter your colour’s home column. An exact roll is required to finish each token.', 'The first player to bring all four tokens home wins.'],
+    houseRules: ['Three-sixes penalty, block rules, bonus roll after capture, and whether one token must leave the yard before another six is used.'],
+  },
+  {
+    slug: 'carrom', name: 'Carrom', nepaliName: 'क्यारम बोर्ड', kind: 'Board', players: '2 or 4', duration: '20–45 min',
+    summary: 'Flick the striker to pocket your colour’s pieces—and cover the queen.',
+    equipment: ['Carrom board, striker, nine light pieces, nine dark pieces, and one red queen.'],
+    goal: 'Pocket all of your assigned pieces and legally cover the queen before your opponent.',
+    rules: ['Players sit opposite; partners sit across from one another. Arrange the pieces at the centre.', 'Place the striker on your baseline and flick it. Keep shooting while you legally pocket one of your pieces.', 'A foul—such as pocketing the striker—ends the turn and normally returns a piece as a penalty.', 'To claim the queen, pocket it and then pocket one of your own pieces on the same or next permitted shot. Otherwise return the queen to centre.', 'A board ends when a player or team pockets all assigned pieces after the queen has been covered.', 'Score the opponent’s remaining pieces, plus the agreed queen bonus, across the chosen number of boards.'],
+    houseRules: ['Opening break, baseline placement details, due-piece penalties, queen timing, and match score target.'],
+  },
+  {
+    slug: 'snakes-and-ladders', name: 'Snakes & Ladders', nepaliName: 'साँप र सिँढी', kind: 'Board', players: '2–4', duration: '10–25 min',
+    summary: 'Climb ladders, slide down snakes, and race to the final square.',
+    equipment: ['Numbered Snakes & Ladders board, one die, and one token per player.'],
+    goal: 'Be the first player to reach the final square.',
+    rules: ['Place all tokens before square one or on square one, according to the selected rule.', 'Roll once per turn and move forward by that many spaces.', 'At the bottom of a ladder, climb immediately to its top.', 'At a snake’s head, slide immediately to its tail.', 'Reach the final square with an exact roll if the exact-finish option is enabled.', 'The first player on the final square wins.'],
+    houseRules: ['Whether a six is needed to start, whether a six earns another roll, and whether the finish must be exact.'],
+  },
+];

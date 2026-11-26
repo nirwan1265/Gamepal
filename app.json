@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Gamepal",
+    "slug": "gamepal",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "scheme": "gamepal",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.nirwantandukar.gamepal"
+    },
+    "android": {
+      "package": "com.nirwantandukar.gamepal",
+      "adaptiveIcon": {
+        "backgroundColor": "#F4ECDD"
+      }
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": ["expo-router"]
+  }
+}
