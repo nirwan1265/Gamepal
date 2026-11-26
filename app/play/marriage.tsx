@@ -5,8 +5,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PlayingCard } from '@/src/components/PlayingCard';
 import { dealMarriage, sortMarriageHand, type MarriageCard } from '@/src/games/marriage/deck';
+import { getMaalRole, maalRoleLabel, validateOpeningGroup, type OpeningGroupKind } from '@/src/games/marriage/rules';
 
-type Player = { id: number; name: string; hand: MarriageCard[] };
+type OpeningGroup = { cards: MarriageCard[]; kind: OpeningGroupKind };
+type Player = { id: number; name: string; hand: MarriageCard[]; openingGroups: OpeningGroup[]; hasSeenMaal: boolean };
 type Round = {
   players: Player[];
   stock: MarriageCard[];
@@ -15,16 +17,19 @@ type Round = {
   handVisible: boolean;
   hasDrawn: boolean;
   protectedCardId?: string;
+  maalCard?: MarriageCard;
 };
 
 export default function MarriagePlayScreen() {
   const [playerCount, setPlayerCount] = useState(5);
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4', 'Player 5']);
   const [round, setRound] = useState<Round>();
-  const [selectedCardId, setSelectedCardId] = useState<string>();
+  const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
+  const [groupMessage, setGroupMessage] = useState<string>();
 
   const activePlayer = round?.players[round.currentPlayer];
   const activeHand = useMemo(() => sortMarriageHand(activePlayer?.hand ?? []), [activePlayer?.hand]);
+  const selectedCards = activeHand.filter((card) => selectedCardIds.includes(card.id));
 
   function updateName(index: number, value: string) {
     setNames((current) => current.map((name, nameIndex) => nameIndex === index ? value : name));
@@ -33,14 +38,15 @@ export default function MarriagePlayScreen() {
   function startRound() {
     const deal = dealMarriage(playerCount);
     setRound({
-      players: deal.hands.map((hand, index) => ({ id: index, name: names[index].trim() || `Player ${index + 1}`, hand })),
+      players: deal.hands.map((hand, index) => ({ id: index, name: names[index].trim() || `Player ${index + 1}`, hand, openingGroups: [], hasSeenMaal: false })),
       stock: deal.stock,
       discardPile: [deal.firstDiscard],
       currentPlayer: 0,
       handVisible: false,
       hasDrawn: false,
     });
-    setSelectedCardId(undefined);
+    setSelectedCardIds([]);
+    setGroupMessage(undefined);
   }
 
   function drawFromStock() {
@@ -50,6 +56,8 @@ export default function MarriagePlayScreen() {
       const players = current.players.map((player, index) => index === current.currentPlayer ? { ...player, hand: [...player.hand, drawn] } : player);
       return { ...current, stock, players, hasDrawn: true, protectedCardId: undefined };
     });
+    setSelectedCardIds([]);
+    setGroupMessage(undefined);
   }
 
   function drawFromDiscard() {
@@ -59,9 +67,12 @@ export default function MarriagePlayScreen() {
       const players = current.players.map((player, index) => index === current.currentPlayer ? { ...player, hand: [...player.hand, drawn] } : player);
       return { ...current, discardPile: current.discardPile.slice(0, -1), players, hasDrawn: true, protectedCardId: drawn.id };
     });
+    setSelectedCardIds([]);
+    setGroupMessage(undefined);
   }
 
   function discardSelected() {
+    const selectedCardId = selectedCardIds.length === 1 ? selectedCardIds[0] : undefined;
     if (!round || !selectedCardId || !round.hasDrawn || selectedCardId === round.protectedCardId) return;
     const discarded = round.players[round.currentPlayer].hand.find((card) => card.id === selectedCardId);
     if (!discarded) return;
@@ -69,7 +80,62 @@ export default function MarriagePlayScreen() {
     const nextPlayer = (round.currentPlayer + 1) % round.players.length;
     const players = round.players.map((player, index) => index === round.currentPlayer ? { ...player, hand: player.hand.filter((card) => card.id !== selectedCardId) } : player);
     setRound({ ...round, players, discardPile: [...round.discardPile, discarded], currentPlayer: nextPlayer, handVisible: false, hasDrawn: false, protectedCardId: undefined });
-    setSelectedCardId(undefined);
+    setSelectedCardIds([]);
+    setGroupMessage(undefined);
+  }
+
+  function toggleCard(cardId: string) {
+    setSelectedCardIds((current) => current.includes(cardId) ? current.filter((id) => id !== cardId) : [...current, cardId]);
+    setGroupMessage(undefined);
+  }
+
+  function stageOpeningGroup() {
+    if (!round || !activePlayer || activePlayer.hasSeenMaal || activePlayer.openingGroups.length >= 3) return;
+    const validation = validateOpeningGroup(selectedCards);
+    if (!validation.valid) {
+      setGroupMessage(validation.reason);
+      return;
+    }
+
+    const selected = new Set(selectedCardIds);
+    const players = round.players.map((player, index) => index === round.currentPlayer ? {
+      ...player,
+      hand: player.hand.filter((card) => !selected.has(card.id)),
+      openingGroups: [...player.openingGroups, { cards: selectedCards, kind: validation.kind }],
+    } : player);
+    setRound({ ...round, players });
+    setSelectedCardIds([]);
+    setGroupMessage(validation.kind === 'tunnella' ? 'Tunnella added.' : 'Pure sequence added.');
+  }
+
+  function undoOpeningGroup(groupIndex: number) {
+    if (!round || !activePlayer || activePlayer.hasSeenMaal) return;
+    const group = activePlayer.openingGroups[groupIndex];
+    const players = round.players.map((player, index) => index === round.currentPlayer ? {
+      ...player,
+      hand: [...player.hand, ...group.cards],
+      openingGroups: player.openingGroups.filter((_, indexToKeep) => indexToKeep !== groupIndex),
+    } : player);
+    setRound({ ...round, players });
+    setSelectedCardIds([]);
+    setGroupMessage('Group returned to your hand.');
+  }
+
+  function declareOpening() {
+    if (!round || !activePlayer || activePlayer.hasSeenMaal || activePlayer.openingGroups.length !== 3) return;
+    let stock = round.stock;
+    let maalCard = round.maalCard;
+
+    if (!maalCard) {
+      const maalIndex = Math.floor(Math.random() * stock.length);
+      maalCard = stock[maalIndex];
+      stock = [...stock.slice(0, maalIndex), ...stock.slice(maalIndex + 1), maalCard];
+    }
+
+    const players = round.players.map((player, index) => index === round.currentPlayer ? { ...player, hasSeenMaal: true } : player);
+    setRound({ ...round, stock, maalCard, players });
+    setSelectedCardIds([]);
+    setGroupMessage('Opening declared. You can now see and use the maal cards.');
   }
 
   if (!round) {
@@ -99,7 +165,7 @@ export default function MarriagePlayScreen() {
           </View>
 
           <Pressable style={styles.primaryButton} onPress={startRound}><Text style={styles.primaryButtonText}>Shuffle & deal</Text></Pressable>
-          <Text style={styles.prototypeNote}>Prototype: draw and discard are active. Melds, maal reveal, winning and scoring come next.</Text>
+          <Text style={styles.prototypeNote}>Bhoos/Pagat preset: form three pure sequences or tunnellas to see the maal. Final declaration and scoring come next.</Text>
         </ScrollView>
       </SafeAreaView>
     );
@@ -127,7 +193,7 @@ export default function MarriagePlayScreen() {
           {round.players.map((player, index) => (
             <View key={player.id} style={[styles.playerPill, index === round.currentPlayer && styles.activePlayerPill]}>
               <Text numberOfLines={1} style={[styles.playerPillName, index === round.currentPlayer && styles.activePlayerText]}>{player.name}</Text>
-              <Text style={[styles.playerPillCount, index === round.currentPlayer && styles.activePlayerText]}>{player.hand.length} cards</Text>
+              <Text style={[styles.playerPillCount, index === round.currentPlayer && styles.activePlayerText]}>{player.hand.length + player.openingGroups.reduce((total, group) => total + group.cards.length, 0)} cards</Text>
             </View>
           ))}
         </View>
@@ -143,17 +209,47 @@ export default function MarriagePlayScreen() {
           </Pressable>
         </View>
 
-        <View style={styles.turnBanner}><Text style={styles.turnBannerText}>{round.hasDrawn ? 'Choose one card to discard' : 'Draw from the stock or discard pile'}</Text></View>
+        <View style={styles.turnBanner}><Text style={styles.turnBannerText}>{round.hasDrawn ? 'Build opening groups or select one card to discard' : 'Arrange your groups, then draw from the stock or discard pile'}</Text></View>
 
-        <Text style={styles.handTitle}>Your hand <Text style={styles.handCount}>{activeHand.length}</Text></Text>
+        {!activePlayer?.hasSeenMaal ? (
+          <View style={styles.openingPanel}>
+            <View style={styles.openingHeader}>
+              <View><Text style={styles.openingEyebrow}>BEFORE MAAL</Text><Text style={styles.openingTitle}>Opening groups {activePlayer?.openingGroups.length ?? 0}/3</Text></View>
+              <Text style={styles.openingHelp}>Pure sequence or tunnella</Text>
+            </View>
+            {activePlayer?.openingGroups.map((group, groupIndex) => (
+              <View key={`group-${groupIndex}`} style={styles.openingGroup}>
+                <View style={styles.groupCards}>{group.cards.map((card) => <PlayingCard key={card.id} card={card} compact />)}</View>
+                <View style={styles.groupMeta}><Text style={styles.groupKind}>{group.kind === 'tunnella' ? 'Tunnella' : 'Pure sequence'}</Text><Pressable onPress={() => undoOpeningGroup(groupIndex)}><Text style={styles.undoText}>Undo</Text></Pressable></View>
+              </View>
+            ))}
+            {(activePlayer?.openingGroups.length ?? 0) < 3 && (
+              <Pressable disabled={selectedCards.length < 3} onPress={stageOpeningGroup} style={[styles.secondaryButton, selectedCards.length < 3 && styles.buttonDisabled]}>
+                <Text style={styles.secondaryButtonText}>Add selected opening group</Text>
+              </Pressable>
+            )}
+            {activePlayer?.openingGroups.length === 3 && (
+              <Pressable onPress={declareOpening} style={styles.maalButton}><Text style={styles.maalButtonText}>Show 3 groups & see maal</Text></Pressable>
+            )}
+            {!!groupMessage && <Text style={styles.groupMessage}>{groupMessage}</Text>}
+          </View>
+        ) : round.maalCard ? (
+          <View style={styles.maalPanel}>
+            <PlayingCard card={round.maalCard} />
+            <View style={styles.maalCopy}><Text style={styles.openingEyebrow}>MAAL SEEN</Text><Text style={styles.maalTitle}>{round.maalCard.rank} of {round.maalCard.suit} is Tiplu</Text><Text style={styles.maalText}>Jhiplu, Poplu, Alter, and ordinary jokers are now marked in your hand.</Text></View>
+          </View>
+        ) : null}
+
+        <Text style={styles.handTitle}>Your hand <Text style={styles.handCount}>{activeHand.length}</Text> <Text style={styles.selectedCount}>· {selectedCards.length} selected</Text></Text>
         <View style={styles.handGrid}>
           {activeHand.map((card) => {
             const protectedCard = card.id === round.protectedCardId;
-            return <PlayingCard key={card.id} card={card} compact selected={card.id === selectedCardId} disabled={!round.hasDrawn || protectedCard} onPress={() => setSelectedCardId(card.id)} />;
+            const maalRole = activePlayer?.hasSeenMaal && round.maalCard ? getMaalRole(card, round.maalCard) : undefined;
+            return <View key={card.id} style={styles.cardSlot}><PlayingCard card={card} compact selected={selectedCardIds.includes(card.id)} onPress={() => toggleCard(card.id)} />{maalRole && <Text style={styles.maalTag}>{maalRoleLabel(maalRole)}</Text>}{protectedCard && <Text style={styles.lockTag}>No discard</Text>}</View>;
           })}
         </View>
 
-        <Pressable disabled={!selectedCardId || selectedCardId === round.protectedCardId} onPress={discardSelected} style={[styles.primaryButton, (!selectedCardId || selectedCardId === round.protectedCardId) && styles.buttonDisabled]}>
+        <Pressable disabled={!round.hasDrawn || selectedCardIds.length !== 1 || selectedCardIds[0] === round.protectedCardId} onPress={discardSelected} style={[styles.primaryButton, (!round.hasDrawn || selectedCardIds.length !== 1 || selectedCardIds[0] === round.protectedCardId) && styles.buttonDisabled]}>
           <Text style={styles.primaryButtonText}>Discard selected card</Text>
         </Pressable>
         {round.protectedCardId && <Text style={styles.ruleHint}>A card picked from the discard pile cannot be discarded immediately.</Text>}
@@ -203,9 +299,32 @@ const styles = StyleSheet.create({
   pileLabel: { color: '#FFF8EA', fontSize: 11, fontWeight: '800', marginTop: 7 },
   turnBanner: { backgroundColor: '#F4DCA6', borderRadius: 12, padding: 11, marginTop: 13 },
   turnBannerText: { color: '#603B16', fontSize: 13, fontWeight: '800', textAlign: 'center' },
+  openingPanel: { backgroundColor: '#FFF8EA', borderRadius: 18, borderWidth: 1, borderColor: '#DCCFB9', padding: 15, marginTop: 14 },
+  openingHeader: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
+  openingEyebrow: { color: '#A93831', fontSize: 9, fontWeight: '900', letterSpacing: 1.2 },
+  openingTitle: { color: '#17261F', fontSize: 19, fontWeight: '900', marginTop: 2 },
+  openingHelp: { color: '#786C5E', fontSize: 10, fontWeight: '700', textAlign: 'right' },
+  openingGroup: { backgroundColor: '#E9E0CD', borderRadius: 13, padding: 10, marginTop: 10 },
+  groupCards: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
+  groupMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
+  groupKind: { color: '#246B57', fontSize: 12, fontWeight: '900' },
+  undoText: { color: '#A93831', fontSize: 12, fontWeight: '800', paddingVertical: 5, paddingHorizontal: 8 },
+  secondaryButton: { minHeight: 46, backgroundColor: '#246B57', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+  secondaryButtonText: { color: '#FFF', fontSize: 14, fontWeight: '900' },
+  maalButton: { minHeight: 50, backgroundColor: '#D5A94E', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+  maalButtonText: { color: '#17261F', fontSize: 14, fontWeight: '900' },
+  groupMessage: { color: '#603B16', fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 9 },
+  maalPanel: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F4DCA6', borderRadius: 18, borderWidth: 1, borderColor: '#D5A94E', padding: 14, marginTop: 14 },
+  maalCopy: { flex: 1, marginLeft: 15 },
+  maalTitle: { color: '#17261F', fontSize: 17, fontWeight: '900', marginTop: 3, textTransform: 'capitalize' },
+  maalText: { color: '#603B16', fontSize: 12, lineHeight: 17, marginTop: 4 },
   handTitle: { color: '#17261F', fontSize: 21, fontWeight: '900', marginTop: 20, marginBottom: 15 },
   handCount: { color: '#A93831' },
+  selectedCount: { color: '#786C5E', fontSize: 12 },
   handGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  cardSlot: { alignItems: 'center', marginBottom: 5 },
+  maalTag: { color: '#FFF', backgroundColor: '#A93831', borderRadius: 5, overflow: 'hidden', fontSize: 7, fontWeight: '900', paddingHorizontal: 4, paddingVertical: 2, marginTop: 2 },
+  lockTag: { color: '#603B16', backgroundColor: '#F4DCA6', borderRadius: 5, overflow: 'hidden', fontSize: 7, fontWeight: '800', paddingHorizontal: 3, paddingVertical: 2, marginTop: 2 },
   buttonDisabled: { opacity: 0.42 },
   ruleHint: { color: '#786C5E', fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 8 },
   resetButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 12 },

@@ -6,7 +6,7 @@ This file is the durable handoff between Codex, Claude, and future contributors.
 
 Gamepal is a cross-platform mobile collection of Nepali card and board games for iOS and Android. The initial catalog is Marriage, Flash/Faras (called “Fanash/Fanas” by the owner), Kitti, Joker (an Old Maid variant), In Between, Ludo, Carrom, and Snakes & Ladders.
 
-Current milestone: a local Marriage prototype and reviewed rules inventory. The prototype implements setup, shuffle/deal, private handoff, and draw/discard turns but not meld validation, maal reveal, winning, or scoring. Do not add networking, accounts, payments, gambling mechanics, or a final visual system until the owner approves those decisions. Use play tokens only; never imply real-money wagering.
+Current milestone: a local Marriage prototype and reviewed rules inventory. The prototype implements setup, shuffle/deal, private handoff, draw/discard turns, Bhoos/Pagat opening-group validation, and maal reveal. It does not yet implement the dublee route, post-maal grouping, winning, or scoring. Do not add networking, accounts, payments, gambling mechanics, or a final visual system until the owner approves those decisions. Use play tokens only; never imply real-money wagering.
 
 ## Stack and commands
 
@@ -14,6 +14,7 @@ Current milestone: a local Marriage prototype and reviewed rules inventory. The 
 - `npm install` installs dependencies.
 - `npm start` starts Expo; press `i` for iOS or `a` for Android.
 - `npm run typecheck` is the minimum required verification.
+- `npm test` runs Marriage rules-engine tests with Vitest.
 - App routes live in `app/`; domain data belongs in `src/`; research and decisions belong in `docs/`.
 
 ## Architecture rules
@@ -22,6 +23,7 @@ Current milestone: a local Marriage prototype and reviewed rules inventory. The 
 - Each engine must be deterministic and testable without React Native UI. Represent house rules with versioned configuration.
 - Never invent a traditional rule to unblock code. Add an explicit open question and ask the owner/community.
 - Marriage has substantial regional/family variation. Preserve a named default preset and expose meaningful variations.
+- The default Marriage preset is `bhoos-pagat-v1`, documented in `docs/MARRIAGE_RULESET.md`. MaalTrack is a separate future preset; do not merge its three-Tiplu or “Unseen” descriptions into the default. In the default, seen/unseen refers to seeing maal; blind/seen play belongs to Flash/Faras.
 - “Joker” is the owner’s Old Maid-style variant: deal all cards, discard matching pairs, draw from another player, and the final joker holder loses. Pair definition and turn direction still need confirmation before its engine is built.
 - User-provided visuals will define the final design. The current palette and components are placeholders.
 - Design for local pass-and-play first. Online multiplayer requires a separate architecture and product decision.
@@ -41,6 +43,16 @@ For a substantial work session, add one newest-first entry to the log below usin
 Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules authorities and Nepali sources. Label house rules and uncertainty rather than blending variants into one “official” version.
 
 ## Handoff log
+
+### 2026-11-26 17:22 America/New_York — Codex
+
+- Promoted Bhoos/Pagat to the named default Marriage preset and documented MaalTrack as a separate future variant. Confirmed with the owner that blind/seen play belongs to Flash, not default Marriage.
+- Added multi-card selection and a private opening-group tray. Players can stage/undo three groups before declaring them to see maal.
+- Added pure validation for same-suit sequences of three or more (A-2-3 and Q-K-A allowed) and exact three-copy tunnellas. Mixed suits, gaps, repeated sequence ranks, ordinary trials, and short groups are rejected with an explanation.
+- Added shared maal selection on the first valid opening. Qualified players see Tiplu, and their Jhiplu, Poplu, Alter, and ordinary-joker cards are labelled in-hand.
+- Added Vitest and five rules-engine test groups covering valid/invalid openings and maal classification.
+- Next: implement the seven-dublee/eighth-dublee route, then post-maal groups, final declaration, fouls, and settlement for `bhoos-pagat-v1`.
+- Verification: `npm test` (5 passed), `npm run typecheck`, and Expo web export passed. At 390×844, visually verified the opening tray, invalid repeated-rank rejection, and a valid 4♥-5♥-6♥ pure sequence moving into the tray.
 
 ### 2026-11-26 17:04 America/New_York — Codex
 
