@@ -44,6 +44,16 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 ## Handoff log
 
+### 2026-11-26 22:23 America/New_York — Codex
+
+- Corrected turn timing: opening/final groups can only be committed before drawing. After a draw, the player must discard and may discard the exact card taken from either stock or discard.
+- Added a post-maal Show/Hide opening groups control so players can review their three committed primary groups.
+- Added initial-deal tracking. A tunnella scores its opening bonus only when all three cards came from the deal, it was committed before that player’s first draw, and the player later saw maal.
+- Expanded scoring for duplicate Tiplu, Jhiplu, Poplu, Alter, Marriage, and one/two/three opening tunnellas. Default Murder behavior now gives unseen players zero maal.
+- Added a human-readable breakdown under every score-table row, such as `Tiplu ×1 = 3 + Poplu ×1 = 2 + Opening tunnella ×1 = 5`.
+- Next: implement seven/eight dublees, fouls, printed jokers/Master Card, and selectable Murder/Kidnap presets.
+- Verification: 12 tests pass, including Alter triple plus tunnella = 30 and two/three opening-tunnella bonuses = 15/25; TypeScript, Expo dependency checks, and web export pass. Mobile UI verification confirmed the after-draw discard-only banner and successfully discarded the exact newly drawn card.
+
 ### 2026-11-26 17:45 America/New_York — Codex
 
 - Added a blue glow and “New” tag to the card most recently drawn from stock or discard; the marker follows that card into a committed group for the rest of the turn.
