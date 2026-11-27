@@ -9,11 +9,12 @@ type Props = {
   faceDown?: boolean;
   compact?: boolean;
   selected?: boolean;
+  highlighted?: boolean;
   disabled?: boolean;
   onPress?: () => void;
 };
 
-export function PlayingCard({ card, faceDown, compact, selected, disabled, onPress }: Props) {
+export function PlayingCard({ card, faceDown, compact, selected, highlighted, disabled, onPress }: Props) {
   const isRed = card?.suit === 'diamonds' || card?.suit === 'hearts';
   const width = compact ? 50 : 68;
   const height = compact ? 70 : 96;
@@ -28,6 +29,7 @@ export function PlayingCard({ card, faceDown, compact, selected, disabled, onPre
         styles.card,
         { width, height },
         faceDown && styles.cardBack,
+        highlighted && styles.highlighted,
         selected && styles.selected,
         disabled && styles.disabled,
         pressed && styles.pressed,
@@ -58,6 +60,7 @@ const styles = StyleSheet.create({
   copy: { color: '#786C5E', fontSize: 8, fontWeight: '700', alignSelf: 'flex-end' },
   red: { color: '#B4312D' },
   selected: { borderColor: '#D5A94E', borderWidth: 3, transform: [{ translateY: -8 }] },
+  highlighted: { borderColor: '#2B7BBB', borderWidth: 3, shadowColor: '#2B7BBB', shadowOpacity: 0.55, shadowRadius: 8, elevation: 7 },
   disabled: { opacity: 0.42 },
   pressed: { opacity: 0.75 },
 });

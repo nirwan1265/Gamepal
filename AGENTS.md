@@ -6,7 +6,7 @@ This file is the durable handoff between Codex, Claude, and future contributors.
 
 Gamepal is a cross-platform mobile collection of Nepali card and board games for iOS and Android. The initial catalog is Marriage, Flash/Faras (called “Fanash/Fanas” by the owner), Kitti, Joker (an Old Maid variant), In Between, Ludo, Carrom, and Snakes & Ladders.
 
-Current milestone: a local Marriage prototype and reviewed rules inventory. The prototype implements setup, shuffle/deal, private handoff, draw/discard turns, Bhoos/Pagat opening-group validation, and maal reveal. It does not yet implement the dublee route, post-maal grouping, winning, or scoring. Do not add networking, accounts, payments, gambling mechanics, or a final visual system until the owner approves those decisions. Use play tokens only; never imply real-money wagering.
+Current milestone: a local Marriage game and reviewed rules inventory. The game implements setup, shuffle/deal, private handoff, draw/discard turns, Bhoos/Pagat opening and final groups, secure maal reveal, declarations, and local play-money scoring. It does not yet implement the dublee route, tunnella bonus exposure, fouls, or persistent accounts. Do not add networking, deposits, withdrawals, real-money payments, or a final visual system until the owner approves those decisions. Play-money balances have no real-world value.
 
 ## Stack and commands
 
@@ -43,6 +43,18 @@ For a substantial work session, add one newest-first entry to the log below usin
 Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules authorities and Nepali sources. Label house rules and uncertainty rather than blending variants into one “official” version.
 
 ## Handoff log
+
+### 2026-11-26 17:45 America/New_York — Codex
+
+- Added a blue glow and “New” tag to the card most recently drawn from stock or discard; the marker follows that card into a committed group for the rest of the turn.
+- Compressed opening and final groups into horizontally scrolling strips instead of full-width stacked rows.
+- Added post-maal clean/dirty sequences, trials, tunnellas, joker groups, final legal discard, and a completed-round state. The exact owner-reported 4♦-5♦-6♦ case has an automated regression test.
+- Removed Undo from committed opening and final groups at the owner’s direction.
+- Replaced JavaScript maal selection with Expo Crypto native secure randomness. Random results may still repeat naturally.
+- Added configurable local starting balance and dollars per point. Round settlement counts Pagat maal values and applies the total-maal formula plus 3 seen / 10 unseen winner points; balances carry into the next round. This is hypothetical play money, not a real-money account system.
+- Added a round results table showing winner, seen status, maal points, money change, and closing wallet for every player.
+- Next: implement the seven/eight-dublee route, initial tunnella bonus exposure, fouls, and optional Murder/Kidnap scoring. Persistent accounts require a backend milestone.
+- Verification: 11 tests pass across opening groups, final groups, maal roles, maal scoring, and zero-sum settlement; TypeScript and Expo dependency checks pass. Mobile visual verification covered new-card highlighting and the compact three-group strip.
 
 ### 2026-11-26 17:22 America/New_York — Codex
 

@@ -2,7 +2,7 @@
 
 A cross-platform mobile home for Nepali card and board games, built with Expo and React Native for iOS and Android.
 
-The app includes a browsable catalog and a rules foundation for Marriage, Flash/Faras, Kitti, Joker, In Between, Ludo, Carrom, and Snakes & Ladders. Marriage now has a local 2–5 player prototype with a three-deck shuffle, private handoff, draw/discard turns, validated opening sequences and tunnellas, and Bhoos/Pagat maal reveal.
+The app includes a browsable catalog and a rules foundation for Marriage, Flash/Faras, Kitti, Joker, In Between, Ludo, Carrom, and Snakes & Ladders. Marriage now has a local 2–5 player game with secure maal selection, private handoff, validated opening and final groups, declarations, and configurable play-money settlement.
 
 ## Run locally
 

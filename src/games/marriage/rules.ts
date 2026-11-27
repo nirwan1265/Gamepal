@@ -2,6 +2,8 @@ import { marriageRanks, type MarriageCard, type MarriageRank } from './deck';
 
 export type OpeningGroupKind = 'pure-sequence' | 'tunnella';
 export type OpeningValidation = { valid: true; kind: OpeningGroupKind } | { valid: false; reason: string };
+export type FinalGroupKind = OpeningGroupKind | 'trial' | 'dirty-sequence' | 'dirty-trial' | 'joker-group';
+export type FinalGroupValidation = { valid: true; kind: FinalGroupKind } | { valid: false; reason: string };
 export type MaalRole = 'tiplu' | 'jhiplu' | 'poplu' | 'alter' | 'ordinary-joker' | undefined;
 
 const redSuits = new Set(['diamonds', 'hearts']);
@@ -47,6 +49,76 @@ export function getMaalRole(card: MarriageCard, tiplu: MarriageCard): MaalRole {
 
   const sameColor = redSuits.has(card.suit) === redSuits.has(tiplu.suit);
   return sameColor ? 'alter' : 'ordinary-joker';
+}
+
+export function validateFinalGroup(cards: MarriageCard[], tiplu: MarriageCard): FinalGroupValidation {
+  const naturalGroup = validateOpeningGroup(cards);
+  if (naturalGroup.valid) return naturalGroup;
+
+  if (cards.length === 3 && isNaturalTrial(cards)) {
+    return { valid: true, kind: 'trial' };
+  }
+
+  if (cards.length < 3) {
+    return { valid: false, reason: 'Select at least three cards for a final group.' };
+  }
+
+  const naturalCards = cards.filter((card) => !getMaalRole(card, tiplu));
+  const jokerCount = cards.length - naturalCards.length;
+  if (jokerCount === 0) {
+    return { valid: false, reason: 'Use a sequence, tunnella, or three-card trial.' };
+  }
+
+  if (naturalCards.length === 0) {
+    return { valid: true, kind: 'joker-group' };
+  }
+
+  if (cards.length === 3 && canFormTrial(naturalCards)) {
+    return { valid: true, kind: 'dirty-trial' };
+  }
+
+  if (canFormSequence(naturalCards, cards.length)) {
+    return { valid: true, kind: 'dirty-sequence' };
+  }
+
+  return { valid: false, reason: 'These cards cannot form a sequence or trial with the selected maal jokers.' };
+}
+
+function isNaturalTrial(cards: MarriageCard[]): boolean {
+  return cards.every((card) => card.rank === cards[0].rank) && new Set(cards.map((card) => card.suit)).size === cards.length;
+}
+
+function canFormTrial(naturalCards: MarriageCard[]): boolean {
+  return naturalCards.every((card) => card.rank === naturalCards[0].rank) && new Set(naturalCards.map((card) => card.suit)).size === naturalCards.length;
+}
+
+function canFormSequence(naturalCards: MarriageCard[], groupLength: number): boolean {
+  if (groupLength > marriageRanks.length) return false;
+  if (!naturalCards.every((card) => card.suit === naturalCards[0].suit)) return false;
+
+  const naturalRanks = naturalCards.map((card) => card.rank);
+  if (new Set(naturalRanks).size !== naturalRanks.length) return false;
+
+  const lowAceOrder = [...marriageRanks];
+  const highAceOrder: MarriageRank[] = [...marriageRanks.slice(1), 'A'];
+  return [lowAceOrder, highAceOrder].some((order) => {
+    for (let start = 0; start <= order.length - groupLength; start += 1) {
+      const window = new Set(order.slice(start, start + groupLength));
+      if (naturalRanks.every((rank) => window.has(rank))) return true;
+    }
+    return false;
+  });
+}
+
+export function finalGroupLabel(kind: FinalGroupKind): string {
+  return {
+    'pure-sequence': 'Pure sequence',
+    tunnella: 'Tunnella',
+    trial: 'Trial',
+    'dirty-sequence': 'Joker sequence',
+    'dirty-trial': 'Joker trial',
+    'joker-group': 'Joker group',
+  }[kind];
 }
 
 function adjacentRank(rank: MarriageRank, offset: -1 | 1): MarriageRank {

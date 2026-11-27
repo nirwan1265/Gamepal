@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { MarriageCard, MarriageRank, MarriageSuit } from './deck';
-import { getMaalRole, validateOpeningGroup } from './rules';
+import { getMaalRole, validateFinalGroup, validateOpeningGroup } from './rules';
 
 function card(rank: MarriageRank, suit: MarriageSuit, deck: 1 | 2 | 3 = 1): MarriageCard {
   return { id: `${deck}-${suit}-${rank}`, rank, suit, deck };
@@ -40,5 +40,22 @@ describe('getMaalRole', () => {
     expect(getMaalRole(card('7', 'hearts'), tiplu)).toBe('alter');
     expect(getMaalRole(card('7', 'clubs'), tiplu)).toBe('ordinary-joker');
     expect(getMaalRole(card('9', 'diamonds'), tiplu)).toBeUndefined();
+  });
+});
+
+describe('validateFinalGroup', () => {
+  const aceOfHearts = card('A', 'hearts');
+
+  it('accepts the clean 4-5-6 sequence from the reported game', () => {
+    expect(validateFinalGroup([card('4', 'diamonds'), card('5', 'diamonds'), card('6', 'diamonds')], aceOfHearts)).toEqual({ valid: true, kind: 'pure-sequence' });
+  });
+
+  it('accepts natural and joker-assisted trials', () => {
+    expect(validateFinalGroup([card('9', 'clubs'), card('9', 'diamonds'), card('9', 'spades')], aceOfHearts)).toEqual({ valid: true, kind: 'trial' });
+    expect(validateFinalGroup([card('9', 'clubs'), card('9', 'diamonds'), card('A', 'clubs')], aceOfHearts)).toEqual({ valid: true, kind: 'dirty-trial' });
+  });
+
+  it('accepts a maal joker filling a sequence gap', () => {
+    expect(validateFinalGroup([card('4', 'clubs'), card('6', 'clubs'), card('A', 'spades')], aceOfHearts)).toEqual({ valid: true, kind: 'dirty-sequence' });
   });
 });
