@@ -3,6 +3,14 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { games } from '@/src/data/games';
 
+const playModes = {
+  marriage: { route: '/play/marriage', title: 'Deal a local Marriage table', copy: 'Set up 2–5 players, shuffle three decks, and play a complete pass-and-play round.' },
+  flash: { route: '/play/flash', title: 'Deal a local Flash table', copy: 'Set up 2–17 players, choose the boot, then bet blind or seen in a private pass-and-play deal.' },
+  kitti: { route: '/play/kitti', title: 'Deal a local Kitti table', copy: 'Deal nine cards each, privately build three ordered hands, and carry an undecided pot into the next deal.' },
+  'call-break': { route: '/play/call-break', title: 'Play a five-deal Call Break match', copy: 'Call tricks, obey the forced-play rules, and keep a running score across five private pass-and-play deals.' },
+  joker: { route: '/play/joker', title: 'Avoid the final Joker', copy: 'Deal four private hands, discard rank pairs, and choose or randomly draw a hidden card from the next player.' },
+} as const;
+
 export default function GameScreen() {
   const router = useRouter();
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -11,6 +19,7 @@ export default function GameScreen() {
   if (!game) {
     return <View style={styles.missing}><Text style={styles.title}>Game not found</Text></View>;
   }
+  const playMode = playModes[game.slug as keyof typeof playModes];
 
   return (
     <ScrollView contentContainerStyle={styles.page}>
@@ -37,18 +46,18 @@ export default function GameScreen() {
       <Section title="How to play" items={game.rules} numbered />
       {game.houseRules.length > 0 && <Section title="Agree before playing" items={game.houseRules} />}
 
-      {game.slug === 'marriage' || game.slug === 'flash' || game.slug === 'kitti' ? (
+      {playMode ? (
         <View style={styles.playCard}>
           <Text style={styles.placeholderEyebrow}>PLAYABLE PROTOTYPE</Text>
-          <Text style={styles.placeholderTitle}>{game.slug === 'marriage' ? 'Deal a local Marriage table' : game.slug === 'flash' ? 'Deal a local Flash table' : 'Deal a local Kitti table'}</Text>
-          <Text style={styles.placeholderText}>{game.slug === 'marriage' ? 'Set up 2–5 players, shuffle three decks, and play a complete pass-and-play round.' : game.slug === 'flash' ? 'Set up 2–17 players, choose the boot, then bet blind or seen in a private pass-and-play deal.' : 'Deal nine cards each, privately build three ordered hands, and carry an undecided pot into the next deal.'}</Text>
-          <Pressable style={styles.playButton} onPress={() => router.push(game.slug === 'marriage' ? '/play/marriage' : game.slug === 'flash' ? '/play/flash' : '/play/kitti')}><Text style={styles.playButtonText}>Play {game.name.split(' / ')[0]}</Text></Pressable>
+          <Text style={styles.placeholderTitle}>{playMode.title}</Text>
+          <Text style={styles.placeholderText}>{playMode.copy}</Text>
+          <Pressable style={styles.playButton} onPress={() => router.push(playMode.route)}><Text style={styles.playButtonText}>Play {game.name.split(' / ')[0]}</Text></Pressable>
         </View>
       ) : (
         <View style={styles.placeholder}>
           <Text style={styles.placeholderEyebrow}>PLAY MODE</Text>
           <Text style={styles.placeholderTitle}>Coming in a later milestone</Text>
-          <Text style={styles.placeholderText}>Marriage is the first game being prototyped. The remaining engines will follow in planned milestones.</Text>
+          <Text style={styles.placeholderText}>This game’s engine will follow in a later milestone.</Text>
         </View>
       )}
     </ScrollView>

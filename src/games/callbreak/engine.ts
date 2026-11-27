@@ -1,0 +1,57 @@
+import { createFlashDeck, shuffleFlashCards, type FlashCard } from '../flash/engine';
+
+const suitOrder = ['spades', 'hearts', 'clubs', 'diamonds'] as const;
+const rankOrder = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'] as const;
+
+export type PlayedCallBreakCard = { playerId: number; card: FlashCard };
+
+export function dealCallBreak(random: () => number = Math.random): FlashCard[][] {
+  const deck = shuffleFlashCards(createFlashDeck(), random);
+  return Array.from({ length: 4 }, (_, player) =>
+    sortCallBreakHand(Array.from({ length: 13 }, (_, index) => deck[player + index * 4])),
+  );
+}
+
+export function sortCallBreakHand(cards: FlashCard[]): FlashCard[] {
+  return [...cards].sort((left, right) => {
+    const suit = suitOrder.indexOf(left.suit) - suitOrder.indexOf(right.suit);
+    return suit || rankOrder.indexOf(left.rank) - rankOrder.indexOf(right.rank);
+  });
+}
+
+export function legalCallBreakCards(hand: FlashCard[], trick: PlayedCallBreakCard[]): FlashCard[] {
+  if (!trick.length) return hand;
+  const ledSuit = trick[0].card.suit;
+  const led = hand.filter((card) => card.suit === ledSuit);
+  const trumpsPlayed = trick.filter(({ card }) => card.suit === 'spades');
+
+  if (led.length) {
+    if (ledSuit !== 'spades' && trumpsPlayed.length) return led;
+    const bestLed = Math.max(...trick.filter(({ card }) => card.suit === ledSuit).map(({ card }) => cardValue(card)));
+    const beating = led.filter((card) => cardValue(card) > bestLed);
+    return beating.length ? beating : led;
+  }
+
+  const spades = hand.filter((card) => card.suit === 'spades');
+  if (!trumpsPlayed.length) return spades.length ? spades : hand;
+  const bestTrump = Math.max(...trumpsPlayed.map(({ card }) => cardValue(card)));
+  const overtrumps = spades.filter((card) => cardValue(card) > bestTrump);
+  return overtrumps.length ? overtrumps : hand;
+}
+
+export function callBreakTrickWinner(trick: PlayedCallBreakCard[]): number {
+  if (!trick.length) throw new Error('Cannot score an empty trick.');
+  const trumps = trick.filter(({ card }) => card.suit === 'spades');
+  const contenders = trumps.length ? trumps : trick.filter(({ card }) => card.suit === trick[0].card.suit);
+  return contenders.reduce((best, played) => cardValue(played.card) > cardValue(best.card) ? played : best).playerId;
+}
+
+export function scoreCallBreakDeal(bid: number, tricks: number): number {
+  if (!Number.isInteger(bid) || bid < 1 || bid > 8) throw new Error('Call Break bids must be from 1 to 8.');
+  if (!Number.isInteger(tricks) || tricks < 0 || tricks > 13) throw new Error('Tricks must be from 0 to 13.');
+  return tricks >= bid ? Number((bid + (tricks - bid) / 10).toFixed(1)) : -bid;
+}
+
+function cardValue(card: FlashCard): number {
+  return rankOrder.indexOf(card.rank) + 2;
+}

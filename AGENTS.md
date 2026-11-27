@@ -4,9 +4,9 @@ This file is the durable handoff between Codex, Claude, and future contributors.
 
 ## Product
 
-Gamepal is a cross-platform mobile collection of Nepali card and board games for iOS and Android. The initial catalog is Marriage, Flash/Faras (called “Fanash/Fanas” by the owner), Kitti, Joker (an Old Maid variant), In Between, Ludo, Carrom, and Snakes & Ladders.
+Gamepal is a cross-platform mobile collection of Nepali card and board games for iOS and Android. The initial catalog is Marriage, Flash/Faras (called “Fanash/Fanas” by the owner), Kitti, Call Break, Joker (an Old Maid variant), In Between, Ludo, Carrom, and Snakes & Ladders.
 
-Current milestone: playable local Marriage, Flash, and Kitti games plus a reviewed rules inventory. Marriage implements setup through declaration and settlement. Flash implements blind/seen betting and shows. Kitti implements private nine-card splitting, three comparisons, carry pots, and table settlement. No game has persistent accounts or online play. Do not add networking, deposits, withdrawals, real-money payments, or a final visual system until the owner approves those decisions. Play-money ledgers have no real-world value.
+Current milestone: playable local Marriage, Flash, Kitti, Call Break, and Joker games plus a reviewed rules inventory. Marriage implements setup through declaration and settlement. Flash implements blind/seen betting and shows. Kitti implements private nine-card splitting, three comparisons, carry pots, and table settlement. Call Break implements five deals of private calls, forced legal play, tricks, and scoring. Joker implements the four-player draw-and-pair loop through the final loser. No game has persistent accounts or online play. Do not add networking, deposits, withdrawals, real-money payments, or a final visual system until the owner approves those decisions. Play-money ledgers have no real-world value.
 
 ## Stack and commands
 
@@ -14,7 +14,7 @@ Current milestone: playable local Marriage, Flash, and Kitti games plus a review
 - `npm install` installs dependencies.
 - `npm start` starts Expo; press `i` for iOS or `a` for Android.
 - `npm run typecheck` is the minimum required verification.
-- `npm test` runs Marriage rules-engine tests with Vitest.
+- `npm test` runs the game-engine tests with Vitest.
 - App routes live in `app/`; domain data belongs in `src/`; research and decisions belong in `docs/`.
 
 ## Architecture rules
@@ -24,7 +24,8 @@ Current milestone: playable local Marriage, Flash, and Kitti games plus a review
 - Never invent a traditional rule to unblock code. Add an explicit open question and ask the owner/community.
 - Marriage has substantial regional/family variation. Preserve a named default preset and expose meaningful variations.
 - The default Marriage preset is `bhoos-pagat-v1`, documented in `docs/MARRIAGE_RULESET.md`. MaalTrack is a separate future preset; do not merge its three-Tiplu or “Unseen” descriptions into the default. In the default, seen/unseen refers to seeing maal; blind/seen play belongs to Flash/Faras.
-- “Joker” is the owner’s Old Maid-style variant: deal all cards, discard matching pairs, draw from another player, and the final joker holder loses. Pair definition and turn direction still need confirmation before its engine is built.
+- “Joker” is the owner’s `owner-joker-v1` Old Maid-style preset: exactly four players, 52 cards plus one joker, equal-rank pairs, clockwise draws from the next nonempty hand, and the final joker holder loses. Shuffle and switch controls alter hand order only.
+- Call Break uses the `nepali-call-break-v1` preset: exactly four players, 13 cards each, clockwise play, permanent spade trump, calls from 1–8, and five-deal decimal scoring. Keep alternate Call Bridge rules in separate presets.
 - User-provided visuals will define the final design. The current palette and components are placeholders.
 - Design for local pass-and-play first. Online multiplayer requires a separate architecture and product decision.
 - Keep screens accessible: scalable text, 44pt minimum targets, sufficient contrast, and no colour-only state.
@@ -43,6 +44,15 @@ For a substantial work session, add one newest-first entry to the log below usin
 Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules authorities and Nepali sources. Label house rules and uncertainty rather than blending variants into one “official” version.
 
 ## Handoff log
+
+### 2026-11-27 17:05 America/New_York — Codex
+
+- Added Call Break as a playable local four-player game with random dealer/deal, private calls from 1–8, forced follow/beat/trump/overtrump validation, trick resolution, five rotating deals, and cumulative decimal scoring.
+- Completed the owner’s four-player Joker preset: 53-card random deal, automatic equal-rank pair removal, private clockwise drawing from the next nonempty hand, chosen or randomized draws, safe-player skipping, and final-joker loser result.
+- Added presentation controls to shuffle a hand or switch two card positions without changing ownership. Call Break also supports pre-call sorting and position switching.
+- Documented the versioned `nepali-call-break-v1` and `owner-joker-v1` presets, their sources, and the catalog routes.
+- Next: owner playtest both pass-and-play flows and confirm whether Call Break needs alternate calls/scoring or Joker needs a dealer-based starting player.
+- Verification: 33 automated tests pass across all five playable engines, including Call Break legal-move/scoring cases and Joker deal/pair/turn cases; strict TypeScript, Expo dependency checks, and the production web export pass. Browser playtesting confirmed a 13-card private Call Break bid screen and a four-player Joker deal through a successful random draw and automatic pair discard.
 
 ### 2026-11-27 07:46 America/New_York — Codex
 
