@@ -6,7 +6,7 @@ This file is the durable handoff between Codex, Claude, and future contributors.
 
 Gamepal is a cross-platform mobile collection of Nepali card and board games for iOS and Android. The initial catalog is Marriage, Flash/Faras (called “Fanash/Fanas” by the owner), Kitti, Joker (an Old Maid variant), In Between, Ludo, Carrom, and Snakes & Ladders.
 
-Current milestone: a local Marriage game and reviewed rules inventory. The game implements setup, shuffle/deal, private handoff, draw/discard turns, Bhoos/Pagat opening and final groups, secure maal reveal, declarations, and local play-money scoring. It does not yet implement the dublee route, tunnella bonus exposure, fouls, or persistent accounts. Do not add networking, deposits, withdrawals, real-money payments, or a final visual system until the owner approves those decisions. Play-money balances have no real-world value.
+Current milestone: playable local Marriage, Flash, and Kitti games plus a reviewed rules inventory. Marriage implements setup through declaration and settlement. Flash implements blind/seen betting and shows. Kitti implements private nine-card splitting, three comparisons, carry pots, and table settlement. No game has persistent accounts or online play. Do not add networking, deposits, withdrawals, real-money payments, or a final visual system until the owner approves those decisions. Play-money ledgers have no real-world value.
 
 ## Stack and commands
 
@@ -43,6 +43,26 @@ For a substantial work session, add one newest-first entry to the log below usin
 Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules authorities and Nepali sources. Label house rules and uncertainty rather than blending variants into one “official” version.
 
 ## Handoff log
+
+### 2026-11-27 07:46 America/New_York — Codex
+
+- Simplified Flash to a boot-only table with a running zero-sum ledger. Removed the starting-chip setting and insufficient-wallet elimination; the current stake still defines the exact legal bet range.
+- Built local pass-and-play Kitti for 2–5 players: nine-card deal, private three-group arrangement, strongest-first validation, packing, and the shared Flash hand evaluator.
+- Implemented three table-wide showings. A player wins with rounds 1–2 or 2–3; alternate 1–3 wins do not count. Tied best hands win no showing.
+- Added Kitti carry pots: an undecided deal keeps the complete pot, and the next deal adds fresh boots. Quitting between deals divides any carried pot equally and shows the final zero-sum ledger.
+- Added configurable A-K-Q versus A-2-3 top run, result screens with every split and showing winner, dealer rotation, and rules documentation.
+- Next: owner playtest, then decide whether to add Salami extra payments, automatic four-of-a-kind, four-pair void deals, and special off-suit 2-3-5.
+- Verification: 24 tests pass across Marriage, Flash, and Kitti, including five-player dealing, strongest-first validation, consecutive versus alternating wins, ties, carried-pot splitting, hand rankings, and bet ranges; TypeScript and Expo web export pass. The local UI check confirmed private handoff, nine visible cards, and staging a first three-card group.
+
+### 2026-11-26 22:34 America/New_York — Codex
+
+- Built the first local pass-and-play Flash / Teen Patti game for 2–17 seats using one 52-card deck and three cards per active player.
+- Added a configurable boot and running zero-sum ledger (no starting-wallet setting), private handoffs, blind/seen state, exact legal wager ranges, custom/min/max betting, packing, pot tracking, and dealer rotation.
+- Implemented standard betting economics: blind wagers are 1×–2× the current stake and seen wagers are 2×–4×. A seen player cannot demand a show from a blind final opponent.
+- Added Trial, Pure Sequence, Sequence, Colour, Pair, and High Card evaluation with full tie breakers, payer-loses-show-tie behavior, and configurable A-2-3 versus A-K-Q top sequence.
+- Added a results table showing every hand, hand type, total wager, deal change, and running ledger. Chips are explicitly play-only.
+- Next: owner playtest, then add optional side shows, blind-turn and pot caps, or tune the table flow based on feedback.
+- Verification: 18 automated tests pass across Marriage and Flash, including all six hand classes, kickers, exact ties, both sequence presets, 17-player dealing, and blind/seen bet ranges; TypeScript and Expo web export pass.
 
 ### 2026-11-26 22:23 America/New_York — Codex
 

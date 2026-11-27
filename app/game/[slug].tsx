@@ -37,12 +37,12 @@ export default function GameScreen() {
       <Section title="How to play" items={game.rules} numbered />
       {game.houseRules.length > 0 && <Section title="Agree before playing" items={game.houseRules} />}
 
-      {game.slug === 'marriage' ? (
+      {game.slug === 'marriage' || game.slug === 'flash' || game.slug === 'kitti' ? (
         <View style={styles.playCard}>
           <Text style={styles.placeholderEyebrow}>PLAYABLE PROTOTYPE</Text>
-          <Text style={styles.placeholderTitle}>Deal a local table</Text>
-          <Text style={styles.placeholderText}>Set up 2–5 players, shuffle three decks, and try the private draw-and-discard turn flow.</Text>
-          <Pressable style={styles.playButton} onPress={() => router.push('/play/marriage')}><Text style={styles.playButtonText}>Play Marriage</Text></Pressable>
+          <Text style={styles.placeholderTitle}>{game.slug === 'marriage' ? 'Deal a local Marriage table' : game.slug === 'flash' ? 'Deal a local Flash table' : 'Deal a local Kitti table'}</Text>
+          <Text style={styles.placeholderText}>{game.slug === 'marriage' ? 'Set up 2–5 players, shuffle three decks, and play a complete pass-and-play round.' : game.slug === 'flash' ? 'Set up 2–17 players, choose the boot, then bet blind or seen in a private pass-and-play deal.' : 'Deal nine cards each, privately build three ordered hands, and carry an undecided pot into the next deal.'}</Text>
+          <Pressable style={styles.playButton} onPress={() => router.push(game.slug === 'marriage' ? '/play/marriage' : game.slug === 'flash' ? '/play/flash' : '/play/kitti')}><Text style={styles.playButtonText}>Play {game.name.split(' / ')[0]}</Text></Pressable>
         </View>
       ) : (
         <View style={styles.placeholder}>
