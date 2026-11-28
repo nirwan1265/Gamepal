@@ -1,4 +1,5 @@
 import { createMarriageDeck, shuffleCards, marriageRanks, type MarriageCard as Card } from '../marriage/deck';
+import {discardInstruction} from './instructions';
 export type Mode = 'dhumbal' | 'jutpatti';
 export type Table = { mode: Mode; hands: Card[][]; stock: Card[]; pile: Card[]; indicator?: Card; wild?: string; current: number; dealer: number; drawn: boolean; throws: number; winner?: number; caught?: number; changes?: number[] };
 export const total = (hand: Card[]) => hand.reduce((sum,c)=>sum+Math.min(10,marriageRanks.indexOf(c.rank)+1),0);
@@ -28,7 +29,7 @@ export function discard(g:Table,ids:string[]):Table {
   if(g.winner!==undefined||!g.drawn)throw Error('Draw before discarding.');
   const chosen=g.hands[g.current].filter(c=>ids.includes(c.id));
   if(!ids.length||new Set(ids).size!==ids.length||chosen.length!==ids.length||
-    (g.mode==='jutpatti'?chosen.length!==1:chosen.some(c=>c.rank!==chosen[0].rank)))throw Error('Choose one card, or a same-rank set in Dhumbal.');
+    (g.mode==='jutpatti'?chosen.length!==1:chosen.some(c=>c.rank!==chosen[0].rank)))throw Error(discardInstruction(g.mode));
   const next={...g,hands:g.hands.map((h,i)=>i===g.current?h.filter(c=>!ids.includes(c.id)):h),pile:[...g.pile,...chosen],current:(g.current+1)%g.hands.length,drawn:false,throws:g.throws+1};
   return g.mode==='dhumbal'&&next.throws>=200?settle(next):next;
 }

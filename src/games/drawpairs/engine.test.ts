@@ -1,6 +1,8 @@
 import {it,expect} from 'vitest';
 import {deal,draw,discard,declare,paired,total} from './engine';
 import {createMarriageDeck} from '../marriage/deck';
+import {turnInstruction,discardInstruction} from './instructions';
+it('keeps Jutpatti instructions and errors separate from Dhumbal',()=>{for(const drawn of [false,true])expect(turnInstruction('jutpatti',drawn)).not.toMatch(/dhumbal|points|call/i);expect(discardInstruction('jutpatti')).toContain('exactly one');const g=draw(deal('jutpatti',2),'stock');expect(()=>discard(g,g.hands[0].slice(0,2).map(c=>c.id))).toThrow('Choose exactly one card');});
 const cards=createMarriageDeck().filter(c=>c.deck===1);
 it('deals a conserved unique deck for both six-seat games',()=>{for(const mode of ['dhumbal','jutpatti'] as const){const g=deal(mode,6);const all=[...g.hands.flat(),...g.stock,...g.pile,...(g.indicator?[g.indicator]:[])];expect(new Set(all.map(c=>c.id)).size).toBe(52);expect(g.hands.every(h=>h.length===5)).toBe(true);}});
 it('enforces turn order, ownership and set discards without mutation',()=>{const g=deal('dhumbal',2);expect(()=>discard(g,[g.hands[0][0].id])).toThrow();const d=draw(g,'stock');expect(g.hands[0].length).toBe(5);expect(()=>draw(d,'stock')).toThrow();expect(()=>discard(d,['missing'])).toThrow();const next=discard(d,[d.hands[0][0].id]);expect(next.current).toBe(1);expect(next.drawn).toBe(false);});

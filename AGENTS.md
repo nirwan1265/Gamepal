@@ -46,6 +46,12 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 ## Handoff log
 
+### 2026-11-28T08:30:00-05:00 — Codex
+
+- Corrected shared-screen copy leaking Dhumbal instructions into Jutpatti. Turn guidance and invalid-discard errors are now game-specific, with a regression test. Jutpatti still declares three pairs rather than using hand-point calls.
+- Owner clarified a joker pairs with anything; awaiting whether this means one printed card or one wild rank. Existing one-below-indicator rank remains until clarified. Do not silently treat the two interpretations as equivalent.
+- Verification: TypeScript and all 93 tests pass, including the wording regression. Next: resolve the joker choice and update its preset if needed.
+
 ### 2026-11-28T08:25:00-05:00 — Codex
 
 - Added playable local Dhumbal/Jhyap and Joot Paati/Jutpatti for 2–6 players, with private handoffs, shared card rendering, stock recycling, declaration checks, results and rotating deals.

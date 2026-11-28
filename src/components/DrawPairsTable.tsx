@@ -3,6 +3,7 @@ import {useState} from 'react';
 import {ScrollView,View,Text,Pressable,StyleSheet,TextInput} from 'react-native';
 import {PlayingCard} from './PlayingCard';
 import {deal,draw,discard,declare,total,type Mode,type Table} from '../games/drawpairs/engine';
+import {turnInstruction} from '../games/drawpairs/instructions';
 export function DrawPairsTable({mode}:{mode:Mode}){
   const title=mode==='dhumbal'?'Dhumbal / Jhyap':'Joot Paati / Jutpatti';
   const [count,setCount]=useState(2),[names,setNames]=useState(['Player 1','Player 2','Player 3','Player 4','Player 5','Player 6']);
@@ -18,7 +19,7 @@ export function DrawPairsTable({mode}:{mode:Mode}){
       {mode==='dhumbal'&&round===3?<Text style={s.bold}>Match complete · Top score: {Math.max(...scores)} · {names.filter((_,i)=>i<count&&scores[i]===Math.max(...scores)).join(', ')}</Text>:button('Next round',()=>start(true))}{button('Back to setup',()=>setGame(undefined))}</>:
     !visible?<><Text style={s.title}>Pass to {names[game.current]}</Text><Text>Round {round}. Other players should look away.</Text>{button('Reveal my hand',()=>setVisible(true))}</>:
     <><Text style={s.title}>{names[game.current]} · Round {round}</Text>{game.indicator&&<Text>Indicator: {game.indicator.rank} of {game.indicator.suit} · {game.wild}s are wild.</Text>}
-      <Text>{game.drawn?'Select cards to discard, or declare if eligible.':'Draw a card, or call Dhumbal if eligible.'}</Text>
+      <Text>{turnInstruction(mode,game.drawn)}</Text>
       <View style={s.cards}><PlayingCard faceDown/><PlayingCard card={game.pile.at(-1)}/></View><Text>Stock {game.stock.length} · Discard {game.pile.length}</Text>
       {!game.drawn&&<>{button('Draw stock',()=>update(()=>draw(game,'stock')))}{button('Take top discard',()=>update(()=>draw(game,'pile')))}</>}
       <Text style={s.bold}>Your hand {mode==='dhumbal'?`· ${total(game.hands[game.current])} points`:''}</Text><View style={s.cards}>{game.hands[game.current].map(c=><PlayingCard key={c.id} card={c} selected={selected.includes(c.id)} onPress={()=>setSelected(old=>old.includes(c.id)?old.filter(id=>id!==c.id):[...old,c.id])}/>)}</View>
