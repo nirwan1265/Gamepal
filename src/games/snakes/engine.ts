@@ -1,41 +1,150 @@
-export const FINISHES = [100,250,500,1000] as const;
+export const FINISHES = [100, 250, 500, 1000] as const;
+export const LEVELS = ['easy', 'medium', 'hard'] as const;
 export type Finish = typeof FINISHES[number];
+export type Level = typeof LEVELS[number];
 export type Jump = { from: number; to: number };
-export type Board = { finish: Finish; jumps: Jump[] };
-export type Game = { board: Board; names: string[]; positions: number[]; current: number; winner?: number; die?: number; message: string; exact: boolean; lastPlayer?: number };
-// Disjoint endpoints prevent cycles and ambiguous chained moves. Local spans keep
-// a long board readable; try one random connection per 12-square band.
-export function generateBoard(finish: Finish, random = Math.random): Board {
-  if(!FINISHES.includes(finish)) throw new Error('Choose 100, 250, 500, or 1000.');
-  const used=new Set<number>();const jumps: Jump[]=[];
-  for(let band=0;band<Math.floor(finish/12);band++) {
-    const low=band*12+2, high=Math.min(finish-1,low+48);
-    const candidates=Array.from({length:high-low+1},(_,i)=>low+i).filter(n=>!used.has(n));
-    const a=candidates[Math.floor(random()*candidates.length)];
-    const targets=candidates.filter(n=>Math.abs(n-a)>=10 && Math.abs(n-a)<=45);
-    if(!targets.length) continue;
-    const b=targets[Math.floor(random()*targets.length)];
-    used.add(a);used.add(b);
-    const bottom=Math.min(a,b),top=Math.max(a,b);
-    jumps.push(band%2===0 ? {from:bottom,to:top} : {from:top,to:bottom});
+export type Board = { finish: Finish; level: Level; jumps: Jump[] };
+export type Game = {
+  board: Board;
+  names: string[];
+  positions: number[];
+  current: number;
+  headStep: number;
+  exact: boolean;
+  message: string;
+  winner?: number;
+  die?: number;
+  lastPlayer?: number;
+};
+
+const HEAD_OFFSETS = [0, -1, 0, 1];
+
+export function nextHeadStep(step: number): number {
+  return (step + 1) % HEAD_OFFSETS.length;
+}
+
+export function snakeHead(jump: Jump, step: number): number {
+  return jump.from + HEAD_OFFSETS[step];
+}
+
+export function generateBoard(finish: Finish, level: Level = 'medium', random = Math.random): Board {
+  if (!FINISHES.includes(finish)) throw new Error('Choose 100, 250, 500, or 1000.');
+  const sections = Math.floor(finish / 24);
+  const total = sections * 2;
+  const easyLadders = Math.round(total * 0.75);
+  const ladderCount = { easy: easyLadders, medium: sections, hard: total - easyLadders }[level];
+  const kinds = Array.from({ length: total }, (_, i) => i < ladderCount);
+  for (let i = kinds.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
   }
-  return {finish,jumps};
+
+  const jumps: Jump[] = [];
+  // Pick two connections in each section of at least 24 squares. A Hard
+  // snake reserves three consecutive head squares and a separate tail.
+  for (let section = 0; section < sections; section++) {
+    const first = 2 + Math.floor(section * (finish - 2) / sections);
+    const last = 1 + Math.floor((section + 1) * (finish - 2) / sections);
+    const reserved = new Set<number>();
+    let firstPatrolHead: number | undefined;
+    for (const ladder of kinds.slice(section * 2, section * 2 + 2)) {
+      const patrol = level === 'hard' && !ladder;
+      const choices: [number, number][] = [];
+      for (let bottom = first; bottom <= last - 10; bottom++) {
+        if (reserved.has(bottom)) continue;
+        for (let top = bottom + 10; top <= last; top++) {
+          if (reserved.has(top)) continue;
+          if (patrol && (top === last || reserved.has(top - 1) || reserved.has(top + 1))) continue;
+          // Leave at least two safe squares between patrols so they cannot
+          // form a six-square barrier for a seat between its turns.
+          if (patrol && firstPatrolHead !== undefined && Math.abs(top - firstPatrolHead) < 5) continue;
+          choices.push([bottom, top]);
+        }
+      }
+      const [bottom, top] = choices[Math.floor(random() * choices.length)];
+      reserved.add(bottom);
+      reserved.add(top);
+      if (patrol) {
+        firstPatrolHead = top;
+        reserved.add(top - 1);
+        reserved.add(top + 1);
+      }
+      jumps.push(ladder ? { from: bottom, to: top } : { from: top, to: bottom });
+    }
+  }
+  return { finish, level, jumps };
 }
-export function createGame(names: string[], board: Board, exact=true): Game {
-  if(names.length<2 || names.length>4) throw new Error('Choose 2–4 players.');
-  return {board,names:names.map((n,i)=>n.trim() || `Player ${i+1}`),positions:names.map(()=>0),current:0,exact,message:'Everyone starts before square 1. Player 1 rolls first.'};
+
+export function createGame(names: string[], board: Board, exact = true): Game {
+  if (names.length < 2 || names.length > 4) throw new Error('Choose 2–4 players.');
+  return {
+    board,
+    names: names.map((name, i) => name.trim() || `Player ${i + 1}`),
+    positions: names.map(() => 0),
+    current: 0,
+    headStep: 0,
+    exact,
+    message: 'Everyone starts before square 1. Player 1 rolls first.',
+  };
 }
+
 export function takeTurn(game: Game, die: number): Game {
-  if(game.winner!==undefined || !Number.isInteger(die) || die<1 || die>6) throw new Error('Invalid roll or completed game.');
-  const player=game.current,old=game.positions[player],rolled=old+die;
-  let destination=game.exact && rolled>game.board.finish ? old : Math.min(rolled,game.board.finish);
-  const jump=destination!==old ? game.board.jumps.find(j=>j.from===destination) : undefined;
-  if(jump) destination=jump.to;
-  const won=destination===game.board.finish;
-  return {...game,positions:game.positions.map((n,i)=>i===player ? destination:n),die,lastPlayer:player,winner:won ? player:undefined,current:won ? player:(player+1)%game.names.length,
-    message:`${game.names[player]} rolled ${die}. ${rolled>game.board.finish && game.exact ? `Needs an exact roll; stays at ${old}.` : jump ? `${jump.from<jump.to ? 'Ladder' : 'Snake'}: ${jump.from} → ${jump.to}.` : `${old} → ${destination}.`}${won ? ' Winner!':''}`};
+  if (game.winner !== undefined || !Number.isInteger(die) || die < 1 || die > 6) {
+    throw new Error('Invalid roll or completed game.');
+  }
+
+  const { board, current: player } = game;
+  const positions = [...game.positions];
+  const hard = board.level === 'hard';
+  const headStep = hard ? nextHeadStep(game.headStep) : game.headStep;
+  const messages: string[] = [];
+
+  if (hard) {
+    const biteAt = new Map<number, number>();
+    for (const jump of board.jumps) {
+      if (jump.from < jump.to) continue;
+      biteAt.set(snakeHead(jump, game.headStep), jump.to);
+      biteAt.set(snakeHead(jump, headStep), jump.to);
+    }
+    positions.forEach((square, seat) => {
+      const tail = biteAt.get(square);
+      if (tail === undefined) return;
+      positions[seat] = tail;
+      messages.push(`${game.names[seat]} got bitten: ${square} → ${tail}.`);
+    });
+  }
+
+  const start = positions[player];
+  const rolled = start + die;
+  const overshot = game.exact && rolled > board.finish;
+  const landing = overshot ? start : Math.min(rolled, board.finish);
+  const jump = !overshot && board.jumps.find(j => {
+    const from = hard && j.from > j.to ? snakeHead(j, headStep) : j.from;
+    return from === landing;
+  });
+  const destination = jump ? jump.to : landing;
+  const move = overshot ? `Needs an exact roll. Stays at ${start}.`
+    : jump ? `${jump.to > landing ? 'Ladder' : 'Snake bite'}: ${landing} → ${destination}.`
+    : `${start} → ${destination}.`;
+  const won = destination === board.finish;
+  positions[player] = destination;
+  messages.push(`${game.names[player]} rolled ${die}. ${move}`);
+  if (won) messages.push('Winner!');
+
+  return {
+    ...game,
+    positions,
+    headStep,
+    die,
+    lastPlayer: player,
+    winner: won ? player : undefined,
+    current: won ? player : (player + 1) % game.names.length,
+    message: messages.join(' '),
+  };
 }
-export function cellPosition(square: number, finish: number): [number,number] {
-  const row=Math.floor((square-1)/10), offset=(square-1)%10;
-  return [row%2===0 ? offset : 9-offset,finish/10-1-row];
+
+export function cellPosition(square: number, finish: number): [number, number] {
+  const row = Math.floor((square - 1) / 10);
+  const offset = (square - 1) % 10;
+  return [row % 2 === 0 ? offset : 9 - offset, finish / 10 - 1 - row];
 }

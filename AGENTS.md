@@ -6,7 +6,7 @@ This file is the durable handoff between Codex, Claude, and future contributors.
 
 Gamepal is a cross-platform mobile collection of Nepali card and board games for iOS and Android. The catalog includes Marriage, Flash/Faras, Kitti, Call Break, Joker, In Between, Ludo, Carrom, Snakes & Ladders, Baghchal, Dhumbal/Jhyap and Joot Paati/Jutpatti.
 
-Current milestone: all twelve catalog games have local playable prototypes. Ludo supports Easy/Medium/Hard solo opponents and local play on classic 2–4 or six-arm 2–6 boards. In Between supports solo against 1–16 Easy/Medium/Hard computers. Snakes & Ladders supports solo against one to three computers that roll automatically. Joker supports solo against three random computers. Call Break supports solo against three Easy/Medium/Hard computers. Kitti supports solo against 1–4 Easy/Medium/Hard computers. Flash supports solo against 1–16 Easy/Medium/Hard computers. Marriage supports solo against 1–4 Easy/Medium/Hard computers. Dhumbal and Jutpatti support solo against 1–5 Easy/Medium/Hard computers and local pass-and-play. Baghchal supports solo as Tigers or Goats against Easy/Medium/Hard, plus two-player local play, a beginner guide and legal-move highlights. Carrom supports Easy/Medium/Hard solo singles/doubles as either colour, a computer partner in doubles and initial goti-direction previews. It uses a single-board preset with simplified foul/break handling; see its rules document. Board-game visuals and touch/physics feel still need owner playtesting. No game has persistent accounts or online play. Do not add networking, deposits, withdrawals, real-money payments, or a final visual system until the owner approves those decisions. Play-money ledgers have no real-world value.
+Current milestone: all twelve catalog games have local playable prototypes. Ludo supports Easy/Medium/Hard solo opponents and local play on classic 2–4 or six-arm 2–6 boards. In Between supports solo against 1–16 Easy/Medium/Hard computers. Snakes & Ladders has random Easy, Medium, and Hard boards at four lengths, moving snake heads on Hard, and solo against one to three computers that roll automatically. Joker supports solo against three random computers. Call Break supports solo against three Easy/Medium/Hard computers. Kitti supports solo against 1–4 Easy/Medium/Hard computers. Flash supports solo against 1–16 Easy/Medium/Hard computers. Marriage supports solo against 1–4 Easy/Medium/Hard computers. Dhumbal and Jutpatti support solo against 1–5 Easy/Medium/Hard computers and local pass-and-play. Baghchal supports solo as Tigers or Goats against Easy/Medium/Hard, plus two-player local play, a beginner guide and legal-move highlights. Carrom supports Easy/Medium/Hard solo singles/doubles as either colour, a computer partner in doubles and initial goti-direction previews. It uses a single-board preset with simplified foul/break handling; see its rules document. Board-game visuals and touch/physics feel still need owner playtesting. No game has persistent accounts or online play. Do not add networking, deposits, withdrawals, real-money payments, or a final visual system until the owner approves those decisions. Play-money ledgers have no real-world value.
 
 ## Stack and commands
 
@@ -48,7 +48,7 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 ## Continuing from another Codex/Claude account
 
 - Open/pull this repository and read this file, then the relevant `docs/*RULESET*.md`. The durable handoff is the Git repository; do not assume access to the previous account’s chat.
-- Snakes & Ladders solo runs from `app/play/snakes-and-ladders.tsx`. A timer schedules computer turns while the screen is focused. Every seat uses the same `takeTurn` in `src/games/snakes/engine.ts`. See `docs/SNAKES_AND_LADDERS_RULESET.md`.
+- Snakes & Ladders uses `gamepal-random-v2`. `src/games/snakes/engine.ts` owns board ratios, seeded generation, patrol spacing, bite order, and turn settlement. `app/play/snakes-and-ladders.tsx` handles setup, warnings, head animation, and computer turn timers. See `docs/SNAKES_AND_LADDERS_RULESET.md`.
 - Carrom solo: `src/games/carrom/computer.ts` owns legal geometric candidates and bounded Planck shot evaluation; `aim.ts` owns initial contact normals; `computer.test.ts` covers all seats, cancellation, winning simulation and previews. `src/components/CarromAimGuide.tsx` renders the guide; `app/play/carrom.tsx` owns solo setup, cancellable search/animation and shared launch/settlement. Read `docs/CARROM_RULESET.md` and `docs/CARROM_PHYSICS.md`.
 - Ludo solo: `src/games/ludo/engine.ts` owns board-dependent validated roll/move rules; `board.ts` owns matching classic/six-arm coordinates; `computer.ts` owns public-position strategies; `computer.test.ts` covers tactics and complete games; `src/components/LudoBoard.tsx` renders boards; `app/play/ludo.tsx` schedules cancellable bot turns. Read `docs/LUDO_RULESET.md` for the six-arm house extension and strategy limits.
 - In Between solo: `src/games/inbetween/computer.ts` owns restricted observations/odds/wagers; `computer.test.ts` verifies privacy, penalties and full tables; `app/play/in-between.tsx` schedules wagers/results through the unchanged engine. Read `docs/IN_BETWEEN_RULESET.md`.
@@ -63,6 +63,12 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Older handoff entries are in `docs/AGENT_HISTORY.md`. Preserve the owner’s Git identity above and inspect diffs before committing.
 
 ## Handoff log
+
+### 2026-11-28T13:00:40-05:00 — Codex
+
+- Added random Easy, Medium, and Hard boards for each of 100, 250, 500, and 1,000 squares. Easy favors ladders, Medium has an exact split, and Hard favors snakes. Tapping a level generates its preview, including when the level is already selected.
+- Hard patrols step once per roll, alternating from home to the previous square, back to home, to the next square, then home again. Any token on the current or incoming head gets bitten before dice movement. The active player rolls from the tail if bitten. Landing on the relocated head also bites. Patrol spacing leaves safe squares between snakes.
+- Verification: 181 tests, TypeScript, and web export passed. Phone-width browser checks covered all 12 board setups, rerolling a level, one-square animation, a computer turn, and a local bite before the active player rolled from the tail. Physical-device animation and game pacing remain open.
 
 ### 2026-11-28T12:52:23-05:00 — Codex
 
@@ -205,11 +211,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Documented `gamepal-carrom-v1`, explicitly single-board and simplified foul/break/rack conventions rather than full tournament laws. No spin, bots or persistence.
 - Verification: 56 tests and TypeScript pass. Browser check verified fine aim, button shooting, turn transfer, and a 91% pull/release shot pocketing Black and retaining its turn. Native device performance/touch testing remains outstanding.
 - Next: owner playtest aiming/power feel; then tune physics and decide on full match/tournament variants.
-
-### 2026-11-27T23:12:00-05:00 — Codex
-
-- Added local Snakes & Ladders for 2–4 named players with owner-requested 100/250/500/1000 finishes and random boards. Setup previews and randomizes layouts; connections stay fixed during play.
-- Added a yellow winding checkerboard inspired by the supplied reference, drawn ladder rails/rungs and snake paths, destination labels, player markers, a connection list, and scrolling/jump navigation for long boards.
-- Implemented pure generation and turn settlement: start before 1, one roll per turn, automatic climbs/slides, shared squares, selectable exact or reach/pass finish, winner detection and restart. Documented `gamepal-random-v1` and source/variant decisions.
-- Verification: all 48 tests, TypeScript, and Expo web export pass. Tests cover 80 generated boards, endpoint uniqueness, captures-free shared squares, finish modes, invalid rolls, and simulated completion at each board size. Native visual/performance playtesting remains outstanding, particularly the 1,000-square board.
-- Next: owner playtest scrolling and board artwork; tune random-connection density and spans from feedback.
