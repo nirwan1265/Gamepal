@@ -4,7 +4,8 @@ import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, Te
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FINISHES, LEVELS, cellPosition, createGame, generateBoard, nextHeadStep, snakeHead, type Board, type Finish, type Game, type Jump, type Level } from '@/src/games/snakes/engine';
 import { BOARD_WIDTH, CELL, HEAD_MOVE_MS, START_HEIGHT, connectionPath, squareCenter, type Point } from '@/src/games/snakes/paths';
-import { Die, Pieces, playerColors } from '@/src/components/snakes/TurnGraphics';
+import { AnimatedDie } from '@/src/components/AnimatedDie';
+import { Pieces, playerColors } from '@/src/components/snakes/TurnGraphics';
 import { useTurnPlayback } from '@/src/components/snakes/useTurnPlayback';
 
 const COMPUTER_TURN_DELAY_MS = 300;
@@ -179,7 +180,7 @@ export default function SnakesScreen() {
         ? solo && game.winner === 0 ? 'You win!' : `${game.names[game.winner]} wins!`
         : solo && game.current === 0 ? 'Your turn' : `${game.names[game.current]}'s turn`}</Text>
       <View style={s.rollRow}>
-        <Die face={frame?.face ?? game.die} rolling={frame?.rolling ?? false}/>
+        <AnimatedDie face={frame?.face ?? game.die} rolling={frame?.rolling ?? false}/>
         <View style={s.rollInfo}>
           <Text accessibilityLiveRegion="polite" style={s.notice}>{frame?.note ?? (solo && game.lastPlayer === undefined ? 'Everyone starts before square 1.' : game.message)}</Text>
           {game.winner === undefined && !confirm && (computerTurn

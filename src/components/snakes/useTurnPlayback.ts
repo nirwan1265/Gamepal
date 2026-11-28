@@ -1,6 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Animated, Easing, Platform } from 'react-native';
+import { DICE_BEATS } from '@/src/components/AnimatedDie';
 import { resolveTurn, type Game, type Turn } from '@/src/games/snakes/engine';
 import { HEAD_MOVE_MS, jumpPath, squareCenter, type Point } from '@/src/games/snakes/paths';
 
@@ -15,7 +16,6 @@ type Frame = {
 };
 type Playback = { before: Game; die: number; turn: Turn };
 
-const DICE_BEATS = [65, 70, 85, 100, 120];
 const STEP_MS = 135;
 
 export function useTurnPlayback(

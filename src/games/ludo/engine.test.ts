@@ -1,5 +1,5 @@
 import { describe,it,expect } from 'vitest';
-import { createLudo,roll,move,legalTokens,square } from './engine';
+import { boardRules, createLudo,roll,move,legalTokens,resolveMove,square } from './engine';
 import { TRACK,position } from './board';
 describe('Ludo',()=>{
   it('supports 2–4 seats, opposite two-player corners, and validates rolls',()=>{
@@ -17,13 +17,30 @@ describe('Ludo',()=>{
   });
   it('captures stacks on plain squares and grants bonus',()=>{
     const g=createLudo(['A','B']);g.players[0].tokens[0]=27;g.players[1].tokens=[3,3,-1,-1];
-    const moved=move(roll(g,2),0);
+    const {next:moved, steps, captured}=resolveMove(roll(g,2),0);
     expect(moved.players[1].tokens).toEqual([-1,-1,-1,-1]);expect(moved.current).toBe(0);
     expect(g.players[1].tokens[0]).toBe(3);
+    expect(steps.map(step=>[step.from,step.to])).toEqual([[27,28],[28,29]]);
+    expect(captured).toEqual([
+      { seat:1, token:0, from:3, to:-1 },
+      { seat:1, token:1, from:3, to:-1 },
+    ]);
   });
   it('protects stars and private lanes',()=>{
     const g=createLudo(['A','B']);g.players[0].tokens[0]=25;g.players[1].tokens=[0,51,-1,-1];
-    const moved=move(roll(g,1),0);expect(moved.players[1].tokens).toEqual([0,51,-1,-1]);
+    const {next:moved, captured}=resolveMove(roll(g,1),0);
+    expect(moved.players[1].tokens).toEqual([0,51,-1,-1]);
+    expect(captured).toEqual([]);
+  });
+  it('traces one entry step and every step across the home lane on both boards',()=>{
+    for(const size of [4,6] as const) {
+      const game=createLudo(['A','B'],0,size);
+      expect(resolveMove(roll(game,6),0).steps).toEqual([{ seat:0, token:0, from:-1, to:0 }]);
+      const {lane,finish}=boardRules(size);
+      game.players[0].tokens[0]=lane-1;
+      const ending=resolveMove(roll(game,6),0);
+      expect(ending.steps.map(step=>step.to)).toEqual([lane,lane+1,lane+2,lane+3,lane+4,finish]);
+    }
   });
   it('requires exact finish and ends immediately on fourth home',()=>{
     const g=createLudo(['A','B']);g.players[0].tokens=[56,56,56,54];
