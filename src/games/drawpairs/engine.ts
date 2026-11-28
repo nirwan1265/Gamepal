@@ -1,0 +1,47 @@
+import { createMarriageDeck, shuffleCards, marriageRanks, type MarriageCard as Card } from '../marriage/deck';
+export type Mode = 'dhumbal' | 'jutpatti';
+export type Table = { mode: Mode; hands: Card[][]; stock: Card[]; pile: Card[]; indicator?: Card; wild?: string; current: number; dealer: number; drawn: boolean; throws: number; winner?: number; caught?: number; changes?: number[] };
+export const total = (hand: Card[]) => hand.reduce((sum,c)=>sum+Math.min(10,marriageRanks.indexOf(c.rank)+1),0);
+export function paired(hand:Card[],wild?:string) {
+  if(hand.length!==6)return false;
+  const counts=new Map<string,number>();let jokers=0;
+  for(const c of hand)if(c.rank===wild)jokers++;else counts.set(c.rank,(counts.get(c.rank)??0)+1);
+  const odd=[...counts.values()].filter(n=>n%2).length;
+  return odd<=jokers && (jokers-odd)%2===0;
+}
+export function deal(mode:Mode,count:number,dealer=count-1,random= Math.random):Table {
+  if(!Number.isInteger(count)||count<2||count>6||dealer<0||dealer>=count)throw Error('Choose 2–6 players.');
+  const deck=shuffleCards(createMarriageDeck().filter(c=>c.deck===1),random);
+  const hands=Array.from({length:count},()=>[] as Card[]);
+  for(let i=0;i<5;i++)for(let j=1;j<=count;j++)hands[(dealer+j)%count].push(deck.pop()!);
+  const indicator=mode==='jutpatti'?deck.pop():undefined;
+  return {mode,hands,indicator,wild:indicator?marriageRanks[(marriageRanks.indexOf(indicator.rank)+12)%13]:undefined,stock:deck,pile:[deck.pop()!],current:(dealer+1)%count,dealer,drawn:false,throws:0};
+}
+export function draw(g:Table,source:'stock'|'pile',random=Math.random):Table {
+  if(g.winner!==undefined||g.drawn)throw Error('Draw once per turn.');
+  let stock=[...g.stock],pile=[...g.pile];
+  if(source==='stock'&&!stock.length){stock=shuffleCards(pile.slice(0,-1),random);pile=pile.slice(-1);}
+  const c=(source==='stock'?stock:pile).pop();if(!c)throw Error('No card available there. Use the other pile.');
+  return {...g,stock,pile,drawn:true,hands:g.hands.map((h,i)=>i===g.current?[...h,c]:h)};
+}
+export function discard(g:Table,ids:string[]):Table {
+  if(g.winner!==undefined||!g.drawn)throw Error('Draw before discarding.');
+  const chosen=g.hands[g.current].filter(c=>ids.includes(c.id));
+  if(!ids.length||new Set(ids).size!==ids.length||chosen.length!==ids.length||
+    (g.mode==='jutpatti'?chosen.length!==1:chosen.some(c=>c.rank!==chosen[0].rank)))throw Error('Choose one card, or a same-rank set in Dhumbal.');
+  const next={...g,hands:g.hands.map((h,i)=>i===g.current?h.filter(c=>!ids.includes(c.id)):h),pile:[...g.pile,...chosen],current:(g.current+1)%g.hands.length,drawn:false,throws:g.throws+1};
+  return g.mode==='dhumbal'&&next.throws>=200?settle(next):next;
+}
+function settle(g:Table,caller?:number):Table {
+  const totals=g.hands.map(total),caught=caller!==undefined&&totals.some((n,i)=>i!==caller&&n<=totals[caller])?caller:undefined;
+  const order=Array.from({length:g.hands.length},(_,i)=>(g.dealer+1+i)%g.hands.length).filter(i=>i!==caught);
+  const winner=caller!==undefined&&caught===undefined?caller:order.reduce((a,b)=>totals[b]<totals[a]?b:a);
+  const changes=totals.map((n,i)=>i===winner?0:-(i===caught?25:n));changes[winner]=-changes.reduce((a,b)=>a+b,0);
+  return {...g,winner,caught,changes};
+}
+export function declare(g:Table):Table {
+  if(g.winner!==undefined)throw Error('Round finished.');
+  if(g.mode==='dhumbal'){if(g.drawn||total(g.hands[g.current])>5)throw Error('Call before drawing with 5 points or fewer.');return settle(g,g.current);}
+  if(!g.drawn||!paired(g.hands[g.current],g.wild))throw Error('Draw first and complete three pairs.');
+  return {...g,winner:g.current,changes:g.hands.map((_,i)=>i===g.current?1:0)};
+}

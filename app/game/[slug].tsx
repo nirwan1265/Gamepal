@@ -4,6 +4,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { games } from '@/src/data/games';
 
 const playModes = {
+  dhumbal: {route:'/play/dhumbal',title:'Play Dhumbal / Jhyap',copy:'Lower your hand and call at five points or less. A three-round local table for 2–6 players.'},
+  jutpatti: {route:'/play/jutpatti',title:'Play Joot Paati / Jutpatti',copy:'Build three pairs with wild cards. A private local table for 2–6 players.'},
   baghchal: { route: '/play/baghchal', title: 'Play Baghchal · solo or with a friend', copy: 'Choose Tigers or Goats against an Easy, Medium, or Hard computer, or share the board with a friend. Legal moves stay highlighted as you learn.' },
   carrom: { route: '/play/carrom', title: 'Play Carrom · singles or doubles', copy: 'Place the striker, aim with fine adjustment, then pull for power and release to shoot.' },
   'snakes-and-ladders': { route: '/play/snakes-and-ladders', title: 'Race to 100, 250, 500, or 1,000', copy: 'Choose 2–4 players, randomize your snakes and ladders, and race on a winding board.' },
