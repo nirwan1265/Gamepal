@@ -45,6 +45,14 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 ## Handoff log
 
+### 2026-11-27T23:07:00-05:00 — Codex
+
+- Added playable local Ludo for 2–4 named players, random starting seat, opposite corners for two players, and a basic cross board with labelled tokens and large accessible move buttons.
+- Implemented `nepali-ludo-v1`: six to enter, eight safe squares, captures, private home lanes, exact finish, bonus rolls for six/capture/home, and third-six forfeiture without undoing earlier moves. No blockades. First all-four-home player wins.
+- Kept deterministic state transitions separate from UI; added source comparisons in `docs/LUDO_RULESET.md` and catalog navigation. In Between and Ludo now join the five earlier playable games; no online play or persistent accounts.
+- Verification: 44 tests and TypeScript pass, including full simulated three-player completion, captures/stacks, safety, entry, third six, exact finish, and board geometry. Native-device visual testing remains for owner playtest.
+- Next: playtest touch layout and decide whether to expose blockade or alternate-entry presets. Basic visuals remain placeholders.
+
 ### 2026-11-27T23:02:00-05:00 — Codex
 
 - Added local In Between with five rounds, rotating first seat, private post reveal, boot/pot wagers, passing, configurable single/double post loss, automatic pot refill, and equal closing settlement.

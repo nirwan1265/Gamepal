@@ -21,6 +21,7 @@ export default function RootLayout() {
         <Stack.Screen name="play/call-break" options={{ title: 'Call Break table' }} />
         <Stack.Screen name="play/joker" options={{ title: 'Joker table' }} />
         <Stack.Screen name="play/in-between" options={{ title: 'In Between table' }} />
+        <Stack.Screen name="play/ludo" options={{ title: 'Ludo board' }} />
       </Stack>
     </>
   );

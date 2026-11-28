@@ -97,7 +97,7 @@ export const games: Game[] = [
     equipment: ['A Ludo board, one die, and four tokens per player.'],
     goal: 'Be the first player to move all four tokens into the home column and final home space.',
     rules: ['Roll the die in turn. A six brings a token out of the yard onto its start square.', 'Move one available token clockwise by the rolled number.', 'Landing on an opponent outside a safe square sends that token back to its yard.', 'A six usually earns another roll; three consecutive sixes may cancel the turn.', 'After a full circuit, enter your colour’s home column. An exact roll is required to finish each token.', 'The first player to bring all four tokens home wins.'],
-    houseRules: ['Three-sixes penalty, block rules, bonus roll after capture, and whether one token must leave the yard before another six is used.'],
+    houseRules: ['Playable preset: six places a token on its start; eight safe stars; no blockades.', 'Six, capture, or reaching home grants another roll. A third consecutive six forfeits only that roll; earlier moves stay.', 'Exact roll to finish; all four home wins. First player is random, and two-player seats use opposite corners.'],
   },
   {
     slug: 'carrom', name: 'Carrom', nepaliName: 'क्यारम बोर्ड', kind: 'Board', players: '2 or 4', duration: '20–45 min',
