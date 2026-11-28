@@ -1,6 +1,6 @@
 # Game rules research
 
-Dhumbal/Jhyap and Joot Paati/Jutpatti are now local playable drafts. Named defaults and sources: [draw-and-pair presets](./DRAW_PAIR_RULESETS.md), [Dhumbal rules](https://nepali.games/dhumbal/how-to-play), [Jutpatti rules](https://nepali.games/jutpatti/how-to-play).
+Dhumbal/Jhyap and Joot Paati/Jutpatti support local play and solo Easy/Medium/Hard computer opponents. Named defaults and sources: [draw-and-pair presets](./DRAW_PAIR_RULESETS.md), [Dhumbal rules](https://nepali.games/dhumbal/how-to-play), [Jutpatti rules](https://nepali.games/jutpatti/how-to-play).
 
 This is the product team’s rules inventory, not a claim that every Nepali household plays identically. Rules were researched on 2026-11-26 and condensed into `src/data/games.ts` for the app.
 
