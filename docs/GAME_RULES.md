@@ -54,3 +54,5 @@ Joker supports solo random computers and local play; see [JOKER_RULESET.md](./JO
 In Between supports solo Easy/Medium/Hard betting strategies; see [IN_BETWEEN_RULESET.md](./IN_BETWEEN_RULESET.md) for information boundaries and setup.
 
 The six-arm Ludo geometry is an explicit Gamepal extension, not a universal traditional rule. The [Aquamarine manufacturer manual](https://static1.squarespace.com/static/61011e4a5647e93064a06914/t/674f2ad6342b894b97c64fe9/1733241558910/manual%2BCPES02.pdf) provides a four/six-player format reference but uses different Parchis-style rules; see `LUDO_RULESET.md` for the separation.
+
+Carrom now supports solo Easy/Medium/Hard opponents in singles or doubles and a geometric initial goti-direction preview; see [CARROM_RULESET.md](./CARROM_RULESET.md). These additions preserve `owner-carrom-v2` and its existing sources/house-rule boundaries.
