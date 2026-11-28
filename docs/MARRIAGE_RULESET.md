@@ -16,16 +16,26 @@ Implemented:
 - The maal card defines Tiplu, same-suit Jhiplu and Poplu, same-colour Alter, and other-suit ordinary jokers.
 - After seeing maal, players commit clean or joker-assisted sequences and trials. Committed groups cannot be undone.
 - A player may reopen a read-only view of their three committed opening groups after seeing maal.
-- A player wins by grouping every remaining card after a draw and legally discarding the final loose card.
+- A player commits all remaining groups before drawing, then draws and declares by discarding the final loose card.
 - Local play-money settlement uses configurable dollars per point. The default awards Tiplu 3 (pair 7), Jhiplu/Poplu 2 (pair 5, triple 10), Alter 5 (pair 15, triple 25), Marriage 10 (double 30), and opening-tunnella bonuses of 5 (two 15, three 25). Unseen maal is murdered and scores zero. Each opponent then settles the total-maal formula plus 3 points if they saw maal or 10 if they did not.
 
 Not yet implemented:
 
 - The seven-dublee opening and eighth-dublee finish route.
-- Foul detection, initial tunnella bonus tracking, and full tunnella point variants.
+- Foul detection and additional tunnella point variants. Initial tunnella bonus tracking is implemented.
 - Printed Man Cards, Superman/Master cards, Murder/Kidnap, and other selectable house options.
 - Persistent signed-in accounts or server-backed balances. Current wallets are local, hypothetical play money.
 
 ## MaalTrack variant — future optional preset
 
 MaalTrack material supplied by the owner is not merged into `bhoos-pagat-v1`. In particular, its descriptions of drawing three Tiplu cards and “Unseen” play conflict with the Bhoos/Pagat flow. In Gamepal’s default Marriage preset, seen/unseen refers to whether a player qualified to see maal. Blind/seen play belongs to Flash/Faras. If the MaalTrack rules are implemented later, they must be a separately named preset with their own validation and scoring.
+
+## Solo computer opponents
+
+Solo setup supports one human and 1–4 computers at a shared Easy, Medium, or Hard level. Local pass-and-play remains available. The existing Bhoos/Pagat preset, play-money wallets and scoring are unchanged.
+
+All actors use `src/games/marriage/engine.ts` for validated groups, draw/discard timing, maal reveal, initial tunnella tracking and winning settlement. `computer.ts` receives only its own loose hand, opening count, draw phase, visible top discard, stock count, reveal availability and maal after qualification. It never receives opposing hands or stock order. Production maal selection still uses Expo Crypto; deterministic index injection supports engine tests.
+
+Bots search three-card groups (pure sequences/tunnellas before maal, all legal final triple types after maal). Easy uses greedy groups and some random draws/discards. Medium protects greedy groups and connected cards. Hard searches disjoint combinations up to 3,000 nodes and values useful partial combinations when drawing. These are practice heuristics, not expert or perfect players; they do not use longer melds, opponent modelling or dublees. The human may still use longer legal sequences.
+
+Automatic turns are delayed 550 ms per action and cancelled on navigation blur or leaving the round. Hidden cards stay off the computer-turn screen; errors offer retry or return to setup. The existing prototype does not recycle exhausted stock; computers then use the available top discard. Owner confirmation is needed before introducing stock-exhaustion settlement/redeal rules. A practice round can always be ended without settlement.

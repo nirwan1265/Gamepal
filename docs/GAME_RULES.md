@@ -19,7 +19,7 @@ This is the product team’s rules inventory, not a claim that every Nepali hous
 | Baghchal | Four tigers vs. twenty goats on a connected 25-point board. | [Lemery Games rulebook](https://c.tabletopia.com/games/bagh-chal-the-ancient-game-of-nepal/rules/bagh-chal-rulebook/en), [Nepali Games](https://nepali.games/baghchal/how-to-play) | Playable solo or two-player preset; capture targets and repetition conventions vary. |
 | Snakes & Ladders | Roll-and-move race with immediate snake and ladder transitions. | [Britannica](https://www.britannica.com/topic/snakes-and-ladders) | High; start and exact-finish rules vary. |
 
-The first playable Marriage preset is defined in [`MARRIAGE_RULESET.md`](./MARRIAGE_RULESET.md). Bhoos/Pagat is the default; MaalTrack is reserved for a separate future preset and must not be mixed into the same engine configuration.
+Marriage supports solo Easy/Medium/Hard computers as well as local play. The first playable Marriage preset is defined in [`MARRIAGE_RULESET.md`](./MARRIAGE_RULESET.md). Bhoos/Pagat is the default; MaalTrack is reserved for a separate future preset and must not be mixed into the same engine configuration.
 
 The first playable Flash preset is defined in [`FLASH_RULESET.md`](./FLASH_RULESET.md). “Blind” and “seen” here refer to whether a player has looked at their three-card hand.
 

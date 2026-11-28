@@ -1,32 +1,17 @@
-import { Stack } from 'expo-router';
+import { Stack, useFocusEffect } from 'expo-router';
 import * as Crypto from 'expo-crypto';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PlayingCard } from '@/src/components/PlayingCard';
-import { dealMarriage, sortMarriageHand, type MarriageCard } from '@/src/games/marriage/deck';
-import { finalGroupLabel, getMaalRole, maalRoleLabel, validateFinalGroup, validateOpeningGroup, type FinalGroupKind, type OpeningGroupKind } from '@/src/games/marriage/rules';
-import { scoreMaalBreakdown, settleRound, type SettlementRow } from '@/src/games/marriage/scoring';
-
-type OpeningGroup = { cards: MarriageCard[]; kind: OpeningGroupKind; isInitialTunnella: boolean };
-type FinalGroup = { cards: MarriageCard[]; kind: FinalGroupKind };
-type Player = { id: number; name: string; hand: MarriageCard[]; dealtCardIds: string[]; openingGroups: OpeningGroup[]; finalGroups: FinalGroup[]; hasSeenMaal: boolean; hasDrawnOnce: boolean };
-type Round = {
-  players: Player[];
-  stock: MarriageCard[];
-  discardPile: MarriageCard[];
-  currentPlayer: number;
-  handVisible: boolean;
-  hasDrawn: boolean;
-  drawnCardId?: string;
-  maalCard?: MarriageCard;
-  winnerId?: number;
-  result?: SettlementRow[];
-};
+import { sortMarriageHand } from '@/src/games/marriage/deck';
+import { finalGroupLabel, getMaalRole, maalRoleLabel } from '@/src/games/marriage/rules';
+import {createRound, playMarriage, type Round, type MarriageAction} from '@/src/games/marriage/engine';
+import {chooseMarriageAction, observeMarriage, type Difficulty} from '@/src/games/marriage/computer';
 
 export default function MarriagePlayScreen() {
-  const [playerCount, setPlayerCount] = useState(5);
+  const [playerCount, setPlayerCount] = useState(2);
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4', 'Player 5']);
   const [startingBalanceInput, setStartingBalanceInput] = useState('1000');
   const [stakeInput, setStakeInput] = useState('1');
@@ -35,6 +20,22 @@ export default function MarriagePlayScreen() {
   const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
   const [groupMessage, setGroupMessage] = useState<string>();
   const [showOpeningGroups, setShowOpeningGroups] = useState(false);
+
+  const [solo,setSolo]=useState(true);
+  const [difficulty,setDifficulty]=useState<Difficulty>('easy');
+  const [botError,setBotError]=useState('');
+  const [retry,setRetry]=useState(0);
+  const botTurn=!!round&&round.winnerId===undefined&&solo&&round.currentPlayer!==0;
+  useFocusEffect(useCallback(()=>{
+    if(!round||!botTurn)return;
+    const timer=setTimeout(()=>{try{
+      const action=chooseMarriageAction(observeMarriage(round),difficulty);
+      const next=playMarriage(round,action,{randomIndex:secureRandomIndex,balances:wallets,stake:Math.max(0.01,Number(stakeInput)||1)});
+      if(next.result)setWallets(next.result.map(row=>row.closingBalance));
+      setRound(next);setBotError('');
+    }catch(e){setBotError((e as Error).message);}},550);
+    return ()=>clearTimeout(timer);
+  },[round,botTurn,difficulty,wallets,stakeInput,retry]));
 
   const activePlayer = round?.players[round.currentPlayer];
   const activeHand = useMemo(() => sortMarriageHand(activePlayer?.hand ?? []), [activePlayer?.hand]);
@@ -45,155 +46,41 @@ export default function MarriagePlayScreen() {
   }
 
   function startRound(preserveWallets = false) {
-    const deal = dealMarriage(playerCount);
     const startingBalance = Math.max(0, Number(startingBalanceInput) || 0);
     if (!preserveWallets) setWallets(Array.from({ length: playerCount }, () => startingBalance));
-    setRound({
-      players: deal.hands.map((hand, index) => ({ id: index, name: names[index].trim() || `Player ${index + 1}`, hand, dealtCardIds: hand.map((card) => card.id), openingGroups: [], finalGroups: [], hasSeenMaal: false, hasDrawnOnce: false })),
-      stock: deal.stock,
-      discardPile: [deal.firstDiscard],
-      currentPlayer: 0,
-      handVisible: false,
-      hasDrawn: false,
-    });
+    setRound(createRound(Array.from({length:playerCount},(_,i)=>solo?(i===0?'You':`Computer ${i}`):(names[i].trim()||`Player ${i+1}`))));
+    setBotError('');
     setSelectedCardIds([]);
     setGroupMessage(undefined);
     setShowOpeningGroups(false);
   }
 
-  function drawFromStock() {
-    setRound((current) => {
-      if (!current || current.hasDrawn || current.stock.length === 0) return current;
-      const [drawn, ...stock] = current.stock;
-      const players = current.players.map((player, index) => index === current.currentPlayer ? { ...player, hand: [...player.hand, drawn], hasDrawnOnce: true } : player);
-      return { ...current, stock, players, hasDrawn: true, drawnCardId: drawn.id };
-    });
-    setSelectedCardIds([]);
-    setGroupMessage(undefined);
+  function act(action:MarriageAction){
+    if(!round||botTurn)return;
+    try{
+      const next=playMarriage(round,action,{randomIndex:secureRandomIndex,balances:wallets,stake:Math.max(0.01,Number(stakeInput)||1)});
+      if(next.result)setWallets(next.result.map(row=>row.closingBalance));
+      setRound(next);setSelectedCardIds([]);setGroupMessage(undefined);
+      if(next.currentPlayer!==round.currentPlayer)setShowOpeningGroups(false);
+    }catch(e){setGroupMessage((e as Error).message);}
   }
-
-  function drawFromDiscard() {
-    setRound((current) => {
-      if (!current || current.hasDrawn || current.discardPile.length === 0) return current;
-      const drawn = current.discardPile[current.discardPile.length - 1];
-      const players = current.players.map((player, index) => index === current.currentPlayer ? { ...player, hand: [...player.hand, drawn], hasDrawnOnce: true } : player);
-      return { ...current, discardPile: current.discardPile.slice(0, -1), players, hasDrawn: true, drawnCardId: drawn.id };
-    });
-    setSelectedCardIds([]);
-    setGroupMessage(undefined);
-  }
-
-  function discardSelected() {
-    const selectedCardId = selectedCardIds.length === 1 ? selectedCardIds[0] : undefined;
-    if (!round || !selectedCardId || !round.hasDrawn) return;
-    const discarded = round.players[round.currentPlayer].hand.find((card) => card.id === selectedCardId);
-    if (!discarded) return;
-
-    const nextPlayer = (round.currentPlayer + 1) % round.players.length;
-    const players = round.players.map((player, index) => index === round.currentPlayer ? { ...player, hand: player.hand.filter((card) => card.id !== selectedCardId) } : player);
-    setRound({ ...round, players, discardPile: [...round.discardPile, discarded], currentPlayer: nextPlayer, handVisible: false, hasDrawn: false, drawnCardId: undefined });
-    setSelectedCardIds([]);
-    setGroupMessage(undefined);
-    setShowOpeningGroups(false);
-  }
-
-  function toggleCard(cardId: string) {
-    setSelectedCardIds((current) => current.includes(cardId) ? current.filter((id) => id !== cardId) : [...current, cardId]);
-    setGroupMessage(undefined);
-  }
-
-  function stageOpeningGroup() {
-    if (!round || !activePlayer || round.hasDrawn || activePlayer.hasSeenMaal || activePlayer.openingGroups.length >= 3) {
-      if (round?.hasDrawn) setGroupMessage('Groups must be committed before drawing. Discard, then show them at the start of your next turn.');
-      return;
-    }
-    const validation = validateOpeningGroup(selectedCards);
-    if (!validation.valid) {
-      setGroupMessage(validation.reason);
-      return;
-    }
-
-    const selected = new Set(selectedCardIds);
-    const players = round.players.map((player, index) => index === round.currentPlayer ? {
-      ...player,
-      hand: player.hand.filter((card) => !selected.has(card.id)),
-      openingGroups: [...player.openingGroups, { cards: selectedCards, kind: validation.kind, isInitialTunnella: validation.kind === 'tunnella' && !player.hasDrawnOnce && selectedCards.every((card) => player.dealtCardIds.includes(card.id)) }],
-    } : player);
-    setRound({ ...round, players });
-    setSelectedCardIds([]);
-    setGroupMessage(validation.kind === 'tunnella' ? 'Tunnella added.' : 'Pure sequence added.');
-  }
-
-  function declareOpening() {
-    if (!round || !activePlayer || round.hasDrawn || activePlayer.hasSeenMaal || activePlayer.openingGroups.length !== 3) return;
-    let stock = round.stock;
-    let maalCard = round.maalCard;
-
-    if (!maalCard) {
-      const maalIndex = secureRandomIndex(stock.length);
-      maalCard = stock[maalIndex];
-      stock = [...stock.slice(0, maalIndex), ...stock.slice(maalIndex + 1), maalCard];
-    }
-
-    const players = round.players.map((player, index) => index === round.currentPlayer ? { ...player, hasSeenMaal: true } : player);
-    setRound({ ...round, stock, maalCard, players });
-    setSelectedCardIds([]);
-    setGroupMessage('Opening declared. You can now see and use the maal cards.');
-  }
-
-  function stageFinalGroup() {
-    if (!round || !activePlayer?.hasSeenMaal || !round.maalCard || round.hasDrawn) {
-      if (round?.hasDrawn) setGroupMessage('Final groups must be committed before drawing. Discard, then continue grouping next turn.');
-      return;
-    }
-    const validation = validateFinalGroup(selectedCards, round.maalCard);
-    if (!validation.valid) {
-      setGroupMessage(validation.reason);
-      return;
-    }
-
-    const selected = new Set(selectedCardIds);
-    const players = round.players.map((player, index) => index === round.currentPlayer ? {
-      ...player,
-      hand: player.hand.filter((card) => !selected.has(card.id)),
-      finalGroups: [...player.finalGroups, { cards: selectedCards, kind: validation.kind }],
-    } : player);
-    setRound({ ...round, players });
-    setSelectedCardIds([]);
-    setGroupMessage(`${finalGroupLabel(validation.kind)} added.`);
-  }
-
-  function declareWin() {
-    if (!round || !activePlayer || !round.maalCard || !round.hasDrawn || activePlayer.hand.length !== 1) return;
-    const finalDiscard = activePlayer.hand[0];
-    const dollarsPerPoint = Math.max(0.01, Number(stakeInput) || 1);
-    const settlementPlayers = round.players.map((player) => {
-      const looseCards = player.id === activePlayer.id ? player.hand.filter((card) => card.id !== finalDiscard.id) : player.hand;
-      const cards = [...looseCards, ...player.openingGroups.flatMap((group) => group.cards), ...player.finalGroups.flatMap((group) => group.cards)];
-      const tunnellaCount = player.openingGroups.filter((group) => group.isInitialTunnella).length;
-      const maal = scoreMaalBreakdown(cards, round.maalCard!, tunnellaCount);
-      return {
-        id: player.id,
-        name: player.name,
-        balance: wallets[player.id] ?? Math.max(0, Number(startingBalanceInput) || 0),
-        hasSeenMaal: player.hasSeenMaal,
-        maalPoints: player.hasSeenMaal ? maal.total : 0,
-        breakdown: player.hasSeenMaal ? maal.items : [],
-      };
-    });
-    const result = settleRound(settlementPlayers, activePlayer.id, dollarsPerPoint);
-    const players = round.players.map((player, index) => index === round.currentPlayer ? { ...player, hand: [] } : player);
-    setWallets(result.map((row) => row.closingBalance));
-    setRound({ ...round, players, discardPile: [...round.discardPile, finalDiscard], winnerId: activePlayer.id, drawnCardId: undefined, result });
-    setSelectedCardIds([]);
-  }
+  function drawFromStock(){act({type:'draw',source:'stock'});}
+  function drawFromDiscard(){act({type:'draw',source:'discard'});}
+  function discardSelected(){if(selectedCardIds.length===1)act({type:'discard',id:selectedCardIds[0]});}
+  function toggleCard(cardId:string){setSelectedCardIds(current=>current.includes(cardId)?current.filter(id=>id!==cardId):[...current,cardId]);setGroupMessage(undefined);}
+  function stageOpeningGroup(){act({type:'group',ids:selectedCardIds});}
+  function stageFinalGroup(){act({type:'group',ids:selectedCardIds});}
+  function declareOpening(){act({type:'see-maal'});}
+  function declareWin(){act({type:'win'});}
 
   if (!round) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['bottom']}>
         <Stack.Screen options={{ title: 'Marriage table' }} />
         <ScrollView contentContainerStyle={styles.setup}>
-          <Text style={styles.eyebrow}>LOCAL PASS & PLAY</Text>
+          <Text style={styles.eyebrow}>{solo?'SOLO PRACTICE':'LOCAL PASS & PLAY'}</Text>
+          <Pressable accessibilityRole="button" style={styles.secondaryButton} onPress={()=>setSolo(v=>!v)}><Text style={styles.secondaryButtonText}>{solo?'Solo · switch to local multiplayer':'Local multiplayer · switch to solo'}</Text></Pressable>
+          {solo&&<><Pressable accessibilityRole="button" style={styles.secondaryButton} onPress={()=>setDifficulty(v=>v==='easy'?'medium':v==='medium'?'hard':'easy')}><Text style={styles.secondaryButtonText}>Difficulty: {difficulty} · tap to change</Text></Pressable><Text style={styles.lead}>You and 1–4 computers. Easy practices basic groups; Medium preserves useful cards; Hard searches competing group combinations. Computers cannot see your hand or hidden maal.</Text></>}
           <Text style={styles.title}>Set the table</Text>
           <Text style={styles.lead}>Choose 2–5 players. Everyone receives 21 cards from three complete decks.</Text>
 
@@ -204,7 +91,7 @@ export default function MarriagePlayScreen() {
           </View>
 
           <View style={styles.nameList}>
-            {Array.from({ length: playerCount }, (_, index) => (
+            {!solo&&Array.from({ length: playerCount }, (_, index) => (
               <TextInput key={index} value={names[index]} onChangeText={(value) => updateName(index, value)} maxLength={18} selectTextOnFocus style={styles.nameInput} accessibilityLabel={`Player ${index + 1} name`} />
             ))}
           </View>
@@ -251,7 +138,7 @@ export default function MarriagePlayScreen() {
               </View>
             ))}
           </View>
-          <Text style={styles.settlementNote}>Settlement uses total maal plus the 3-point seen / 10-point unseen winner payment. Tunnella bonuses and Murder/Kidnap remain future rule options.</Text>
+          <Text style={styles.settlementNote}>Settlement uses total maal plus the 3-point seen / 10-point unseen winner payment. Opening tunnella bonuses are counted; alternate Murder/Kidnap presets remain future options.</Text>
           <Pressable style={styles.goldButton} onPress={() => startRound(true)}><Text style={styles.goldButtonText}>Next round · keep balances</Text></Pressable>
           <Pressable style={styles.newTableButton} onPress={() => setRound(undefined)}><Text style={styles.newTableText}>New table · reset balances</Text></Pressable>
         </ScrollView>
@@ -259,14 +146,24 @@ export default function MarriagePlayScreen() {
     );
   }
 
+  if(botTurn)return <SafeAreaView style={styles.handoff} edges={['bottom']}>
+    <Stack.Screen options={{title:'Marriage · computer turn'}}/>
+    <Text accessibilityLiveRegion="polite" style={styles.handoffName}>{activePlayer?.name} · {botError?'Paused':'Thinking…'}</Text>
+    <Text style={styles.handoffText}>{difficulty} · {activePlayer?.openingGroups.length}/3 opening groups · {activePlayer?.finalGroups.length} final groups · {activePlayer?.hasSeenMaal?'Maal seen':'Maal not yet seen'}</Text>
+    <PlayingCard faceDown/>
+    <Text style={styles.handoffText}>Top discard</Text><PlayingCard card={round.discardPile.at(-1)}/>
+    {!!botError&&<><Text style={styles.handoffText}>{botError}</Text><Pressable style={styles.goldButton} onPress={()=>{setBotError('');setRetry(n=>n+1);}}><Text style={styles.goldButtonText}>Retry computer turn</Text></Pressable></>}
+    <Pressable style={styles.goldButton} onPress={()=>setRound(undefined)}><Text style={styles.goldButtonText}>End practice · back to setup</Text></Pressable>
+  </SafeAreaView>;
+
   if (!round.handVisible) {
     return (
       <SafeAreaView style={styles.handoff} edges={['bottom']}>
         <Stack.Screen options={{ title: 'Marriage table' }} />
         <View style={styles.handoffDeck}><PlayingCard faceDown /><PlayingCard faceDown /><PlayingCard faceDown /></View>
-        <Text style={styles.handoffEyebrow}>PASS THE PHONE TO</Text>
+        <Text style={styles.handoffEyebrow}>{solo?'YOUR TURN':'PASS THE PHONE TO'}</Text>
         <Text style={styles.handoffName}>{activePlayer?.name}</Text>
-        <Text style={styles.handoffText}>Other players, look away before the hand is revealed.</Text>
+        <Text style={styles.handoffText}>{solo?'Build three opening groups to see maal. Computers follow the same rules.':'Other players, look away before the hand is revealed.'}</Text>
         <Pressable style={styles.goldButton} onPress={() => setRound({ ...round, handVisible: true })}><Text style={styles.goldButtonText}>Reveal my hand</Text></Pressable>
       </SafeAreaView>
     );
@@ -275,7 +172,7 @@ export default function MarriagePlayScreen() {
   const topDiscard = round.discardPile[round.discardPile.length - 1];
   return (
     <SafeAreaView style={styles.table} edges={['bottom']}>
-      <Stack.Screen options={{ title: `${activePlayer?.name}'s turn` }} />
+      <Stack.Screen options={{ title: solo?'Your turn':`${activePlayer?.name}'s turn` }} />
       <ScrollView contentContainerStyle={styles.tableContent}>
         <View style={styles.playerStrip}>
           {round.players.map((player, index) => (

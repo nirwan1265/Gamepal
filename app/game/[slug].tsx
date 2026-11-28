@@ -11,7 +11,7 @@ const playModes = {
   'snakes-and-ladders': { route: '/play/snakes-and-ladders', title: 'Race to 100, 250, 500, or 1,000', copy: 'Choose 2–4 players, randomize your snakes and ladders, and race on a winding board.' },
   ludo: { route: '/play/ludo', title: 'Play Ludo with 2–4 players', copy: 'Roll, choose a token, capture opponents, and race all four tokens home on one device.' },
   'in-between': { route: '/play/in-between', title: 'Play In Between', copy: 'Reveal your posts, bet against the pot, and settle a five-round play-chip table.' },
-  marriage: { route: '/play/marriage', title: 'Deal a local Marriage table', copy: 'Set up 2–5 players, shuffle three decks, and play a complete pass-and-play round.' },
+  marriage: { route: '/play/marriage', title: 'Play Marriage · solo or with friends', copy: 'Practice against Easy, Medium, or Hard computers, or play locally with 2–5 players.' },
   flash: { route: '/play/flash', title: 'Deal a local Flash table', copy: 'Set up 2–17 players, choose the boot, then bet blind or seen in a private pass-and-play deal.' },
   kitti: { route: '/play/kitti', title: 'Deal a local Kitti table', copy: 'Deal nine cards each, privately build three ordered hands, and carry an undecided pot into the next deal.' },
   'call-break': { route: '/play/call-break', title: 'Play a five-deal Call Break match', copy: 'Call tricks, obey the forced-play rules, and keep a running score across five private pass-and-play deals.' },
