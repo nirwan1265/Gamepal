@@ -5,16 +5,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { POCKETS, canPlace, createCarrom, launch, ownKind, radius, resting, settle, strikerPosition, team, type Disc, type Match } from '@/src/games/carrom/engine';
 import { CarromSimulation } from '@/src/games/carrom/physics';
 import { CarromPower } from '@/src/components/CarromPower';
+import { CarromBoardControls } from '@/src/components/CarromBoardControls';
 
 export default function CarromScreen() {
   const [count,setCount]=useState(2),[names,setNames]=useState(['Player 1','Player 2','Player 3','Player 4']);
   const [game,setGame]=useState<Match>(),[discs,setDiscs]=useState<Disc[]>([]),[busy,setBusy]=useState(false);
+  const [extraControls,setExtraControls]=useState(false);
   const [offset,setOffset]=useState(.5),[angle,setAngle]=useState(-Math.PI/2),[power,setPower]=useState(0),[size,setSize]=useState(340),[dragging,setDragging]=useState(false),[error,setError]=useState(''),[confirm,setConfirm]=useState(false);
   const frame=useRef<number|undefined>(undefined),powerRef=useRef(0),running=useRef(false);
   useEffect(()=>()=>{if(frame.current!==undefined)cancelAnimationFrame(frame.current);running.current=false;},[]);
   const pos=game ? strikerPosition(game,offset):[500,850];
   const available=game && canPlace(game,pos[0],pos[1]);
-  function aim(x:number,y:number){if(!busy)setAngle(Math.atan2(y/size*1000-pos[1],x/size*1000-pos[0]));}
   function adjustPower(value:number){const p=Math.max(0,Math.min(1,value));powerRef.current=p;setPower(p);}
   function shoot(p:number) {
     if(!game || running.current || game.winner!==undefined || p<.02)return;
@@ -46,6 +47,7 @@ export default function CarromScreen() {
     </> : <>
       <Text style={s.title}>{game.winner!==undefined ? `${ownKind(game.winner).toUpperCase()} wins · ${game.points} points` : `${game.names[game.current]} · ${ownKind(team(game))}`}</Text>
       <Text accessibilityLiveRegion="polite" style={s.notice}>{busy?'Pieces moving…':game.message}</Text>
+      <Text style={s.copy}>Slide the striker along your line. Tap the board to aim. Pull the striker backward from the dotted aim line, then release to shoot.</Text>
       <View style={s.board} onLayout={e=>setSize(e.nativeEvent.layout.width-16)}>
         {[0,1,2,3].map(i=><View key={i} pointerEvents="none" style={[s.baseline,{transform:[{rotate:`${i*90}deg`}]}]}/>)}
         <View pointerEvents="none" style={s.centre}/>
@@ -53,10 +55,15 @@ export default function CarromScreen() {
         {!busy && game.winner===undefined && Array.from({length:22},(_,i)=>{const d=30+i*15,x=pos[0]+Math.cos(angle)*d,y=pos[1]+Math.sin(angle)*d;return x>20&&x<980&&y>20&&y<980?<View key={`aim${i}`} pointerEvents="none" style={[s.dot,{left:`${x/10}%`,top:`${y/10}%`}]}/>:null;})}
         {displayed.filter(d=>!d.pocketed).map(d=><View key={d.id} pointerEvents="none" style={[s.disc,{left:`${(d.x-radius(d))/10}%`,top:`${(d.y-radius(d))/10}%`,width:`${radius(d)/5}%`,height:`${radius(d)/5}%`,backgroundColor:d.kind==='queen'?'#C32B32':d.kind==='black'?'#252A29':d.kind==='striker'?'#F2CB5A':'#FFF5DE'}]}/>)}
         {!busy && game.winner===undefined && <View pointerEvents="none" style={[s.disc,{left:`${pos[0]/10-2.4}%`,top:`${pos[1]/10-2.4}%`,width:'4.8%',height:'4.8%',backgroundColor:available?'#F2CB5A':'#D24343',borderWidth:2}]}/>}
-        <View style={StyleSheet.absoluteFill} onStartShouldSetResponder={()=>!busy && game.winner===undefined} onResponderGrant={e=>{setDragging(true);aim(e.nativeEvent.locationX,e.nativeEvent.locationY);}} onResponderMove={e=>aim(e.nativeEvent.locationX,e.nativeEvent.locationY)} onResponderRelease={()=>setDragging(false)} onResponderTerminate={()=>setDragging(false)}/>
+        {!busy && game.winner===undefined && <View pointerEvents="none" style={{position:'absolute',left:pos[0]/1000*size-24-power*14,top:pos[1]/1000*size-24-power*14,width:48+power*28,height:48+power*28,borderRadius:99,borderWidth:2+power*3,borderColor:power>.7?'#A52828':'#175F53'}}/>}
+        {power>0 && !busy && <Text pointerEvents="none" style={{position:'absolute',left:Math.max(0,Math.min(size-70,pos[0]/1000*size-35)),top:Math.max(0,pos[1]/1000*size-60),backgroundColor:'#FFF8E9',color:'#302019',fontWeight:'900',padding:5,borderRadius:6}}>{Math.round(power*100)}%</Text>}
+        <CarromBoardControls size={size} side={game.names.length===2?game.current*2:game.current} position={[pos[0],pos[1]]} offset={offset} angle={angle} disabled={busy||game.winner!==undefined} onPlace={setOffset} onAim={setAngle} onPower={adjustPower} onShoot={shoot} onDragging={setDragging}/>
       </View>
       <Text style={s.copy}>White: {game.discs.filter(d=>d.kind==='white'&&d.pocketed).length}/9 · Black: {game.discs.filter(d=>d.kind==='black'&&d.pocketed).length}/9 · Queen: {game.queen}{'\n'}Due — white {game.due[0]}, black {game.due[1]}</Text>
       {game.winner===undefined && <>
+        {!available && <Text style={s.error}>Striker is blocked. Slide it to a clear position on your baseline.</Text>}
+        {button(extraControls?'Hide precision / button controls':'Precision / button controls',()=>setExtraControls(v=>!v),busy)}
+        {extraControls && <>
         <Text style={s.label}>1 · Place striker on your baseline</Text>
         <View style={s.row}>{button('◀ Position',()=>setOffset(v=>Math.max(0,v-.04)),busy)}<Text style={s.copy}>{Math.round(offset*100)}%</Text>{button('Position ▶',()=>setOffset(v=>Math.min(1,v+.04)),busy)}</View>
         {!available && <Text style={s.error}>Blocked placement: move the striker until it clears the pieces.</Text>}
@@ -67,6 +74,7 @@ export default function CarromScreen() {
         <Text style={s.copy}>Grab anywhere in the bar and pull down. A longer pull gives more power; release to shoot. Return to where you grabbed to cancel. Aim stays locked.</Text>
         <CarromPower disabled={busy || !available} power={power} onPower={adjustPower} onDragging={setDragging} onShoot={shoot}/>
         <View style={s.row}>{button('− Power',()=>adjustPower(power-.1),busy)}{button('+ Power',()=>adjustPower(power+.1),busy)}{button('Shoot',()=>shoot(power),busy || !available || power<.02)}</View>
+        </>}
       </>}
       {!!error && <Text style={s.error}>{error}</Text>}
       {game.winner!==undefined?button('Play another board',start):confirm?<>{button('Confirm end board',()=>{setGame(undefined);setConfirm(false);},busy)}{button('Keep playing',()=>setConfirm(false))}</>:button('End board',()=>setConfirm(true),busy)}
