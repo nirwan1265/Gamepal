@@ -6,3 +6,5 @@ Reviewed 2026-11-28 against [Nepali Games Dhumbal](https://nepali.games/dhumbal/
 - `nepali-jutpatti-v1`: five cards, draw to six and declare three pairs or discard one. Same ranks pair. Indicator stays out; the preceding rank is wild, wrapping ace to king. Wilds can pair together. One win point per deal; repeat or leave between deals.
 
 Both use 52 unique cards, private pass-and-play handoffs, stock recycling preserving top discard, and engine validation. Multi-card Dhumbal discards put the last selected-in-hand-order card on top (explicit prototype ordering). No bots, stakes, persistent scores, or online play. Native-device and full UI playtesting remain outstanding.
+
+Owner clarification, 2026-11-28: Jutpatti uses one chosen **rank** as wild, so all cards of that rank can pair with anything. No printed Joker is added. The existing one-below-indicator selection convention remains the preset; this clarification confirms rank-based wilds rather than a single physical joker.

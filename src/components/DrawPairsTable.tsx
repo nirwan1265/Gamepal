@@ -18,7 +18,7 @@ export function DrawPairsTable({mode}:{mode:Mode}){
       {game.hands.map((h,i)=><View key={i} style={s.panel}><Text style={s.bold}>{names[i]} · {mode==='dhumbal'?`Hand ${total(h)} · Round ${game.changes![i]}`:`Round wins +${game.changes![i]}`} · Total {scores[i]}</Text><View style={s.cards}>{h.map(c=><PlayingCard compact key={c.id} card={c}/>)}</View></View>)}
       {mode==='dhumbal'&&round===3?<Text style={s.bold}>Match complete · Top score: {Math.max(...scores)} · {names.filter((_,i)=>i<count&&scores[i]===Math.max(...scores)).join(', ')}</Text>:button('Next round',()=>start(true))}{button('Back to setup',()=>setGame(undefined))}</>:
     !visible?<><Text style={s.title}>Pass to {names[game.current]}</Text><Text>Round {round}. Other players should look away.</Text>{button('Reveal my hand',()=>setVisible(true))}</>:
-    <><Text style={s.title}>{names[game.current]} · Round {round}</Text>{game.indicator&&<Text>Indicator: {game.indicator.rank} of {game.indicator.suit} · {game.wild}s are wild.</Text>}
+    <><Text style={s.title}>{names[game.current]} · Round {round}</Text>{game.indicator&&<Text>Indicator: {game.indicator.rank} of {game.indicator.suit}. Joker rank: {game.wild}. Every card of this rank can pair with any card.</Text>}
       <Text>{turnInstruction(mode,game.drawn)}</Text>
       <View style={s.cards}><PlayingCard faceDown/><PlayingCard card={game.pile.at(-1)}/></View><Text>Stock {game.stock.length} · Discard {game.pile.length}</Text>
       {!game.drawn&&<>{button('Draw stock',()=>update(()=>draw(game,'stock')))}{button('Take top discard',()=>update(()=>draw(game,'pile')))}</>}

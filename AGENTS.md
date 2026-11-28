@@ -49,8 +49,8 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 ### 2026-11-28T08:30:00-05:00 — Codex
 
 - Corrected shared-screen copy leaking Dhumbal instructions into Jutpatti. Turn guidance and invalid-discard errors are now game-specific, with a regression test. Jutpatti still declares three pairs rather than using hand-point calls.
-- Owner clarified a joker pairs with anything; awaiting whether this means one printed card or one wild rank. Existing one-below-indicator rank remains until clarified. Do not silently treat the two interpretations as equivalent.
-- Verification: TypeScript and all 93 tests pass, including the wording regression. Next: resolve the joker choice and update its preset if needed.
+- Follow-up 2026-11-28T08:39:00-05:00: owner confirmed one chosen rank is wild, not one printed Joker. Existing pairing/deck logic already matches. Clarified the indicator label: every card of the joker rank pairs with any card. The one-below-indicator convention remains the preset.
+- Verification: TypeScript and all 93 tests pass, including the wording regression; TypeScript rechecked after the label clarification. Next: owner playtest Jutpatti pairs and declaration.
 
 ### 2026-11-28T08:25:00-05:00 — Codex
 
