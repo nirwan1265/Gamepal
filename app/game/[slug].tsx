@@ -15,7 +15,7 @@ const playModes = {
   flash: { route: '/play/flash', title: 'Play Flash · solo or with friends', copy: 'Choose a boot and play blind or seen against Easy, Medium, or Hard computers, or share a local table.' },
   kitti: { route: '/play/kitti', title: 'Play Kitti · solo or with friends', copy: 'Build three ordered hands against Easy, Medium, or Hard computers, or play locally. Undecided pots carry into the next deal.' },
   'call-break': { route: '/play/call-break', title: 'Play a five-deal Call Break match', copy: 'Practice against Easy, Medium, or Hard computers, or play locally. Call tricks and score across five deals.' },
-  joker: { route: '/play/joker', title: 'Avoid the final Joker', copy: 'Deal four private hands, discard rank pairs, and choose or randomly draw a hidden card from the next player.' },
+  joker: { route: '/play/joker', title: 'Avoid the final Joker', copy: 'Play solo against three computers or locally with friends. Discard rank pairs and avoid holding the final Joker.' },
 } as const;
 
 export default function GameScreen() {

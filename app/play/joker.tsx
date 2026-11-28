@@ -1,59 +1,44 @@
-import { Stack } from 'expo-router';
-import { useState } from 'react';
+import { Stack, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PlayingCard } from '@/src/components/PlayingCard';
-import { dealJoker, nextJokerPlayer, removeRankPairs, shuffleJokerCards, type JokerCard } from '@/src/games/joker/engine';
+import { nextJokerPlayer, shuffleJokerCards } from '@/src/games/joker/engine';
 
-type Player = { id: number; name: string; hand: JokerCard[]; pairs: number };
-type Game = { players: Player[]; current: number; privateReady: boolean; loserId?: number };
+import {createJokerGame,prepareJokerTurn,drawJokerCard,type Game} from '@/src/games/joker/table';
+import {playJokerComputer,type Difficulty} from '@/src/games/joker/computer';
 
 export default function JokerScreen() {
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
   const [game, setGame] = useState<Game>();
   const [selectedOwn, setSelectedOwn] = useState<string[]>([]);
   const [message, setMessage] = useState<string>();
+  const [solo,setSolo]=useState(true),[difficulty,setDifficulty]=useState<Difficulty>('easy');
+  const [botError,setBotError]=useState(''),[retry,setRetry]=useState(0);
+  const botTurn=!!game&&game.loserId===undefined&&solo&&game.current!==0;
+  useFocusEffect(useCallback(()=>{
+    if(!game||!botTurn)return;
+    const timer=setTimeout(()=>{try{const next=playJokerComputer(game,difficulty);setGame(next);setMessage(next.message);setBotError('');}catch(e){setBotError((e as Error).message);}},650);
+    return ()=>clearTimeout(timer);
+  },[game,botTurn,difficulty,retry]));
   const active = game?.players[game.current];
   const targetId = game ? nextJokerPlayer(game.players, game.current) : undefined;
   const target = targetId === undefined || targetId === game?.current ? undefined : game?.players[targetId];
 
   function start() {
-    const dealt = dealJoker();
-    setGame({ players: dealt.map((item, id) => ({ id, name: names[id].trim() || `Player ${id + 1}`, hand: item.hand, pairs: item.pairsRemoved })), current: 0, privateReady: false });
-    setSelectedOwn([]); setMessage(undefined);
+    setGame(createJokerGame(names.map((name,id)=>solo?(id===0?'You':`Computer ${id}`):(name.trim()||`Player ${id+1}`))));
+    setSelectedOwn([]);setMessage(undefined);setBotError('');
   }
-  function beginTurn() { if (game) setGame({ ...game, privateReady: true, players: game.players.map((p) => p.id === targetId ? { ...p, hand: shuffleJokerCards(p.hand) } : p) }); }
-
-  function completeDraw(targetHand: JokerCard[], index: number) {
-    if (!game || !active || !target) return;
-    const drawn = targetHand[index];
-    const paired = removeRankPairs([...active.hand, drawn]);
-    let players = game.players.map((player) => {
-      if (player.id === active.id) return { ...player, hand: paired.hand, pairs: player.pairs + paired.pairsRemoved };
-      if (player.id === target.id) return { ...player, hand: targetHand.filter((_, cardIndex) => cardIndex !== index) };
-      return player;
-    });
-    const holding = players.filter((player) => player.hand.length);
-    if (holding.length === 1) {
-      setGame({ ...game, players, loserId: holding[0].id, privateReady: false });
-      return;
-    }
-    const next = nextJokerPlayer(players, game.current);
-    if (next === undefined) return;
-    setGame({ ...game, players, current: next, privateReady: false });
-    setSelectedOwn([]);
-    setMessage(paired.pairsRemoved ? `${active.name} made and discarded a pair.` : `${active.name} drew a card.`);
+  function beginTurn(){if(game)setGame(prepareJokerTurn(game));}
+  function drawAt(index:number){
+    if(!game||botTurn)return;
+    try{const next=drawJokerCard(game,index);setGame(next);setSelectedOwn([]);setMessage(next.message);}catch(e){setMessage((e as Error).message);}
   }
-
-  function drawAt(index: number) {
-    if (target) completeDraw(target.hand, index);
-  }
-
-  function randomDraw() {
-    if (!game || !target?.hand.length) return;
-    const shuffled = shuffleJokerCards(target.hand);
-    completeDraw(shuffled, Math.floor(Math.random() * shuffled.length));
+  function randomDraw(){
+    if(!game||!target||botTurn)return;
+    const shuffled={...game,players:game.players.map(p=>p.id===target.id?{...p,hand:shuffleJokerCards(p.hand)}:p)};
+    const next=drawJokerCard(shuffled,Math.floor(Math.random()*target.hand.length));setGame(next);setSelectedOwn([]);setMessage(next.message);
   }
 
   function shuffleOwn() { if (game && active) { setGame({ ...game, players: game.players.map((p) => p.id === active.id ? { ...p, hand: shuffleJokerCards(p.hand) } : p) }); setSelectedOwn([]); } }
@@ -66,16 +51,18 @@ export default function JokerScreen() {
     }) }); setSelectedOwn([]); setMessage('Selected cards switched.');
   }
 
-  if (!game) return <SafeAreaView style={s.safe}><Stack.Screen options={{ title: 'Joker' }} /><ScrollView contentContainerStyle={s.setup}><Text style={s.eyebrow}>JOKER · गुलाम चोर</Text><Text style={s.title}>Do not hold the Joker</Text><Text style={s.copy}>Four players discard matching ranks, then draw hidden cards from the next player. The final Joker holder loses.</Text><Text style={s.label}>Player names</Text>{names.map((name,id)=><TextInput key={id} style={s.input} value={name} onChangeText={(value)=>setNames((current)=>current.map((item,index)=>index===id?value:item))}/>) }<Pressable style={s.gold} onPress={start}><Text style={s.goldText}>Random shuffle & deal</Text></Pressable></ScrollView></SafeAreaView>;
+  if (!game) return <SafeAreaView style={s.safe}><Stack.Screen options={{ title: 'Joker' }} /><ScrollView contentContainerStyle={s.setup}><Text style={s.eyebrow}>JOKER · गुलाम चोर</Text><Text style={s.title}>Do not hold the Joker</Text><Pressable accessibilityRole="button" style={s.gold} onPress={()=>setSolo(v=>!v)}><Text style={s.goldText}>{solo?'Solo · switch to local friends':'Local friends · switch to solo'}</Text></Pressable>{solo&&<><View style={s.actions}>{(['easy','medium','hard'] as Difficulty[]).map(level=><Pressable accessibilityRole="button" accessibilityState={{selected:level===difficulty}} key={level} style={s.small} onPress={()=>setDifficulty(level)}><Text style={s.smallText}>{level===difficulty?'✓ ':''}{level}</Text></Pressable>)}</View><Text style={s.copy}>You against three computers. Joker is mostly luck: levels change draw/shuffle styles, not hidden-card knowledge. Easy picks an edge; Medium picks randomly and shuffles its hand; Hard also reshuffles before drawing.</Text></>}<Text style={s.copy}>Four players discard matching ranks, then draw hidden cards from the next player. The final Joker holder loses.</Text>{!solo&&<Text style={s.label}>Player names</Text>}{!solo&&names.map((name,id)=><TextInput key={id} style={s.input} value={name} onChangeText={(value)=>setNames((current)=>current.map((item,index)=>index===id?value:item))}/>) }<Pressable style={s.gold} onPress={start}><Text style={s.goldText}>Random shuffle & deal</Text></Pressable></ScrollView></SafeAreaView>;
 
   if (game.loserId !== undefined) {
     const loser = game.players[game.loserId];
-    return <SafeAreaView style={s.dark}><Stack.Screen options={{ title: 'Joker result' }} /><ScrollView contentContainerStyle={s.result}><Text style={s.joker}>🃏</Text><Text style={s.eyebrow}>ROUND COMPLETE</Text><Text style={s.resultTitle}>{loser.name} has the Joker</Text><Text style={s.resultCopy}>Everyone else discarded all their cards safely.</Text><View style={s.table}>{game.players.map((player)=><View key={player.id} style={[s.row,player.id===game.loserId&&s.loser]}><Text style={s.rowName}>{player.name}{player.id===game.loserId?' · Loser':' · Safe'}</Text><Text style={s.rowMeta}>{player.pairs} pairs discarded</Text></View>)}</View><Pressable style={s.gold} onPress={start}><Text style={s.goldText}>Shuffle & play again</Text></Pressable></ScrollView></SafeAreaView>;
+    return <SafeAreaView style={s.dark}><Stack.Screen options={{ title: 'Joker result' }} /><ScrollView contentContainerStyle={s.result}><Text style={s.joker}>🃏</Text><Text style={s.eyebrow}>ROUND COMPLETE</Text><Text style={s.resultTitle}>{loser.name} has the Joker</Text><Text style={s.resultCopy}>Everyone else discarded all their cards safely.</Text><View style={s.table}>{game.players.map((player)=><View key={player.id} style={[s.row,player.id===game.loserId&&s.loser]}><Text style={s.rowName}>{player.name}{player.id===game.loserId?' · Loser':' · Safe'}</Text><Text style={s.rowMeta}>{player.pairs} pairs discarded</Text></View>)}</View><Pressable style={s.gold} onPress={start}><Text style={s.goldText}>Shuffle & play again</Text></Pressable><Pressable style={s.gold} onPress={()=>setGame(undefined)}><Text style={s.goldText}>Back to setup</Text></Pressable></ScrollView></SafeAreaView>;
   }
 
-  if (!game.privateReady) return <SafeAreaView style={s.dark}><Stack.Screen options={{ title: `${active?.name}'s turn` }} /><View style={s.handoff}><Text style={s.joker}>🃏</Text><Text style={s.eyebrow}>PASS THE PHONE</Text><Text style={s.handoffName}>{active?.name}</Text><Text style={s.copyLight}>{message ?? `You have ${active?.hand.length} cards. Keep your hand private.`}</Text><Pressable style={s.gold} onPress={beginTurn}><Text style={s.goldText}>Begin my turn</Text></Pressable></View></SafeAreaView>;
+  if(botTurn)return <SafeAreaView style={s.dark}><Stack.Screen options={{title:'Joker · computer turn'}}/><ScrollView contentContainerStyle={s.result}><Text accessibilityLiveRegion="polite" style={s.handoffName}>{active?.name} · {botError?'Paused':'Drawing…'}</Text><Text style={s.copyLight}>{difficulty} · Drawing from {target?.name}</Text>{!game.players[0].hand.length&&<Text style={s.copyLight}>You are safe! Watching the remaining players.</Text>}<View style={s.cards}><PlayingCard faceDown/><PlayingCard faceDown/></View><Text style={s.copyLight}>{message}</Text><View style={s.table}>{game.players.map(p=><View style={s.row} key={p.id}><Text style={s.rowName}>{p.name} · {p.hand.length?`${p.hand.length} cards`:'Safe'}</Text><Text style={s.rowMeta}>{p.pairs} pairs discarded</Text></View>)}</View>{!!botError&&<><Text style={s.copyLight}>{botError}</Text><Pressable style={s.gold} onPress={()=>{setBotError('');setRetry(n=>n+1);}}><Text style={s.goldText}>Retry computer turn</Text></Pressable></>}<Pressable style={s.gold} onPress={()=>setGame(undefined)}><Text style={s.goldText}>End practice · back to setup</Text></Pressable></ScrollView></SafeAreaView>;
 
-  return <SafeAreaView style={s.safe}><Stack.Screen options={{ title: `${active?.name}'s turn` }} /><ScrollView contentContainerStyle={s.play}><View style={s.playerStrip}>{game.players.map((player)=><View key={player.id} style={[s.pill,player.id===active?.id&&s.activePill,!player.hand.length&&s.safePill]}><Text style={s.pillName}>{player.name}</Text><Text style={s.pillMeta}>{player.hand.length?`${player.hand.length} cards`:'Safe'} · {player.pairs} pairs</Text></View>)}</View><View style={s.ownPanel}><Text style={s.panelTitle}>Your hand</Text><View style={s.cards}>{active?.hand.map((card)=>card.rank==='JOKER'?<Pressable key={card.id} onPress={()=>toggleOwn(card.id)} style={[s.jokerCard,selectedOwn.includes(card.id)&&s.selected]}><Text style={s.jokerSmall}>🃏</Text><Text style={s.jokerText}>JOKER</Text></Pressable>:<PlayingCard key={card.id} card={card} compact selected={selectedOwn.includes(card.id)} onPress={()=>toggleOwn(card.id)}/>)}</View><View style={s.actions}><Pressable style={s.small} onPress={shuffleOwn}><Text style={s.smallText}>Shuffle my hand</Text></Pressable><Pressable disabled={selectedOwn.length!==2} style={[s.small,selectedOwn.length!==2&&s.disabled]} onPress={switchOwn}><Text style={s.smallText}>Switch 2 cards</Text></Pressable></View></View><View style={s.drawPanel}><Text style={s.drawTitle}>Draw from {target?.name}</Text><Text style={s.drawHelp}>Choose any face-down card, or let Random choose after shuffling the hand.</Text><View style={s.cards}>{target?.hand.map((_,index)=><PlayingCard key={index} faceDown compact onPress={()=>drawAt(index)}/>)}</View><Pressable style={s.gold} onPress={randomDraw}><Text style={s.goldText}>Random shuffle & draw</Text></Pressable></View></ScrollView></SafeAreaView>;
+  if (!game.privateReady) return <SafeAreaView style={s.dark}><Stack.Screen options={{ title: solo?'Your turn':`${active?.name}'s turn` }} /><View style={s.handoff}><Text style={s.joker}>🃏</Text><Text style={s.eyebrow}>{solo?'YOUR TURN':'PASS THE PHONE'}</Text><Text style={s.handoffName}>{active?.name}</Text><Text style={s.copyLight}>{message ?? `You have ${active?.hand.length} cards. Keep your hand private.`}</Text><Pressable style={s.gold} onPress={beginTurn}><Text style={s.goldText}>Begin my turn</Text></Pressable></View></SafeAreaView>;
+
+  return <SafeAreaView style={s.safe}><Stack.Screen options={{ title: solo?'Your turn':`${active?.name}'s turn` }} /><ScrollView contentContainerStyle={s.play}><View style={s.playerStrip}>{game.players.map((player)=><View key={player.id} style={[s.pill,player.id===active?.id&&s.activePill,!player.hand.length&&s.safePill]}><Text style={s.pillName}>{player.name}</Text><Text style={s.pillMeta}>{player.hand.length?`${player.hand.length} cards`:'Safe'} · {player.pairs} pairs</Text></View>)}</View><View style={s.ownPanel}><Text style={s.panelTitle}>Your hand</Text><View style={s.cards}>{active?.hand.map((card)=>card.rank==='JOKER'?<Pressable key={card.id} onPress={()=>toggleOwn(card.id)} style={[s.jokerCard,selectedOwn.includes(card.id)&&s.selected]}><Text style={s.jokerSmall}>🃏</Text><Text style={s.jokerText}>JOKER</Text></Pressable>:<PlayingCard key={card.id} card={card} compact selected={selectedOwn.includes(card.id)} onPress={()=>toggleOwn(card.id)}/>)}</View><View style={s.actions}><Pressable style={s.small} onPress={shuffleOwn}><Text style={s.smallText}>Shuffle my hand</Text></Pressable><Pressable disabled={selectedOwn.length!==2} style={[s.small,selectedOwn.length!==2&&s.disabled]} onPress={switchOwn}><Text style={s.smallText}>Switch 2 cards</Text></Pressable></View></View><View style={s.drawPanel}><Text style={s.drawTitle}>Draw from {target?.name}</Text><Text style={s.drawHelp}>Choose any face-down card, or let Random choose after shuffling the hand.</Text><View style={s.cards}>{target?.hand.map((_,index)=><PlayingCard key={index} faceDown compact onPress={()=>drawAt(index)}/>)}</View><Pressable style={s.gold} onPress={randomDraw}><Text style={s.goldText}>Random shuffle & draw</Text></Pressable></View></ScrollView></SafeAreaView>;
 }
 
 const s=StyleSheet.create({safe:{flex:1,backgroundColor:'#F4ECDD'},dark:{flex:1,backgroundColor:'#17261F'},setup:{padding:20,paddingBottom:45},play:{padding:12,paddingBottom:45},result:{padding:20,paddingBottom:45},eyebrow:{color:'#D5A94E',fontSize:10,fontWeight:'900',letterSpacing:1.4,textAlign:'center'},title:{color:'#17261F',fontSize:34,fontWeight:'900',textAlign:'center',marginTop:7},copy:{color:'#425047',fontSize:15,lineHeight:22,textAlign:'center',marginTop:8,marginBottom:16},label:{color:'#17261F',fontSize:11,fontWeight:'900',marginTop:14,marginBottom:7},input:{minHeight:48,backgroundColor:'#FFF8EA',borderWidth:1,borderColor:'#DCCFB9',borderRadius:12,paddingHorizontal:13,color:'#17261F',fontSize:15,marginBottom:8},gold:{minHeight:52,backgroundColor:'#D5A94E',borderRadius:14,alignItems:'center',justifyContent:'center',marginTop:15,paddingHorizontal:18},goldText:{color:'#17261F',fontSize:14,fontWeight:'900'},joker:{fontSize:52,textAlign:'center',marginBottom:15},handoff:{flex:1,alignItems:'center',justifyContent:'center',padding:24},handoffName:{color:'#FFF8EA',fontSize:37,fontWeight:'900',textAlign:'center',marginTop:7},copyLight:{color:'#C8D3CC',fontSize:15,lineHeight:22,textAlign:'center',marginTop:9},resultTitle:{color:'#FFF8EA',fontSize:31,fontWeight:'900',textAlign:'center',marginTop:7},resultCopy:{color:'#C8D3CC',fontSize:14,textAlign:'center',marginTop:7},table:{backgroundColor:'#FFF8EA',borderRadius:15,overflow:'hidden',marginTop:22},row:{padding:14,borderTopWidth:1,borderTopColor:'#E3D7C2'},loser:{backgroundColor:'#F4DCA6'},rowName:{color:'#17261F',fontWeight:'900'},rowMeta:{color:'#786C5E',fontSize:9,marginTop:3},playerStrip:{flexDirection:'row',flexWrap:'wrap',gap:7},pill:{flexGrow:1,minWidth:'46%',backgroundColor:'#FFF8EA',borderWidth:1,borderColor:'#DCCFB9',borderRadius:11,padding:10},activePill:{backgroundColor:'#F4DCA6',borderColor:'#D5A94E'},safePill:{opacity:.45},pillName:{color:'#17261F',fontSize:10,fontWeight:'900'},pillMeta:{color:'#786C5E',fontSize:8,marginTop:2},ownPanel:{backgroundColor:'#246B57',borderRadius:18,padding:14,marginTop:10},panelTitle:{color:'#FFF8EA',fontSize:16,fontWeight:'900'},cards:{flexDirection:'row',flexWrap:'wrap',gap:7,marginTop:12,paddingTop:7},actions:{flexDirection:'row',gap:8,marginTop:14},small:{flex:1,minHeight:45,backgroundColor:'#FFF8EA',borderRadius:11,alignItems:'center',justifyContent:'center'},smallText:{color:'#603B16',fontSize:11,fontWeight:'900'},disabled:{opacity:.4},drawPanel:{backgroundColor:'#FFF8EA',borderRadius:18,borderWidth:1,borderColor:'#DCCFB9',padding:14,marginTop:10},drawTitle:{color:'#17261F',fontSize:18,fontWeight:'900'},drawHelp:{color:'#603B16',fontSize:11,lineHeight:17,marginTop:4},jokerCard:{width:50,height:70,backgroundColor:'#FFFDF8',borderWidth:1,borderColor:'#D7C9B2',borderRadius:9,alignItems:'center',justifyContent:'center'},selected:{borderColor:'#D5A94E',borderWidth:3,transform:[{translateY:-8}]},jokerSmall:{fontSize:25},jokerText:{color:'#A93831',fontSize:7,fontWeight:'900'}});

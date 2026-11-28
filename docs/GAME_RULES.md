@@ -48,3 +48,5 @@ Baghchal is playable under [`nepali-baghchal-v1`](./BAGHCHAL_RULESET.md): solo a
 Kitti supports solo Easy/Medium/Hard opponents and local play; implementation and strategy boundaries are in [KITTI_RULESET.md](./KITTI_RULESET.md).
 
 Call Break supports solo Easy/Medium/Hard opponents; see [CALL_BREAK_RULESET.md](./CALL_BREAK_RULESET.md) for the shared rules and strategy boundaries.
+
+Joker supports solo computer draw/shuffle styles and local play; see [JOKER_RULESET.md](./JOKER_RULESET.md). Difficulty labels do not imply hidden-card knowledge or stronger winning odds.
