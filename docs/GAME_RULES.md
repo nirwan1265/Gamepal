@@ -46,3 +46,5 @@ Every playable engine must have a versioned default ruleset. Options that change
 Baghchal is playable under [`nepali-baghchal-v1`](./BAGHCHAL_RULESET.md): solo against Easy/Medium/Hard or shared-board two-player play, with a beginner guide. Both modes use identical rules. The document records source differences, exact movement graph, chosen end-condition policy and computer search limits.
 
 Kitti supports solo Easy/Medium/Hard opponents and local play; implementation and strategy boundaries are in [KITTI_RULESET.md](./KITTI_RULESET.md).
+
+Call Break supports solo Easy/Medium/Hard opponents; see [CALL_BREAK_RULESET.md](./CALL_BREAK_RULESET.md) for the shared rules and strategy boundaries.

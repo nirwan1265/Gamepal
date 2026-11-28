@@ -32,3 +32,13 @@ The highest spade wins a trick. Without a spade, the highest card of the led sui
 Before calling, a player may select two cards to switch their visible positions or sort the hand. These controls do not exchange cards with another player. The deal button randomizes the dealer, deck, and hands.
 
 Sources: [Nepali Games rules](https://nepali.games/call-break/how-to-play), [Nepali Games scoring](https://nepali.games/tools/call-break-score/how-to-play), and [Pagat: Call Bridge](https://www.pagat.com/auctionwhist/call_bridge.html).
+
+## Solo opponents and implementation handoff
+
+Solo mode is one human against three computers at Easy, Medium or Hard. Local four-player pass-and-play remains available. All five deals, dealer rotation, calls, trick legality and decimal scoring use the same preset.
+
+`src/games/callbreak/table.ts` contains pure validated bid/play transitions, completed public trick history and settlement. `computer.ts` receives only its own hand, public calls/trick counts, current trick and completed tricks. Other hands never enter the observation. Easy uses noisy call estimates and random legal cards. Medium estimates calls from honors and uses high leads/cheap winning cards. Hard adds trump length and void potential to calls, tracks public high cards and demonstrated suit shortages, favors established winners and saves trump when it cannot win. These are heuristic practice levels, not search-based or guaranteed optimal opponents.
+
+`app/play/call-break.tsx` schedules automatic actions 700 ms apart, cancels pending turns on navigation/exit, hides computer hands, offers retry/end controls, and displays current/last tricks for learning. The same validated actions serve human and computer players. Calls become public after submission, matching the existing interface; unsubmitted calls are not exposed.
+
+Tests in `computer.test.ts` complete five-deal matches at every difficulty and check legal play, 52-card conservation, 13 trick winners per deal, cumulative scores, hidden-hand independence, forbidden actions and public-information tactics. Physical-phone pacing and strength calibration remain outstanding. No multiplayer networking, accounts or alternate rules added.
