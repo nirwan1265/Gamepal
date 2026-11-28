@@ -28,6 +28,8 @@ The first playable Joker preset is defined in [`JOKER_RULESET.md`](./JOKER_RULES
 
 ## Product rule
 
+Snakes & Ladders is playable under [`SNAKES_AND_LADDERS_RULESET.md`](./SNAKES_AND_LADDERS_RULESET.md): [Nepali Games core rules](https://nepali.games/snakes-and-ladders/how-to-play), with owner-requested random boards ending at 100/250/500/1000. Exact or reach/pass finish is selectable; one roll per turn and no entry six.
+
 Ludo is playable for 2–4 local players under [`LUDO_RULESET.md`](./LUDO_RULESET.md), following [Nepali Games](https://nepali.games/ludo/how-to-play). The default has safe stars, no blocking stacks, bonus rolls for six/capture/home, exact finish, and third-six forfeiture. Masters' differing entry/blockade rules remain separate variants.
 
 In Between is now playable using [`IN_BETWEEN_RULESET.md`](./IN_BETWEEN_RULESET.md). The source's recommended table is 2–6 players; Gamepal explicitly extends this to 17 and uses a boot-only ledger with no wallet cap. Aces are high; post penalties are selectable at setup.

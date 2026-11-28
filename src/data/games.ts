@@ -113,6 +113,6 @@ export const games: Game[] = [
     equipment: ['Numbered Snakes & Ladders board, one die, and one token per player.'],
     goal: 'Be the first player to reach the final square.',
     rules: ['Place all tokens before square one or on square one, according to the selected rule.', 'Roll once per turn and move forward by that many spaces.', 'At the bottom of a ladder, climb immediately to its top.', 'At a snake’s head, slide immediately to its tail.', 'Reach the final square with an exact roll if the exact-finish option is enabled.', 'The first player on the final square wins.'],
-    houseRules: ['Whether a six is needed to start, whether a six earns another roll, and whether the finish must be exact.'],
+    houseRules: ['Choose a random board ending at 100, 250, 500, or 1,000.', 'Playable preset: no six needed to start; one roll per turn, including sixes. Choose exact or reach/pass finish.', 'Random snakes and ladders stay fixed throughout each game. Players may share squares.'],
   },
 ];
