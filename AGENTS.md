@@ -6,7 +6,7 @@ This file is the durable handoff between Codex, Claude, and future contributors.
 
 Gamepal is a cross-platform mobile collection of Nepali card and board games for iOS and Android. The catalog includes Marriage, Flash/Faras, Kitti, Call Break, Joker, In Between, Ludo, Carrom, Snakes & Ladders, Baghchal, Dhumbal/Jhyap and Joot Paati/Jutpatti.
 
-Current milestone: all twelve catalog games have local playable prototypes. Ludo supports Easy/Medium/Hard solo opponents and local play on classic 2–4 or six-arm 2–6 boards. In Between supports solo against 1–16 Easy/Medium/Hard computers. Joker supports solo against three random computers; no difficulty selector. Call Break supports solo against three Easy/Medium/Hard computers. Kitti supports solo against 1–4 Easy/Medium/Hard computers. Flash supports solo against 1–16 Easy/Medium/Hard computers. Marriage supports solo against 1–4 Easy/Medium/Hard computers. Dhumbal and Jutpatti support solo against 1–5 Easy/Medium/Hard computers and local pass-and-play. Baghchal supports solo as Tigers or Goats against Easy/Medium/Hard, plus two-player local play, a beginner guide and legal-move highlights. Carrom supports Easy/Medium/Hard solo singles/doubles as either colour, a computer partner in doubles and initial goti-direction previews. It uses a single-board preset with simplified foul/break handling; see its rules document. Board-game visuals and touch/physics feel still need owner playtesting. No game has persistent accounts or online play. Do not add networking, deposits, withdrawals, real-money payments, or a final visual system until the owner approves those decisions. Play-money ledgers have no real-world value.
+Current milestone: all twelve catalog games have local playable prototypes. Ludo supports Easy/Medium/Hard solo opponents and local play on classic 2–4 or six-arm 2–6 boards. In Between supports solo against 1–16 Easy/Medium/Hard computers. Snakes & Ladders supports solo against one to three computers that roll automatically. Joker supports solo against three random computers. Call Break supports solo against three Easy/Medium/Hard computers. Kitti supports solo against 1–4 Easy/Medium/Hard computers. Flash supports solo against 1–16 Easy/Medium/Hard computers. Marriage supports solo against 1–4 Easy/Medium/Hard computers. Dhumbal and Jutpatti support solo against 1–5 Easy/Medium/Hard computers and local pass-and-play. Baghchal supports solo as Tigers or Goats against Easy/Medium/Hard, plus two-player local play, a beginner guide and legal-move highlights. Carrom supports Easy/Medium/Hard solo singles/doubles as either colour, a computer partner in doubles and initial goti-direction previews. It uses a single-board preset with simplified foul/break handling; see its rules document. Board-game visuals and touch/physics feel still need owner playtesting. No game has persistent accounts or online play. Do not add networking, deposits, withdrawals, real-money payments, or a final visual system until the owner approves those decisions. Play-money ledgers have no real-world value.
 
 ## Stack and commands
 
@@ -48,6 +48,7 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 ## Continuing from another Codex/Claude account
 
 - Open/pull this repository and read this file, then the relevant `docs/*RULESET*.md`. The durable handoff is the Git repository; do not assume access to the previous account’s chat.
+- Snakes & Ladders solo runs from `app/play/snakes-and-ladders.tsx`. A timer schedules computer turns while the screen is focused. Every seat uses the same `takeTurn` in `src/games/snakes/engine.ts`. See `docs/SNAKES_AND_LADDERS_RULESET.md`.
 - Carrom solo: `src/games/carrom/computer.ts` owns legal geometric candidates and bounded Planck shot evaluation; `aim.ts` owns initial contact normals; `computer.test.ts` covers all seats, cancellation, winning simulation and previews. `src/components/CarromAimGuide.tsx` renders the guide; `app/play/carrom.tsx` owns solo setup, cancellable search/animation and shared launch/settlement. Read `docs/CARROM_RULESET.md` and `docs/CARROM_PHYSICS.md`.
 - Ludo solo: `src/games/ludo/engine.ts` owns board-dependent validated roll/move rules; `board.ts` owns matching classic/six-arm coordinates; `computer.ts` owns public-position strategies; `computer.test.ts` covers tactics and complete games; `src/components/LudoBoard.tsx` renders boards; `app/play/ludo.tsx` schedules cancellable bot turns. Read `docs/LUDO_RULESET.md` for the six-arm house extension and strategy limits.
 - In Between solo: `src/games/inbetween/computer.ts` owns restricted observations/odds/wagers; `computer.test.ts` verifies privacy, penalties and full tables; `app/play/in-between.tsx` schedules wagers/results through the unchanged engine. Read `docs/IN_BETWEEN_RULESET.md`.
@@ -62,6 +63,12 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Older handoff entries are in `docs/AGENT_HISTORY.md`. Preserve the owner’s Git identity above and inspect diffs before committing.
 
 ## Handoff log
+
+### 2026-11-28T12:52:23-05:00 — Codex
+
+- Added Solo as the default setup for Snakes & Ladders. You roll first against one to three computers. Each computer rolls after 650 ms and uses the same die and move rules as the human player. Both modes support all four board sizes and either finish rule.
+- Computer turns pause on exit confirmation or when leaving the screen and stop as soon as anyone wins. Local mode uses named seats with manual rolls.
+- Verification: TypeScript, all 178 tests and web export passed. At phone width, the browser covered three automatic opponents, manual local turns, exit pause/resume and a full controlled race through computer victory and restart. The remaining check is pacing on a physical phone.
 
 ### 2026-11-28T12:42:17-05:00 — Codex
 

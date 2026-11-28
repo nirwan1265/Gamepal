@@ -1,10 +1,11 @@
-import { Stack } from 'expo-router';
-import { useRef, useState, type ComponentRef } from 'react';
+import { Stack, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FINISHES, cellPosition, createGame, generateBoard, takeTurn, type Finish, type Game, type Jump } from '@/src/games/snakes/engine';
 
 const CELL=48,WIDTH=CELL*10;
+const COMPUTER_TURN_DELAY_MS = 650;
 const colors=['#AC2424','#174DB4','#166635','#683597'];
 function Connection({jump,finish}:{jump:Jump;finish:number}) {
   const [ax,ay]=cellPosition(jump.from,finish),[bx,by]=cellPosition(jump.to,finish);
@@ -25,27 +26,68 @@ function Connection({jump,finish}:{jump:Jump;finish:number}) {
 }
 export default function SnakesScreen() {
   const [finish,setFinish]=useState<Finish>(100),[count,setCount]=useState(2),[exact,setExact]=useState(true);
+  const [solo, setSolo] = useState(true);
   const [names,setNames]=useState(['Player 1','Player 2','Player 3','Player 4']);
   const [preview,setPreview]=useState(()=>generateBoard(100));
   const [game,setGame]=useState<Game>();const [showLinks,setShowLinks]=useState(false),[confirm,setConfirm]=useState(false);
   const boardRef=useRef<ComponentRef<typeof ScrollView>>(null);
   const board=game?.board ?? preview;
-  function jumpTo(square:number) {const [,row]=cellPosition(Math.max(1,square),board.finish);boardRef.current?.scrollTo({y:Math.max(0,row*CELL-180),animated:true});}
+  const boardFinish = board.finish;
+  const computerTurn = solo && game !== undefined && game.current !== 0 && game.winner === undefined;
+  const jumpTo = useCallback((square: number) => {
+    const [, row] = cellPosition(Math.max(1, square), boardFinish);
+    boardRef.current?.scrollTo({ y: Math.max(0, row * CELL - 180), animated: true });
+  }, [boardFinish]);
+  const roll = useCallback((turn: Game) => {
+    const next = takeTurn(turn, 1 + Math.floor(Math.random() * 6));
+    setGame(current => current === turn ? next : current);
+  }, []);
+
+  useFocusEffect(useCallback(() => {
+    if (!game || !computerTurn || confirm) return;
+    const timer = setTimeout(() => roll(game), COMPUTER_TURN_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [game, computerTurn, confirm, roll]));
+
+  useEffect(() => {
+    if (game?.lastPlayer !== undefined) jumpTo(game.positions[game.lastPlayer]);
+  }, [game, jumpTo]);
+
+  function startGame() {
+    const seats = solo
+      ? ['You', ...Array.from({ length: count - 1 }, (_, i) => `Computer ${i + 1}`)]
+      : names.slice(0, count);
+    setGame(createGame(seats, preview, exact));
+    setConfirm(false);
+    jumpTo(1);
+  }
+
   function button(label:string,fn:()=>void) {return <Pressable accessibilityRole="button" onPress={fn} style={s.button}><Text style={s.buttonText}>{label}</Text></Pressable>;}
   return <SafeAreaView style={s.page}><Stack.Screen options={{title:'Snakes & Ladders'}}/><ScrollView contentContainerStyle={s.content}>
     <Text style={s.title}>साँप र सिँढी</Text><Text style={s.title}>Snakes & Ladders</Text>
     {!game ? <>
       <Text style={s.copy}>Choose your finish. Each new board has random snakes and ladders. One roll per turn, shared squares allowed, no six needed to start.</Text>
+      <View style={s.options}>
+        {button(`Solo${solo ? ' ✓' : ''}`, () => setSolo(true))}
+        {button(`Local players${solo ? '' : ' ✓'}`, () => setSolo(false))}
+      </View>
       <View style={s.options}>{FINISHES.map(n=><View key={n}>{button(`${n}${finish===n?' ✓':''}`,()=>{setFinish(n);setPreview(generateBoard(n));})}</View>)}</View>
-      <View style={s.options}>{[2,3,4].map(n=><View key={n}>{button(`${n} players${count===n?' ✓':''}`,()=>setCount(n))}</View>)}</View>
-      {names.slice(0,count).map((name,i)=><TextInput key={i} accessibilityLabel={`Player ${i+1} name`} style={s.input} value={name} onChangeText={text=>setNames(old=>old.map((n,j)=>i===j?text:n))}/>)}
+      <View style={s.options}>{[2, 3, 4].map(n => {
+        const label = solo ? `${n - 1} computer${n === 2 ? '' : 's'}` : `${n} players`;
+        return <View key={n}>{button(`${label}${count === n ? ' ✓' : ''}`, () => setCount(n))}</View>;
+      })}</View>
+      {!solo && names.slice(0,count).map((name,i)=><TextInput key={i} accessibilityLabel={`Player ${i+1} name`} style={s.input} value={name} onChangeText={text=>setNames(old=>old.map((n,j)=>i===j?text:n))}/>)}
       {button(`Finish: ${exact?'exact roll':'reach or pass'} · switch`,()=>setExact(!exact))}
       {button('Randomize board',()=>setPreview(generateBoard(finish)))}
-      {button('Play this board',()=>{setGame(createGame(names.slice(0,count),preview,exact));setConfirm(false);jumpTo(1);})}
+      {button('Play this board', startGame)}
     </> : <>
-      <Text style={s.title}>{game.winner!==undefined ? `${game.names[game.winner]} wins!` : `${game.names[game.current]}'s turn`}</Text>
-      <Text accessibilityLiveRegion="polite" style={s.notice}>{game.message}</Text>
-      {game.winner===undefined && button(`Roll dice${game.die ? ` · last roll ${game.die}`:''}`,()=>{const next=takeTurn(game,1+Math.floor(Math.random()*6));setGame(next);jumpTo(next.positions[next.lastPlayer!]);})}
+      <Text style={s.title}>{game.winner !== undefined
+        ? solo && game.winner === 0 ? 'You win!' : `${game.names[game.winner]} wins!`
+        : solo && game.current === 0 ? 'Your turn' : `${game.names[game.current]}'s turn`}</Text>
+      <Text accessibilityLiveRegion="polite" style={s.notice}>{solo && game.lastPlayer === undefined ? 'Everyone starts before square 1.' : game.message}</Text>
+      {game.winner === undefined && !confirm && (computerTurn
+        ? <Text style={s.copy}>Rolling automatically…</Text>
+        : button(`Roll dice${game.die ? ` · last roll ${game.die}` : ''}`, () => roll(game)))}
       {game.names.map((name,i)=><View key={i} style={s.player}><Text style={{color:colors[i],fontWeight:'800'}}>P{i+1} · {name}</Text><Text>{game.positions[i]===0?'Start':`${game.positions[i]} / ${board.finish}`}</Text></View>)}
     </>}
     <View style={s.options}>{button('Start ↓',()=>jumpTo(1))}{button('Finish ↑',()=>jumpTo(board.finish))}{game && button('Current player',()=>jumpTo(game.positions[game.current]))}</View>

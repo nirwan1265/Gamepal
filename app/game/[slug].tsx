@@ -8,7 +8,7 @@ const playModes = {
   jutpatti: {route:'/play/jutpatti',title:'Play Joot Paati / Jutpatti',copy:'Build three pairs with wild cards. A 2–6 seat table with solo computers or private local play.'},
   baghchal: { route: '/play/baghchal', title: 'Play Baghchal · solo or with a friend', copy: 'Choose Tigers or Goats against an Easy, Medium, or Hard computer, or share the board with a friend. Legal moves stay highlighted as you learn.' },
   carrom: { route: '/play/carrom', title: 'Play Carrom · solo, singles or doubles', copy: 'Choose Easy, Medium or Hard computers and either colour, or play locally. Aim with a goti direction preview, then pull the striker to shoot.' },
-  'snakes-and-ladders': { route: '/play/snakes-and-ladders', title: 'Race to 100, 250, 500, or 1,000', copy: 'Choose 2–4 players, randomize your snakes and ladders, and race on a winding board.' },
+  'snakes-and-ladders': { route: '/play/snakes-and-ladders', title: 'Race to 100, 250, 500, or 1,000', copy: 'Race one to three computers in solo play or share a random board with up to three friends.' },
   ludo: { route: '/play/ludo', title: 'Play Ludo solo or with 2–6 players', copy: 'Choose Easy, Medium or Hard computers, or local play. Race on a classic or six-arm board with protected stars.' },
   'in-between': { route: '/play/in-between', title: 'Play In Between', copy: 'Play solo against Easy, Medium, or Hard computers, or locally with friends. Bet against the pot over five rounds.' },
   marriage: { route: '/play/marriage', title: 'Play Marriage · solo or with friends', copy: 'Practice against Easy, Medium, or Hard computers, or play locally with 2–5 players.' },

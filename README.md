@@ -2,7 +2,7 @@
 
 A cross-platform mobile home for Nepali card and board games, built with Expo and React Native for iOS and Android.
 
-The app includes playable local drafts of Marriage, Flash/Faras, Kitti, Call Break, Joker, In Between, Ludo, Carrom, Snakes & Ladders, Baghchal, Dhumbal, and Jutpatti. Marriage, Flash, Kitti, Call Break, In Between, Ludo, Carrom, Dhumbal, and Jutpatti support solo computer opponents at Easy, Medium, and Hard. Ludo offers classic 2–4 and six-arm 2–6 player boards. Joker supports solo against random computers. Baghchal includes a beginner guide, highlighted legal moves, and solo play as Tigers or Goats against an Easy, Medium, or Hard computer; two-player local play is also available. There is no online multiplayer or account system yet.
+The app includes playable local drafts of Marriage, Flash/Faras, Kitti, Call Break, Joker, In Between, Ludo, Carrom, Snakes & Ladders, Baghchal, Dhumbal, and Jutpatti. Marriage, Flash, Kitti, Call Break, In Between, Ludo, Carrom, Dhumbal, and Jutpatti support solo computer opponents at Easy, Medium, and Hard. Ludo offers classic 2–4 and six-arm 2–6 player boards. Joker and Snakes & Ladders support solo against computers with no difficulty setting. Baghchal includes a beginner guide, highlighted legal moves, and solo play as Tigers or Goats against an Easy, Medium, or Hard computer; two-player local play is also available. There is no online multiplayer or account system yet.
 
 ## Run locally
 
