@@ -22,4 +22,14 @@ Not yet implemented:
 - Seen-player side shows with the previous bettor.
 - Blind-turn limit, maximum single bet, pot cap, and forced multi-player showdown.
 - Muflis/lowball and joker variants.
-- Bots, persistent accounts, or online multiplayer.
+- Persistent accounts or online multiplayer.
+
+## Solo play and handoff
+
+Solo supports one human plus 1–16 computers; 2–6 total seats are recommended for pacing. Easy, Medium and Hard are shared across computer seats. Local pass-and-play, boot-only setup, dealer rotation and the carried zero-sum ledger remain available.
+
+`src/games/flash/table.ts` owns validated look/bet/pack/show transitions and settlement for both humans and bots. `computer.ts` accepts only public pot/stake/status/turn data and the acting hand **after** looking. Blind bots cannot inspect even their own hand. Actual opponents’ hands never enter the strategy API.
+
+Easy makes casual/random choices. Medium uses hand categories and high-card strength. Hard samples 180 possible opposing deals from unknown cards and compares estimated win chances with the cost relative to the pot. It samples opponents without replacement within each simulated deal and respects the selected A-2-3/A-K-Q ordering. It assumes random opposing hands rather than inferring betting ranges, so it is a practice opponent, not expert poker AI.
+
+Bots eventually look or show, and after eight table orbits of betting/packing choose a legal show or pack. This is a bot patience strategy, not a forced showdown or a new rule for human players. Automatic actions are 650 ms apart, cancelled on blur/exit, with a hidden-hand screen and retry/reset controls. All hands are revealed in the existing final results screen. Physical-phone testing and difficulty calibration remain outstanding.

@@ -21,7 +21,7 @@ This is the product team’s rules inventory, not a claim that every Nepali hous
 
 Marriage supports solo Easy/Medium/Hard computers as well as local play. The first playable Marriage preset is defined in [`MARRIAGE_RULESET.md`](./MARRIAGE_RULESET.md). Bhoos/Pagat is the default; MaalTrack is reserved for a separate future preset and must not be mixed into the same engine configuration.
 
-The first playable Flash preset is defined in [`FLASH_RULESET.md`](./FLASH_RULESET.md). “Blind” and “seen” here refer to whether a player has looked at their three-card hand.
+Flash supports solo Easy/Medium/Hard opponents and local pass-and-play. The first playable Flash preset is defined in [`FLASH_RULESET.md`](./FLASH_RULESET.md). “Blind” and “seen” here refer to whether a player has looked at their three-card hand.
 
 The first playable Kitti preset is defined in [`KITTI_RULESET.md`](./KITTI_RULESET.md). A “kitti” is an undecided deal where nobody wins two showings consecutively; its pot carries forward.
 

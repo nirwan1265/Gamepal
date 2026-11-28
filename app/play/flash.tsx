@@ -1,33 +1,13 @@
-import { Stack } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { Stack, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PlayingCard } from '@/src/components/PlayingCard';
-import { compareFlashHands, dealFlash, flashHandLabels, legalBetRange, rankFlashHand, type FlashCard, type FlashSequenceRule } from '@/src/games/flash/engine';
+import { flashHandLabels, legalBetRange, rankFlashHand, type FlashSequenceRule } from '@/src/games/flash/engine';
 
-type PlayerStatus = 'blind' | 'seen' | 'folded' | 'out';
-type FlashPlayer = {
-  id: number;
-  name: string;
-  hand: FlashCard[];
-  status: PlayerStatus;
-  balance: number;
-  roundStartBalance: number;
-  contribution: number;
-};
-type ResultRow = { id: number; name: string; status: PlayerStatus; hand: FlashCard[]; handLabel: string; contribution: number; change: number; balance: number };
-type FlashRound = {
-  players: FlashPlayer[];
-  dealer: number;
-  currentPlayer: number;
-  pot: number;
-  currentStake: number;
-  turnReady: boolean;
-  winnerId?: number;
-  result?: ResultRow[];
-  endReason?: string;
-};
+import {createFlashRound, playFlash, findSeat, type FlashRound, type FlashAction} from '@/src/games/flash/table';
+import {chooseFlashAction, observeFlash, type Difficulty} from '@/src/games/flash/computer';
 
 export default function FlashPlayScreen() {
   const [playerCount, setPlayerCount] = useState(4);
@@ -39,6 +19,19 @@ export default function FlashPlayScreen() {
   const [betInput, setBetInput] = useState('');
   const [message, setMessage] = useState<string>();
 
+  const [solo,setSolo]=useState(true),[difficulty,setDifficulty]=useState<Difficulty>('easy');
+  const [botError,setBotError]=useState(''),[retry,setRetry]=useState(0);
+  const botTurn=!!round&&!round.result&&solo&&round.currentPlayer!==0;
+  useFocusEffect(useCallback(()=>{
+    if(!round||!botTurn)return;
+    const timer=setTimeout(()=>{try{
+      const next=playFlash(round,chooseFlashAction(observeFlash(round,sequenceRule),difficulty),sequenceRule);
+      if(next.result)setWallets(next.players.map(p=>p.balance));
+      setRound(next);setBotError('');
+    }catch(e){setBotError((e as Error).message);}},650);
+    return ()=>clearTimeout(timer);
+  },[round,botTurn,difficulty,sequenceRule,retry]));
+
   const activePlayer = round?.players[round.currentPlayer];
   const activePlayers = useMemo(() => round?.players.filter((player) => player.status === 'blind' || player.status === 'seen') ?? [], [round]);
   const betRange = round && activePlayer ? legalBetRange(round.currentStake, activePlayer.status === 'seen', Number.POSITIVE_INFINITY) : undefined;
@@ -49,27 +42,11 @@ export default function FlashPlayScreen() {
 
   function beginRound(preserveWallets = false, requestedDealer = playerCount - 1) {
     const boot = Math.max(1, Math.floor(Number(bootInput) || 10));
+    if(!Number.isSafeInteger(boot)){setMessage('Choose a finite whole-number boot.');return;}
     const balances = preserveWallets ? wallets.slice(0, playerCount) : Array.from({ length: playerCount }, () => 0);
-    const eligibleIds = balances.map((_, id) => id);
-
-    const hands = dealFlash(eligibleIds.length);
-    const dealer = findSeat(eligibleIds, requestedDealer, true);
-    const players: FlashPlayer[] = balances.map((balance, id) => {
-      const handIndex = eligibleIds.indexOf(id);
-      const participating = handIndex >= 0;
-      return {
-        id,
-        name: names[id].trim() || `Player ${id + 1}`,
-        hand: participating ? hands[handIndex] : [],
-        status: participating ? 'blind' : 'out',
-        balance: participating ? balance - boot : balance,
-        roundStartBalance: balance,
-        contribution: participating ? boot : 0,
-      };
-    });
-    const currentPlayer = findSeat(eligibleIds, dealer);
     if (!preserveWallets) setWallets(balances);
-    setRound({ players, dealer, currentPlayer, pot: boot * eligibleIds.length, currentStake: boot, turnReady: false });
+    setRound(createFlashRound(Array.from({length:playerCount},(_,i)=>solo?(i===0?'You':`Computer ${i}`):(names[i].trim()||`Player ${i+1}`)),boot,balances,requestedDealer));
+    setBotError('');
     setBetInput(boot.toString());
     setMessage(undefined);
   }
@@ -82,75 +59,19 @@ export default function FlashPlayScreen() {
     setMessage(undefined);
   }
 
-  function seeCards() {
-    if (!round || !activePlayer || activePlayer.status !== 'blind') return;
-    const players = round.players.map((player) => player.id === activePlayer.id ? { ...player, status: 'seen' as const } : player);
-    const range = legalBetRange(round.currentStake, true, Number.POSITIVE_INFINITY);
-    setBetInput((range?.min ?? 0).toString());
-    setRound({ ...round, players });
-    setMessage('You are now seen for the rest of this deal.');
+  function act(action:FlashAction){
+    if(!round||botTurn)return;
+    try{
+      const next=playFlash(round,action,sequenceRule);
+      if(next.result)setWallets(next.players.map(p=>p.balance));
+      setRound(next);setMessage(undefined);
+      setBetInput(action.type==='see'?(next.currentStake*2).toString():'');
+    }catch(e){setMessage((e as Error).message);}
   }
-
-  function placeBet() {
-    if (!round || !activePlayer || !betRange) return;
-    const amount = Math.floor(Number(betInput));
-    if (!Number.isFinite(amount) || amount < betRange.min || amount > betRange.max) {
-      setMessage(`Choose a bet from ${formatChips(betRange.min)} to ${formatChips(betRange.max)}.`);
-      return;
-    }
-    const players = round.players.map((player) => player.id === activePlayer.id ? { ...player, balance: player.balance - amount, contribution: player.contribution + amount } : player);
-    const currentStake = activePlayer.status === 'seen' ? amount / 2 : amount;
-    advanceTurn({ ...round, players, pot: round.pot + amount, currentStake });
-  }
-
-  function fold() {
-    if (!round || !activePlayer) return;
-    const players = round.players.map((player) => player.id === activePlayer.id ? { ...player, status: 'folded' as const } : player);
-    const survivors = players.filter((player) => player.status === 'blind' || player.status === 'seen');
-    if (survivors.length === 1) finishRound({ ...round, players }, survivors[0].id, 'Everyone else packed.');
-    else advanceTurn({ ...round, players });
-  }
-
-  function requestShow() {
-    if (!round || !activePlayer || activePlayers.length !== 2) return;
-    const opponent = activePlayers.find((player) => player.id !== activePlayer.id)!;
-    if (activePlayer.status === 'seen' && opponent.status === 'blind') {
-      setMessage('A seen player cannot demand a show from a blind player. Keep betting or pack.');
-      return;
-    }
-    const cost = round.currentStake * (activePlayer.status === 'seen' ? 2 : 1);
-    const players = round.players.map((player) => player.id === activePlayer.id ? { ...player, balance: player.balance - cost, contribution: player.contribution + cost } : player);
-    const comparison = compareFlashHands(activePlayer.hand, opponent.hand, sequenceRule);
-    const winnerId = comparison > 0 ? activePlayer.id : opponent.id;
-    const tieNote = comparison === 0 ? ' Exact tie: the player who paid for the show loses.' : '';
-    finishRound({ ...round, players, pot: round.pot + cost }, winnerId, `Cards shown.${tieNote}`);
-  }
-
-  function advanceTurn(nextRound: FlashRound) {
-    const eligibleIds = nextRound.players.filter((player) => player.status === 'blind' || player.status === 'seen').map((player) => player.id);
-    const nextPlayer = findSeat(eligibleIds, nextRound.currentPlayer);
-    setRound({ ...nextRound, currentPlayer: nextPlayer, turnReady: false });
-    setBetInput('');
-    setMessage(undefined);
-  }
-
-  function finishRound(nextRound: FlashRound, winnerId: number, endReason: string) {
-    const players = nextRound.players.map((player) => player.id === winnerId ? { ...player, balance: player.balance + nextRound.pot } : player);
-    const result = players.map((player): ResultRow => ({
-      id: player.id,
-      name: player.name,
-      status: player.status,
-      hand: player.hand,
-      handLabel: player.hand.length ? flashHandLabels[rankFlashHand(player.hand, sequenceRule).category] : 'Sat out',
-      contribution: player.contribution,
-      change: player.balance - player.roundStartBalance,
-      balance: player.balance,
-    }));
-    const nextWallets = players.map((player) => player.balance);
-    setWallets(nextWallets);
-    setRound({ ...nextRound, players, winnerId, result, endReason, turnReady: false });
-    setMessage(undefined);
-  }
+  function seeCards(){act({type:'see'});}
+  function placeBet(){act({type:'bet',amount:Math.floor(Number(betInput))});}
+  function fold(){act({type:'fold'});}
+  function requestShow(){act({type:'show'});}
 
   function startNextDeal() {
     if (!round) return;
@@ -165,7 +86,9 @@ export default function FlashPlayScreen() {
         <Stack.Screen options={{ title: 'Flash table' }} />
         <ScrollView contentContainerStyle={styles.setupPage}>
           <Text style={styles.eyebrow}>FLASH · THREE PATTI</Text>
-          <Text style={styles.setupTitle}>Deal a local table</Text>
+          <Text style={styles.setupTitle}>{solo?'Solo Flash':'Deal a local table'}</Text>
+          <View style={styles.choiceRow}><Choice selected={solo} label="Solo" onPress={()=>setSolo(true)}/><Choice selected={!solo} label="Local friends" onPress={()=>setSolo(false)}/></View>
+          {solo&&<><Text style={styles.label}>Computer difficulty</Text><View style={styles.choiceRow}>{(['easy','medium','hard'] as Difficulty[]).map(level=><Choice key={level} selected={difficulty===level} label={level} onPress={()=>setDifficulty(level)}/>)}</View><Text style={styles.hint}>You and 1–16 computers. Easy is casual; Medium uses hand strength; Hard estimates winning chances. Blind computers cannot see even their own cards.</Text></>}
           <Text style={styles.setupText}>Three cards each. Stay blind for cheaper bets, look and pay double, or pack.</Text>
 
           <Text style={styles.label}>Players</Text>
@@ -177,8 +100,8 @@ export default function FlashPlayScreen() {
           <Text style={styles.label}>Best sequence</Text>
           <View style={styles.choiceRow}><Choice selected={sequenceRule === 'a23-high'} label="A-2-3" onPress={() => setSequenceRule('a23-high')} /><Choice selected={sequenceRule === 'akq-high'} label="A-K-Q" onPress={() => setSequenceRule('akq-high')} /></View>
 
-          <Text style={styles.label}>Player names</Text>
-          {names.slice(0, playerCount).map((name, index) => <TextInput key={index} value={name} onChangeText={(value) => setNames((current) => current.map((item, itemIndex) => itemIndex === index ? value : item))} style={styles.input} />)}
+          {!solo&&<Text style={styles.label}>Player names</Text>}
+          {!solo&&names.slice(0, playerCount).map((name, index) => <TextInput key={index} value={name} onChangeText={(value) => setNames((current) => current.map((item, itemIndex) => itemIndex === index ? value : item))} style={styles.input} />)}
           {!!message && <Text style={styles.error}>{message}</Text>}
           <Pressable style={styles.goldButton} onPress={() => beginRound(false)}><Text style={styles.goldButtonText}>Pay boot & deal</Text></Pressable>
           <Text style={styles.playMoney}>The boot sets the chip value. The table keeps a zero-sum win/loss ledger—no deposits, wallets, or real-money value.</Text>
@@ -204,11 +127,19 @@ export default function FlashPlayScreen() {
     );
   }
 
+  if(botTurn)return <SafeAreaView style={styles.safeArea} edges={['bottom']}><Stack.Screen options={{title:'Flash · computer turn'}}/><View style={styles.handoffPage}>
+    <Text accessibilityLiveRegion="polite" style={styles.handoffTitle}>{activePlayer?.name} · {botError?'Paused':'Thinking…'}</Text>
+    <Text style={styles.handoffText}>{difficulty} · {activePlayer?.status} · Pot {formatChips(round.pot)}</Text>
+    <View style={styles.cards}><PlayingCard faceDown/><PlayingCard faceDown/><PlayingCard faceDown/></View>
+    {!!botError&&<><Text style={styles.error}>{botError}</Text><Pressable style={styles.goldButton} onPress={()=>{setBotError('');setRetry(n=>n+1);}}><Text style={styles.goldButtonText}>Retry computer turn</Text></Pressable></>}
+    <Pressable style={styles.goldButton} onPress={()=>setRound(undefined)}><Text style={styles.goldButtonText}>End practice · reset table</Text></Pressable>
+  </View></SafeAreaView>;
+
   if (!round.turnReady) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-        <Stack.Screen options={{ title: `${activePlayer?.name}'s turn` }} />
-        <View style={styles.handoffPage}><Text style={styles.winnerMark}>फ्लास</Text><Text style={styles.eyebrow}>PASS THE PHONE</Text><Text style={styles.handoffTitle}>{activePlayer?.name}</Text><Text style={styles.handoffText}>Your cards and choices are private. Make sure nobody else can see the screen.</Text><Pressable style={styles.goldButton} onPress={beginTurn}><Text style={styles.goldButtonText}>Begin my turn</Text></Pressable></View>
+        <Stack.Screen options={{ title: solo?'Your turn':`${activePlayer?.name}'s turn` }} />
+        <View style={styles.handoffPage}><Text style={styles.winnerMark}>फ्लास</Text><Text style={styles.eyebrow}>{solo?'YOUR TURN':'PASS THE PHONE'}</Text><Text style={styles.handoffTitle}>{activePlayer?.name}</Text><Text style={styles.handoffText}>{solo?'Stay blind or look at your cards. Computers follow the same betting rules.':'Your cards and choices are private. Make sure nobody else can see the screen.'}</Text><Pressable style={styles.goldButton} onPress={beginTurn}><Text style={styles.goldButtonText}>Begin my turn</Text></Pressable></View>
       </SafeAreaView>
     );
   }
@@ -219,7 +150,7 @@ export default function FlashPlayScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-      <Stack.Screen options={{ title: `${activePlayer?.name}'s turn` }} />
+      <Stack.Screen options={{ title: solo?'Your turn':`${activePlayer?.name}'s turn` }} />
       <ScrollView contentContainerStyle={styles.tablePage}>
         <View style={styles.tableHeader}><Stat label="Pot" value={formatChips(round.pot)} /><Stat label="Stake" value={formatChips(round.currentStake)} /><Stat label="Your ledger" value={formatSigned(activePlayer?.balance ?? 0)} /><Stat label="Deal wager" value={formatChips(activePlayer?.contribution ?? 0)} /></View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.playerStrip}>{round.players.map((player) => <View key={player.id} style={[styles.playerPill, player.id === activePlayer?.id && styles.currentPill, (player.status === 'folded' || player.status === 'out') && styles.inactivePill]}><Text style={styles.playerName}>{player.name}</Text><Text style={styles.playerStatus}>{player.status === 'folded' ? 'Packed' : player.status === 'out' ? 'Sitting out' : player.status}</Text></View>)}</ScrollView>
@@ -243,17 +174,11 @@ export default function FlashPlayScreen() {
 }
 
 function Choice({ selected, label, onPress }: { selected: boolean; label: string; onPress: () => void }) {
-  return <Pressable onPress={onPress} style={[styles.choice, selected && styles.choiceSelected]}><Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text></Pressable>;
+  return <Pressable accessibilityRole="button" onPress={onPress} style={[styles.choice, selected && styles.choiceSelected]}><Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text></Pressable>;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
   return <View style={styles.stat}><Text style={styles.statLabel}>{label}</Text><Text style={styles.statValue}>{value}</Text></View>;
-}
-
-function findSeat(eligibleIds: number[], from: number, includeFrom = false): number {
-  const sorted = [...eligibleIds].sort((left, right) => left - right);
-  if (includeFrom && sorted.includes(from)) return from;
-  return sorted.find((id) => id > from) ?? sorted[0];
 }
 
 function formatChips(amount: number): string {
