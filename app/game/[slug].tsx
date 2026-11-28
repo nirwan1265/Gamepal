@@ -13,7 +13,7 @@ const playModes = {
   'in-between': { route: '/play/in-between', title: 'Play In Between', copy: 'Reveal your posts, bet against the pot, and settle a five-round play-chip table.' },
   marriage: { route: '/play/marriage', title: 'Play Marriage · solo or with friends', copy: 'Practice against Easy, Medium, or Hard computers, or play locally with 2–5 players.' },
   flash: { route: '/play/flash', title: 'Play Flash · solo or with friends', copy: 'Choose a boot and play blind or seen against Easy, Medium, or Hard computers, or share a local table.' },
-  kitti: { route: '/play/kitti', title: 'Deal a local Kitti table', copy: 'Deal nine cards each, privately build three ordered hands, and carry an undecided pot into the next deal.' },
+  kitti: { route: '/play/kitti', title: 'Play Kitti · solo or with friends', copy: 'Build three ordered hands against Easy, Medium, or Hard computers, or play locally. Undecided pots carry into the next deal.' },
   'call-break': { route: '/play/call-break', title: 'Play a five-deal Call Break match', copy: 'Call tricks, obey the forced-play rules, and keep a running score across five private pass-and-play deals.' },
   joker: { route: '/play/joker', title: 'Avoid the final Joker', copy: 'Deal four private hands, discard rank pairs, and choose or randomly draw a hidden card from the next player.' },
 } as const;

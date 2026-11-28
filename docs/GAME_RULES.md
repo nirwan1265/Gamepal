@@ -44,3 +44,5 @@ In Between is now playable using [`IN_BETWEEN_RULESET.md`](./IN_BETWEEN_RULESET.
 Every playable engine must have a versioned default ruleset. Options that change legal moves or scoring belong in typed configuration rather than scattered UI conditions. The rules screen must display the active configuration before a match begins.
 
 Baghchal is playable under [`nepali-baghchal-v1`](./BAGHCHAL_RULESET.md): solo against Easy/Medium/Hard or shared-board two-player play, with a beginner guide. Both modes use identical rules. The document records source differences, exact movement graph, chosen end-condition policy and computer search limits.
+
+Kitti supports solo Easy/Medium/Hard opponents and local play; implementation and strategy boundaries are in [KITTI_RULESET.md](./KITTI_RULESET.md).

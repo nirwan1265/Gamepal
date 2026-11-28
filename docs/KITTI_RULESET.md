@@ -21,4 +21,14 @@ Not yet implemented:
 - The extra-stake Salami payment for winning all three showings.
 - Four-of-a-kind automatic win.
 - Optional four-pair void deal and special off-suit 2-3-5 hand.
-- Bots, online multiplayer, or persistent accounts.
+- Online multiplayer or persistent accounts.
+
+## Solo computer opponents
+
+Solo setup offers one human and 1–4 computers, sharing an Easy/Medium/Hard difficulty. Local pass-and-play, boot, both top-run choices, carry pots, dealer rotation and equal pot division on quitting remain unchanged.
+
+`src/games/kitti/computer.ts` accepts only the bot’s nine cards, difficulty, sequence rule and public active-opponent count. Easy shuffles into three groups and sorts them strongest first. Medium greedily chooses the strongest available triple, then repeats. Hard enumerates all 280 unique partitions and scores consecutive showing wins against 48 simulated deals of unknown cards, with opponents arranged using Medium’s greedy strategy. Ties do not count as wins. Tied search scores favor a stronger middle group. Simulations sample without replacement within each deal and exclude the bot’s own cards.
+
+Hard is a bounded practice strategy, not a guaranteed optimal player: its opponent model and sample count are approximate. Bots always arrange rather than pack; no additional stake is charged for arranging. Human packing remains available. All splits pass the existing ordering validator and use the existing comparison/settlement flow.
+
+`app/play/kitti.tsx` schedules automatic arrangements 650 ms apart, cancels pending work on blur/navigation, and offers retry on errors. Bot cards/groups are hidden until results. Rematches preserve mode/difficulty. Tests in `computer.test.ts` cover unique partitions, both run presets, card conservation, reproducibility, hidden-hand independence and repeated table settlements. Physical-phone performance and difficulty calibration remain for owner playtesting.
