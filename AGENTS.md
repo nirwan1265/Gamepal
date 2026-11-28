@@ -6,7 +6,7 @@ This file is the durable handoff between Codex, Claude, and future contributors.
 
 Gamepal is a cross-platform mobile collection of Nepali card and board games for iOS and Android. The catalog is Marriage, Flash/Faras (called “Fanash/Fanas” by the owner), Kitti, Call Break, Joker (an Old Maid variant), In Between, Ludo, Carrom, Snakes & Ladders, and Baghchal.
 
-Current milestone: all ten catalog games have local playable prototypes. Baghchal adds two-player Tigers & Goats with a beginner guide and legal-move highlights. Carrom uses a single-board preset with simplified foul/break handling; see its rules document. Board-game visuals and touch/physics feel still need owner playtesting. No game has persistent accounts or online play. Do not add networking, deposits, withdrawals, real-money payments, or a final visual system until the owner approves those decisions. Play-money ledgers have no real-world value.
+Current milestone: all ten catalog games have local playable prototypes. Baghchal supports solo as Tigers or Goats against Easy/Medium/Hard, plus two-player local play, a beginner guide and legal-move highlights. Carrom uses a single-board preset with simplified foul/break handling; see its rules document. Board-game visuals and touch/physics feel still need owner playtesting. No game has persistent accounts or online play. Do not add networking, deposits, withdrawals, real-money payments, or a final visual system until the owner approves those decisions. Play-money ledgers have no real-world value.
 
 ## Stack and commands
 
@@ -45,6 +45,14 @@ For a substantial work session, add one newest-first entry to the log below usin
 Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules authorities and Nepali sources. Label house rules and uncertainty rather than blending variants into one “official” version.
 
 ## Handoff log
+
+### 2026-11-28T08:17:00-05:00 — Codex
+
+- Added Baghchal solo setup with human Tigers/Goats choice and Easy/Medium/Hard; retained named two-player local mode. Both use the existing preset. Added automatic computer turns, visible thinking/board locking, computer-labelled last moves, same-side/swap rematches, and safe exit/retry handling.
+- Added pure incremental alpha-beta search: Easy 50% random or one-ply, Medium two-ply/1,600-node cap, Hard up to four-ply/8,000-node cap. Hard retains the last complete depth; it is not a perfect player. Evaluation uses captures, threats, mobility, trapping and central access; terminal results dominate. Injectable randomness supports deterministic verification.
+- Search yields every 64 evaluated children. Focus cleanup and abort signals cancel pending/in-progress moves on leave, restart or navigation; snapshot identity prevents stale commits. Fixed board scaling using percentages and scroll-to-top when starting/returning to setup.
+- Verification: 87 tests pass, including legal choices for each difficulty/side/phase, deterministic non-mutation, wins for both sides, avoiding an immediate fifth capture, cancellation and a complete solo-style game. TypeScript and production web export pass. At 390×844, browser verified computer goats start for human Tigers, Hard tiger capture/return of control, exit pause, difficulty controls and retained local mode.
+- Next: owner learn with Easy then compare Medium/Hard on a physical phone. Tune strength/performance from feedback; native-device profiling and large-font testing remain outstanding. No rules, accounts, networking or stakes changed.
 
 ### 2026-11-28T08:11:00-05:00 — Codex
 

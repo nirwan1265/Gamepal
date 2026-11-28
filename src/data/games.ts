@@ -17,12 +17,12 @@ export type Game = {
 
 export const games: Game[] = [
   {
-    slug: 'baghchal', name: 'Baghchal', nepaliName: 'बाघचाल', kind: 'Board', players: '2', duration: 'Varies',
+    slug: 'baghchal', name: 'Baghchal', nepaliName: 'बाघचाल', kind: 'Board', players: '1–2', duration: 'Varies',
     summary: 'Four tigers hunt twenty goats. Build a trap, protect the herd, or leap to victory.',
     equipment: ['A 25-point board with connecting lines, four tigers, and twenty goats.'],
     goal: 'Tigers capture five goats; goats trap all four tigers.',
     rules: BAGHCHAL_HELP,
-    houseRules: ['Named default: nepali-baghchal-v1. Two local players, optional captures, one jump per turn.', 'Third repeated movement position or 400 total turns draws. Four-capture and no-repetition variants are not combined with this preset.'],
+    houseRules: ['Named default: nepali-baghchal-v1. Optional captures, one jump per turn. Play locally with a friend or choose Tigers/Goats against an Easy, Medium, or Hard computer.', 'Third repeated movement position or 400 total turns draws. Four-capture and no-repetition variants are not combined with this preset.'],
   },
   {
     slug: 'marriage', name: 'Marriage', nepaliName: 'म्यारिज', kind: 'Card', players: '2–5', duration: '30–60 min',

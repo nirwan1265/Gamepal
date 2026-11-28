@@ -9,7 +9,7 @@ export const BAGHCHAL_RULES = {
 } as const;
 
 export const BAGHCHAL_HELP = [
-  'Two players share one board: one controls four tigers (T), the other twenty goats (G). Goats always start.',
+  'One side controls four tigers (T), the other twenty goats (G). Play the computer or share the board with another player. Goats always start.',
   'First, place one goat on an empty intersection each goat turn. Tigers reply by moving one tiger. Placed goats stay still until all twenty have entered play.',
   'Move along the drawn lines to a neighbouring empty point. Some points have diagonals; others do not. Pieces belong on the intersections, not inside the squares.',
   'A tiger may jump over one neighbouring goat to an empty point directly beyond it, following a straight drawn line. The goat is captured. Only one jump per turn; capturing is optional.',

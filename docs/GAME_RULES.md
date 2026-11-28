@@ -14,7 +14,7 @@ This is the product team’s rules inventory, not a claim that every Nepali hous
 | In Between | Two post cards and a wager/prediction on whether the third rank lies strictly between. | [Nepali Games](https://nepali.games/in-between/how-to-play), [Pagat](https://www.pagat.com/banking/ace_of_spades.html) | High on the loop; post-hit and ace rules vary. |
 | Ludo | Standard cross-and-circle race game. | [Masters Traditional Games](https://www.mastersofgames.com/rules/ludo-rules-instructions-guide.htm) | High; common mobile house rules still need product choices. |
 | Carrom | Pocket assigned pieces with a striker and cover the queen. | [International Carrom Federation laws](https://www.carrom.co.uk/official-carrom-rules/) | High at a summary level; a complete simulation must follow a selected formal ruleset. |
-| Baghchal | Four tigers vs. twenty goats on a connected 25-point board. | [Lemery Games rulebook](https://c.tabletopia.com/games/bagh-chal-the-ancient-game-of-nepal/rules/bagh-chal-rulebook/en), [Nepali Games](https://nepali.games/baghchal/how-to-play) | Playable two-player preset; capture targets and repetition conventions vary. |
+| Baghchal | Four tigers vs. twenty goats on a connected 25-point board. | [Lemery Games rulebook](https://c.tabletopia.com/games/bagh-chal-the-ancient-game-of-nepal/rules/bagh-chal-rulebook/en), [Nepali Games](https://nepali.games/baghchal/how-to-play) | Playable solo or two-player preset; capture targets and repetition conventions vary. |
 | Snakes & Ladders | Roll-and-move race with immediate snake and ladder transitions. | [Britannica](https://www.britannica.com/topic/snakes-and-ladders) | High; start and exact-finish rules vary. |
 
 The first playable Marriage preset is defined in [`MARRIAGE_RULESET.md`](./MARRIAGE_RULESET.md). Bhoos/Pagat is the default; MaalTrack is reserved for a separate future preset and must not be mixed into the same engine configuration.
@@ -41,4 +41,4 @@ In Between is now playable using [`IN_BETWEEN_RULESET.md`](./IN_BETWEEN_RULESET.
 
 Every playable engine must have a versioned default ruleset. Options that change legal moves or scoring belong in typed configuration rather than scattered UI conditions. The rules screen must display the active configuration before a match begins.
 
-Baghchal is playable under [`nepali-baghchal-v1`](./BAGHCHAL_RULESET.md): shared-board two-player play with a beginner guide. The document records source differences, exact movement graph, and the chosen end-condition policy.
+Baghchal is playable under [`nepali-baghchal-v1`](./BAGHCHAL_RULESET.md): solo against Easy/Medium/Hard or shared-board two-player play, with a beginner guide. Both modes use identical rules. The document records source differences, exact movement graph, chosen end-condition policy and computer search limits.

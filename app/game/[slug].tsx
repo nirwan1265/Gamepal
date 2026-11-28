@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { games } from '@/src/data/games';
 
 const playModes = {
-  baghchal: { route: '/play/baghchal', title: 'Play Baghchal · Tigers & Goats', copy: 'Two people, one board. Place the herd, hunt with tigers, and learn through highlighted legal moves.' },
+  baghchal: { route: '/play/baghchal', title: 'Play Baghchal · solo or with a friend', copy: 'Choose Tigers or Goats against an Easy, Medium, or Hard computer, or share the board with a friend. Legal moves stay highlighted as you learn.' },
   carrom: { route: '/play/carrom', title: 'Play Carrom · singles or doubles', copy: 'Place the striker, aim with fine adjustment, then pull for power and release to shoot.' },
   'snakes-and-ladders': { route: '/play/snakes-and-ladders', title: 'Race to 100, 250, 500, or 1,000', copy: 'Choose 2–4 players, randomize your snakes and ladders, and race on a winding board.' },
   ludo: { route: '/play/ludo', title: 'Play Ludo with 2–4 players', copy: 'Roll, choose a token, capture opponents, and race all four tokens home on one device.' },

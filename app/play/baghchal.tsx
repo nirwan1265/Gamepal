@@ -1,29 +1,57 @@
-import { Stack } from 'expo-router';
-import { useState } from 'react';
+import { Stack, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { coordinates, EDGES, jumpMiddle, pointName } from '@/src/games/baghchal/board';
 import { createBaghchal, legalMoves, play, trappedTigers, type Baghchal, type Side } from '@/src/games/baghchal/engine';
 import { BAGHCHAL_HELP, BAGHCHAL_RULES } from '@/src/games/baghchal/rules';
+import { chooseComputerMove, DIFFICULTIES, type Difficulty } from '@/src/games/baghchal/computer';
 
 export default function BaghchalScreen() {
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [names, setNames] = useState({ goats: 'Player 1', tigers: 'Player 2' });
   const [game, setGame] = useState<Baghchal>();
+  const [mode, setMode] = useState<'computer' | 'local'>('computer');
+  const [humanSide, setHumanSide] = useState<Side>('goats');
+  const [difficulty, setDifficulty] = useState<Difficulty>('easy');
+  const [retry, setRetry] = useState(0);
+  const [botFailed, setBotFailed] = useState(false);
   const [selected, setSelected] = useState<number>();
   const [help, setHelp] = useState(false);
   const [end, setEnd] = useState(false);
   const [error, setError] = useState('');
-  const [size, setSize] = useState(320);
-  const moves = game ? legalMoves(game) : [];
+  const computerTurn = !!game && !game.result && mode === 'computer' && game.turn !== humanSide;
+  const boardLocked = !!game?.result || computerTurn || end;
+  const moves = game && !boardLocked ? legalMoves(game) : [];
   const placing = game?.turn === 'goats' && game.placed < BAGHCHAL_RULES.goats;
   const destinations = moves.filter(m => placing ? m.from === null : m.from === selected);
-  const name = (side: Side) => names[side].trim() || (side === 'goats' ? 'Player 1' : 'Player 2');
+  const name = (side: Side) => mode === 'computer' ? side === humanSide ? 'You' : 'Computer' : names[side].trim() || (side === 'goats' ? 'Player 1' : 'Player 2');
+  useFocusEffect(useCallback(() => {
+    if (!game || !computerTurn || end) return;
+    const controller = new AbortController();
+    setBotFailed(false);
+    const timer = setTimeout(() => {
+      chooseComputerMove(game, difficulty, controller.signal).then(choice => {
+        if (controller.signal.aborted || !choice) return;
+        setGame(current => current === game ? play(game, choice.move) : current);
+        setSelected(undefined); setError('');
+      }).catch(() => {
+        if (!controller.signal.aborted) { setBotFailed(true); setError('The computer could not finish its move. Please retry.'); }
+      });
+    }, 350);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [game, computerTurn, end, difficulty, retry]));
   function start(swap = false) {
-    if (swap) setNames(n => ({ goats: n.tigers, tigers: n.goats }));
-    setGame(createBaghchal()); setSelected(undefined); setEnd(false); setError('');
+    if (swap) {
+      if (mode === 'computer') setHumanSide(side => side === 'goats' ? 'tigers' : 'goats');
+      else setNames(n => ({ goats: n.tigers, tigers: n.goats }));
+    }
+    setGame(createBaghchal()); setSelected(undefined); setEnd(false); setError(''); setBotFailed(false);
+    scroll.current?.scrollTo({ y: 0, animated: false });
   }
+  function setup() { setGame(undefined); setEnd(false); setSelected(undefined); setError(''); scroll.current?.scrollTo({ y: 0, animated: false }); }
   function tap(point: number) {
-    if (!game || game.result) return;
+    if (!game || boardLocked) return;
     const move = destinations.find(m => m.to === point);
     if (move) {
       try { setGame(play(game, move)); setSelected(undefined); setError(''); }
@@ -36,41 +64,50 @@ export default function BaghchalScreen() {
         selected === undefined ? 'Choose one of your own pieces first.' : 'Follow a drawn line to a highlighted empty point.');
     }
   }
-  function button(label: string, action: () => void) {
-    return <Pressable accessibilityRole="button" onPress={action} style={s.button}><Text style={s.buttonText}>{label}</Text></Pressable>;
+  function button(label: string, action: () => void, active = false) {
+    return <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={action} style={[s.button, active && s.activeButton]}><Text style={[s.buttonText, active && s.light]}>{label}</Text></Pressable>;
   }
   return <SafeAreaView edges={['bottom']} style={s.page}><Stack.Screen options={{ title: 'Baghchal' }}/>
-    <ScrollView contentContainerStyle={s.content}>
+    <ScrollView ref={scroll} contentContainerStyle={s.content}>
       <Text style={s.eyebrow}>बाघचाल · TIGERS & GOATS</Text>
       {!game ? <>
         <Text style={s.title}>Four hunters. One herd.</Text>
-        <Text style={s.copy}>A strategy game for two people sharing this device. No dice, no hidden hands: every move is your choice.</Text>
+        <Text style={s.copy}>Learn against the computer, or share this device with a friend. No dice, no hidden hands: every move is your choice.</Text>
+        <View style={s.choices}><View style={s.grow}>{button('Play computer', () => setMode('computer'), mode === 'computer')}</View><View style={s.grow}>{button('Two players', () => setMode('local'), mode === 'local')}</View></View>
+        {mode === 'computer' && <View style={s.card}>
+          <Text style={s.section}>Choose your side</Text>
+          <View style={s.choices}>{(['goats', 'tigers'] as const).map(side => <View key={side} style={s.grow}>{button(side === 'goats' ? 'Goats · place first' : 'Tigers · hunt', () => setHumanSide(side), humanSide === side)}</View>)}</View>
+          <Text style={s.section}>Difficulty</Text>
+          <View style={s.choices}>{(Object.keys(DIFFICULTIES) as Difficulty[]).map(level => <View key={level} style={s.grow}>{button(DIFFICULTIES[level].label, () => setDifficulty(level), difficulty === level)}</View>)}</View>
+          <Text style={s.copy}>{DIFFICULTIES[difficulty].description}</Text>
+        </View>}
         <View style={s.card}><Text style={s.section}>G · Goats build the trap</Text><Text style={s.copy}>Place twenty goats, one at a time. Then move them along the lines. Block every tiger’s steps and jumps to win.</Text>
-          <TextInput accessibilityLabel="Goat player name" value={names.goats} onChangeText={goats => setNames(n => ({ ...n, goats }))} style={s.input}/>
+          {mode === 'local' && <TextInput accessibilityLabel="Goat player name" value={names.goats} onChangeText={goats => setNames(n => ({ ...n, goats }))} style={s.input}/>}
         </View>
         <View style={s.card}><Text style={s.section}>T · Tigers hunt</Text><Text style={s.copy}>Move one of four tigers, or jump over one goat into the empty point beyond. Capture five goats to win.</Text>
-          <TextInput accessibilityLabel="Tiger player name" value={names.tigers} onChangeText={tigers => setNames(n => ({ ...n, tigers }))} style={s.input}/>
+          {mode === 'local' && <TextInput accessibilityLabel="Tiger player name" value={names.tigers} onChangeText={tigers => setNames(n => ({ ...n, tigers }))} style={s.input}/>}
         </View>
         <Text style={s.copy}>Goats start. Legal destinations light up when you select a piece. A third repeated movement position or 400 total turns ends in a draw.</Text>
         {button('Start game · goats first', () => start())}
       </> : <>
-        <Text style={s.title}>{game.result ? game.result.winner === 'draw' ? 'Game drawn' : name(game.result.winner) + ' wins!' : name(game.turn) + (game.turn === 'goats' ? ' · Goats' : ' · Tigers')}</Text>
+        <Text style={s.title}>{game.result ? game.result.winner === 'draw' ? 'Game drawn' : name(game.result.winner) === 'You' ? 'You win!' : name(game.result.winner) + ' wins!' : name(game.turn) + (game.turn === 'goats' ? ' · Goats' : ' · Tigers')}</Text>
+        {mode === 'computer' && <Text style={s.copy}>You: {humanSide === 'goats' ? 'Goats' : 'Tigers'} · Computer: {DIFFICULTIES[difficulty].label}</Text>}
         <Text style={s.phase}>{game.placed < 20 ? 'PHASE 1 · PLACE THE HERD' : 'PHASE 2 · MOVE THE HERD'} · TURN {game.ply + (game.result ? 0 : 1)}</Text>
         <View style={s.stats}>
           <View style={s.stat}><Text style={s.number}>{20 - game.placed}</Text><Text style={s.statLabel}>Goats to place</Text></View>
           <View style={s.stat}><Text style={s.number}>{game.captured}/5</Text><Text style={s.statLabel}>Goats captured</Text></View>
           <View style={s.stat}><Text style={s.number}>{trappedTigers(game)}/4</Text><Text style={s.statLabel}>Tigers trapped</Text></View>
         </View>
-        <Text accessibilityLiveRegion="polite" style={s.notice}>{game.result ? game.result.reason : placing ?
+        <Text accessibilityLiveRegion="polite" style={s.notice}>{game.result ? game.result.reason : end ? 'Game paused. Keep playing or end the game below.' : computerTurn ? botFailed ? 'Computer paused. Retry its move below.' : 'Computer is thinking… Watch the outlined point after its move.' : placing ?
           'Tap an empty + point to place one goat.' : selected === undefined ?
           'Choose a ' + (game.turn === 'goats' ? 'goat' : 'tiger') + ', then tap a highlighted destination.' :
           pointName(selected) + ' selected. + is a step; × is a capture. Tap the piece again to cancel.'}</Text>
-        <View style={s.board} onLayout={e => setSize(e.nativeEvent.layout.width)}>
+        <View style={s.board}>
           {EDGES.map(([a, b]) => {
             const p = coordinates(a), q = coordinates(b);
             const ax = .1 + p.col * .2, ay = .1 + p.row * .2, bx = .1 + q.col * .2, by = .1 + q.row * .2;
-            const length = Math.hypot(bx - ax, by - ay) * size;
-            return <View key={a + '-' + b} pointerEvents="none" style={{ position: 'absolute', left: (ax + bx) * size / 2 - length / 2, top: (ay + by) * size / 2 - 1, width: length, height: 2, backgroundColor: '#8D7048', transform: [{ rotate: Math.atan2(by - ay, bx - ax) + 'rad' }] }}/>;
+            const length = Math.hypot(bx - ax, by - ay);
+            return <View key={a + '-' + b} pointerEvents="none" style={{ position: 'absolute', left: ((ax + bx - length) * 50) + '%' as `${number}%`, top: ((ay + by) * 50) + '%' as `${number}%`, marginTop: -1, width: (length * 100) + '%' as `${number}%`, height: 2, backgroundColor: '#8D7048', transform: [{ rotate: Math.atan2(by - ay, bx - ax) + 'rad' }] }}/>;
           })}
           {game.board.map((piece, point) => {
             const { row, col } = coordinates(point);
@@ -79,7 +116,7 @@ export default function BaghchalScreen() {
             const chosen = selected === point;
             const last = game.lastMove?.to === point;
             const label = pointName(point) + ', ' + (piece === 'tigers' ? 'Tiger' : piece === 'goats' ? 'Goat' : 'empty') + (chosen ? ', selected' : '') + (destination ? capture ? ', capture here' : placing ? ', place goat here' : ', move here' : '');
-            return <Pressable key={point} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: chosen, disabled: !!game.result }} disabled={!!game.result} onPress={() => tap(point)} style={[s.point, { left: (.1 + col * .2) * size - 22, top: (.1 + row * .2) * size - 22 }, chosen && s.selected]}>
+            return <Pressable key={point} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: chosen, disabled: boardLocked }} disabled={boardLocked} onPress={() => tap(point)} style={[s.point, { left: (10 + col * 20) + '%' as `${number}%`, top: (10 + row * 20) + '%' as `${number}%`, marginLeft: -22, marginTop: -22 }, chosen && s.selected]}>
               <View style={[s.piece, piece === 'tigers' ? s.tiger : piece === 'goats' ? s.goat : destination ? s.destination : s.empty, last && s.last]}>
                 <Text style={[s.symbol, (!piece && destination || piece === 'tigers') && s.light]}>{piece === 'tigers' ? 'T' : piece === 'goats' ? 'G' : destination ? capture ? '×' : '+' : '·'}</Text>
               </View>
@@ -88,11 +125,12 @@ export default function BaghchalScreen() {
           })}
         </View>
         <Text style={s.copy}>T Tigers · G Goats · + Legal step/place · × Capture{'\n'}Outlined point = last move. Pieces sit on the intersections.</Text>
-        <Text accessibilityLiveRegion="polite" style={s.message}>{game.message}</Text>
+        <Text accessibilityLiveRegion="polite" style={s.message}>{mode === 'computer' && game.lastMove && game.lastMove.side !== humanSide ? 'Computer: ' : ''}{game.message}</Text>
         {!!error && <Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text>}
-        {!game.result && <Text style={s.tip}>{game.turn === 'goats' ? 'Goat tip: a goat blocks a tiger only if the landing point behind it is blocked too. Watch for jumps!' : 'Tiger tip: captures are optional. Keep escape routes open, even if a goat looks tempting.'}</Text>}
-        {game.result ? <>{button('Play again · swap sides', () => start(true))}{button('Back to setup', () => setGame(undefined))}</> :
-          end ? <View style={s.card}><Text style={s.copy}>End this unfinished game? No winner will be recorded.</Text>{button('End game', () => { setGame(undefined); setEnd(false); })}{button('Keep playing', () => setEnd(false))}</View> : button('Leave game', () => setEnd(true))}
+        {computerTurn && botFailed && !end && button('Retry computer move', () => { setError(''); setRetry(n => n + 1); })}
+        {!game.result && <Text style={s.tip}>{(mode === 'computer' ? humanSide : game.turn) === 'goats' ? 'Goat tip: a goat blocks a tiger only if the landing point behind it is blocked too. Watch for jumps!' : 'Tiger tip: captures are optional. Keep escape routes open, even if a goat looks tempting.'}</Text>}
+        {game.result ? <>{button('Play again · same sides', () => start())}{button('Play again · swap sides', () => start(true))}{button('Back to setup', setup)}</> :
+          end ? <View style={s.card}><Text style={s.copy}>End this unfinished game? No winner will be recorded.</Text>{button('End game', setup)}{button('Keep playing', () => setEnd(false))}</View> : button('Leave game', () => setEnd(true))}
       </>}
       {button(help ? 'Hide how to play' : 'How to play · beginner guide', () => setHelp(h => !h))}
       {help && <View style={s.card}>{BAGHCHAL_HELP.map((text, i) => <Text key={text} style={s.copy}>{i + 1}. {text}</Text>)}</View>}
@@ -106,6 +144,7 @@ const s = StyleSheet.create({
   copy: { fontSize: 15, lineHeight: 22, color: '#33443A' }, section: { fontSize: 20, fontWeight: '800', color: '#17261F' },
   card: { padding: 16, gap: 12, borderRadius: 16, backgroundColor: '#FFFBF3' }, input: { minHeight: 48, padding: 12, borderWidth: 1, borderColor: '#88765C', borderRadius: 10, color: '#17261F' },
   button: { minHeight: 48, padding: 12, borderRadius: 12, backgroundColor: '#D5A94E', alignItems: 'center', justifyContent: 'center' }, buttonText: { color: '#17261F', fontWeight: '800', fontSize: 15 },
+  choices: { flexDirection: 'row', gap: 8 }, grow: { flex: 1 }, activeButton: { backgroundColor: '#21634D' },
   phase: { color: '#566348', fontWeight: '800', fontSize: 11 }, stats: { flexDirection: 'row', gap: 6 }, stat: { flex: 1, padding: 10, backgroundColor: '#FFFBF3', borderRadius: 12, alignItems: 'center' }, number: { fontSize: 23, fontWeight: '900', color: '#17261F' }, statLabel: { fontSize: 11, color: '#425047', textAlign: 'center' },
   notice: { padding: 12, backgroundColor: '#DCEBDD', borderRadius: 12, fontSize: 15, lineHeight: 21, color: '#163E2A', fontWeight: '700' },
   board: { width: '100%', maxWidth: 520, aspectRatio: 1, alignSelf: 'center', backgroundColor: '#EBD1A4', borderRadius: 18 },
