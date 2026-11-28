@@ -2,6 +2,50 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-27T23:07:00-05:00 — Codex
+
+- Added playable local Ludo for 2–4 named players, random starting seat, opposite corners for two players, and a basic cross board with labelled tokens and large accessible move buttons.
+- Implemented `nepali-ludo-v1`: six to enter, eight safe squares, captures, private home lanes, exact finish, bonus rolls for six/capture/home, and third-six forfeiture without undoing earlier moves. No blockades. First all-four-home player wins.
+- Kept deterministic state transitions separate from UI; added source comparisons in `docs/LUDO_RULESET.md` and catalog navigation. In Between and Ludo now join the five earlier playable games; no online play or persistent accounts.
+- Verification: 44 tests and TypeScript pass, including full simulated three-player completion, captures/stacks, safety, entry, third six, exact finish, and board geometry. Native-device visual testing remains for owner playtest.
+- Next: playtest touch layout and decide whether to expose blockade or alternate-entry presets. Basic visuals remain placeholders.
+
+### 2026-11-27T23:02:00-05:00 — Codex
+
+- Added local In Between with five rounds, rotating first seat, private post reveal, boot/pot wagers, passing, configurable single/double post loss, automatic pot refill, and equal closing settlement.
+- Researched Nepali Games and documented `nepali-in-between-v1`. Explicit app adaptations: 2–17 seats (2–6 recommended) and a boot-only play-chip ledger without wallet caps. Aces high; equal/adjacent posts pass.
+- Added catalog navigation and rules documentation. Verification: 37 tests and strict TypeScript pass, including 17-seat/five-round completion, pot conservation, post penalties, refill, and wager rejection.
+- Next: owner playtest and confirm family preferences for ace-low or paired-post higher/lower variants. No native-device visual test performed this session.
+
+### 2026-11-27 17:05 America/New_York — Codex
+
+- Added Call Break as a playable local four-player game with random dealer/deal, private calls from 1–8, forced follow/beat/trump/overtrump validation, trick resolution, five rotating deals, and cumulative decimal scoring.
+- Completed the owner’s four-player Joker preset: 53-card random deal, automatic equal-rank pair removal, private clockwise drawing from the next nonempty hand, chosen or randomized draws, safe-player skipping, and final-joker loser result.
+- Added presentation controls to shuffle a hand or switch two card positions without changing ownership. Call Break also supports pre-call sorting and position switching.
+- Documented the versioned `nepali-call-break-v1` and `owner-joker-v1` presets, their sources, and the catalog routes.
+- Next: owner playtest both pass-and-play flows and confirm whether Call Break needs alternate calls/scoring or Joker needs a dealer-based starting player.
+- Verification: 33 automated tests pass across all five playable engines, including Call Break legal-move/scoring cases and Joker deal/pair/turn cases; strict TypeScript, Expo dependency checks, and the production web export pass. Browser playtesting confirmed a 13-card private Call Break bid screen and a four-player Joker deal through a successful random draw and automatic pair discard.
+
+### 2026-11-27 07:46 America/New_York — Codex
+
+- Simplified Flash to a boot-only table with a running zero-sum ledger. Removed the starting-chip setting and insufficient-wallet elimination; the current stake still defines the exact legal bet range.
+- Built local pass-and-play Kitti for 2–5 players: nine-card deal, private three-group arrangement, strongest-first validation, packing, and the shared Flash hand evaluator.
+- Implemented three table-wide showings. A player wins with rounds 1–2 or 2–3; alternate 1–3 wins do not count. Tied best hands win no showing.
+- Added Kitti carry pots: an undecided deal keeps the complete pot, and the next deal adds fresh boots. Quitting between deals divides any carried pot equally and shows the final zero-sum ledger.
+- Added configurable A-K-Q versus A-2-3 top run, result screens with every split and showing winner, dealer rotation, and rules documentation.
+- Next: owner playtest, then decide whether to add Salami extra payments, automatic four-of-a-kind, four-pair void deals, and special off-suit 2-3-5.
+- Verification: 24 tests pass across Marriage, Flash, and Kitti, including five-player dealing, strongest-first validation, consecutive versus alternating wins, ties, carried-pot splitting, hand rankings, and bet ranges; TypeScript and Expo web export pass. The local UI check confirmed private handoff, nine visible cards, and staging a first three-card group.
+
+### 2026-11-26 22:34 America/New_York — Codex
+
+- Built the first local pass-and-play Flash / Teen Patti game for 2–17 seats using one 52-card deck and three cards per active player.
+- Added a configurable boot and running zero-sum ledger (no starting-wallet setting), private handoffs, blind/seen state, exact legal wager ranges, custom/min/max betting, packing, pot tracking, and dealer rotation.
+- Implemented standard betting economics: blind wagers are 1×–2× the current stake and seen wagers are 2×–4×. A seen player cannot demand a show from a blind final opponent.
+- Added Trial, Pure Sequence, Sequence, Colour, Pair, and High Card evaluation with full tie breakers, payer-loses-show-tie behavior, and configurable A-2-3 versus A-K-Q top sequence.
+- Added a results table showing every hand, hand type, total wager, deal change, and running ledger. Chips are explicitly play-only.
+- Next: owner playtest, then add optional side shows, blind-turn and pot caps, or tune the table flow based on feedback.
+- Verification: 18 automated tests pass across Marriage and Flash, including all six hand classes, kickers, exact ties, both sequence presets, 17-player dealing, and blind/seen bet ranges; TypeScript and Expo web export pass.
+
 ### 2026-11-26 22:23 America/New_York — Codex
 
 - Corrected turn timing: opening/final groups can only be committed before drawing. After a draw, the player must discard and may discard the exact card taken from either stock or discard.

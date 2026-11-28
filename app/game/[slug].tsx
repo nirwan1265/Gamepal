@@ -10,7 +10,7 @@ const playModes = {
   carrom: { route: '/play/carrom', title: 'Play Carrom · singles or doubles', copy: 'Place the striker, aim with fine adjustment, then pull for power and release to shoot.' },
   'snakes-and-ladders': { route: '/play/snakes-and-ladders', title: 'Race to 100, 250, 500, or 1,000', copy: 'Choose 2–4 players, randomize your snakes and ladders, and race on a winding board.' },
   ludo: { route: '/play/ludo', title: 'Play Ludo with 2–4 players', copy: 'Roll, choose a token, capture opponents, and race all four tokens home on one device.' },
-  'in-between': { route: '/play/in-between', title: 'Play In Between', copy: 'Reveal your posts, bet against the pot, and settle a five-round play-chip table.' },
+  'in-between': { route: '/play/in-between', title: 'Play In Between', copy: 'Play solo against Easy, Medium, or Hard computers, or locally with friends. Bet against the pot over five rounds.' },
   marriage: { route: '/play/marriage', title: 'Play Marriage · solo or with friends', copy: 'Practice against Easy, Medium, or Hard computers, or play locally with 2–5 players.' },
   flash: { route: '/play/flash', title: 'Play Flash · solo or with friends', copy: 'Choose a boot and play blind or seen against Easy, Medium, or Hard computers, or share a local table.' },
   kitti: { route: '/play/kitti', title: 'Play Kitti · solo or with friends', copy: 'Build three ordered hands against Easy, Medium, or Hard computers, or play locally. Undecided pots carry into the next deal.' },

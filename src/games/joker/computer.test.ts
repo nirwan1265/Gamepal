@@ -1,15 +1,15 @@
 import {describe,it,expect} from 'vitest';
-import {chooseJokerIndex,playJokerComputer,type Difficulty} from './computer';
+import {chooseJokerIndex,playJokerComputer} from './computer';
 import {createJokerGame,drawJokerCard,prepareJokerTurn,type Game} from './table';
 import {createJokerDeck} from './engine';
 const rng=(seed:number)=>()=>((seed=seed*16807%2147483647)-1)/2147483646;
 describe('Joker solo opponents',()=>{
-  for(const level of ['easy','medium','hard'] as Difficulty[])it(`${level} finishes seeded games preserving all cards and pairs`,()=>{
-    for(let seed=1;seed<=20;seed++){
+  it('random computers finish seeded games preserving all cards and pairs',()=>{
+    for(let seed=1;seed<=60;seed++){
       const random=rng(seed);let g=createJokerGame(['A','B','C','D'],random);
       for(let move=0;move<2000&&g.loserId===undefined;move++){
         expect(g.players[g.current].hand.length).toBeGreaterThan(0);
-        const before=JSON.stringify(g);const next=playJokerComputer(g,level,random);expect(JSON.stringify(g)).toBe(before);g=next;
+        const before=JSON.stringify(g);const next=playJokerComputer(g,random);expect(JSON.stringify(g)).toBe(before);g=next;
         const cards=g.players.flatMap(p=>p.hand);
         expect(cards.length+g.players.reduce((n,p)=>n+p.pairs*2,0)).toBe(53);
         expect(new Set(cards.map(c=>c.id)).size).toBe(cards.length);
@@ -17,15 +17,15 @@ describe('Joker solo opponents',()=>{
       }
       expect(g.loserId).toBeDefined();expect(g.players[g.loserId!].hand.map(c=>c.rank)).toEqual(['JOKER']);
       expect(g.players.reduce((n,p)=>n+p.pairs,0)).toBe(26);
-      expect(()=>playJokerComputer(g,level,random)).toThrow('finished');
+      expect(()=>playJokerComputer(g,random)).toThrow('finished');
     }
   });
   it('makes only in-range choices using a count, with deterministic injected randomness',()=>{
-    for(const level of ['easy','medium','hard'] as Difficulty[])for(let count=1;count<=14;count++){
-      expect(chooseJokerIndex(count,level,()=>0)).toBe(0);
-      expect(chooseJokerIndex(count,level,()=>.999)).toBe(count-1);
+    for(let count=1;count<=14;count++){
+      expect(chooseJokerIndex(count,()=>0)).toBe(0);
+      expect(chooseJokerIndex(count,()=>.999)).toBe(count-1);
     }
-    expect(()=>chooseJokerIndex(0,'hard')).toThrow();
+    expect(()=>chooseJokerIndex(0)).toThrow();
   });
   it('rejects unprepared and invalid draws without mutation',()=>{
     const g=createJokerGame(['A','B','C','D'],rng(4));expect(()=>drawJokerCard(g,0)).toThrow('Begin');

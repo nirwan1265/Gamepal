@@ -49,4 +49,6 @@ Kitti supports solo Easy/Medium/Hard opponents and local play; implementation an
 
 Call Break supports solo Easy/Medium/Hard opponents; see [CALL_BREAK_RULESET.md](./CALL_BREAK_RULESET.md) for the shared rules and strategy boundaries.
 
-Joker supports solo computer draw/shuffle styles and local play; see [JOKER_RULESET.md](./JOKER_RULESET.md). Difficulty labels do not imply hidden-card knowledge or stronger winning odds.
+Joker supports solo random computers and local play; see [JOKER_RULESET.md](./JOKER_RULESET.md). There is no difficulty selector.
+
+In Between supports solo Easy/Medium/Hard betting strategies; see [IN_BETWEEN_RULESET.md](./IN_BETWEEN_RULESET.md) for information boundaries and setup.

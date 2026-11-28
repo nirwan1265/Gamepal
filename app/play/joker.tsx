@@ -7,21 +7,21 @@ import { PlayingCard } from '@/src/components/PlayingCard';
 import { nextJokerPlayer, shuffleJokerCards } from '@/src/games/joker/engine';
 
 import {createJokerGame,prepareJokerTurn,drawJokerCard,type Game} from '@/src/games/joker/table';
-import {playJokerComputer,type Difficulty} from '@/src/games/joker/computer';
+import {playJokerComputer} from '@/src/games/joker/computer';
 
 export default function JokerScreen() {
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
   const [game, setGame] = useState<Game>();
   const [selectedOwn, setSelectedOwn] = useState<string[]>([]);
   const [message, setMessage] = useState<string>();
-  const [solo,setSolo]=useState(true),[difficulty,setDifficulty]=useState<Difficulty>('easy');
+  const [solo,setSolo]=useState(true);
   const [botError,setBotError]=useState(''),[retry,setRetry]=useState(0);
   const botTurn=!!game&&game.loserId===undefined&&solo&&game.current!==0;
   useFocusEffect(useCallback(()=>{
     if(!game||!botTurn)return;
-    const timer=setTimeout(()=>{try{const next=playJokerComputer(game,difficulty);setGame(next);setMessage(next.message);setBotError('');}catch(e){setBotError((e as Error).message);}},650);
+    const timer=setTimeout(()=>{try{const next=playJokerComputer(game);setGame(next);setMessage(next.message);setBotError('');}catch(e){setBotError((e as Error).message);}},650);
     return ()=>clearTimeout(timer);
-  },[game,botTurn,difficulty,retry]));
+  },[game,botTurn,retry]));
   const active = game?.players[game.current];
   const targetId = game ? nextJokerPlayer(game.players, game.current) : undefined;
   const target = targetId === undefined || targetId === game?.current ? undefined : game?.players[targetId];
@@ -51,14 +51,14 @@ export default function JokerScreen() {
     }) }); setSelectedOwn([]); setMessage('Selected cards switched.');
   }
 
-  if (!game) return <SafeAreaView style={s.safe}><Stack.Screen options={{ title: 'Joker' }} /><ScrollView contentContainerStyle={s.setup}><Text style={s.eyebrow}>JOKER · गुलाम चोर</Text><Text style={s.title}>Do not hold the Joker</Text><Pressable accessibilityRole="button" style={s.gold} onPress={()=>setSolo(v=>!v)}><Text style={s.goldText}>{solo?'Solo · switch to local friends':'Local friends · switch to solo'}</Text></Pressable>{solo&&<><View style={s.actions}>{(['easy','medium','hard'] as Difficulty[]).map(level=><Pressable accessibilityRole="button" accessibilityState={{selected:level===difficulty}} key={level} style={s.small} onPress={()=>setDifficulty(level)}><Text style={s.smallText}>{level===difficulty?'✓ ':''}{level}</Text></Pressable>)}</View><Text style={s.copy}>You against three computers. Joker is mostly luck: levels change draw/shuffle styles, not hidden-card knowledge. Easy picks an edge; Medium picks randomly and shuffles its hand; Hard also reshuffles before drawing.</Text></>}<Text style={s.copy}>Four players discard matching ranks, then draw hidden cards from the next player. The final Joker holder loses.</Text>{!solo&&<Text style={s.label}>Player names</Text>}{!solo&&names.map((name,id)=><TextInput key={id} style={s.input} value={name} onChangeText={(value)=>setNames((current)=>current.map((item,index)=>index===id?value:item))}/>) }<Pressable style={s.gold} onPress={start}><Text style={s.goldText}>Random shuffle & deal</Text></Pressable></ScrollView></SafeAreaView>;
+  if (!game) return <SafeAreaView style={s.safe}><Stack.Screen options={{ title: 'Joker' }} /><ScrollView contentContainerStyle={s.setup}><Text style={s.eyebrow}>JOKER · गुलाम चोर</Text><Text style={s.title}>Do not hold the Joker</Text><Pressable accessibilityRole="button" style={s.gold} onPress={()=>setSolo(v=>!v)}><Text style={s.goldText}>{solo?'Solo · switch to local friends':'Local friends · switch to solo'}</Text></Pressable>{solo&&<Text style={s.copy}>You against three random computer opponents. No computer can peek at hidden cards.</Text>}<Text style={s.copy}>Four players discard matching ranks, then draw hidden cards from the next player. The final Joker holder loses.</Text>{!solo&&<Text style={s.label}>Player names</Text>}{!solo&&names.map((name,id)=><TextInput key={id} style={s.input} value={name} onChangeText={(value)=>setNames((current)=>current.map((item,index)=>index===id?value:item))}/>) }<Pressable style={s.gold} onPress={start}><Text style={s.goldText}>Random shuffle & deal</Text></Pressable></ScrollView></SafeAreaView>;
 
   if (game.loserId !== undefined) {
     const loser = game.players[game.loserId];
     return <SafeAreaView style={s.dark}><Stack.Screen options={{ title: 'Joker result' }} /><ScrollView contentContainerStyle={s.result}><Text style={s.joker}>🃏</Text><Text style={s.eyebrow}>ROUND COMPLETE</Text><Text style={s.resultTitle}>{loser.name} has the Joker</Text><Text style={s.resultCopy}>Everyone else discarded all their cards safely.</Text><View style={s.table}>{game.players.map((player)=><View key={player.id} style={[s.row,player.id===game.loserId&&s.loser]}><Text style={s.rowName}>{player.name}{player.id===game.loserId?' · Loser':' · Safe'}</Text><Text style={s.rowMeta}>{player.pairs} pairs discarded</Text></View>)}</View><Pressable style={s.gold} onPress={start}><Text style={s.goldText}>Shuffle & play again</Text></Pressable><Pressable style={s.gold} onPress={()=>setGame(undefined)}><Text style={s.goldText}>Back to setup</Text></Pressable></ScrollView></SafeAreaView>;
   }
 
-  if(botTurn)return <SafeAreaView style={s.dark}><Stack.Screen options={{title:'Joker · computer turn'}}/><ScrollView contentContainerStyle={s.result}><Text accessibilityLiveRegion="polite" style={s.handoffName}>{active?.name} · {botError?'Paused':'Drawing…'}</Text><Text style={s.copyLight}>{difficulty} · Drawing from {target?.name}</Text>{!game.players[0].hand.length&&<Text style={s.copyLight}>You are safe! Watching the remaining players.</Text>}<View style={s.cards}><PlayingCard faceDown/><PlayingCard faceDown/></View><Text style={s.copyLight}>{message}</Text><View style={s.table}>{game.players.map(p=><View style={s.row} key={p.id}><Text style={s.rowName}>{p.name} · {p.hand.length?`${p.hand.length} cards`:'Safe'}</Text><Text style={s.rowMeta}>{p.pairs} pairs discarded</Text></View>)}</View>{!!botError&&<><Text style={s.copyLight}>{botError}</Text><Pressable style={s.gold} onPress={()=>{setBotError('');setRetry(n=>n+1);}}><Text style={s.goldText}>Retry computer turn</Text></Pressable></>}<Pressable style={s.gold} onPress={()=>setGame(undefined)}><Text style={s.goldText}>End practice · back to setup</Text></Pressable></ScrollView></SafeAreaView>;
+  if(botTurn)return <SafeAreaView style={s.dark}><Stack.Screen options={{title:'Joker · computer turn'}}/><ScrollView contentContainerStyle={s.result}><Text accessibilityLiveRegion="polite" style={s.handoffName}>{active?.name} · {botError?'Paused':'Drawing…'}</Text><Text style={s.copyLight}>Random draw · Drawing from {target?.name}</Text>{!game.players[0].hand.length&&<Text style={s.copyLight}>You are safe! Watching the remaining players.</Text>}<View style={s.cards}><PlayingCard faceDown/><PlayingCard faceDown/></View><Text style={s.copyLight}>{message}</Text><View style={s.table}>{game.players.map(p=><View style={s.row} key={p.id}><Text style={s.rowName}>{p.name} · {p.hand.length?`${p.hand.length} cards`:'Safe'}</Text><Text style={s.rowMeta}>{p.pairs} pairs discarded</Text></View>)}</View>{!!botError&&<><Text style={s.copyLight}>{botError}</Text><Pressable style={s.gold} onPress={()=>{setBotError('');setRetry(n=>n+1);}}><Text style={s.goldText}>Retry computer turn</Text></Pressable></>}<Pressable style={s.gold} onPress={()=>setGame(undefined)}><Text style={s.goldText}>End practice · back to setup</Text></Pressable></ScrollView></SafeAreaView>;
 
   if (!game.privateReady) return <SafeAreaView style={s.dark}><Stack.Screen options={{ title: solo?'Your turn':`${active?.name}'s turn` }} /><View style={s.handoff}><Text style={s.joker}>🃏</Text><Text style={s.eyebrow}>{solo?'YOUR TURN':'PASS THE PHONE'}</Text><Text style={s.handoffName}>{active?.name}</Text><Text style={s.copyLight}>{message ?? `You have ${active?.hand.length} cards. Keep your hand private.`}</Text><Pressable style={s.gold} onPress={beginTurn}><Text style={s.goldText}>Begin my turn</Text></Pressable></View></SafeAreaView>;
 
