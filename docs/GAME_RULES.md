@@ -28,4 +28,6 @@ The first playable Joker preset is defined in [`JOKER_RULESET.md`](./JOKER_RULES
 
 ## Product rule
 
+In Between is now playable using [`IN_BETWEEN_RULESET.md`](./IN_BETWEEN_RULESET.md). The source's recommended table is 2–6 players; Gamepal explicitly extends this to 17 and uses a boot-only ledger with no wallet cap. Aces are high; post penalties are selectable at setup.
+
 Every playable engine must have a versioned default ruleset. Options that change legal moves or scoring belong in typed configuration rather than scattered UI conditions. The rules screen must display the active configuration before a match begins.

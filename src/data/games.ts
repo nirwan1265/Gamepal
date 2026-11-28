@@ -84,12 +84,12 @@ export const games: Game[] = [
     houseRules: ['This owner-approved preset pairs by rank, draws clockwise, and starts with Player 1.', 'Players may shuffle their own hand or switch the positions of two cards; these controls never change card ownership.'],
   },
   {
-    slug: 'in-between', name: 'In Between', nepaliName: 'इन बिट्विन', kind: 'Card', players: '2–6', duration: '10–20 min',
+    slug: 'in-between', name: 'In Between', nepaliName: 'इन बिट्विन', kind: 'Card', players: '2–17', duration: '10–20 min',
     summary: 'Predict whether the next card will fall strictly between two face-up posts.',
     equipment: ['One standard 52-card deck.', 'Play tokens or a score counter.'],
     goal: 'Grow your token total by correctly judging whether a third card falls between two post cards.',
     rules: ['Create a common pot and deal two face-up post cards to the active player.', 'If the posts match or are consecutive, apply the agreed automatic outcome or redeal rule.', 'Otherwise, the player chooses a stake up to the allowed limit.', 'Deal a third card. If its rank lies strictly between the posts, the player wins the stake from the pot.', 'If it lies outside, the stake goes into the pot. Matching a post usually loses—and some tables charge double.', 'Pass the turn and continue until the agreed end condition.'],
-    houseRules: ['Whether ace is high, low, or can be either.', 'What happens on equal/consecutive posts, a post match, an empty pot, and the maximum stake.'],
+    houseRules: ['Playable preset: aces high, equal/consecutive posts pass, bets from boot to pot, empty pot refilled by all players.', 'Choose single or double loss on a post. Five rounds; quit between rounds to split the pot equally.', '2–6 recommended; 17 is an app extension. Boot-only play-chip ledger allows negative balances.'],
   },
   {
     slug: 'ludo', name: 'Ludo', nepaliName: 'लुडो', kind: 'Board', players: '2–4', duration: '20–45 min',

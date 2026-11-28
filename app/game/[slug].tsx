@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { games } from '@/src/data/games';
 
 const playModes = {
+  'in-between': { route: '/play/in-between', title: 'Play In Between', copy: 'Reveal your posts, bet against the pot, and settle a five-round play-chip table.' },
   marriage: { route: '/play/marriage', title: 'Deal a local Marriage table', copy: 'Set up 2–5 players, shuffle three decks, and play a complete pass-and-play round.' },
   flash: { route: '/play/flash', title: 'Deal a local Flash table', copy: 'Set up 2–17 players, choose the boot, then bet blind or seen in a private pass-and-play deal.' },
   kitti: { route: '/play/kitti', title: 'Deal a local Kitti table', copy: 'Deal nine cards each, privately build three ordered hands, and carry an undecided pot into the next deal.' },
