@@ -28,6 +28,8 @@ The first playable Joker preset is defined in [`JOKER_RULESET.md`](./JOKER_RULES
 
 ## Product rule
 
+Carrom now has a playable 2/4-player local single-board preset in [`CARROM_RULESET.md`](./CARROM_RULESET.md), researched against [Nepali Games](https://nepali.games/carrom/how-to-play). Its simplified foul/break handling is explicitly documented; do not describe it as full tournament-law compliance.
+
 Snakes & Ladders is playable under [`SNAKES_AND_LADDERS_RULESET.md`](./SNAKES_AND_LADDERS_RULESET.md): [Nepali Games core rules](https://nepali.games/snakes-and-ladders/how-to-play), with owner-requested random boards ending at 100/250/500/1000. Exact or reach/pass finish is selectable; one roll per turn and no entry six.
 
 Ludo is playable for 2–4 local players under [`LUDO_RULESET.md`](./LUDO_RULESET.md), following [Nepali Games](https://nepali.games/ludo/how-to-play). The default has safe stars, no blocking stacks, bonus rolls for six/capture/home, exact finish, and third-six forfeiture. Masters' differing entry/blockade rules remain separate variants.

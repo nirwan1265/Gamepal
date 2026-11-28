@@ -6,7 +6,7 @@ This file is the durable handoff between Codex, Claude, and future contributors.
 
 Gamepal is a cross-platform mobile collection of Nepali card and board games for iOS and Android. The initial catalog is Marriage, Flash/Faras (called “Fanash/Fanas” by the owner), Kitti, Call Break, Joker (an Old Maid variant), In Between, Ludo, Carrom, and Snakes & Ladders.
 
-Current milestone: playable local Marriage, Flash, Kitti, Call Break, and Joker games plus a reviewed rules inventory. Marriage implements setup through declaration and settlement. Flash implements blind/seen betting and shows. Kitti implements private nine-card splitting, three comparisons, carry pots, and table settlement. Call Break implements five deals of private calls, forced legal play, tricks, and scoring. Joker implements the four-player draw-and-pair loop through the final loser. No game has persistent accounts or online play. Do not add networking, deposits, withdrawals, real-money payments, or a final visual system until the owner approves those decisions. Play-money ledgers have no real-world value.
+Current milestone: all nine catalog games have local playable prototypes: Marriage, Flash, Kitti, Call Break, Joker, In Between, Ludo, Snakes & Ladders, and Carrom. Carrom uses a single-board preset with simplified foul/break handling; see its rules document. Board-game visuals and touch/physics feel still need owner playtesting. No game has persistent accounts or online play. Do not add networking, deposits, withdrawals, real-money payments, or a final visual system until the owner approves those decisions. Play-money ledgers have no real-world value.
 
 ## Stack and commands
 
@@ -44,6 +44,15 @@ For a substantial work session, add one newest-first entry to the log below usin
 Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules authorities and Nepali sources. Label house rules and uncertainty rather than blending variants into one “official” version.
 
 ## Handoff log
+
+### 2026-11-27T23:19:00-05:00 — Codex
+
+- Added local single-board Carrom for two singles or four alternating-team players with opposite partners. Includes nine pieces per side, queen eligibility/cover/return, striker fouls and carried dues, turn retention, board wins/losses and points.
+- Built pure fixed-step disc physics with cushion rebounds, heavier striker, friction, pockets and free-space respots. Added a basic wooden board inspired by the owner image.
+- Added baseline placement, tap/drag aim guide, semicircle fine-aim indicator with 0.25° arrows, and downward pull/release power. Power buttons and Shoot offer an alternative. Gestures cancel safely; moving-piece controls lock.
+- Documented `gamepal-carrom-v1`, explicitly single-board and simplified foul/break/rack conventions rather than full tournament laws. No spin, bots or persistence.
+- Verification: 56 tests and TypeScript pass. Browser check verified fine aim, button shooting, turn transfer, and a 91% pull/release shot pocketing Black and retaining its turn. Native device performance/touch testing remains outstanding.
+- Next: owner playtest aiming/power feel; then tune physics and decide on full match/tournament variants.
 
 ### 2026-11-27T23:12:00-05:00 — Codex
 

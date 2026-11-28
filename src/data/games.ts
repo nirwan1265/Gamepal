@@ -105,7 +105,7 @@ export const games: Game[] = [
     equipment: ['Carrom board, striker, nine light pieces, nine dark pieces, and one red queen.'],
     goal: 'Pocket all of your assigned pieces and legally cover the queen before your opponent.',
     rules: ['Players sit opposite; partners sit across from one another. Arrange the pieces at the centre.', 'Place the striker on your baseline and flick it. Keep shooting while you legally pocket one of your pieces.', 'A foul—such as pocketing the striker—ends the turn and normally returns a piece as a penalty.', 'To claim the queen, pocket it and then pocket one of your own pieces on the same or next permitted shot. Otherwise return the queen to centre.', 'A board ends when a player or team pockets all assigned pieces after the queen has been covered.', 'Score the opponent’s remaining pieces, plus the agreed queen bonus, across the chosen number of boards.'],
-    houseRules: ['Opening break, baseline placement details, due-piece penalties, queen timing, and match score target.'],
+    houseRules: ['Playable local preset: one board; two singles or four players with partners opposite. White breaks.', 'Queen needs an own piece from an earlier shot and same/next-shot cover. Striker foul returns current own pockets plus one due and ends the turn.', 'Simplified break handling: a miss passes with no retry. Tournament match scoring and detailed foul variants are future options.'],
   },
   {
     slug: 'snakes-and-ladders', name: 'Snakes & Ladders', nepaliName: 'साँप र सिँढी', kind: 'Board', players: '2–4', duration: '10–25 min',
