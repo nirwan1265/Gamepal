@@ -37,7 +37,7 @@ The owner's `owner-carrom-v2` adds protected own-baseline/near-arrow shots, with
 
 Snakes & Ladders is playable under [`SNAKES_AND_LADDERS_RULESET.md`](./SNAKES_AND_LADDERS_RULESET.md): [Nepali Games core rules](https://nepali.games/snakes-and-ladders/how-to-play), with owner-requested random boards ending at 100/250/500/1000. Exact or reach/pass finish is selectable; one roll per turn and no entry six.
 
-Ludo is playable for 2–4 local players under [`LUDO_RULESET.md`](./LUDO_RULESET.md), following [Nepali Games](https://nepali.games/ludo/how-to-play). The default has safe stars, no blocking stacks, bonus rolls for six/capture/home, exact finish, and third-six forfeiture. Masters' differing entry/blockade rules remain separate variants.
+Ludo supports Easy/Medium/Hard solo opponents or local players, with classic 2–4 and Gamepal six-arm 2–6 boards under [`LUDO_RULESET.md`](./LUDO_RULESET.md), following [Nepali Games](https://nepali.games/ludo/how-to-play). The default has safe stars, no blocking stacks, bonus rolls for six/capture/home, exact finish, and third-six forfeiture. Masters' differing entry/blockade rules remain separate variants.
 
 In Between is now playable using [`IN_BETWEEN_RULESET.md`](./IN_BETWEEN_RULESET.md). The source's recommended table is 2–6 players; Gamepal explicitly extends this to 17 and uses a boot-only ledger with no wallet cap. Aces are high; post penalties are selectable at setup.
 
@@ -52,3 +52,5 @@ Call Break supports solo Easy/Medium/Hard opponents; see [CALL_BREAK_RULESET.md]
 Joker supports solo random computers and local play; see [JOKER_RULESET.md](./JOKER_RULESET.md). There is no difficulty selector.
 
 In Between supports solo Easy/Medium/Hard betting strategies; see [IN_BETWEEN_RULESET.md](./IN_BETWEEN_RULESET.md) for information boundaries and setup.
+
+The six-arm Ludo geometry is an explicit Gamepal extension, not a universal traditional rule. The [Aquamarine manufacturer manual](https://static1.squarespace.com/static/61011e4a5647e93064a06914/t/674f2ad6342b894b97c64fe9/1733241558910/manual%2BCPES02.pdf) provides a four/six-player format reference but uses different Parchis-style rules; see `LUDO_RULESET.md` for the separation.

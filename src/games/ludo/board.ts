@@ -12,3 +12,28 @@ export function position(color: number, token: number, progress: number): Point 
   if(progress<56) return rotate([7,progress-50],color);
   return rotate([7,6],color);
 }
+
+// Six-arm Gamepal variant: 13 cells per arm; same entry and lane geometry.
+// Coordinates use a 20×20 canvas, with clockwise travel along each U-shaped arm.
+function radial(x:number, y:number, sector:number): Point {
+  const a=sector*Math.PI/3;
+  return [10+x*Math.sin(a)-y*Math.cos(a),10+x*Math.cos(a)+y*Math.sin(a)];
+}
+const sixArm: Point[] = [
+  ...Array.from({length:6},(_,i)=>[-1,3+i] as Point), [0,8],
+  ...Array.from({length:6},(_,i)=>[1,8-i] as Point),
+];
+const sixRaw=Array.from({length:6},(_,i)=>sixArm.map(([x,y])=>radial(x,y,i))).flat();
+export const SIX_TRACK=[...sixRaw.slice(8),...sixRaw.slice(0,8)];
+export function sixPosition(color:number, token:number, progress:number): Point {
+  if(progress===-1) {
+    const a=(color*60+30)*Math.PI/180;
+    return [10-5.8*Math.cos(a)+(Math.floor(token/2)-0.5)*1.1,10+5.8*Math.sin(a)+(token%2-0.5)*1.1];
+  }
+  if(progress<77) return SIX_TRACK[(color*13+progress)%78];
+  return radial(0,82-progress+2,color);
+}
+export function sixYard(color:number): Point {
+  const a=(color*60+30)*Math.PI/180;
+  return [10-5.8*Math.cos(a),10+5.8*Math.sin(a)];
+}

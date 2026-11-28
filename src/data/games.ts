@@ -104,12 +104,12 @@ export const games: Game[] = [
     houseRules: ['Playable preset: aces high, equal/consecutive posts pass, bets from boot to pot, empty pot refilled by all players.', 'Choose single or double loss on a post. Five rounds; quit between rounds to split the pot equally.', '2–6 recommended; 17 is an app extension. Boot-only play-chip ledger allows negative balances.'],
   },
   {
-    slug: 'ludo', name: 'Ludo', nepaliName: 'लुडो', kind: 'Board', players: '2–4', duration: '20–45 min',
+    slug: 'ludo', name: 'Ludo', nepaliName: 'लुडो', kind: 'Board', players: '2–6', duration: '20–45 min',
     summary: 'Race four tokens from your yard around the board and safely home.',
     equipment: ['A Ludo board, one die, and four tokens per player.'],
     goal: 'Be the first player to move all four tokens into the home column and final home space.',
     rules: ['Roll the die in turn. A six brings a token out of the yard onto its start square.', 'Move one available token clockwise by the rolled number.', 'Landing on an opponent outside a safe square sends that token back to its yard.', 'A six usually earns another roll; three consecutive sixes may cancel the turn.', 'After a full circuit, enter your colour’s home column. An exact roll is required to finish each token.', 'The first player to bring all four tokens home wins.'],
-    houseRules: ['Playable preset: six places a token on its start; eight safe stars; no blockades.', 'Six, capture, or reaching home grants another roll. A third consecutive six forfeits only that roll; earlier moves stay.', 'Exact roll to finish; all four home wins. First player is random, and two-player seats use opposite corners.'],
+    houseRules: ['Classic: 2–4 players, 52-square ring and eight safe stars. Gamepal six-arm variant: 2–6, 78-square ring and twelve safe stars.', 'Solo has Easy/Medium/Hard computer opponents; local multiplayer is also available.', 'Six places a token on its start; no blockades.', 'Six, capture, or reaching home grants another roll. A third consecutive six forfeits only that roll; earlier moves stay.', 'Exact roll to finish; all four home wins. First player is random, and two-player seats use opposite corners.'],
   },
   {
     slug: 'carrom', name: 'Carrom', nepaliName: 'क्यारम बोर्ड', kind: 'Board', players: '2 or 4', duration: '20–45 min',
