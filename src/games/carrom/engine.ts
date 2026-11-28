@@ -1,3 +1,4 @@
+import { CARROM_RULES, firstDirectPiece, protectedPiece } from './board';
 export type Kind = 'white' | 'black' | 'queen' | 'striker';
 export type Disc = { id: string; kind: Kind; x: number; y: number; vx: number; vy: number; pocketed: boolean };
 export type Match = { names: string[]; current: number; discs: Disc[]; queen: 'board' | 'pending' | 'covered'; queenTeam?: number; due: number[]; winner?: number; points?: number; message: string };
@@ -19,10 +20,16 @@ export function strikerPosition(g: Match, offset: number): [number,number] {
   return [x,y];
 }
 export function canPlace(g: Match, x: number,y: number) {return g.discs.every(d=>d.pocketed || Math.hypot(d.x-x,d.y-y)>=radius(d)+25);}
+export function directShotBlock(g: Match, offset: number, angle: number): Disc | undefined {
+  const first=firstDirectPiece(g.discs,strikerPosition(g,offset),angle,radius);
+  const side=g.names.length===2?g.current*2:g.current;
+  return CARROM_RULES.protectOwnBaselineAndArrows && first && protectedPiece([first.x,first.y],radius(first),side)?first:undefined;
+}
 export function launch(g: Match, offset: number, angle: number, power: number): Disc[] {
   if(g.winner!==undefined || !Number.isFinite(angle) || !Number.isFinite(power) || power<=0 || power>1) throw new Error('Choose power from 1–100%.');
   const [x,y]=strikerPosition(g,offset);
   if(!canPlace(g,x,y)) throw new Error('Striker overlaps a piece. Move it along your baseline.');
+  if(directShotBlock(g,offset,angle)) throw new Error('Protected piece: rebound off a cushion or another piece first. Change your aim.');
   return [...g.discs.map(d=>({...d})),{id:'striker',kind:'striker',x,y,vx:Math.cos(angle)*(180+power*1620),vy:Math.sin(angle)*(180+power*1620),pocketed:false}];
 }
 export const resting=(ds:Disc[])=>ds.every(d=>d.pocketed || Math.hypot(d.vx,d.vy)<2);

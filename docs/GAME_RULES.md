@@ -30,6 +30,8 @@ The first playable Joker preset is defined in [`JOKER_RULESET.md`](./JOKER_RULES
 
 Carrom now has a playable 2/4-player local single-board preset in [`CARROM_RULESET.md`](./CARROM_RULESET.md), researched against [Nepali Games](https://nepali.games/carrom/how-to-play). Its simplified foul/break handling is explicitly documented; do not describe it as full tournament-law compliance.
 
+The owner's `owner-carrom-v2` adds protected own-baseline/near-arrow shots, with the indirect-contact rule corroborated by [IPSF event rules, item 2](https://sites.google.com/view/ipsf-2026-coppell/General-guidelines/carrom-rules). Direct blocked aims must be changed before shooting; cushions and other-piece rebounds remain valid. This is separate from the striker-placement and body-position arrow rules in the [All India Carrom Federation laws](https://www.indiancarrom.co.in/laws-of-carrom/). See the preset for exact geometry and app adaptations.
+
 Snakes & Ladders is playable under [`SNAKES_AND_LADDERS_RULESET.md`](./SNAKES_AND_LADDERS_RULESET.md): [Nepali Games core rules](https://nepali.games/snakes-and-ladders/how-to-play), with owner-requested random boards ending at 100/250/500/1000. Exact or reach/pass finish is selectable; one roll per turn and no entry six.
 
 Ludo is playable for 2–4 local players under [`LUDO_RULESET.md`](./LUDO_RULESET.md), following [Nepali Games](https://nepali.games/ludo/how-to-play). The default has safe stars, no blocking stacks, bonus rolls for six/capture/home, exact finish, and third-six forfeiture. Masters' differing entry/blockade rules remain separate variants.

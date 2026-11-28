@@ -2,10 +2,12 @@ import { Stack } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { POCKETS, canPlace, createCarrom, launch, ownKind, radius, resting, settle, strikerPosition, team, type Disc, type Match } from '@/src/games/carrom/engine';
+import { POCKETS, canPlace, createCarrom, directShotBlock, launch, ownKind, radius, resting, settle, strikerPosition, team, type Disc, type Match } from '@/src/games/carrom/engine';
 import { CarromSimulation } from '@/src/games/carrom/physics';
 import { CarromPower } from '@/src/components/CarromPower';
 import { CarromBoardControls } from '@/src/components/CarromBoardControls';
+import { CarromFineAim } from '@/src/components/CarromFineAim';
+import { CarromMarkings } from '@/src/components/CarromMarkings';
 
 export default function CarromScreen() {
   const [count,setCount]=useState(2),[names,setNames]=useState(['Player 1','Player 2','Player 3','Player 4']);
@@ -14,13 +16,16 @@ export default function CarromScreen() {
   const [offset,setOffset]=useState(.5),[angle,setAngle]=useState(-Math.PI/2),[power,setPower]=useState(0),[size,setSize]=useState(340),[dragging,setDragging]=useState(false),[error,setError]=useState(''),[confirm,setConfirm]=useState(false);
   const frame=useRef<number|undefined>(undefined),powerRef=useRef(0),running=useRef(false);
   useEffect(()=>()=>{if(frame.current!==undefined)cancelAnimationFrame(frame.current);running.current=false;},[]);
+  useEffect(()=>setError(''),[angle,offset]);
   const pos=game ? strikerPosition(game,offset):[500,850];
   const available=game && canPlace(game,pos[0],pos[1]);
+  const blocked=game && directShotBlock(game,offset,angle);
+  const side=game?(game.names.length===2?game.current*2:game.current):0;
   function adjustPower(value:number){const p=Math.max(0,Math.min(1,value));powerRef.current=p;setPower(p);}
   function shoot(p:number) {
     if(!game || running.current || game.winner!==undefined || p<.02)return;
     let simulation:Disc[];
-    try{simulation=launch(game,offset,angle,p);}catch(e){setError((e as Error).message);return;}
+    try{simulation=launch(game,offset,angle,p);}catch(e){adjustPower(0);setError((e as Error).message);return;}
     const physics=new CarromSimulation(simulation);
     const before=game;running.current=true;setBusy(true);setError('');let lastTime:number|undefined;
     function animate(time:number){
@@ -40,6 +45,7 @@ export default function CarromScreen() {
     <Text style={s.title}>क्यारम · Carrom</Text>
     {!game ? <>
       <Text style={s.copy}>One board: pocket your nine pieces and cover the queen. White breaks. Four players form two teams with partners opposite. Pocketing your own piece keeps the turn; the opponent’s piece ends it.</Text>
+      <Text style={s.copy}>House rules · Protected baseline: pieces on or behind your baseline, or touching either of your corner arrows, need a cushion or another piece first. Blocked direct aims must be changed before shooting.</Text>
       <View style={s.row}>{[2,4].map(n=><View key={n} style={s.grow}>{button(`${n} players${count===n?' ✓':''}`,()=>setCount(n))}</View>)}</View>
       {names.slice(0,count).map((n,i)=><TextInput key={i} style={s.input} accessibilityLabel={`Player ${i+1} name`} value={n} onChangeText={text=>setNames(old=>old.map((v,j)=>i===j?text:v))}/>)}
       <Text style={s.copy}>White: {names.filter((_,i)=>i<count && i%2===0).join(' + ')}{ '\n'}Black: {names.filter((_,i)=>i<count && i%2===1).join(' + ')}{ '\n'}Striker foul returns your pocketed pieces plus one due and ends the turn. Queen requires an own piece from an earlier shot. Last own piece before queen cover loses the board.</Text>
@@ -47,18 +53,20 @@ export default function CarromScreen() {
     </> : <>
       <Text style={s.title}>{game.winner!==undefined ? `${ownKind(game.winner).toUpperCase()} wins · ${game.points} points` : `${game.names[game.current]} · ${ownKind(team(game))}`}</Text>
       <Text accessibilityLiveRegion="polite" style={s.notice}>{busy?'Pieces moving…':game.message}</Text>
-      <Text style={s.copy}>Slide the striker along your line. Tap the board to aim. Pull the striker backward from the dotted aim line, then release to shoot.</Text>
+      <Text style={s.copy}>Slide the striker along your line. Tap to aim, then use the nearby ↶ ↷ for fine adjustment. Pull the striker backward and release to shoot.</Text>
       <View style={s.board} onLayout={e=>setSize(e.nativeEvent.layout.width-16)}>
-        {[0,1,2,3].map(i=><View key={i} pointerEvents="none" style={[s.baseline,{transform:[{rotate:`${i*90}deg`}]}]}/>)}
-        <View pointerEvents="none" style={s.centre}/>
+        <CarromMarkings size={size}/>
         {POCKETS.map(([x,y],i)=><View key={i} style={[s.pocket,{left:`${x/10-3.6}%`,top:`${y/10-3.6}%`}]}/>)}
         {!busy && game.winner===undefined && Array.from({length:22},(_,i)=>{const d=30+i*15,x=pos[0]+Math.cos(angle)*d,y=pos[1]+Math.sin(angle)*d;return x>20&&x<980&&y>20&&y<980?<View key={`aim${i}`} pointerEvents="none" style={[s.dot,{left:`${x/10}%`,top:`${y/10}%`}]}/>:null;})}
         {displayed.filter(d=>!d.pocketed).map(d=><View key={d.id} pointerEvents="none" style={[s.disc,{left:`${(d.x-radius(d))/10}%`,top:`${(d.y-radius(d))/10}%`,width:`${radius(d)/5}%`,height:`${radius(d)/5}%`,backgroundColor:d.kind==='queen'?'#C32B32':d.kind==='black'?'#252A29':d.kind==='striker'?'#F2CB5A':'#FFF5DE'}]}/>)}
+        {!busy && blocked && <View pointerEvents="none" style={{position:'absolute',left:`${(blocked.x-26)/10}%`,top:`${(blocked.y-26)/10}%`,width:'5.2%',height:'5.2%',borderRadius:99,borderWidth:3,borderColor:'#A52828'}}/>}
         {!busy && game.winner===undefined && <View pointerEvents="none" style={[s.disc,{left:`${pos[0]/10-2.4}%`,top:`${pos[1]/10-2.4}%`,width:'4.8%',height:'4.8%',backgroundColor:available?'#F2CB5A':'#D24343',borderWidth:2}]}/>}
         {!busy && game.winner===undefined && <View pointerEvents="none" style={{position:'absolute',left:pos[0]/1000*size-24-power*14,top:pos[1]/1000*size-24-power*14,width:48+power*28,height:48+power*28,borderRadius:99,borderWidth:2+power*3,borderColor:power>.7?'#A52828':'#175F53'}}/>}
         {power>0 && !busy && <Text pointerEvents="none" style={{position:'absolute',left:Math.max(0,Math.min(size-70,pos[0]/1000*size-35)),top:Math.max(0,pos[1]/1000*size-60),backgroundColor:'#FFF8E9',color:'#302019',fontWeight:'900',padding:5,borderRadius:6}}>{Math.round(power*100)}%</Text>}
         <CarromBoardControls size={size} side={game.names.length===2?game.current*2:game.current} position={[pos[0],pos[1]]} offset={offset} angle={angle} disabled={busy||game.winner!==undefined} onPlace={setOffset} onAim={setAngle} onPower={adjustPower} onShoot={shoot} onDragging={setDragging}/>
+        {!busy && !dragging && game.winner===undefined && <CarromFineAim position={[pos[0],pos[1]]} size={size} side={side} angle={angle} onAim={setAngle} disabled={false}/>}
       </View>
+      {!busy && game.winner===undefined && blocked && <Text accessibilityLiveRegion="polite" style={s.error}>Protected piece in this aim. Hit a cushion or another piece first.</Text>}
       <Text style={s.copy}>White: {game.discs.filter(d=>d.kind==='white'&&d.pocketed).length}/9 · Black: {game.discs.filter(d=>d.kind==='black'&&d.pocketed).length}/9 · Queen: {game.queen}{'\n'}Due — white {game.due[0]}, black {game.due[1]}</Text>
       {game.winner===undefined && <>
         {!available && <Text style={s.error}>Striker is blocked. Slide it to a clear position on your baseline.</Text>}
