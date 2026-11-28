@@ -2,7 +2,9 @@ import { Stack } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { POCKETS, canPlace, createCarrom, launch, ownKind, radius, resting, settle, step, strikerPosition, team, type Disc, type Match } from '@/src/games/carrom/engine';
+import { POCKETS, canPlace, createCarrom, launch, ownKind, radius, resting, settle, strikerPosition, team, type Disc, type Match } from '@/src/games/carrom/engine';
+import { CarromSimulation } from '@/src/games/carrom/physics';
+import { CarromPower } from '@/src/components/CarromPower';
 
 export default function CarromScreen() {
   const [count,setCount]=useState(2),[names,setNames]=useState(['Player 1','Player 2','Player 3','Player 4']);
@@ -18,11 +20,12 @@ export default function CarromScreen() {
     if(!game || running.current || game.winner!==undefined || p<.02)return;
     let simulation:Disc[];
     try{simulation=launch(game,offset,angle,p);}catch(e){setError((e as Error).message);return;}
-    const before=game;running.current=true;setBusy(true);setError('');let ticks=0;
-    function animate(){
-      for(let i=0;i<4;i++){simulation=step(simulation);ticks++;}
+    const physics=new CarromSimulation(simulation);
+    const before=game;running.current=true;setBusy(true);setError('');let lastTime:number|undefined;
+    function animate(time:number){
+      simulation=physics.advance(lastTime===undefined?0:(time-lastTime)/1000);lastTime=time;
       setDiscs(simulation);
-      if(resting(simulation) || ticks>=3600){
+      if(resting(simulation)){
         const next=settle(before,simulation);setGame(next);setDiscs(next.discs);setBusy(false);running.current=false;adjustPower(0);
         if(next.current!==before.current){setOffset(.5);setAngle(-Math.PI/2+(next.names.length===2?next.current*2:next.current)*Math.PI/2);}
       } else frame.current=requestAnimationFrame(animate);
@@ -43,7 +46,7 @@ export default function CarromScreen() {
     </> : <>
       <Text style={s.title}>{game.winner!==undefined ? `${ownKind(game.winner).toUpperCase()} wins · ${game.points} points` : `${game.names[game.current]} · ${ownKind(team(game))}`}</Text>
       <Text accessibilityLiveRegion="polite" style={s.notice}>{busy?'Pieces moving…':game.message}</Text>
-      <View style={s.board} onLayout={e=>setSize(e.nativeEvent.layout.width)}>
+      <View style={s.board} onLayout={e=>setSize(e.nativeEvent.layout.width-16)}>
         {[0,1,2,3].map(i=><View key={i} pointerEvents="none" style={[s.baseline,{transform:[{rotate:`${i*90}deg`}]}]}/>)}
         <View pointerEvents="none" style={s.centre}/>
         {POCKETS.map(([x,y],i)=><View key={i} style={[s.pocket,{left:`${x/10-3.6}%`,top:`${y/10-3.6}%`}]}/>)}
@@ -61,17 +64,8 @@ export default function CarromScreen() {
         <View style={s.arc}><View style={[s.needle,{transform:[{rotate:`${angle+Math.PI/2}rad`}]}]}/></View>
         <View style={s.row}>{button('↶ −0.25°',()=>setAngle(a=>a-Math.PI/720),busy)}<Text style={s.copy}>{((angle*180/Math.PI+360)%360).toFixed(2)}°</Text>{button('+0.25° ↷',()=>setAngle(a=>a+Math.PI/720),busy)}</View>
         <Text style={s.label}>3 · Pull DOWN for power; release to shoot</Text>
-        <Text style={s.copy}>Start near the top and pull farther for more power. Return to the top to cancel. Aim stays locked while pulling.</Text>
-        <View accessibilityLabel="Drag down to build power; release to shoot" style={s.power}
-          onStartShouldSetResponder={()=>!busy && !!available}
-          onMoveShouldSetResponder={()=>!busy && !!available}
-          onResponderTerminationRequest={()=>false}
-          onResponderGrant={e=>{setDragging(true);adjustPower(e.nativeEvent.locationY/140);}}
-          onResponderMove={e=>adjustPower(e.nativeEvent.locationY/140)}
-          onResponderRelease={()=>{setDragging(false);shoot(powerRef.current);}}
-          onResponderTerminate={()=>{setDragging(false);adjustPower(0);}}>
-          <View pointerEvents="none" style={[s.fill,{height:`${power*100}%`}]}/><Text pointerEvents="none" style={s.powerText}>⇣ {Math.round(power*100)}%</Text>
-        </View>
+        <Text style={s.copy}>Grab anywhere in the bar and pull down. A longer pull gives more power; release to shoot. Return to where you grabbed to cancel. Aim stays locked.</Text>
+        <CarromPower disabled={busy || !available} power={power} onPower={adjustPower} onDragging={setDragging} onShoot={shoot}/>
         <View style={s.row}>{button('− Power',()=>adjustPower(power-.1),busy)}{button('+ Power',()=>adjustPower(power+.1),busy)}{button('Shoot',()=>shoot(power),busy || !available || power<.02)}</View>
       </>}
       {!!error && <Text style={s.error}>{error}</Text>}

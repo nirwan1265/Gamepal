@@ -1,5 +1,6 @@
 import {describe,it,expect} from 'vitest';
-import {createCarrom,launch,step,resting,settle,strikerPosition,type Disc} from './engine';
+import {createCarrom,launch,resting,settle,strikerPosition,type Disc} from './engine';
+import {CarromSimulation} from './physics';
 const pot=(ds:Disc[],ids:string[])=>ds.map(d=>({...d,pocketed:d.pocketed||ids.includes(d.id)}));
 describe('Carrom rules and physics',()=>{
   it('racks 19 pieces, maps opposite singles and doubles seats',()=>{
@@ -10,8 +11,8 @@ describe('Carrom rules and physics',()=>{
     expect(()=>createCarrom(['A','B','C'])).toThrow();
   });
   it('breaks a rack, conserves pieces and settles without invalid positions',()=>{
-    const g=createCarrom(['A','B']);let ds=launch(g,.5,-Math.PI/2,.8);
-    for(let i=0;i<3600&&!resting(ds);i++)ds=step(ds);
+    const g=createCarrom(['A','B']);let ds=launch(g,.5,-Math.PI/2,.8);const sim=new CarromSimulation(ds);
+    for(let i=0;i<3600&&!resting(ds);i++){sim.tick();ds=sim.snapshot();}
     expect(resting(ds)).toBe(true);expect(ds).toHaveLength(20);
     expect(ds.every(d=>Number.isFinite(d.x)&&Number.isFinite(d.y))).toBe(true);
     expect(ds.some(d=>d.kind!=='striker'&&Math.hypot(d.x-500,d.y-500)>120)).toBe(true);
@@ -19,8 +20,8 @@ describe('Carrom rules and physics',()=>{
   });
   it('pockets near corner holes and rebounds off cushions',()=>{
     const d:Disc={id:'test',kind:'white',x:41,y:41,vx:10,vy:10,pocketed:false};
-    expect(step([d])[0].pocketed).toBe(true);
-    expect(step([{...d,x:38,y:500,vx:-100}])[0].vx).toBeGreaterThan(0);
+    const hole=new CarromSimulation([d]);hole.tick();expect(hole.snapshot()[0].pocketed).toBe(true);
+    const wall=new CarromSimulation([{...d,x:42,y:500,vx:-100}]);for(let i=0;i<12;i++)wall.tick();expect(wall.snapshot()[0].vx).toBeGreaterThan(0);
   });
   it('retains own-pocket turn and rotates doubles through all seats',()=>{
     const g=createCarrom(['A','B','C','D']);expect(settle(g,pot(g.discs,['man-0'])).current).toBe(0);

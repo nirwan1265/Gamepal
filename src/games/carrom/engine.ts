@@ -3,7 +3,6 @@ export type Disc = { id: string; kind: Kind; x: number; y: number; vx: number; v
 export type Match = { names: string[]; current: number; discs: Disc[]; queen: 'board' | 'pending' | 'covered'; queenTeam?: number; due: number[]; winner?: number; points?: number; message: string };
 export const POCKETS = [[40,40],[960,40],[40,960],[960,960]];
 export const radius = (d: Disc) => d.kind === 'striker' ? 24 : 18;
-const mass = (d: Disc) => d.kind === 'striker' ? 2.8 : 1;
 export const team = (g: Match) => g.current % 2;
 export const ownKind = (side: number): Kind => side === 0 ? 'white' : 'black';
 export function createCarrom(names: string[]): Match {
@@ -25,30 +24,6 @@ export function launch(g: Match, offset: number, angle: number, power: number): 
   const [x,y]=strikerPosition(g,offset);
   if(!canPlace(g,x,y)) throw new Error('Striker overlaps a piece. Move it along your baseline.');
   return [...g.discs.map(d=>({...d})),{id:'striker',kind:'striker',x,y,vx:Math.cos(angle)*(180+power*1620),vy:Math.sin(angle)*(180+power*1620),pocketed:false}];
-}
-// Fixed 1/240-second steps avoid frame-rate-dependent collisions and tunnelling.
-export function step(input: Disc[], dt=1/240): Disc[] {
-  const ds=input.map(d=>({...d}));
-  for(const d of ds) {
-    if(d.pocketed) continue;
-    d.x+=d.vx*dt;d.y+=d.vy*dt;
-    if(POCKETS.some(([x,y])=>Math.hypot(d.x-x,d.y-y)<31)) {d.pocketed=true;d.vx=d.vy=0;continue;}
-    const r=radius(d),low=20+r,high=980-r;
-    if(d.x<low){d.x=low;d.vx=Math.abs(d.vx)*.85;}if(d.x>high){d.x=high;d.vx=-Math.abs(d.vx)*.85;}
-    if(d.y<low){d.y=low;d.vy=Math.abs(d.vy)*.85;}if(d.y>high){d.y=high;d.vy=-Math.abs(d.vy)*.85;}
-    const speed=Math.hypot(d.vx,d.vy),next=Math.max(0,speed-170*dt);
-    if(speed){d.vx*=next/speed;d.vy*=next/speed;}
-  }
-  for(let i=0;i<ds.length;i++) for(let j=i+1;j<ds.length;j++) {
-    const a=ds[i],b=ds[j];if(a.pocketed || b.pocketed) continue;
-    const dx=b.x-a.x,dy=b.y-a.y,dist=Math.hypot(dx,dy),sum=radius(a)+radius(b);
-    if(dist>=sum) continue;
-    const nx=dist?dx/dist:1,ny=dist?dy/dist:0,ia=1/mass(a),ib=1/mass(b),overlap=sum-dist+.01;
-    a.x-=nx*overlap*ia/(ia+ib);a.y-=ny*overlap*ia/(ia+ib);b.x+=nx*overlap*ib/(ia+ib);b.y+=ny*overlap*ib/(ia+ib);
-    const relative=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
-    if(relative<0){const impulse=-(1+.9)*relative/(ia+ib);a.vx-=impulse*ia*nx;a.vy-=impulse*ia*ny;b.vx+=impulse*ib*nx;b.vy+=impulse*ib*ny;}
-  }
-  return ds;
 }
 export const resting=(ds:Disc[])=>ds.every(d=>d.pocketed || Math.hypot(d.vx,d.vy)<2);
 function respot(ds:Disc[],id:string) {
