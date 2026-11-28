@@ -6,7 +6,7 @@ This file is the durable handoff between Codex, Claude, and future contributors.
 
 Gamepal is a cross-platform mobile collection of Nepali card and board games for iOS and Android. The catalog includes Marriage, Flash/Faras, Kitti, Call Break, Joker, In Between, Ludo, Carrom, Snakes & Ladders, Baghchal, Dhumbal/Jhyap and Joot Paati/Jutpatti.
 
-Current milestone: all twelve catalog games have local playable prototypes. Ludo supports Easy/Medium/Hard solo opponents and local play on classic 2–4 or six-arm 2–6 boards. In Between supports solo against 1–16 Easy/Medium/Hard computers. Snakes & Ladders has random Easy, Medium, and Hard boards at four lengths, moving snake heads on Hard, and solo against one to three computers that roll automatically. Joker supports solo against three random computers. Call Break supports solo against three Easy/Medium/Hard computers. Kitti supports solo against 1–4 Easy/Medium/Hard computers. Flash supports solo against 1–16 Easy/Medium/Hard computers. Marriage supports solo against 1–4 Easy/Medium/Hard computers. Dhumbal and Jutpatti support solo against 1–5 Easy/Medium/Hard computers and local pass-and-play. Baghchal supports solo as Tigers or Goats against Easy/Medium/Hard, plus two-player local play, a beginner guide and legal-move highlights. Carrom supports Easy/Medium/Hard solo singles/doubles as either colour, a computer partner in doubles and initial goti-direction previews. It uses a single-board preset with simplified foul/break handling; see its rules document. Board-game visuals and touch/physics feel still need owner playtesting. No game has persistent accounts or online play. Do not add networking, deposits, withdrawals, real-money payments, or a final visual system until the owner approves those decisions. Play-money ledgers have no real-world value.
+Current milestone: all twelve catalog games have local playable prototypes. Ludo supports Easy/Medium/Hard solo opponents and local play on classic 2–4 or six-arm 2–6 boards. In Between supports solo against 1–16 Easy/Medium/Hard computers. Snakes & Ladders has random Easy, Medium, and Hard boards at four lengths, moving snake heads on Hard, animated dice and token movement, and solo against one to three computers that roll automatically. Joker supports solo against three random computers. Call Break supports solo against three Easy/Medium/Hard computers. Kitti supports solo against 1–4 Easy/Medium/Hard computers. Flash supports solo against 1–16 Easy/Medium/Hard computers. Marriage supports solo against 1–4 Easy/Medium/Hard computers. Dhumbal and Jutpatti support solo against 1–5 Easy/Medium/Hard computers and local pass-and-play. Baghchal supports solo as Tigers or Goats against Easy/Medium/Hard, plus two-player local play, a beginner guide and legal-move highlights. Carrom supports Easy/Medium/Hard solo singles/doubles as either colour, a computer partner in doubles and initial goti-direction previews. It uses a single-board preset with simplified foul/break handling; see its rules document. Board-game visuals and touch/physics feel still need owner playtesting. No game has persistent accounts or online play. Do not add networking, deposits, withdrawals, real-money payments, or a final visual system until the owner approves those decisions. Play-money ledgers have no real-world value.
 
 ## Stack and commands
 
@@ -48,7 +48,7 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 ## Continuing from another Codex/Claude account
 
 - Open/pull this repository and read this file, then the relevant `docs/*RULESET*.md`. The durable handoff is the Git repository; do not assume access to the previous account’s chat.
-- Snakes & Ladders uses `gamepal-random-v2`. `src/games/snakes/engine.ts` owns board ratios, seeded generation, patrol spacing, bite order, and turn settlement. `app/play/snakes-and-ladders.tsx` handles setup, warnings, head animation, and computer turn timers. See `docs/SNAKES_AND_LADDERS_RULESET.md`.
+- Snakes & Ladders uses `gamepal-random-v2`. `src/games/snakes/engine.ts` owns board generation and resolves each turn into bites, a landing, and an optional jump. `src/games/snakes/paths.ts` shares the board geometry with playback. `src/components/snakes/useTurnPlayback.ts` controls the animation sequence and `app/play/snakes-and-ladders.tsx` schedules computer turns. See `docs/SNAKES_AND_LADDERS_RULESET.md`.
 - Carrom solo: `src/games/carrom/computer.ts` owns legal geometric candidates and bounded Planck shot evaluation; `aim.ts` owns initial contact normals; `computer.test.ts` covers all seats, cancellation, winning simulation and previews. `src/components/CarromAimGuide.tsx` renders the guide; `app/play/carrom.tsx` owns solo setup, cancellable search/animation and shared launch/settlement. Read `docs/CARROM_RULESET.md` and `docs/CARROM_PHYSICS.md`.
 - Ludo solo: `src/games/ludo/engine.ts` owns board-dependent validated roll/move rules; `board.ts` owns matching classic/six-arm coordinates; `computer.ts` owns public-position strategies; `computer.test.ts` covers tactics and complete games; `src/components/LudoBoard.tsx` renders boards; `app/play/ludo.tsx` schedules cancellable bot turns. Read `docs/LUDO_RULESET.md` for the six-arm house extension and strategy limits.
 - In Between solo: `src/games/inbetween/computer.ts` owns restricted observations/odds/wagers; `computer.test.ts` verifies privacy, penalties and full tables; `app/play/in-between.tsx` schedules wagers/results through the unchanged engine. Read `docs/IN_BETWEEN_RULESET.md`.
@@ -63,6 +63,12 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Older handoff entries are in `docs/AGENT_HISTORY.md`. Preserve the owner’s Git identity above and inspect diffs before committing.
 
 ## Handoff log
+
+### 2026-11-28T13:10:01-05:00 — Codex
+
+- Animated human and computer turns in Snakes & Ladders. The die tumbles to its sampled face, the token moves one square at a time, and it follows the drawn ladder or snake when triggered. The camera follows along both board axes and the tokens start on a visible strip.
+- Hard heads and any pre-roll bites animate before the die. While a turn is playing, the screen locks additional rolls and the next computer waits for settlement. Leaving ends playback and settles the accepted result if the screen is kept mounted.
+- Verification: 182 tests, TypeScript, and Expo web export passed. Phone-width browser checks covered a die tumbling, intermediate squares, ladder and snake movement, Hard bite order, automatic solo play on a 1,000-square board, and navigation during a turn. Physical-device animation pacing remains open.
 
 ### 2026-11-28T13:00:40-05:00 — Codex
 
@@ -202,12 +208,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Corrected aim conversion to exclude the wooden border. Added physics assumptions/calibration notes and third-party notice. Spin remains omitted; physical accuracy is not yet calibrated.
 - Verification: 61 tests pass, including head-on/glancing transfer, energy loss, striker follow-through, fast impacts, friction and 30/60/120-Hz equivalence. TypeScript passes. Browser verified 96% drag-release shot, rack breakup, rest and turn transfer. Native phone gesture testing remains outstanding.
 - Next: owner retest dragging on the device where it failed; tune slide distance, cushion bounce and pocket capture using repeatable shots.
-
-### 2026-11-27T23:19:00-05:00 — Codex
-
-- Added local single-board Carrom for two singles or four alternating-team players with opposite partners. Includes nine pieces per side, queen eligibility/cover/return, striker fouls and carried dues, turn retention, board wins/losses and points.
-- Built pure fixed-step disc physics with cushion rebounds, heavier striker, friction, pockets and free-space respots. Added a basic wooden board inspired by the owner image.
-- Added baseline placement, tap/drag aim guide, semicircle fine-aim indicator with 0.25° arrows, and downward pull/release power. Power buttons and Shoot offer an alternative. Gestures cancel safely; moving-piece controls lock.
-- Documented `gamepal-carrom-v1`, explicitly single-board and simplified foul/break/rack conventions rather than full tournament laws. No spin, bots or persistence.
-- Verification: 56 tests and TypeScript pass. Browser check verified fine aim, button shooting, turn transfer, and a 91% pull/release shot pocketing Black and retaining its turn. Native device performance/touch testing remains outstanding.
-- Next: owner playtest aiming/power feel; then tune physics and decide on full match/tournament variants.

@@ -16,6 +16,13 @@ export type Game = {
   die?: number;
   lastPlayer?: number;
 };
+export type Turn = {
+  next: Game;
+  bites: { seat: number; from: number; snake: Jump }[];
+  start: number;
+  landing: number;
+  jump?: Jump;
+};
 
 const HEAD_OFFSETS = [0, -1, 0, 1];
 
@@ -89,6 +96,10 @@ export function createGame(names: string[], board: Board, exact = true): Game {
 }
 
 export function takeTurn(game: Game, die: number): Game {
+  return resolveTurn(game, die).next;
+}
+
+export function resolveTurn(game: Game, die: number): Turn {
   if (game.winner !== undefined || !Number.isInteger(die) || die < 1 || die > 6) {
     throw new Error('Invalid roll or completed game.');
   }
@@ -98,19 +109,21 @@ export function takeTurn(game: Game, die: number): Game {
   const hard = board.level === 'hard';
   const headStep = hard ? nextHeadStep(game.headStep) : game.headStep;
   const messages: string[] = [];
+  const bites: Turn['bites'] = [];
 
   if (hard) {
-    const biteAt = new Map<number, number>();
+    const biteAt = new Map<number, Jump>();
     for (const jump of board.jumps) {
       if (jump.from < jump.to) continue;
-      biteAt.set(snakeHead(jump, game.headStep), jump.to);
-      biteAt.set(snakeHead(jump, headStep), jump.to);
+      biteAt.set(snakeHead(jump, game.headStep), jump);
+      biteAt.set(snakeHead(jump, headStep), jump);
     }
     positions.forEach((square, seat) => {
-      const tail = biteAt.get(square);
-      if (tail === undefined) return;
-      positions[seat] = tail;
-      messages.push(`${game.names[seat]} got bitten: ${square} → ${tail}.`);
+      const snake = biteAt.get(square);
+      if (!snake) return;
+      bites.push({ seat, from: square, snake });
+      positions[seat] = snake.to;
+      messages.push(`${game.names[seat]} got bitten: ${square} → ${snake.to}.`);
     });
   }
 
@@ -118,7 +131,7 @@ export function takeTurn(game: Game, die: number): Game {
   const rolled = start + die;
   const overshot = game.exact && rolled > board.finish;
   const landing = overshot ? start : Math.min(rolled, board.finish);
-  const jump = !overshot && board.jumps.find(j => {
+  const jump = overshot ? undefined : board.jumps.find(j => {
     const from = hard && j.from > j.to ? snakeHead(j, headStep) : j.from;
     return from === landing;
   });
@@ -132,14 +145,20 @@ export function takeTurn(game: Game, die: number): Game {
   if (won) messages.push('Winner!');
 
   return {
-    ...game,
-    positions,
-    headStep,
-    die,
-    lastPlayer: player,
-    winner: won ? player : undefined,
-    current: won ? player : (player + 1) % game.names.length,
-    message: messages.join(' '),
+    bites,
+    start,
+    landing,
+    jump,
+    next: {
+      ...game,
+      positions,
+      headStep,
+      die,
+      lastPlayer: player,
+      winner: won ? player : undefined,
+      current: won ? player : (player + 1) % game.names.length,
+      message: messages.join(' '),
+    },
   };
 }
 

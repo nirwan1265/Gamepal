@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FINISHES, LEVELS, cellPosition, createGame, generateBoard, snakeHead, takeTurn, type Board } from './engine';
+import { FINISHES, LEVELS, cellPosition, createGame, generateBoard, resolveTurn, snakeHead, takeTurn, type Board } from './engine';
+import { jumpPath, squareCenter } from './paths';
 
 const patrolBoard: Board = {
   finish: 100,
@@ -66,8 +67,10 @@ describe('Snakes and ladders', () => {
 
   it('bites tokens on both current and incoming heads before the active token can leave', () => {
     const game = { ...createGame(['A', 'B', 'C'], patrolBoard), positions: [19, 20, 21] };
-    const next = takeTurn(game, 4);
+    const { next, bites, start, landing, jump } = resolveTurn(game, 4);
     expect(game.positions).toEqual([19, 20, 21]);
+    expect(bites.map(({ seat, from, snake }) => [seat, from, snake.to])).toEqual([[0, 19, 6], [1, 20, 6]]);
+    expect({ start, landing, jump }).toEqual({ start: 6, landing: 10, jump: undefined });
     expect(next.positions).toEqual([10, 6, 21]);
     expect(next.message).toContain('A got bitten: 19 → 6.');
     expect(next.message).toContain('B got bitten: 20 → 6.');
@@ -83,6 +86,21 @@ describe('Snakes and ladders', () => {
     const next = takeTurn(takeTurn(game, 4), 1);
     expect(next.positions).toEqual([6, 1]);
     expect(next.message).toContain('A got bitten: 20 → 6.');
+  });
+
+  it('keeps the landed square separate from a jump destination and traces the visible path', () => {
+    const game = { ...createGame(['A', 'B'], patrolBoard), positions: [16, 0] };
+    const bite = resolveTurn(game, 3);
+    expect([bite.start, bite.landing, bite.next.positions[0]]).toEqual([16, 19, 6]);
+    const slide = jumpPath(bite.jump!, bite.landing, patrolBoard.finish);
+    expect(slide[0]).toEqual(squareCenter(19, 100));
+    expect(slide[1]).toEqual(squareCenter(20, 100));
+    expect(slide.at(-1)).toEqual(squareCenter(6, 100));
+    expect(slide.length).toBeGreaterThan(3);
+
+    const climb = resolveTurn({ ...game, positions: [28, 0] }, 2);
+    expect([climb.start, climb.landing, climb.next.positions[0]]).toEqual([28, 30, 40]);
+    expect(jumpPath(climb.jump!, climb.landing, 100)).toEqual([squareCenter(30, 100), squareCenter(40, 100)]);
   });
 
   it('handles exact finish, reach-or-pass finish, winner lock and bad dice', () => {
