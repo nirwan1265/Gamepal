@@ -4,9 +4,9 @@ This file is the durable handoff between Codex, Claude, and future contributors.
 
 ## Product
 
-Gamepal is a cross-platform mobile collection of Nepali card and board games for iOS and Android. The initial catalog is Marriage, Flash/Faras (called “Fanash/Fanas” by the owner), Kitti, Call Break, Joker (an Old Maid variant), In Between, Ludo, Carrom, and Snakes & Ladders.
+Gamepal is a cross-platform mobile collection of Nepali card and board games for iOS and Android. The catalog is Marriage, Flash/Faras (called “Fanash/Fanas” by the owner), Kitti, Call Break, Joker (an Old Maid variant), In Between, Ludo, Carrom, Snakes & Ladders, and Baghchal.
 
-Current milestone: all nine catalog games have local playable prototypes: Marriage, Flash, Kitti, Call Break, Joker, In Between, Ludo, Snakes & Ladders, and Carrom. Carrom uses a single-board preset with simplified foul/break handling; see its rules document. Board-game visuals and touch/physics feel still need owner playtesting. No game has persistent accounts or online play. Do not add networking, deposits, withdrawals, real-money payments, or a final visual system until the owner approves those decisions. Play-money ledgers have no real-world value.
+Current milestone: all ten catalog games have local playable prototypes. Baghchal adds two-player Tigers & Goats with a beginner guide and legal-move highlights. Carrom uses a single-board preset with simplified foul/break handling; see its rules document. Board-game visuals and touch/physics feel still need owner playtesting. No game has persistent accounts or online play. Do not add networking, deposits, withdrawals, real-money payments, or a final visual system until the owner approves those decisions. Play-money ledgers have no real-world value.
 
 ## Stack and commands
 
@@ -26,6 +26,7 @@ Current milestone: all nine catalog games have local playable prototypes: Marria
 - The default Marriage preset is `bhoos-pagat-v1`, documented in `docs/MARRIAGE_RULESET.md`. MaalTrack is a separate future preset; do not merge its three-Tiplu or “Unseen” descriptions into the default. In the default, seen/unseen refers to seeing maal; blind/seen play belongs to Flash/Faras.
 - “Joker” is the owner’s `owner-joker-v1` Old Maid-style preset: exactly four players, 52 cards plus one joker, equal-rank pairs, clockwise draws from the next nonempty hand, and the final joker holder loses. Shuffle and switch controls alter hand order only.
 - Call Break uses the `nepali-call-break-v1` preset: exactly four players, 13 cards each, clockwise play, permanent spade trump, calls from 1–8, and five-deal decimal scoring. Keep alternate Call Bridge rules in separate presets.
+- Baghchal uses `nepali-baghchal-v1`: four tigers, twenty goats, five captures to win, optional single jumps, and goat movement only after twenty placements. Draws use third-position repetition during movement and a 400-turn cap; do not mix in variants that prohibit repetition or use four captures. See `docs/BAGHCHAL_RULESET.md`.
 - User-provided visuals will define the final design. The current palette and components are placeholders.
 - Design for local pass-and-play first. Online multiplayer requires a separate architecture and product decision.
 - Keep screens accessible: scalable text, 44pt minimum targets, sufficient contrast, and no colour-only state.
@@ -44,6 +45,14 @@ For a substantial work session, add one newest-first entry to the log below usin
 Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules authorities and Nepali sources. Label house rules and uncertainty rather than blending variants into one “official” version.
 
 ## Handoff log
+
+### 2026-11-28T08:11:00-05:00 — Codex
+
+- Added Baghchal as the tenth playable catalog game: local two-player setup, 25-point board with the correct diagonal graph, goat placement/movement phases, tiger steps and single captures, both sides' win conditions, and draws.
+- Built a pure deterministic engine with typed preset and shared board geometry. Captured goats do not return to reserve; the twentieth placement passes to tigers. Added legal-action validation, terminal-state locking, repetition reset on capture, and rematches with swapped roles.
+- Added beginner instructions, role tips, coordinates, 44-point targets, T/G labels, step/capture highlights, reserve/capture/trap counters, last-action messages and confirmed exit. Updated README and sourced rules inventory; documented source disagreements rather than mixing them.
+- Verification: 80 project tests pass (11 new Baghchal tests), including graph/capture legality, phase change, wins, draws, immutability and 30 seeded games through completion. Strict TypeScript and production web export pass. At 390×844, browser verified catalog → rules → setup, placement, capture hints, five-capture win and role-swapping rematch.
+- Next: owner learn/play both roles; decide whether to add a solo opponent as a separate milestone. Native-device touch and large-font testing remain outstanding. No bot, accounts, networking or stakes added.
 
 ### 2026-11-27T23:51:00-05:00 — Codex
 
