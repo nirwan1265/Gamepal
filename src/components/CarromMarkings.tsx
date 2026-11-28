@@ -1,17 +1,17 @@
 import { StyleSheet, View } from 'react-native';
 import { ARROWS, BASELINE } from '@/src/games/carrom/board';
 import type { Point } from '@/src/games/carrom/controls';
+import { CarromBoardLine } from './CarromBoardLine';
 
-export function CarromMarkings({size}:{size:number}) {
-  function line(a:Point,b:Point,key:string,color='#523C2D',width=1.5) {
-    const dx=(b[0]-a[0])*size/1000,dy=(b[1]-a[1])*size/1000,length=Math.hypot(dx,dy);
-    return <View key={key} style={{position:'absolute',left:(a[0]+b[0])*size/2000-length/2,top:(a[1]+b[1])*size/2000-width/2,width:length,height:width,backgroundColor:color,transform:[{rotate:`${Math.atan2(dy,dx)}rad`}]}}/>;
+export function CarromMarkings() {
+  function line(from:Point,to:Point,key:string,color='#523C2D',thickness=1.5) {
+    return <CarromBoardLine key={key} from={from} to={to} color={color} thickness={thickness}/>;
   }
   function rotate([x,y]:Point,side:number):Point {for(let i=0;i<side;i++)[x,y]=[1000-y,x];return [x,y];}
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
     {[0,1,2,3].map(side=><View key={side} style={StyleSheet.absoluteFill}>
-      {[BASELINE.inner,BASELINE.outer].map(y=>line(rotate([180,y],side),rotate([820,y],side),`base${y}`))}
-      {[BASELINE.start,BASELINE.end].map(x=>{const p=rotate([x,850],side);return <View key={x} style={{position:'absolute',left:(p[0]-24)/10+'%' as `${number}%`,top:(p[1]-24)/10+'%' as `${number}%`,width:'4.8%',height:'4.8%',borderRadius:99,backgroundColor:'#AC302C',borderWidth:2,borderColor:'#F8DAB3',outlineWidth:1,outlineColor:'#523C2D'}}/>;})}
+      {[BASELINE.inner,BASELINE.outer].map(y=>line(rotate([BASELINE.start,y],side),rotate([BASELINE.end,y],side),`base${y}`))}
+      {[BASELINE.start,BASELINE.end].map(x=>{const p=rotate([x,BASELINE.centre],side);return <View key={x} style={{position:'absolute',left:(p[0]-24)/10+'%' as `${number}%`,top:(p[1]-24)/10+'%' as `${number}%`,width:'4.8%',height:'4.8%',borderRadius:99,backgroundColor:'#AC302C',borderWidth:2,borderColor:'#F8DAB3',outlineWidth:1,outlineColor:'#523C2D'}}/>;})}
     </View>)}
     {ARROWS.map(([a,b],i)=>{
       const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);

@@ -16,14 +16,13 @@ The app blocks an aim whose first straight-line contact is a protected piece, ou
 
 ## Controls and simulation
 
-Primary controls live on the board: slide the striker along the baseline (or touch another spot on the line), tap/drag elsewhere to aim, then grab the striker and pull backward from its aim line. Release to shoot; return to the grab point to cancel. A growing ring and percentage show power. A movement along the baseline is interpreted as placement; a movement across it starts the pull, with power measured opposite the locked aim. This distinction can make very shallow-angle pulls awkward; precision controls remain available.
+Primary controls live on the board: slide the striker along the baseline (or touch another spot on the line), tap/drag elsewhere to aim, then grab the striker and pull backward from its aim line. Release to shoot; return to the grab point to cancel. A growing ring and percentage show power. A movement along the baseline is interpreted as placement; a movement across it starts the pull, with power measured opposite the locked aim. This distinction can make very shallow-angle pulls awkward; the optional power bar also lets you take those shots.
 
-The collapsed “Precision / button controls” panel retains baseline buttons, semicircle fine-aim indicator, quarter-degree arrows, separate power bar and power/shoot buttons. Placement rejects overlapping pieces; controls lock while pieces move.
+The collapsed “Button controls” panel offers baseline position buttons, a separate power bar and power/shoot buttons. Placement rejects overlapping pieces; controls lock while pieces move.
 
-A compact semicircle with 44-point arrow buttons now follows the striker on its inward side. Each tap adjusts by 0.25° and displays the angle. It hides during board drags/shots so it cannot take over a power pull. The board uses paired baseline lines, red end circles, four diagonal arrows/curls and a central star inspired by the owner's reference, with shared rule/drawing coordinates.
+The board uses paired baseline lines, red end circles, four diagonal arrows with curls and a central star. Markings, pieces and aim graphics all use the same coordinates relative to the playing surface, including after a viewport resize.
 
 Planck/Box2D circular collisions, heavier striker, cushion restitution, sliding drag, corner pocket detection, and collision-free centre respots. Elapsed time drives fixed 1/240-second steps until rest. Power uses pull distance from the grab point. See [physics and calibration notes](./CARROM_PHYSICS.md). Basic board drawing follows the owner's reference. No spin, networking, payments, accounts, or persistent match scores. Physical-device touch and performance tuning remain necessary.
-
 
 ## Solo practice and contact preview — 2026-11-28
 
@@ -33,6 +32,6 @@ Computers use public board positions and the same `launch` → Planck physics �
 
 Bot controls are locked; the selected aim/power is briefly previewed before shooting. Timers stop on exit confirmation or navigation. Leaving during an animated shot cancels that uncommitted shot and retains the last settled board. A search/physics error offers retry; a fully obstructed sampled baseline reports that it cannot find placement, without inventing a pass rule. Rematches and return to setup remain available.
 
-The aim guide now stops at the first direct piece or cushion. On contact it draws a ghost striker circle and a short arrow along the line from the striker's contact centre to the goti's centre: the initial normal impulse direction. A cut shot therefore shows a different outgoing direction from the incoming aim. It ignores already-pocketed pieces, uses the same circle radii as collision detection, and marks protected aims red. It is a geometric initial-direction preview, not a prediction of final position, shot reach at low power, spin, later collisions, or bank paths.
+The aim guide now stops at the first direct piece or cushion. When the aim contacts a hittable piece, a short arrow starts at the edge of that goti and points along the initial contact normal. A blocked aim shows a red guide and target outline. A cut shot therefore shows a different outgoing direction from the incoming aim. It ignores already-pocketed pieces and uses the same circle radii as collision detection. It is a geometric initial-direction preview, not a prediction of final position, shot reach at low power, spin, later collisions, or bank paths.
 
 Files: `src/games/carrom/computer.ts` contains strategies and bounded simulation evaluation; `aim.ts` contains pure contact geometry; `computer.test.ts` covers legal shots for all seats, simulation conservation, cancellation, a physics-resolved winning shot and direction geometry. `src/components/CarromAimGuide.tsx` draws the preview; `app/play/carrom.tsx` owns solo setup, scheduling and shared shot animation.

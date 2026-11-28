@@ -20,7 +20,7 @@ Tests check head-on and glancing hits, follow-through, energy loss, maximum laun
 
 ## Power repair
 
-The default input now uses `CarromBoardControls`: a 52-point hit area around the striker, a 7-point movement threshold to distinguish baseline sliding from pulling, and pull projection opposite the locked aim (100 points for full power). Board aiming and positioning use the inner board width. Power appears as a ring and percentage near the striker. Returning to the origin or responder termination cancels. The optional precision/button panel retains `CarromPower` below.
+The default input now uses `CarromBoardControls`: a 52-point hit area around the striker, a 7-point movement threshold to distinguish baseline sliding from pulling, and pull projection opposite the locked aim (100 points for full power). Board aiming and positioning use the inner board width. Power appears as a ring and percentage near the striker. Returning to the origin or responder termination cancels. The optional Button controls panel includes the separate `CarromPower` bar.
 
 Direct-control browser verification: slid the striker along the bottom line, tapped the rack to aim diagonally, pulled back from the striker and released, then observed rack breakup, rest, and turn transfer. Pure control tests cover pull direction, cancellation, placement orientation and gesture classification. Native touch testing remains outstanding.
 
