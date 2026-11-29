@@ -7,6 +7,7 @@ export type CardFlight = {
   spreadX?: number;
   spreadY?: number;
   endScale?: number;
+  fromPoint?: { x: number; y: number };
 };
 
 export type CardMotion = {

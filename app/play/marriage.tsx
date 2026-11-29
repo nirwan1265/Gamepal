@@ -6,7 +6,7 @@ import { CardDragGesture } from '@/src/components/CardDragGesture';
 import { useMarriageDrag } from '@/src/components/marriage/useMarriageDrag';
 import { DiscardFelt } from '@/src/components/marriage/DiscardFelt';
 import { discardSpotAt, middleDiscardSpot, seatDiscardSpot, type DiscardSpot } from '@/src/games/marriage/discardLayout';
-import { contains, handPlacementAt } from '@/src/games/marriage/dragLayout';
+import { handPlacementAt } from '@/src/games/marriage/dragLayout';
 import { scorePlayerMaal } from '@/src/games/marriage/scoring';
 import { CardTable } from '@/src/components/CardTable';
 import { useWidePlay } from '@/src/components/PlayColumns';
@@ -20,7 +20,7 @@ import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, Vi
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DENSE_CARD, PlayingCard } from '@/src/components/PlayingCard';
-import { cardAdvance, placeInHand } from '@/src/games/handLayout';
+import { cardAdvance, contains, placeInHand } from '@/src/games/handLayout';
 import { CardDealMotion } from '@/src/components/CardDealMotion';
 import { CardTransfer, measureAnchor, type CardAnchor } from '@/src/components/CardTransfer';
 import type { MarriageCard } from '@/src/games/marriage/deck';

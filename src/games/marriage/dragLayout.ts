@@ -1,12 +1,7 @@
-import type { HandPlacement } from '../handLayout';
+import type { Bounds, HandPlacement } from '../handLayout';
 import type { DiscardSpot as Point } from './discardLayout';
 
-export type Bounds = { x: number; y: number; w: number; h: number };
 type Slot = { id: string; bounds: Bounds };
-
-export function contains(bounds: Bounds | undefined, point: Point): boolean {
-  return !!bounds && point.x >= bounds.x && point.x <= bounds.x + bounds.w && point.y >= bounds.y && point.y <= bounds.y + bounds.h;
-}
 
 export function handPlacementAt(slots: Slot[], viewport: Bounds, point: Point): HandPlacement | undefined {
   const visible = slots.filter(({ bounds }) => bounds.y + Math.min(bounds.h, 70) > viewport.y && bounds.y < viewport.y + viewport.h);

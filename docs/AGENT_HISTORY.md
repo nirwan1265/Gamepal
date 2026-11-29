@@ -2,6 +2,13 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T08:41:14-05:00 — Codex
+
+- Applied the scenic tabletop to all eight card games. Added a wood rim, round seat icons and selectable Mountains or Ocean in Settings. Placeholders are ready for a later owner-approved video project.
+- Default hands sort hearts, clubs, diamonds and spades. Players can swap cards or reset to suit order. Custom order stays with the seat through the deal, and In Between retains its two table posts.
+- Added Marriage's public Seen eye, private live maal counter and right-side action dock. Tap Discard to choose left, center or right, or drag a loose card to the felt after drawing. Throws animate to their stored positions and overlap when they land close together. The newest discard remains the legal draw target.
+- Verification covered 191 tests, strict TypeScript, and exports for web, iOS and Android. Phone-width browser checks covered all eight tabletops, saved background, default suit order and manual swaps, tap and drag landings with overlap, opening groups, and the private maal total during handoff. Next, check touch drags and small-screen reach on physical phones.
+
 ### 2026-11-28T23:11:35-05:00 — Codex
 
 - Gave Flash and Marriage a shared felt tabletop with opponent seats, visible card backs, a highlighted turn, and the current player's hand below the table. Solo keeps the player's hand visible through computer turns. Local handoffs hide the next player's cards until they opt to reveal.

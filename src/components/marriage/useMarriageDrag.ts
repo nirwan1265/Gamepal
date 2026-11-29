@@ -3,7 +3,8 @@ import { Animated, ScrollView } from 'react-native';
 import { measureAnchor, type CardAnchor } from '../CardTransfer';
 import type { MarriageCard } from '@/src/games/marriage/deck';
 import type { DiscardSpot as Point } from '@/src/games/marriage/discardLayout';
-import { edgeScroll, type Bounds } from '@/src/games/marriage/dragLayout';
+import { edgeScroll } from '@/src/games/marriage/dragLayout';
+import type { Bounds } from '@/src/games/handLayout';
 
 export type CardDragSource = { card: MarriageCard; cards?: MarriageCard[]; groupIndex?: number };
 type Drag = { source: CardDragSource; point: Point; root?: Bounds };

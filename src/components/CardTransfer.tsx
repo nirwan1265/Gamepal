@@ -47,6 +47,12 @@ export function CardTransfer<T extends CardMotion>({ transfer, anchors, onComple
 
       const boxes = new Map(measured);
       const root = boxes.get('table') ?? { x: 0, y: 0, w: fallbackW, h: fallbackH };
+      function cardAt(x: number, y: number): Point {
+        return {
+          x: Math.max(8, Math.min(root.w - 58, x - 25)),
+          y: Math.max(36, Math.min(root.h - 80, y - 35)),
+        };
+      }
       // Offscreen sources and targets enter or leave through the nearest visible edge.
       function place(key: string, spreadX = 0, spreadY = 0): Point {
         const box = boxes.get(key);
@@ -58,14 +64,11 @@ export function CardTransfer<T extends CardMotion>({ transfer, anchors, onComple
           x = box.x - root.x + slot - scroll + GROUP_INSET + 25;
           y = box.y - root.y + box.h + 2 * GROUP_INSET + 35;
         }
-        return {
-          x: Math.max(8, Math.min(root.w - 58, x + spreadX - 25)),
-          y: Math.max(36, Math.min(root.h - 80, y + spreadY - 35)),
-        };
+        return cardAt(x + spreadX, y + spreadY);
       }
       setPaths(transfer.flights.map(flight => ({
         ...flight,
-        start: place(flight.from),
+        start: flight.fromPoint ? cardAt(flight.fromPoint.x - root.x, flight.fromPoint.y - root.y) : place(flight.from),
         end: place(flight.to, flight.spreadX, flight.spreadY),
       })));
       progress.setValue(0);

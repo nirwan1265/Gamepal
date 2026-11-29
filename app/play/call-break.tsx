@@ -1,9 +1,11 @@
 import { PlayColumns } from '@/src/components/PlayColumns';
 import { ScoreTable } from '@/src/components/ScoreTable';
-import { CardTransfer, type CardAnchor } from '@/src/components/CardTransfer';
+import { CardTransfer, measureAnchor, type CardAnchor } from '@/src/components/CardTransfer';
+import type { CardDragPoint } from '@/src/components/CardDragGesture';
 import { TrickFelt, TrickPile } from '@/src/components/CallBreakTricks';
 import { handCardAnchor, type CardMotion } from '@/src/games/cardMotion';
 import { describeTrickMotion, trickPileAnchor, type TrickMotion } from '@/src/games/callbreak/presentation';
+import { contains } from '@/src/games/handLayout';
 import { TableHand } from '@/src/components/TableHand';
 import { CardTable } from '@/src/components/CardTable';
 import { TableScenery } from '@/src/components/TableScenery';
@@ -32,6 +34,7 @@ export default function CallBreakScreen() {
   const [dealNumber, setDealNumber] = useState(1);
   const [round, setRound] = useState<Round>();
   const [message, setMessage] = useState<string>();
+  const [draggingLegal, setDraggingLegal] = useState(false);
   const controls = useRef<ComponentRef<typeof ScrollView>>(null);
 
   const initialSolo = useInitialSolo();
@@ -91,7 +94,7 @@ export default function CallBreakScreen() {
 
   useFocusEffect(useCallback(() => () => finishPlayback(), [finishPlayback]));
 
-  const accept = useCallback((before: Round, action: Action, fromHand: boolean) => {
+  const accept = useCallback((before: Round, action: Action, fromHand: boolean, fromPoint?: CardDragPoint) => {
     if (pending.current || lastAccepted.current === before) return;
     const after = playCallBreak(before, action, totals);
     lastAccepted.current = before;
@@ -101,7 +104,7 @@ export default function CallBreakScreen() {
       commit(before, after);
       return;
     }
-    const next = { before, after, motion: describeTrickMotion(before, after, fromHand) };
+    const next = { before, after, motion: describeTrickMotion(before, after, fromHand, fromPoint) };
     pending.current = next;
     setStage('play');
     setPlayback(next);
@@ -133,9 +136,9 @@ export default function CallBreakScreen() {
     setRound({ ...round, privateReady: true });
   }
 
-  function act(action: Action) {
+  function act(action: Action, fromPoint?: CardDragPoint) {
     if (!round || botTurn || playback || (!round.privateReady && !(solo && soloHandShown))) return;
-    try { accept(round, action, true); }
+    try { accept(round, action, true, fromPoint); }
     catch (error) { setMessage((error as Error).message); }
   }
 
@@ -197,11 +200,23 @@ export default function CallBreakScreen() {
   const turnName = botTurn ? `${active!.name} · ${botError ? 'Paused' : bidding ? 'Calling…' : playback ? 'Playing…' : 'Thinking…'}`
     : solo ? 'Your turn' : !round.privateReady ? `Pass the phone to ${active!.name}` : `${active!.name}’s turn`;
   const instruction = receiver !== undefined ? `${round.players[receiver].name === 'You' ? 'You win' : `${round.players[receiver].name} wins`} the trick.`
-    : turnReady ? bidding ? 'Call 1 to 8 tricks.' : 'Tap a legal card to play it.'
+    : turnReady ? bidding ? 'Call 1 to 8 tricks.' : 'Tap a legal card or drag it onto the felt.'
     : !showHand && !botTurn ? 'Reveal the hand when you’re ready.' : undefined;
 
-  function playCard(id: string) {
-    if (turnReady && !bidding && legalIds.has(id)) act({ type: 'play', id });
+  function canPlayCard(id: string) {
+    return turnReady && !bidding && legalIds.has(id);
+  }
+
+  function playCard(id: string, fromPoint?: CardDragPoint) {
+    if (canPlayCard(id)) act({ type: 'play', id }, fromPoint);
+  }
+
+  async function onFelt(point: CardDragPoint) {
+    const [felt, scene] = await Promise.all([
+      measureAnchor(anchors.current.get('play-felt')),
+      measureAnchor(anchors.current.get('table')),
+    ]);
+    return contains(felt, point) && contains(scene, point);
   }
 
   return <SafeAreaView style={s.safe} edges={['left', 'right', 'bottom']}>
@@ -210,14 +225,19 @@ export default function CallBreakScreen() {
     <View ref={anchor('table')} collapsable={false} style={s.live}>
       <PlayColumns contentStyle={s.play} controlsRef={controls} locked={!!playback} hand={
         <TableHand seat={viewer!.id} name={viewer!.name} active={turnReady}
-          reorder={showHand && turnReady ? { ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder, onTap: playCard } : undefined}
+          reorder={showHand && turnReady ? {
+            ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder, onTap: playCard,
+            dropTarget: bidding ? undefined : {
+              accepts: canPlayCard, contains: onFelt, onDrop: playCard, onDragActive: setDraggingLegal,
+            },
+          } : undefined}
           empty="Hand hidden"
           trailing={<TrickPile count={viewer!.tricks} anchor={anchor(trickPileAnchor(viewer!.id))} receiving={receiver === viewer!.id} />}>
           {showHand && handOrder.ordered.map(card => (
             <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false}
               style={playback?.motion.played.card.id === card.id && s.lifted}>
               <PlayingCard card={card} dense disabled={turnReady && !bidding && !legalIds.has(card.id)}
-                onPress={turnReady && !bidding && legalIds.has(card.id) ? () => playCard(card.id) : undefined} />
+                onPress={canPlayCard(card.id) ? () => playCard(card.id) : undefined} />
             </View>
           ))}
         </TableHand>
@@ -234,7 +254,8 @@ export default function CallBreakScreen() {
             receiving={receiver === seat.id} />}>
           {bidding ? <View style={s.callStatus}><Text style={s.feltText}>Deal {dealNumber}/5 · Bidding · ♠ Trump</Text></View>
             : <TrickFelt trickNumber={round.trickNumber} cards={trickCards} names={round.players.map(player => player.name)}
-              collecting={stage === 'collect' && Boolean(playback)} anchor={anchor} lastWinner={lastWinner} />}
+              collecting={stage === 'collect' && Boolean(playback)} anchor={anchor} lastWinner={lastWinner}
+              playArea={anchor('play-felt')} dropActive={turnReady && draggingLegal} />}
         </CardTable>
       }>
         <TurnPanel player={turnName} instruction={instruction}>

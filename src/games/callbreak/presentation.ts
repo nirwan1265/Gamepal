@@ -12,7 +12,7 @@ export type TrickMotion = {
   played: PlayedCallBreakCard;
 };
 
-export function describeTrickMotion(before: Round, after: Round, fromHand: boolean): TrickMotion {
+export function describeTrickMotion(before: Round, after: Round, fromHand: boolean, fromPoint?: { x: number; y: number }): TrickMotion {
   const completed = after.history.length > before.history.length;
   const cards = completed ? after.history[after.history.length - 1] : after.trick;
   const played = cards[cards.length - 1];
@@ -26,6 +26,7 @@ export function describeTrickMotion(before: Round, after: Round, fromHand: boole
         from: fromHand ? handCardAnchor(played.card.id) : 'hand',
         to: trickCardAnchor(cards.length - 1),
         card: played.card,
+        ...(fromPoint && { fromPoint }),
       }],
     },
     collect: completed ? {

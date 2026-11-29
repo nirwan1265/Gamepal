@@ -5,6 +5,21 @@ import { describeTrickMotion, trickCardAnchor, trickPileAnchor } from './present
 import { createCallBreakRound, playCallBreak } from './table';
 
 describe('Call Break trick playback', () => {
+  it('starts a dropped card’s flight at the release point and lands it in the trick', () => {
+    let round = createCallBreakRound(['A', 'B', 'C', 'D'], 0, () => 0.49);
+    for (let index = 0; index < 4; index++) round = playCallBreak(round, { type: 'bid', value: 2 });
+
+    const card = legalCallBreakCards(round.players[round.current].hand, round.trick)[0];
+    const after = playCallBreak(round, { type: 'play', id: card.id });
+    const fromPoint = { x: 120, y: 165 };
+    expect(describeTrickMotion(round, after, true, fromPoint).play.flights).toEqual([{
+      from: handCardAnchor(card.id),
+      fromPoint,
+      to: trickCardAnchor(0),
+      card,
+    }]);
+  });
+
   it('plays legal cards in order and collects every completed trick to its actual winner', () => {
     let round = createCallBreakRound(['A', 'B', 'C', 'D'], 0, () => 0.49);
     for (let index = 0; index < 4; index++) round = playCallBreak(round, { type: 'bid', value: 2 });

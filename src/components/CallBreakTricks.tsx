@@ -21,16 +21,19 @@ export function TrickPile({ count, anchor, receiving, compact }: {
   </View>;
 }
 
-export function TrickFelt({ trickNumber, cards, names, collecting, anchor, lastWinner }: {
+export function TrickFelt({ trickNumber, cards, names, collecting, anchor, lastWinner, playArea, dropActive }: {
   trickNumber: number;
   cards: PlayedCallBreakCard[];
   names: string[];
   collecting: boolean;
   anchor: (name: string) => (node: CardAnchor | null) => void;
   lastWinner?: string;
+  playArea?: (node: CardAnchor | null) => void;
+  dropActive?: boolean;
 }) {
   const { short } = useWidePlay();
-  return <View style={[styles.felt, short && styles.shortFelt]}>
+  return <View ref={playArea} collapsable={false} style={[styles.felt, short && styles.shortFelt]} testID="call-break-trick-felt">
+    {dropActive && <View pointerEvents="none" style={styles.dropOutline} testID="call-break-drop-highlight" />}
     <Text style={styles.heading}>Trick {trickNumber}/13 · ♠ Trump</Text>
     <View style={[styles.trick, short && styles.shortTrick]}>
       {Array.from({ length: 4 }, (_, position) => {
@@ -50,6 +53,7 @@ export function TrickFelt({ trickNumber, cards, names, collecting, anchor, lastW
 const styles = StyleSheet.create({
   felt: { width: '100%', alignItems: 'center', paddingHorizontal: 4, paddingVertical: 11, backgroundColor: '#205E4C', borderRadius: 20 },
   shortFelt: { paddingVertical: 4 },
+  dropOutline: { ...StyleSheet.absoluteFill, borderWidth: 2, borderRadius: 20, borderColor: '#FFD886' },
   heading: { color: '#FFF7E5', fontWeight: '900', fontSize: 13 },
   trick: { flexDirection: 'row', justifyContent: 'center', gap: 5, marginTop: 6 },
   shortTrick: { marginTop: 3 },
