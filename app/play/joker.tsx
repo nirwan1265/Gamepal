@@ -289,7 +289,7 @@ export default function JokerScreen() {
     <TableScenery />
     <View ref={anchor('table')} collapsable={false} style={s.live}>
       <PlayColumns contentStyle={s.play} locked={!!playback} hand={
-        <TableHand seat={viewer.id} name={viewer.name} active={!!showHand} locked={!!playback}
+        <TableHand seat={viewer.id} name={viewer.name} active={!!showHand}
           empty={viewer.hand.length ? 'Hand hidden' : 'Safe'}>
           {showHand && handOrder.ordered.map(card => {
             const partner = drawMotion?.draw.pair?.[1].id === card.id && drawMotion.phase !== 'draw';

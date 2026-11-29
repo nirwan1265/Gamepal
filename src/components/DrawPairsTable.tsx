@@ -264,7 +264,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
     {showBoard && <TableScenery />}
     <View ref={anchor('table')} collapsable={false} style={s.live}>
       <PlayColumns board={board} contentStyle={s.page} locked={!!moving} hand={showBoard && (
-        <TableHand seat={viewer!} name={playerName(viewer!)} active={!botTurn} empty="Hand hidden" locked={!!moving}>
+        <TableHand seat={viewer!} name={playerName(viewer!)} active={!botTurn} empty="Hand hidden">
           {!botTurn && visible && handOrder.ordered.map(card => {
             const flying = drawn?.id === card.id || discarded?.has(card.id);
             return <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false}

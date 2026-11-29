@@ -94,7 +94,7 @@ export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wage
       <View ref={anchor(side)} collapsable={false} style={s.slot}>
         {landed > index && <PlayingCard card={posts[index]} dense />}
       </View>
-      <Text style={s.caption}>{index === 0 ? 'Left post' : 'Right post'}</Text>
+      <Text numberOfLines={1} style={[s.caption, ownTurn && s.postCaption]}>{index === 0 ? 'Left post' : 'Right post'}</Text>
     </View>
   ));
 
@@ -111,7 +111,7 @@ export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wage
 
   return <View ref={anchor('table')} collapsable={false} style={s.live}>
     <PlayColumns contentStyle={s.controls} locked={!!wager} hand={
-      <TableHand seat={viewer} name={seats[viewer].name} active={ownTurn} locked={!!wager}
+      <TableHand seat={viewer} name={seats[viewer].name} active={ownTurn}
         empty={`Watching ${player}`}
         trailing={<View ref={ownTurn ? seatAnchor : undefined} collapsable={false} style={s.balance}>
           <Image source={CHIP_IMAGE} style={s.balanceChip} accessible={false} />
@@ -216,6 +216,7 @@ const s = StyleSheet.create({
   column: { alignItems: 'center', minWidth: 0, gap: 3 },
   slot: { ...DENSE_CARD, borderRadius: 9, borderWidth: 1, borderColor: '#51927C', borderStyle: 'dashed' },
   caption: { color: '#FFF8EA', fontSize: 11, fontWeight: '700', textAlign: 'center', maxWidth: '100%' },
+  postCaption: { fontSize: 9 },
   stacks: { flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'flex-end', width: '100%', marginTop: 4 },
   stack: { width: 36, height: 37, alignItems: 'center', justifyContent: 'center' },
   deck: { width: 31, height: 37, borderRadius: 6, borderColor: '#FFD983', borderWidth: 1, padding: 4, backgroundColor: '#A93831' },

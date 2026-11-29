@@ -2,6 +2,14 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-28T22:54:07-05:00 — Codex
+
+- Illustrated the twelve-game bilingual catalog with Card and Board filters, player counts, direct Solo and Local setup links, and the existing rules links.
+- Added turn guidance and result summaries across the catalog. Flash puts the pot, stake and bet controls together. Marriage keeps the hand beside its group tray. Result summaries show the deciding hand or move and score where applicable, with expandable ledgers or standings.
+- Added painted wood for Baghchal, polished maple for Carrom, printed yard pads and track outlines for both Ludo boards, and separate snake and ladder endpoint markers. Hard snake heads remain visually connected while moving.
+- Added optional card, chip, dice and board-piece sounds and haptics. The two settings save independently on the device and start off. Accepted Carrom shots continue to settle if Settings opens during the shot.
+- Verification covered 186 engine tests, strict TypeScript, Expo dependency checks, and exports for web, iOS and Android. Phone-width browser checks covered the catalog filters and setup links, independent persisted feedback and cue dispatch, Flash and Kitti results and ledgers, Marriage opening groups, draw and discard, Baghchal placement, Ludo's two boards, Hard Snakes & Ladders, and Carrom shot settlement through Settings. Next, verify sound and vibration on physical iOS and Android devices.
+
 ### 2026-11-28T21:43:37-05:00 — Codex
 
 - Animated Flash's shuffle and three-card face-down deal across 2–17 seats. Large tables wrap into rows. Marriage uses the same animation component with its 21-card packets and private handoff.

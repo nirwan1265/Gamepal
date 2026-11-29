@@ -1,9 +1,11 @@
+import { createContext, useContext } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { MarriageCard } from '@/src/games/marriage/deck';
 
 const suitSymbols = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' } as const;
 export const DENSE_CARD = { width: 44, height: 58 };
+export const CardFanAdvance = createContext<number | undefined>(undefined);
 
 type Props = {
   card?: MarriageCard;
@@ -20,9 +22,15 @@ type Props = {
 const reorderActions = [{ name: 'earlier', label: 'Move earlier' }, { name: 'later', label: 'Move later' }];
 
 export function PlayingCard({ card, faceDown, compact, dense, selected, highlighted, disabled, onPress, onReorder }: Props) {
+  const advance = useContext(CardFanAdvance);
+  const muted = advance !== undefined && disabled;
   const isRed = card?.suit === 'diamonds' || card?.suit === 'hearts';
   const width = compact ? 50 : 68;
   const height = compact ? 70 : 96;
+  const cornerWidth = Math.max(0, (advance ?? DENSE_CARD.width) - 3);
+  const cornerRank = { fontSize: Math.max(7, Math.min(12, Math.floor(cornerWidth / 1.5))) };
+  const cornerSuit = { fontSize: Math.max(8, Math.min(16, Math.floor(cornerWidth))) };
+  const ink = muted ? isRed ? styles.mutedRed : styles.mutedInk : isRed && styles.red;
 
   return (
     <Pressable
@@ -42,7 +50,9 @@ export function PlayingCard({ card, faceDown, compact, dense, selected, highligh
         dense && styles.dense,
         highlighted && styles.highlighted,
         selected && styles.selected,
-        disabled && styles.disabled,
+        advance !== undefined && styles.fanCard,
+        advance !== undefined && selected && styles.fanSelected,
+        disabled && (muted ? styles.fanDisabled : styles.disabled),
         pressed && styles.pressed,
       ]}
     >
@@ -50,9 +60,11 @@ export function PlayingCard({ card, faceDown, compact, dense, selected, highligh
         <View style={styles.backInner}><Text style={styles.backMark}>G</Text></View>
       ) : (
         <>
-          <Text style={[styles.rank, (compact || dense) && styles.compactRank, dense && styles.denseRank, isRed && styles.red]}>{card.rank}</Text>
-          <Text style={[styles.suit, (compact || dense) && styles.compactSuit, dense && styles.denseSuit, isRed && styles.red]}>{suitSymbols[card.suit]}</Text>
-          <Text style={[styles.copy, isRed && styles.red]}>{card.deck}</Text>
+          <Text style={[styles.rank, (compact || dense) && styles.compactRank, dense && styles.denseRank,
+            advance !== undefined && cornerRank, ink]}>{card.rank}</Text>
+          <Text style={[styles.suit, (compact || dense) && styles.compactSuit, dense && styles.denseSuit,
+            advance !== undefined && [styles.fanSuit, cornerSuit], ink]}>{suitSymbols[card.suit]}</Text>
+          <Text style={[styles.copy, ink]}>{card.deck}</Text>
         </>
       )}
     </Pressable>
@@ -71,6 +83,12 @@ const styles = StyleSheet.create({
   dense: { padding: 4, borderRadius: 7 },
   denseRank: { fontSize: 13, lineHeight: 14 },
   denseSuit: { fontSize: 17 },
+  fanCard: { paddingLeft: 1 },
+  fanSelected: { paddingLeft: 0 },
+  fanSuit: { alignSelf: 'flex-start' },
+  fanDisabled: { backgroundColor: '#E5E0D6', borderColor: '#C6C0B4' },
+  mutedInk: { color: '#625D54' },
+  mutedRed: { color: '#865150' },
   copy: { color: '#786C5E', fontSize: 8, fontWeight: '700', alignSelf: 'flex-end' },
   red: { color: '#B4312D' },
   selected: { borderColor: '#D5A94E', borderWidth: 3, transform: [{ translateY: -8 }] },

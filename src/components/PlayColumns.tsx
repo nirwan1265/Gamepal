@@ -24,18 +24,25 @@ export function PlayColumns({ board, hand, children, contentStyle, locked, squar
 }) {
   const { wide } = useWidePlay();
   const boardStyle = [styles.board, wide && (square ? styles.square : styles.wideBoard)];
-  const table = board && <ScrollView scrollEnabled={!locked} style={hand ? styles.controls : boardStyle}
+  const fullWidthHand = wide && Boolean(board && hand);
+  const inlineHand = !wide && Boolean(board && hand);
+  const table = board && <ScrollView scrollEnabled={!locked} style={inlineHand ? styles.controls : boardStyle}
     contentContainerStyle={[styles.surface, wide && styles.wideSurface]}>{board}</ScrollView>;
-  return <View style={[styles.layout, wide && Boolean(board) && styles.wide]}>
-    {board && hand ? <View style={boardStyle}>{table}{hand}</View> : table}
-    <ScrollView ref={controlsRef} keyboardShouldPersistTaps="handled" scrollEnabled={!locked} style={styles.controls}
-      contentContainerStyle={contentStyle}>{children}</ScrollView>
+  return <View style={styles.layout}>
+    <View style={[styles.columns, wide && Boolean(board) && styles.wide]}>
+      {inlineHand ? <View style={boardStyle}>{table}{hand}</View> : table}
+      <ScrollView ref={controlsRef} keyboardShouldPersistTaps="handled" scrollEnabled={!locked} style={styles.controls}
+        contentContainerStyle={contentStyle}>{children}</ScrollView>
+    </View>
+    {fullWidthHand && <View style={styles.bottomHand}>{hand}</View>}
   </View>;
 }
 
 const styles = StyleSheet.create({
   layout: { flex: 1, minHeight: 0, width: '100%', maxWidth: 1220, alignSelf: 'center' },
+  columns: { flex: 1, minHeight: 0 },
   wide: { flexDirection: 'row', padding: 8, gap: 8 },
+  bottomHand: { paddingHorizontal: 8, paddingBottom: 8 },
   board: { flexGrow: 0, flexShrink: 1, maxHeight: '72%' },
   wideBoard: { flexGrow: 2.2, flexBasis: 0, minWidth: 0, maxHeight: '100%' },
   square: { flexGrow: 1, flexBasis: 0, minWidth: 0, maxHeight: '100%' },

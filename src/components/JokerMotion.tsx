@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
 import { useGameFeedback } from './GameFeedback';
-import { PlayingCard } from './PlayingCard';
+import { CardFanAdvance, DENSE_CARD, PlayingCard } from './PlayingCard';
 import type { CardAnchor } from './CardTransfer';
 
 export function JokerFace({ large = false }: { large?: boolean }) {
-  return <View accessibilityLabel="Joker face" style={[styles.face, large && styles.large]}>
-    <Text style={[styles.symbol, large && styles.largeSymbol]}>🃏</Text>
-    <Text style={styles.rank}>JOKER</Text>
+  const advance = useContext(CardFanAdvance);
+  return <View accessibilityLabel="Joker face" style={[styles.face, large && styles.large, advance !== undefined && styles.fanFace]}>
+    <Text style={[styles.symbol, large && styles.largeSymbol,
+      advance !== undefined && { fontSize: Math.max(9, Math.min(15, advance - 4)) }]}>🃏</Text>
+    <Text style={[styles.rank, advance !== undefined && styles.fanRank]}>JOKER</Text>
   </View>;
 }
 
@@ -78,6 +80,8 @@ const styles = StyleSheet.create({
   symbol: { fontSize: 25 },
   largeSymbol: { fontSize: 36 },
   rank: { color: '#A93831', fontSize: 8, fontWeight: '900' },
+  fanFace: { ...DENSE_CARD, alignItems: 'flex-start', paddingLeft: 3 },
+  fanRank: { fontSize: 7 },
   pile: { alignItems: 'center', minWidth: 76 },
   pileSlot: { width: 54, height: 72, borderRadius: 9, borderWidth: 1, borderColor: '#78A999', borderStyle: 'dashed' },
   pileTop: { position: 'absolute', top: 0, left: 1 },

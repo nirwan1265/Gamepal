@@ -270,13 +270,11 @@ export default function FlashPlayScreen() {
       <Stack.Screen options={{ title: 'Flash table' }} />
       <TableScenery />
       <PlayColumns contentStyle={styles.tablePage} locked={moving} hand={
-        <TableHand seat={seat.id} name={seat.name} active={turnReady} empty="Packed" locked={moving}>
-          {seated && handOrder.ordered.map((card, index) => (
-            <View key={card.id} style={{ transform: [{ rotate: `${(index - 1) * 5}deg` }] }}>
-              <PlayingCard dense card={handVisible ? card : undefined} faceDown={!handVisible}
-                selected={handOrder.arranging && handOrder.picked === card.id}
-                onPress={handVisible && turnReady && handOrder.arranging ? () => handOrder.choose(card.id) : undefined} />
-            </View>
+        <TableHand seat={seat.id} name={seat.name} active={turnReady} empty="Packed">
+          {seated && handOrder.ordered.map(card => (
+            <PlayingCard key={card.id} dense card={handVisible ? card : undefined} faceDown={!handVisible}
+              selected={handOrder.arranging && handOrder.picked === card.id}
+              onPress={handVisible && turnReady && handOrder.arranging ? () => handOrder.choose(card.id) : undefined} />
           ))}
         </TableHand>
       } board={

@@ -13,7 +13,7 @@ import { ResultPanel, TurnPanel } from '@/src/components/GamePanels';
 import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 import { Stack, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -32,6 +32,7 @@ export default function CallBreakScreen() {
   const [dealNumber, setDealNumber] = useState(1);
   const [round, setRound] = useState<Round>();
   const [message, setMessage] = useState<string>();
+  const controls = useRef<ComponentRef<typeof ScrollView>>(null);
 
   const initialSolo = useInitialSolo();
   const { cue } = useGameFeedback();
@@ -127,6 +128,7 @@ export default function CallBreakScreen() {
 
   function beginTurn() {
     if (!round || botTurn || playback) return;
+    controls.current?.scrollTo({ y: 0, animated: false });
     if (solo) setSoloHandShown(true);
     setRound({ ...round, privateReady: true });
   }
@@ -202,8 +204,8 @@ export default function CallBreakScreen() {
     <Stack.Screen options={{ title: 'Call Break table' }} />
     <TableScenery />
     <View ref={anchor('table')} collapsable={false} style={s.live}>
-      <PlayColumns contentStyle={s.play} locked={!!playback} hand={
-        <TableHand seat={viewer!.id} name={viewer!.name} active={turnReady} locked={!!playback}
+      <PlayColumns contentStyle={s.play} controlsRef={controls} locked={!!playback} hand={
+        <TableHand seat={viewer!.id} name={viewer!.name} active={turnReady}
           empty="Hand hidden"
           trailing={<TrickPile count={viewer!.tricks} anchor={anchor(trickPileAnchor(viewer!.id))} receiving={receiver === viewer!.id} />}>
           {showHand && handOrder.ordered.map(card => (

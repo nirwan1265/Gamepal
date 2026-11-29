@@ -20,6 +20,7 @@ import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, Vi
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DENSE_CARD, PlayingCard } from '@/src/components/PlayingCard';
+import { cardAdvance } from '@/src/games/handLayout';
 import { CardDealMotion } from '@/src/components/CardDealMotion';
 import { CardTransfer, measureAnchor, type CardAnchor } from '@/src/components/CardTransfer';
 import type { MarriageCard } from '@/src/games/marriage/deck';
@@ -372,8 +373,7 @@ export default function MarriagePlayScreen() {
   const canGroup = canEditHand && !drag.source && (!round.hasDrawn || activePlayer?.hasSeenMaal);
   const showGroupDrop = activePlayer?.hasSeenMaal && (selectedCards.length > 1 || !!bundle);
   const cardWidth = short ? DENSE_CARD.width : 50;
-  const handSpacing = wide && handWidth && activeHand.length > 1
-    ? Math.min(cardWidth + 5, (handWidth - cardWidth) / (activeHand.length - 1)) - cardWidth : 0;
+  const handSpacing = cardAdvance(handWidth, cardWidth, activeHand.length, 5) - cardWidth;
   const previewCards = drag.source && [
     ...(bundle?.filter(card => card.id !== drag.source?.card.id).slice(0, 2) ?? []),
     drag.source.card,
