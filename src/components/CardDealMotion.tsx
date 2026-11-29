@@ -5,18 +5,19 @@ import { PlayingCard } from '@/src/components/PlayingCard';
 const SEND_EVERY = 43;
 const FLIGHT_MS = 230;
 
-export function CardDealMotion({ names, cardsPerSeat, packetSize = 1, firstSeat = 0, onComplete }: {
+export function CardDealMotion({ names, cardsPerSeat, packetSize = 1, firstSeat = 0, totalCards, onComplete }: {
   names: string[];
-  cardsPerSeat: number;
-  packetSize?: number;
   firstSeat?: number;
   onComplete: () => void;
-}) {
+} & ({ cardsPerSeat: number; packetSize?: number; totalCards?: never }
+  | { totalCards: number; cardsPerSeat?: never; packetSize?: never })) {
   const [shuffle] = useState(() => new Animated.Value(0));
   const [deal] = useState(() => new Animated.Value(0));
   const [dealing, setDealing] = useState(false);
   const [landed, setLanded] = useState(0);
-  const packets = names.length * Math.ceil(cardsPerSeat / packetSize);
+  const packets = totalCards === undefined
+    ? names.length * Math.ceil(cardsPerSeat / packetSize)
+    : Math.ceil(totalCards / packetSize);
   const { width } = useWindowDimensions();
   const columns = Math.min(names.length, 8, Math.max(2, Math.floor((Math.min(width - 56, 540)) / 54)));
   const feltHeight = 144 + Math.ceil(names.length / columns) * 96;
@@ -83,7 +84,9 @@ export function CardDealMotion({ names, cardsPerSeat, packetSize = 1, firstSeat 
   }), [deal, packets, names.length, firstSeat, layout]);
 
   return <View style={styles.content}>
-    <Text accessibilityLiveRegion="polite" style={styles.title}>{dealing ? `Dealing ${cardsPerSeat} cards each…` : 'Shuffling cards…'}</Text>
+    <Text accessibilityLiveRegion="polite" style={styles.title}>{dealing
+      ? totalCards === undefined ? `Dealing ${cardsPerSeat} cards each…` : `Dealing ${totalCards} cards…`
+      : 'Shuffling cards…'}</Text>
     <View style={[styles.felt, { height: feltHeight }]}>
       {[-1, 1].map(side => <Animated.View key={side} style={[styles.packet, {
         left: '50%',
@@ -97,12 +100,13 @@ export function CardDealMotion({ names, cardsPerSeat, packetSize = 1, firstSeat 
 
       {names.map((name, seat) => {
         const order = (seat - firstSeat + names.length) % names.length;
-        const count = Math.min(cardsPerSeat, Math.max(0, Math.floor((landed + names.length - 1 - order) / names.length)) * packetSize);
+        const handSize = totalCards === undefined ? cardsPerSeat : Math.floor((totalCards + names.length - 1 - order) / names.length);
+        const count = Math.min(handSize, Math.max(0, Math.floor((landed + names.length - 1 - order) / names.length)) * packetSize);
         const box = layout[seat];
         return <View key={seat} style={[styles.seat, { top: box.top, width: `${box.width}%`, left: `${box.left}%` }]}>
           <View style={[styles.stack, !count && styles.emptyStack]}>{count > 0 && <PlayingCard faceDown compact/>}</View>
           <Text numberOfLines={1} style={styles.name}>{name}</Text>
-          <Text style={styles.count}>{count} / {cardsPerSeat}</Text>
+          <Text style={styles.count}>{count} / {handSize}</Text>
         </View>;
       })}
 

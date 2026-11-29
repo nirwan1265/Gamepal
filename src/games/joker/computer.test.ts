@@ -36,6 +36,10 @@ describe('Joker solo opponents',()=>{
     const deck=createJokerDeck(),joker=deck.find(c=>c.rank==='JOKER')!,aces=deck.filter(c=>c.rank==='A');
     const g:Game={players:[{id:0,name:'You',hand:[],pairs:10},{id:1,name:'Bot1',hand:[aces[0]],pairs:5},{id:2,name:'Bot2',hand:[],pairs:5},{id:3,name:'Bot3',hand:[aces[1],joker],pairs:5}],current:1,privateReady:true};
     const next=drawJokerCard(g,0);expect(next.loserId).toBe(3);expect(next.players[0].hand).toHaveLength(0);expect(next.players[1].hand).toHaveLength(0);
+    expect(next.lastDraw).toEqual({index:0,card:aces[1],pair:[aces[1],aces[0]]});
+    const unmatched = drawJokerCard(g, 1);
+    expect(unmatched.lastDraw).toEqual({ index: 1, card: joker, pair: undefined });
+    expect(unmatched.players[1].hand).toContain(joker);
   });
   it('skips a starting seat whose pairs all disappear on the deal',()=>{
     let found=false;

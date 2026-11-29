@@ -1,6 +1,12 @@
-import {dealJoker,nextJokerPlayer,removeRankPairs,shuffleJokerCards,type JokerCard} from './engine';
+import { dealJoker, nextJokerPlayer, removeRankPairs, shuffleJokerCards, type JokerCard } from './engine';
+import type { FlashCard } from '../flash/engine';
 export type Player={id:number;name:string;hand:JokerCard[];pairs:number};
-export type Game={players:Player[];current:number;privateReady:boolean;loserId?:number;message?:string};
+export type JokerDraw = {
+  index: number;
+  card: JokerCard;
+  pair?: [FlashCard, FlashCard];
+};
+export type Game={players:Player[];current:number;privateReady:boolean;loserId?:number;message?:string;lastDraw?:JokerDraw};
 function normalize(g:Game):Game{
   const live=g.players.filter(p=>p.hand.length);
   if(live.length===1)return {...g,loserId:live[0].id,privateReady:false};
@@ -24,7 +30,10 @@ export function drawJokerCard(g:Game,index:number):Game{
   if(target===undefined||target===g.current)throw Error('No opponent available.');
   const source=g.players[target],p=g.players[g.current];
   if(!Number.isInteger(index)||index<0||index>=source.hand.length)throw Error('Choose an available face-down card.');
-  const paired=removeRankPairs([...p.hand,source.hand[index]]);
+  const card = source.hand[index];
+  const paired=removeRankPairs([...p.hand,card]);
+  const partner = paired.pairsRemoved ? p.hand.find(held => held.rank === card.rank) : undefined;
+  const pair: JokerDraw['pair'] = card.rank !== 'JOKER' && partner && partner.rank !== 'JOKER' ? [card, partner] : undefined;
   const players=g.players.map(v=>v.id===p.id?{...v,hand:paired.hand,pairs:v.pairs+paired.pairsRemoved}:v.id===target?{...v,hand:v.hand.filter((_,i)=>i!==index)}:v);
-  return normalize({...g,players,current:nextJokerPlayer(players,g.current)!,privateReady:false,message:paired.pairsRemoved?`${p.name} made and discarded a pair.`:`${p.name} drew a card.`});
+  return normalize({...g,players,current:nextJokerPlayer(players,g.current)!,privateReady:false,lastDraw:{index,card,pair},message:paired.pairsRemoved?`${p.name} made and discarded a pair.`:`${p.name} drew a card.`});
 }
