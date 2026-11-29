@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-28T12:52:23-05:00 — Codex
+
+- Added Solo as the default setup for Snakes & Ladders. You roll first against one to three computers. Each computer rolls after 650 ms and uses the same die and move rules as the human player. Both modes support all four board sizes and either finish rule.
+- Computer turns pause on exit confirmation or when leaving the screen and stop as soon as anyone wins. Local mode uses named seats with manual rolls.
+- Verification: TypeScript, all 178 tests and web export passed. At phone width, the browser covered three automatic opponents, manual local turns, exit pause/resume and a full controlled race through computer victory and restart. The remaining check is pacing on a physical phone.
+
 ### 2026-11-28T12:42:17-05:00 — Codex
 
 - Fixed Carrom markings and aim graphics that drifted off the playing surface at desktop widths. Markings and the short goti arrow use board percentages, while web gestures read the responder's current rendered width. Native gestures read its layout width.

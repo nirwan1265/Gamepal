@@ -119,4 +119,21 @@ describe('editable Marriage final groups', () => {
     expect(() => playMarriage(drawn, { type: 'group', ids: drawn.players[0].hand.map(card => card.id) })).toThrow('Leave one card loose to discard');
     expect(drawn.players[0].hand).toHaveLength(3);
   });
+
+  it('adds a drawn card directly to a valid existing final group', () => {
+    const before = withFinalGroup();
+    const drawnCard = card('10', 'diamonds');
+    const drawn = playMarriage({ ...before, stock: [drawnCard, ...before.stock.filter(item => item.id !== drawnCard.id)] }, { type: 'draw', source: 'stock' });
+    const action = { type: 'extend-final', groupIndex: 0, cardId: drawnCard.id } as const;
+    const extended = playMarriage(drawn, action);
+    expect(extended.players[0].finalGroups[0].cards).toEqual([...before.players[0].finalGroups[0].cards, drawnCard]);
+    expect(extended.players[0].hand).toEqual(before.players[0].hand);
+    expect(extended.players[0].openingGroups).toBe(before.players[0].openingGroups);
+    expect(extended.drawnCardId).toBe(drawnCard.id);
+    expect(extended.hasDrawn).toBe(true);
+    expect(() => playMarriage(extended, action)).toThrow('Choose a card from your hand');
+    expect(() => playMarriage(drawn, { ...action, cardId: card('4', 'spades').id })).toThrow('does not fit');
+    expect(() => playMarriage({ ...drawn, players: [{ ...drawn.players[0], hand: [drawnCard] }, drawn.players[1]] }, action))
+      .toThrow('Leave one card loose to discard');
+  });
 });

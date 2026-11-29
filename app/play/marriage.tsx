@@ -1,11 +1,12 @@
 import { TableAction } from '@/src/components/TableAction';
 import { TableScenery } from '@/src/components/TableScenery';
 import { TableSeatAvatar } from '@/src/components/TableSeatAvatar';
-import { HandOrderControls } from '@/src/components/HandOrderControls';
 import { useHandOrder } from '@/src/hooks/useHandOrder';
-import { DiscardGesture } from '@/src/components/marriage/DiscardGesture';
+import { CardDragGesture } from '@/src/components/marriage/CardDragGesture';
+import { useMarriageDrag } from '@/src/components/marriage/useMarriageDrag';
 import { DiscardFelt } from '@/src/components/marriage/DiscardFelt';
 import { discardSpotAt, middleDiscardSpot, seatDiscardSpot, type DiscardSpot } from '@/src/games/marriage/discardLayout';
+import { contains, handPlacementAt, placeInHand } from '@/src/games/marriage/dragLayout';
 import { scorePlayerMaal } from '@/src/games/marriage/scoring';
 import { CardTable } from '@/src/components/CardTable';
 import { ResultPanel } from '@/src/components/GamePanels';
@@ -14,15 +15,15 @@ import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 import { Stack, useFocusEffect } from 'expo-router';
 import * as Crypto from 'expo-crypto';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
-import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PlayingCard } from '@/src/components/PlayingCard';
 import { CardDealMotion } from '@/src/components/CardDealMotion';
-import { CardTransfer, type CardAnchor } from '@/src/components/CardTransfer';
+import { CardTransfer, measureAnchor, type CardAnchor } from '@/src/components/CardTransfer';
 import type { MarriageCard } from '@/src/games/marriage/deck';
 import { describeTransfer, finalCardAnchor, GROUP_CARD_GAP, GROUP_GAP, GROUP_INSET, GROUP_WIDTH, handCardAnchor, type MarriageTransfer } from '@/src/games/marriage/presentation';
-import { finalGroupLabel, getMaalRole, maalRoleLabel } from '@/src/games/marriage/rules';
+import { finalGroupLabel, getMaalRole, maalRoleLabel, validateFinalGroup } from '@/src/games/marriage/rules';
 import {createRound, playMarriage, type Round, type MarriageAction} from '@/src/games/marriage/engine';
 import {chooseMarriageAction, observeMarriage, type Difficulty} from '@/src/games/marriage/computer';
 
@@ -57,8 +58,9 @@ export default function MarriagePlayScreen() {
   const moveRef = useRef<Playback | null>(null);
   const lastAccepted = useRef<Round | null>(null);
   const anchors = useRef(new Map<string, CardAnchor>());
+  const drag = useMarriageDrag(anchors.current);
+  const stopDrag = drag.stop;
   const openingStrip = useRef<ComponentRef<typeof ScrollView>>(null);
-  const finalStrip = useRef<ComponentRef<typeof ScrollView>>(null);
   const botTurn=!!round&&round.winnerId===undefined&&solo&&round.currentPlayer!==0;
   const moving = !!playback;
 
@@ -98,29 +100,31 @@ export default function MarriagePlayScreen() {
     setPlayback(undefined);
   }, [commit]);
   useFocusEffect(useCallback(() => () => {
+    stopDrag();
     finishDeal();
     finishMove();
-  }, [finishDeal, finishMove]));
+  }, [finishDeal, finishMove, stopDrag]));
 
-  const accept = useCallback((before: Round, action: MarriageAction, showHand: boolean, target?: DiscardSpot) => {
-    if (dealRef.current || moveRef.current || lastAccepted.current === before) return;
+  const accept = useCallback((before: Round, action: MarriageAction, showHand: boolean, target?: DiscardSpot, direct = false) => {
+    if (dealRef.current || moveRef.current || lastAccepted.current === before) return false;
     const after = playMarriage(before, action, {
       randomIndex: secureRandomIndex, balances: wallets, stake: Math.max(0.01, Number(stakeInput) || 1),
     });
     cue('card');
-    const transfer = describeTransfer(before, after, action, showHand, lastCustomCard.current);
+    const transfer = direct ? undefined : describeTransfer(before, after, action, showHand, lastCustomCard.current);
     lastAccepted.current = before;
+    setChoosingDiscard(false);
     if (transfer) {
       const discard = action.type === 'discard' || action.type === 'win';
       const discardSpot = discard ? target ?? (showHand ? middleDiscardSpot : seatDiscardSpot(before.currentPlayer, before.discardPile.length)) : undefined;
       const pending = { before, after, transfer, discardSpot };
-      setChoosingDiscard(false);
       moveRef.current = pending;
       setGroupMessage(undefined);
       setPlayback(pending);
     } else {
       commit(before, after);
     }
+    return true;
   }, [commit, wallets, stakeInput, cue]);
 
   useFocusEffect(useCallback(()=>{
@@ -157,6 +161,7 @@ export default function MarriagePlayScreen() {
     setLastDiscard(undefined);
     setDiscardPositions({});
     setChoosingDiscard(false);
+    drag.scroll.current = { x: 0, y: 0, contentWidth: 0, contentHeight: 0 };
     handOrder.resetDeal();
     setBotError('');
     setSelectedCardIds([]);
@@ -164,35 +169,60 @@ export default function MarriagePlayScreen() {
     setShowOpeningGroups(false);
   }
 
-  function act(action: MarriageAction, spot?: DiscardSpot) {
-    if (!round?.handVisible || botTurn || moving || handOrder.arranging) return;
-    try { accept(round, action, true, spot); }
-    catch (error) { setGroupMessage((error as Error).message); }
+  function act(action: MarriageAction, spot?: DiscardSpot, direct = false) {
+    if (!round?.handVisible || botTurn || moving) return false;
+    try { return accept(round, action, true, spot, direct); }
+    catch (error) { setGroupMessage((error as Error).message); return false; }
   }
 
   function toggleCard(cardId: string) {
-    if (handOrder.arranging) {
-      handOrder.choose(cardId);
-      return;
-    }
     setChoosingDiscard(false);
     setSelectedCardIds(current => current.includes(cardId) ? current.filter(id => id !== cardId) : [...current, cardId]);
     setGroupMessage(undefined);
   }
 
-  function dropCard(id: string, point: DiscardSpot) {
-    const felt = anchors.current.get('discard-felt');
-    if (!felt || !round) return;
-    function place(x: number, y: number, width: number, height: number) {
-      if (currentRound.current !== round) return;
-      const spot = discardSpotAt({ x, y, width, height }, point);
-      if (spot) act({ type: 'discard', id }, spot);
+  function nudgeCard(id: string, direction: -1 | 1) {
+    if (!round?.handVisible || botTurn || moving || drag.source) return;
+    const ids = activeHand.map(card => card.id);
+    const index = ids.indexOf(id);
+    const target = ids[index + direction];
+    if (index >= 0 && target) handOrder.setOrder(placeInHand(ids, id, { target, after: direction === 1 }));
+  }
+
+  async function dropCard(point?: DiscardSpot) {
+    const dragged = stopDrag();
+    if (!dragged || !point || !round?.handVisible || botTurn || moving) return;
+    const version = drag.version.current;
+    const id = dragged.card.id;
+    const fromHand = dragged.groupIndex === undefined;
+    const ids = activeHand.map(card => card.id);
+    const groups = activePlayer?.finalGroups ?? [];
+    const keys = ['discard-felt', 'scroll-area', 'hand', 'final-strip',
+      ...groups.map((_, index) => `final-group:${index}`), ...ids.map(handCardAnchor)];
+    const bounds = new Map(await Promise.all(keys.map(async key => [key, await measureAnchor(anchors.current.get(key))] as const)));
+    if (currentRound.current !== round || moveRef.current || drag.version.current !== version) return;
+
+    const felt = bounds.get('discard-felt');
+    if (felt && fromHand && canDiscard) {
+      const spot = discardSpotAt({ x: felt.x, y: felt.y, width: felt.w, height: felt.h }, point);
+      if (spot) { act({ type: 'discard', id }, spot); return; }
     }
-    if (Platform.OS === 'web') {
-      const rect = (felt as unknown as HTMLElement).getBoundingClientRect();
-      place(rect.left + window.scrollX, rect.top + window.scrollY, rect.width, rect.height);
-    } else {
-      felt.measureInWindow(place);
+    const viewport = bounds.get('scroll-area');
+    if (!viewport || !contains(viewport, point)) return;
+    if (fromHand && contains(bounds.get('final-strip'), point)) {
+      const groupIndex = groups.findIndex((_, index) => contains(bounds.get(`final-group:${index}`), point));
+      if (groupIndex >= 0) { act({ type: 'extend-final', groupIndex, cardId: id }, undefined, true); return; }
+    }
+    if (!contains(bounds.get('hand'), point)) return;
+    const slots = ids.flatMap(id => {
+      const box = bounds.get(handCardAnchor(id));
+      return box ? [{ id, bounds: box }] : [];
+    });
+    const ordered = placeInHand(ids, id, handPlacementAt(slots, viewport, point));
+    if (dragged.groupIndex === undefined || act({ type: 'return-final', groupIndex: dragged.groupIndex, cardId: id }, undefined, true)) {
+      handOrder.setOrder(ordered);
+      setChoosingDiscard(false);
+      setGroupMessage(undefined);
     }
   }
 
@@ -308,12 +338,12 @@ export default function MarriagePlayScreen() {
   const notedDiscard = lastDiscard?.card ?? topDiscard;
   const handReady = !botTurn && round.handVisible;
   const handShown = handReady || botTurn;
-  const canDraw = handReady && !moving && !handOrder.arranging && !round.hasDrawn;
+  const canDraw = handReady && !moving && !drag.source && !round.hasDrawn;
   const readyToWin = handReady && round.hasDrawn && activePlayer?.hasSeenMaal && activeHand.length === 1;
-  const canDiscard = handReady && round.hasDrawn && !readyToWin && !moving && !handOrder.arranging;
+  const canDiscard = handReady && round.hasDrawn && !readyToWin && !moving;
   const readyToSee = !activePlayer?.hasSeenMaal && activePlayer?.openingGroups.length === 3;
-  const canEditHand = handReady && !moving && !handOrder.arranging;
-  const canGroup = canEditHand && (!round.hasDrawn || activePlayer?.hasSeenMaal);
+  const canEditHand = handReady && !moving;
+  const canGroup = canEditHand && !drag.source && (!round.hasDrawn || activePlayer?.hasSeenMaal);
   const totalMaal = viewer?.hasSeenMaal && round.maalCard ? scorePlayerMaal(viewer, round.maalCard).total : undefined;
   const botStatus = botError ? 'Paused' : moving ? 'Playing…' : 'Thinking…';
   const turnName = botTurn ? `${activePlayer?.name} · ${botStatus}`
@@ -364,12 +394,16 @@ export default function MarriagePlayScreen() {
             <Text accessibilityLiveRegion="polite" style={styles.turnHelp}>{instruction}</Text>
           </View>
         </View>
-        <ScrollView scrollEnabled={!moving} contentContainerStyle={styles.tableContent}>
+        <View ref={anchor('scroll-area')} collapsable={false} style={styles.scrollArea}>
+        <ScrollView ref={drag.vertical} scrollEnabled={!moving && !drag.source} contentContainerStyle={styles.tableContent}
+          scrollEventThrottle={16} onScroll={event => { drag.scroll.current.y = event.nativeEvent.contentOffset.y; }}
+          onContentSizeChange={(_, height) => { drag.scroll.current.contentHeight = height; }}>
           {!handShown ? (
             <Pressable accessibilityRole="button" style={[styles.goldButton, styles.revealButton]}
               onPress={() => setRound({ ...round, handVisible: true })}><Text style={styles.goldButtonText}>Reveal my hand</Text></Pressable>
           ) : <>
         <View ref={!botTurn ? anchor('hand') : undefined} collapsable={false} style={styles.handArea}>
+          {drag.source?.groupIndex !== undefined && <View pointerEvents="none" style={styles.dropOutline} />}
           <View style={styles.handHeader}>
             <TableSeatAvatar seat={viewer!.id} active={handReady} seen={totalMaal !== undefined} />
             <Text style={styles.handTitle}>Your hand <Text style={styles.handCount}>{activeHand.length}</Text></Text>
@@ -378,18 +412,20 @@ export default function MarriagePlayScreen() {
               <Text style={styles.selectedCount}>{totalMaal === undefined ? 'Maal hidden' : `${totalMaal} maal`}</Text>
             </View>
           </View>
-          {handReady && <HandOrderControls {...handOrder} disabled={moving || choosingDiscard} />}
+          {handReady && <Text style={styles.handDragHint}>Drag to reorder · Tap to select</Text>}
           <View style={styles.handGrid}>
             {activeHand.map(card => {
               const maalRole = viewer?.hasSeenMaal && round.maalCard ? getMaalRole(card, round.maalCard) : undefined;
               const isNew = card.id === round.drawnCardId;
-              const lifted = playback?.transfer.movingIds?.includes(card.id);
+              const lifted = drag.source?.card.id === card.id || playback?.transfer.movingIds?.includes(card.id);
               return <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false} style={[styles.cardSlot, lifted && styles.cardLifted]}>
-                <DiscardGesture enabled={Boolean(canDiscard)} onTap={() => toggleCard(card.id)} onRelease={point => dropCard(card.id, point)}>
+                <CardDragGesture enabled={Boolean(canEditHand)} onTap={() => toggleCard(card.id)}
+                  onDrag={point => drag.move({ card }, point)} onEnd={dropCard} onNudge={direction => nudgeCard(card.id, direction)}>
                   <PlayingCard card={card} compact disabled={moving && !botTurn}
-                    selected={handOrder.arranging ? handOrder.picked === card.id : selectedCardIds.includes(card.id)}
-                    highlighted={isNew} onPress={botTurn ? undefined : () => toggleCard(card.id)} />
-                </DiscardGesture>
+                    selected={selectedCardIds.includes(card.id)}
+                    highlighted={isNew} onPress={botTurn ? undefined : () => toggleCard(card.id)}
+                    onReorder={canEditHand && !drag.source ? direction => nudgeCard(card.id, direction) : undefined} />
+                </CardDragGesture>
                 {isNew && <Text style={styles.newTag}>New</Text>}
                 {maalRole && <Text style={styles.maalTag}>{maalRoleLabel(maalRole)}</Text>}
               </View>;
@@ -418,29 +454,42 @@ export default function MarriagePlayScreen() {
           <>
             <View style={styles.finalPanel}>
               <View ref={anchor('groups')} collapsable={false} style={styles.openingHeader}><View><Text style={styles.openingEyebrow}>FINISH THE HAND</Text><Text style={styles.openingTitle}>Final groups · {activePlayer.finalGroups.length}</Text></View><Text style={styles.openingHelp}>{activePlayer.hand.length} loose cards</Text></View>
-              {!!activePlayer.finalGroups.length && <Text style={styles.groupEditHint}>Tap a card to return it to your hand. If the rest no longer forms a group, the whole group returns.</Text>}
-              {!!activePlayer.finalGroups.length && <ScrollView ref={finalStrip} horizontal scrollEnabled={!moving} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groupsStrip} onContentSizeChange={() => finalStrip.current?.scrollToEnd({ animated: true })}>
+              {!!activePlayer.finalGroups.length && <Text style={styles.groupEditHint}>Drag cards between your hand and final groups. A broken group returns to your hand.</Text>}
+              {!!activePlayer.finalGroups.length && <View ref={anchor('final-strip')} collapsable={false}>
+              <ScrollView ref={drag.horizontal} horizontal scrollEnabled={!moving && !drag.source} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groupsStrip}
+                scrollEventThrottle={16} onScroll={event => { drag.scroll.current.x = event.nativeEvent.contentOffset.x; }}
+                onContentSizeChange={width => {
+                  if (width > drag.scroll.current.contentWidth && !drag.source) drag.horizontal.current?.scrollToEnd({ animated: true });
+                  drag.scroll.current.contentWidth = width;
+                }}>
                 {activePlayer.finalGroups.map((group, groupIndex) => (
-                  <View key={group.cards[0].id} style={styles.openingGroup}>
+                  <View key={group.cards[0].id} ref={anchor(`final-group:${groupIndex}`)} collapsable={false} style={styles.openingGroup}>
+                    {drag.source && drag.source.groupIndex === undefined && (!round.hasDrawn || activeHand.length > 1) &&
+                      validateFinalGroup([...group.cards, drag.source.card], round.maalCard!).valid &&
+                      <View pointerEvents="none" style={styles.dropOutline} />}
                     <View style={styles.groupCards}>{group.cards.map(card => {
-                      const returning = playback?.transfer.movingIds?.includes(card.id);
+                      const returning = drag.source?.card.id === card.id || playback?.transfer.movingIds?.includes(card.id);
                       return <View key={card.id} ref={anchor(finalCardAnchor(card.id))} collapsable={false}
                         style={[styles.groupCardSlot, returning && styles.cardLifted]} accessibilityElementsHidden={returning}
                         importantForAccessibility={returning ? 'no-hide-descendants' : 'auto'}>
-                        <PlayingCard card={card} compact disabled={!canEditHand} highlighted={card.id === round.drawnCardId}
-                          onPress={() => act({ type: 'return-final', groupIndex, cardId: card.id })} />
+                        <CardDragGesture enabled={Boolean(canEditHand)} onTap={() => act({ type: 'return-final', groupIndex, cardId: card.id })}
+                          onDrag={point => drag.move({ card, groupIndex }, point)} onEnd={dropCard}>
+                          <PlayingCard card={card} compact disabled={!canEditHand} highlighted={card.id === round.drawnCardId}
+                            onPress={() => act({ type: 'return-final', groupIndex, cardId: card.id })} />
+                        </CardDragGesture>
                       </View>;
                     })}</View>
                     <View style={styles.finalGroupMeta}>
                       <Text style={[styles.groupKind, styles.finalGroupKind]}>{finalGroupLabel(group.kind)}</Text>
                       <Pressable accessibilityRole="button" accessibilityLabel={`Return group ${groupIndex + 1} to hand`}
-                        disabled={!canEditHand} style={styles.returnGroup} onPress={() => act({ type: 'return-final', groupIndex })}>
+                        disabled={!canEditHand || !!drag.source} style={styles.returnGroup} onPress={() => act({ type: 'return-final', groupIndex })}>
                         <Text style={styles.returnGroupText}>Return group</Text>
                       </Pressable>
                     </View>
                   </View>
                 ))}
-              </ScrollView>}
+              </ScrollView>
+              </View>}
               {!!groupMessage && <Text style={styles.groupMessage}>{groupMessage}</Text>}
             </View>
             <View style={styles.maalPanel}>
@@ -466,10 +515,11 @@ export default function MarriagePlayScreen() {
             <Text style={styles.goldButtonText}>Retry computer turn</Text>
           </Pressable>
         </>}
-        <Pressable disabled={moving} onPress={() => setRound(undefined)} style={styles.resetButton}>
+        <Pressable disabled={moving || !!drag.source} onPress={() => setRound(undefined)} style={styles.resetButton}>
           <Text style={styles.resetButtonText}>End prototype round</Text>
         </Pressable>
       </ScrollView>
+      </View>
       {handReady && <View style={styles.actionDock}>
         <Text accessibilityLiveRegion="polite" style={styles.dockNote}>{selectedCards.length} selected</Text>
         <View style={styles.actions}>
@@ -479,11 +529,15 @@ export default function MarriagePlayScreen() {
               disabled={!canGroup || selectedCards.length < 3} onPress={() => act({ type: 'group', ids: selectedCards.map(card => card.id) })} />}
           <TableAction icon="↗" label={choosingDiscard ? 'Cancel' : readyToWin ? 'Declare' : 'Discard'}
             hint={choosingDiscard ? 'Cancel throw' : readyToWin ? 'Declare game and discard' : 'Discard selected card'}
-            active={choosingDiscard} disabled={moving || handOrder.arranging || (!readyToWin && (!canDiscard || selectedCards.length !== 1))}
+            active={choosingDiscard} disabled={moving || !!drag.source || (!readyToWin && (!canDiscard || selectedCards.length !== 1))}
             onPress={() => setChoosingDiscard(current => !current)} />
         </View>
       </View>}
       {transferLayer}
+      {drag.source && <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+        testID="marriage-drag-preview" style={[styles.dragCard, { transform: drag.position.getTranslateTransform() }]}>
+        <PlayingCard card={drag.source.card} compact />
+      </Animated.View>}
       </View>
     </SafeAreaView>
   );
@@ -546,6 +600,10 @@ const styles = StyleSheet.create({
   pileLabel: { color: '#FFF8EA', fontSize: 11, fontWeight: '800', marginTop: 3 },
   cardWell: { width: 50, height: 70, borderWidth: 0 },
   cardLifted: { opacity: 0 },
+  scrollArea: { flex: 1, minHeight: 0 },
+  dragCard: { position: 'absolute', top: 0, left: 0, zIndex: 30, elevation: 9, opacity: 0.94 },
+  dropOutline: { ...StyleSheet.absoluteFill, borderColor: '#326C53', borderWidth: 2, borderRadius: 13 },
+  handDragHint: { color: '#645640', fontSize: 11, fontWeight: '700', marginBottom: 6 },
   groupLanding: { position: 'absolute', right: 0, top: 0, width: 40, height: 45 },
   discardNote: { minHeight: 19, justifyContent: 'center', paddingHorizontal: 6 },
   discardNoteText: { color: '#F6E1AA', fontSize: 11, fontWeight: '700' },

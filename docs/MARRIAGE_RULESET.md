@@ -15,6 +15,7 @@ Implemented:
 - The first qualified player selects the shared maal from the shuffled stock using native secure randomness.
 - The maal card defines Tiplu, same-suit Jhiplu and Poplu, same-colour Alter, and other-suit ordinary jokers.
 - After seeing maal, players can build and edit private final groups before or after drawing. Until declaration, tap a card to return it to the loose hand or use **Return group**. If the remaining cards fail validation, the whole group returns.
+- Drag cards to reorder the loose hand or move individual cards between the hand and final groups. A card can join an existing final group if the expanded group validates.
 - A player may reopen a read-only view of their three committed opening groups after seeing maal.
 - After drawing, leave at least one card loose to discard. Once exactly one remains, declare by discarding it. A completing draw can be grouped and used to declare on the same turn.
 - Local play-money settlement uses configurable dollars per point. The default awards Tiplu 3 (pair 7), Jhiplu/Poplu 2 (pair 5, triple 10), Alter 5 (pair 15, triple 25), Marriage 10 (double 30), and opening-tunnella bonuses of 5 (two 15, three 25). Unseen maal is murdered and scores zero. Each opponent then settles the total-maal formula plus 3 points if they saw maal or 10 if they did not.

@@ -21,7 +21,7 @@ export function describeTransfer(before: Round, after: Round, action: MarriageAc
   const visible = showHand && before.handVisible;
   const player = before.players[before.currentPlayer];
   const updated = after.players[before.currentPlayer];
-  if (action.type === 'see-maal') return;
+  if (action.type === 'see-maal' || action.type === 'extend-final') return;
 
   if (action.type === 'return-final') {
     if (!visible) return;

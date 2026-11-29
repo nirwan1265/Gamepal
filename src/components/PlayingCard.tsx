@@ -12,9 +12,12 @@ type Props = {
   highlighted?: boolean;
   disabled?: boolean;
   onPress?: () => void;
+  onReorder?: (direction: -1 | 1) => void;
 };
 
-export function PlayingCard({ card, faceDown, compact, selected, highlighted, disabled, onPress }: Props) {
+const reorderActions = [{ name: 'earlier', label: 'Move earlier' }, { name: 'later', label: 'Move later' }];
+
+export function PlayingCard({ card, faceDown, compact, selected, highlighted, disabled, onPress, onReorder }: Props) {
   const isRed = card?.suit === 'diamonds' || card?.suit === 'hearts';
   const width = compact ? 50 : 68;
   const height = compact ? 70 : 96;
@@ -23,6 +26,11 @@ export function PlayingCard({ card, faceDown, compact, selected, highlighted, di
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={card ? `${card.rank} of ${card.suit}` : 'Face-down card'}
+      accessibilityActions={onReorder ? reorderActions : undefined}
+      onAccessibilityAction={onReorder ? event => {
+        const action = event.nativeEvent.actionName;
+        if (action === 'earlier' || action === 'later') onReorder(action === 'earlier' ? -1 : 1);
+      } : undefined}
       disabled={!onPress || disabled}
       onPress={onPress}
       style={({ pressed }) => [
