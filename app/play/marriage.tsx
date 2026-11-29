@@ -373,7 +373,7 @@ export default function MarriagePlayScreen() {
   const showGroupDrop = activePlayer?.hasSeenMaal && (selectedCards.length > 1 || !!bundle);
   const cardWidth = short ? DENSE_CARD.width : 50;
   const handSpacing = wide && handWidth && activeHand.length > 1
-    ? Math.min(cardWidth + 5, (handWidth - cardWidth - 20) / (activeHand.length - 1)) - cardWidth : 0;
+    ? Math.min(cardWidth + 5, (handWidth - cardWidth) / (activeHand.length - 1)) - cardWidth : 0;
   const previewCards = drag.source && [
     ...(bundle?.filter(card => card.id !== drag.source?.card.id).slice(0, 2) ?? []),
     drag.source.card,
@@ -400,7 +400,7 @@ export default function MarriagePlayScreen() {
         <View ref={anchor('table-viewport')} collapsable={false} style={[styles.tabletop, wide && styles.wideTabletop]}>
           <ScrollView scrollEnabled={wide && !moving && !drag.source} style={wide && styles.feltScroll}
             contentContainerStyle={wide && styles.feltContent}>
-            <CardTable fill={wide}
+            <CardTable fill={wide} sideSeats
               seats={round.players.map(player => ({ id: player.id, name: player.name, cards: player.hand.length, status: `${player.hand.length} cards`, seenMaal: player.hasSeenMaal }))}
               viewer={viewer!.id} current={round.currentPlayer} currentCardsRef={botTurn ? anchor('hand') : undefined}>
               <View style={styles.drawArea}>
@@ -513,7 +513,7 @@ export default function MarriagePlayScreen() {
             </View>
           </View>}
         </View>
-        <View ref={anchor('scroll-area')} collapsable={false} onLayout={event => setHandWidth(event.nativeEvent.layout.width)}
+        <View ref={anchor('scroll-area')} collapsable={false}
           style={[styles.scrollArea, wide && styles.wideHandArea, short && styles.shortHandArea]}>
         <ScrollView ref={drag.vertical} scrollEnabled={!moving && !drag.source} contentContainerStyle={[styles.tableContent, wide && styles.wideHandContent]}
           scrollEventThrottle={16} onScroll={event => { drag.scroll.current.y = event.nativeEvent.contentOffset.y; }}
@@ -524,7 +524,10 @@ export default function MarriagePlayScreen() {
           ) : <>
             <View ref={!botTurn ? anchor('hand') : undefined} collapsable={false} style={[styles.handArea, wide && styles.wideHand]} testID="marriage-hand">
               {drag.source?.groupIndex !== undefined && <View pointerEvents="none" style={styles.dropOutline} />}
-              {!wide && <View style={styles.handHeader}>
+              {wide ? <View style={styles.handSeat} accessible
+                accessibilityLabel={`Your seat, ${viewer!.name}${totalMaal !== undefined ? ', maal seen' : ''}`}>
+                <TableSeatAvatar seat={viewer!.id} active={handReady} seen={totalMaal !== undefined} compact />
+              </View> : <View style={styles.handHeader}>
                 <TableSeatAvatar seat={viewer!.id} active={handReady} seen={totalMaal !== undefined} />
                 <Text style={styles.handTitle}>Your hand <Text style={styles.handCount}>{activeHand.length}</Text></Text>
                 <View style={styles.maalTotal}>
@@ -533,7 +536,8 @@ export default function MarriagePlayScreen() {
                 </View>
               </View>}
               {!wide && handReady && <Text style={styles.handDragHint}>Drag to reorder · Tap to select</Text>}
-              <View style={[styles.handGrid, wide && styles.wideHandGrid]}>
+              <View style={[styles.handGrid, wide && styles.wideHandGrid]}
+                onLayout={wide ? event => setHandWidth(event.nativeEvent.layout.width) : undefined}>
                 {activeHand.map((card, index) => {
                   const maalRole = viewer?.hasSeenMaal && round.maalCard ? getMaalRole(card, round.maalCard) : undefined;
                   const isNew = card.id === round.drawnCardId;
@@ -713,7 +717,9 @@ const styles = StyleSheet.create({
   maalBadge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   tabDrop: { backgroundColor: '#EED08D', borderRadius: 8 },
   handArea: { backgroundColor: '#F8F0E1', borderWidth: 1, borderColor: '#D6CAB5', borderRadius: 14, padding: 8 },
-  wideHand: { backgroundColor: 'transparent', borderWidth: 0, paddingHorizontal: 4, paddingTop: 7, paddingBottom: 0 },
+  wideHand: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'transparent',
+    borderWidth: 0, paddingHorizontal: 4, paddingTop: 7, paddingBottom: 0 },
+  handSeat: { width: 40, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   handHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, gap: 4 },
   groupTray: { position: 'absolute', top: 5, bottom: 4, left: 8, right: 8, zIndex: 6, elevation: 7,
     maxWidth: 760, backgroundColor: '#FFF8EA', borderWidth: 2, borderColor: '#BE9653',
@@ -753,7 +759,7 @@ const styles = StyleSheet.create({
   handCount: { color: '#A93831' },
   selectedCount: { color: '#786C5E', fontSize: 12 },
   handGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 8 },
-  wideHandGrid: { flexWrap: 'nowrap', justifyContent: 'center', gap: 0, marginTop: 1 },
+  wideHandGrid: { flex: 1, minWidth: 0, flexWrap: 'nowrap', justifyContent: 'center', gap: 0, marginTop: 1 },
   wideTags: { flexDirection: 'row', gap: 2 },
   cardSlot: { alignItems: 'center', marginBottom: 5 },
   maalTag: { color: '#FFF', backgroundColor: '#A93831', borderRadius: 5, overflow: 'hidden', fontSize: 7, fontWeight: '900', paddingHorizontal: 4, paddingVertical: 2, marginTop: 2 },

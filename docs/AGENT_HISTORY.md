@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-28T21:30:03-05:00 — Codex
+
+- Animated Marriage's shuffle and deal with face-down packets of three and visible counts up to 21 for each seat. Human draws and discards travel between piles and hand, while opening and final groups fan into their trays. A declared win animates the last discard before scoring.
+- Computer stock draws, groups, and outgoing discards travel as backs. The public top discard can travel face up. The engine resolves each action once and turn handoffs wait until playback finishes. Leaving the screen stops playback and settles an accepted action if the route stays mounted.
+- Verification: all 186 tests, TypeScript, and Expo web export passed. Phone-width browser checks covered two- and five-seat deals, both draw piles, opening and final groups, private handoff, face-down computer actions, and navigation during a deal or draw. Native device pacing remains open.
+
 ### 2026-11-28T17:30:10-05:00 — Codex
 
 - Animated goat placement with a short drop, ordinary tiger and goat steps along their board lines, and tiger captures with a jump arc. The captured goat fades as the tiger passes, and the count updates at settlement.

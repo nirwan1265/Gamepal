@@ -17,19 +17,21 @@ type Props = {
   current: number;
   renderSeatExtra?: (seat: TableSeat) => ReactNode;
   currentCardsRef?: (view: ComponentRef<typeof View> | null) => void;
+  sideSeats?: boolean;
   fill?: boolean;
   children: ReactNode;
 };
 
 const RAIL_SEAT_WIDTH = 82;
 
-export function CardTable({ seats, viewer, current, renderSeatExtra, currentCardsRef, fill, children }: Props) {
+export function CardTable({ seats, viewer, current, renderSeatExtra, currentCardsRef, sideSeats, fill, children }: Props) {
   const { wide, short } = useWidePlay();
   const rail = useRef<ComponentRef<typeof ScrollView>>(null);
   const ownIndex = seats.findIndex(seat => seat.id === viewer);
   const opponents = [...seats.slice(ownIndex + 1), ...seats.slice(0, ownIndex)];
   const activeIndex = opponents.findIndex(seat => seat.id === current);
   const overflow = opponents.length > 4;
+  const flankTable = sideSeats && wide && !overflow && opponents.length > 1;
   const railSeatWidth = wide ? 128 : RAIL_SEAT_WIDTH;
 
   useEffect(() => {
@@ -38,20 +40,22 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
     }
   }, [activeIndex, overflow, railSeatWidth]);
 
-  const seatsAroundTable = opponents.map((seat, index) => {
+  function renderSeat(seat: TableSeat, index: number, side = false) {
     const active = seat.id === current;
     const outside = opponents.length > 2 && (index === 0 || index === opponents.length - 1);
     return (
       <View key={seat.id} accessible accessibilityLabel={`${seat.name}, ${seat.status}${seat.seenMaal ? ', maal seen' : ''}${active ? ', current turn' : ''}`}
-        style={[styles.seat, wide && styles.wideSeat, overflow && { width: railSeatWidth, maxWidth: railSeatWidth, flexGrow: 0, flexBasis: 'auto' }, !wide && !overflow && outside && styles.outsideSeat]}>
-        {wide ? <View style={styles.seatIdentity}>
+        style={[styles.seat, wide && !side && styles.wideSeat, side && styles.sideSeat, side && short && styles.shortSideSeat,
+          overflow && { width: railSeatWidth, maxWidth: railSeatWidth, flexGrow: 0, flexBasis: 'auto' },
+          !wide && !overflow && outside && styles.outsideSeat]}>
+        {wide && !side ? <View style={styles.seatIdentity}>
           <TableSeatAvatar seat={seat.id} active={active} seen={seat.seenMaal} compact />
           <View style={styles.seatCopy}>
             <Text numberOfLines={1} style={styles.name}>{seat.name}</Text>
             <Text numberOfLines={1} style={[styles.status, active && styles.activeStatus]}>{active ? 'Playing' : seat.status}</Text>
           </View>
         </View> : <>
-          <TableSeatAvatar seat={seat.id} active={active} seen={seat.seenMaal} />
+          <TableSeatAvatar seat={seat.id} active={active} seen={seat.seenMaal} compact={side} />
           <Text numberOfLines={1} style={styles.name}>{seat.name}</Text>
           <Text numberOfLines={1} style={[styles.status, active && styles.activeStatus]}>{active ? 'Playing' : seat.status}</Text>
         </>}
@@ -64,7 +68,12 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
         {renderSeatExtra?.(seat)}
       </View>
     );
-  });
+  }
+
+  const across = flankTable ? opponents.slice(1, -1) : opponents;
+  const topSeats = across.map((seat, index) => renderSeat(seat, index));
+  const center = <View style={[styles.center, short && styles.shortCenter, wide && fill && styles.fillCenter,
+    flankTable && styles.flankedCenter]}>{children}</View>;
 
   return <View style={[styles.rim, wide && styles.wideRim, short && styles.shortRim, wide && fill && styles.fill]} testID="card-table">
     <Image pointerEvents="none" source={require('../../assets/boards/polished-maple.jpg')} resizeMode="cover" style={styles.grain} />
@@ -73,10 +82,14 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
       {overflow ? (
         <ScrollView ref={rail} horizontal style={styles.rail} contentContainerStyle={styles.railContent}
           accessibilityLabel="Opponent seats" showsHorizontalScrollIndicator>
-          {seatsAroundTable}
+          {topSeats}
         </ScrollView>
-      ) : <View style={styles.opponents}>{seatsAroundTable}</View>}
-      <View style={[styles.center, short && styles.shortCenter, wide && fill && styles.fillCenter]}>{children}</View>
+      ) : across.length > 0 && <View style={styles.opponents}>{topSeats}</View>}
+      {flankTable ? <View style={styles.seatedRow}>
+        {renderSeat(opponents[0], 0, true)}
+        {center}
+        {renderSeat(opponents[opponents.length - 1], opponents.length - 1, true)}
+      </View> : center}
     </View>
   </View>;
 }
@@ -95,6 +108,8 @@ const styles = StyleSheet.create({
   railContent: { paddingBottom: 6 },
   seat: { flex: 1, maxWidth: 100, minWidth: 0, alignItems: 'center', paddingHorizontal: 1, gap: 1 },
   wideSeat: { maxWidth: 155, flexDirection: 'row', justifyContent: 'center', gap: 4, minHeight: 34 },
+  sideSeat: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: 84, gap: 2, paddingHorizontal: 2 },
+  shortSideSeat: { width: 67 },
   seatIdentity: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 4, maxWidth: '100%' },
   seatCopy: { flexShrink: 1, minWidth: 0 },
   outsideSeat: { marginTop: 12 },
@@ -106,6 +121,8 @@ const styles = StyleSheet.create({
   back: { position: 'absolute', width: 14, height: 18, borderRadius: 3, borderWidth: 1, borderColor: '#F2CE87', backgroundColor: '#9B392F' },
   wideBack: { width: 11, height: 16 },
   center: { marginTop: 5, alignItems: 'center' },
+  seatedRow: { flexDirection: 'row', alignItems: 'center', flexGrow: 1, gap: 3 },
+  flankedCenter: { flex: 1, minWidth: 0 },
   shortCenter: { marginTop: 0 },
   fill: { flexGrow: 1 },
   fillCenter: { flexGrow: 1, justifyContent: 'center' },
