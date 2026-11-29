@@ -1,16 +1,11 @@
 import { memo, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
-import { Animated, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { boardRules, COLORS, type BoardSize, type Ludo } from '../games/ludo/engine';
-import { TRACK, SIX_TRACK, position, rotate, sixPosition, sixYard, type Point } from '../games/ludo/board';
+import { TRACK, SIX_TRACK, classicPoint, position, sixPosition, yardGrid, type Point } from '../games/ludo/board';
 import type { LudoFrame } from './ludo/useLudoPlayback';
 
-export const LUDO_COLORS = ['#BD2626', '#187332', '#967000', '#1D61BA', '#73429B', '#AE4F09'];
+export const LUDO_COLORS = ['#BD2626', '#187332', '#8F6B00', '#1D61BA', '#73429B', '#AE4F09'];
 const fills = ['#ED4242', '#24AB42', '#FFD326', '#2686EE', '#A178D0', '#F29239'];
-
-function classicPoint(point: Point): Point {
-  const [row, col] = rotate(point, 3);
-  return [row + 0.5, col + 0.5];
-}
 
 function tokenPoint(size: BoardSize, color: number, token: number, progress: number): Point {
   return size === 6 ? sixPosition(color, token, progress) : classicPoint(position(color, token, progress));
@@ -29,18 +24,21 @@ const BoardArt = memo(function BoardArt({ size, cell }: { size: BoardSize; cell:
     </View>;
   }
   return <>
-    {Array.from({length:size},(_,color)=>{
-      const center=six ? sixYard(color) : rotate([2.5,2.5],(color+3)%4).map(v=>v+0.5) as Point;
-      const size=six ? 3.5 : 6;
-      return <View key={color} style={{position:'absolute',left:(center[1]-size/2)*cell,top:(center[0]-size/2)*cell,width:size*cell,height:size*cell,backgroundColor:fills[color],borderRadius:six ? size*cell/2 : 0,borderWidth:1,borderColor:'#33443A',alignItems:'center',justifyContent:'center'}}><View style={{width:'72%',height:'72%',borderRadius:cell*0.6,backgroundColor:'#FFF'}}/><Text style={{position:'absolute',bottom:2,fontSize:Math.max(9,cell*0.45),fontWeight:'800',color:'#17261F'}}>{COLORS[color]}</Text></View>;
+    {Array.from({ length: size }, (_, color) => {
+      const { center: [row, col], side } = yardGrid(size, color);
+      const outer = (six ? 3.6 : 6) * cell;
+      const grid = side * cell;
+      return <View key={color} style={[s.yard, {
+        left: col * cell - outer / 2, top: row * cell - outer / 2,
+        width: outer, height: outer, backgroundColor: fills[color], borderRadius: six ? outer / 2 : 0,
+      }]}>
+        <View testID={`ludo-yard-${color}`} style={[s.yardGrid, { width: grid, height: grid, borderColor: LUDO_COLORS[color] }]}>
+          <View style={[s.yardDivider, { left: '50%', top: 0, bottom: 0, width: 1, backgroundColor: LUDO_COLORS[color] }]} />
+          <View style={[s.yardDivider, { top: '50%', left: 0, right: 0, height: 1, backgroundColor: LUDO_COLORS[color] }]} />
+        </View>
+        <Text style={[s.yardName, { fontSize: Math.max(8, cell * (six ? 0.4 : 0.45)) }]}>{COLORS[color]}</Text>
+      </View>;
     })}
-    {Array.from({ length: size }, (_, color) => Array.from({ length: 4 }, (_, token) => {
-      const [row, col] = tokenPoint(size, color, token, -1);
-      return <View key={`pad${color}-${token}`} style={[s.yardPad, {
-        left: (col - 0.42) * cell, top: (row - 0.42) * cell, width: 0.84 * cell, height: 0.84 * cell,
-        borderColor: LUDO_COLORS[color], backgroundColor: fills[color] + '28',
-      }]} />;
-    }))}
     {six && track.map((point,i)=>{
       const next=track[(i+1)%track.length];
       const dx=(next[1]-point[1])*cell,dy=(next[0]-point[0])*cell;
@@ -61,7 +59,14 @@ function tokenLocation(progress: number, lane: number, finish: number): string {
   return `track ${progress + 1}`;
 }
 
-export function LudoBoard({ game, frame }: { game: Ludo; frame?: LudoFrame | null }) {
+type BoardToken = { index: number; label: string; description: string; color: number; movable: boolean; inYard: boolean };
+
+export function LudoBoard({ game, frame, movableTokens, onMove }: {
+  game: Ludo;
+  frame?: LudoFrame | null;
+  movableTokens: readonly number[];
+  onMove: (token: number) => void;
+}) {
   const ref = useRef<ComponentRef<typeof View>>(null);
   const { width: windowWidth } = useWindowDimensions();
   const [width, setWidth] = useState(0);
@@ -82,7 +87,7 @@ export function LudoBoard({ game, frame }: { game: Ludo; frame?: LudoFrame | nul
     return () => observer.disconnect();
   }, []);
 
-  const stacks = new Map<string, { point: Point; labels: string[]; descriptions: string[]; color: number; active: boolean }>();
+  const stacks = new Map<string, { point: Point; tokens: BoardToken[] }>();
   game.players.forEach((player, seat) => player.tokens.forEach((progress, token) => {
     if (motion?.tokens.some(moving => moving.seat === seat && moving.token === token)) return;
     const square = placed?.seat === seat && placed.token === token ? placed.to : progress;
@@ -90,52 +95,55 @@ export function LudoBoard({ game, frame }: { game: Ludo; frame?: LudoFrame | nul
     const key = point.map(value => value.toFixed(3)).join(',');
     const label = `${COLORS[player.color][0]}${token + 1}`;
     const description = `${COLORS[player.color]} token ${token + 1}, ${tokenLocation(square, lane, finish)}`;
+    const piece = { index: token, label, description, color: player.color,
+      movable: seat === game.current && movableTokens.includes(token), inYard: square === -1 };
     const stack = stacks.get(key);
-    if (stack) {
-      stack.labels.push(label);
-      stack.descriptions.push(description);
-    } else {
-      stacks.set(key, { point, labels: [label], descriptions: [description], color: player.color, active: seat === game.current });
-    }
+    if (stack) stack.tokens.push(piece);
+    else stacks.set(key, { point, tokens: [piece] });
   }));
 
-  function tokenStyle(color: number, active: boolean) {
+  function tokenStyle(color: number, movable: boolean) {
     return {
       width: cell * 0.96,
       height: cell * 0.96,
       borderRadius: cell / 2,
-      borderWidth: active ? 2 : 1,
-      borderColor: active ? '#101C15' : LUDO_COLORS[color],
+      backgroundColor: LUDO_COLORS[color],
+      borderWidth: movable ? 2 : 1,
+      borderColor: movable ? '#FFF2B8' : '#24342A',
     };
   }
 
-  function tokenText(label: string, color: number) {
+  function tokenText(label: string) {
     return <Text adjustsFontSizeToFit numberOfLines={2} style={[s.tokenText, {
-      fontSize: cell * 0.44, color: LUDO_COLORS[color],
+      fontSize: cell * 0.44,
     }]}>{label}</Text>;
   }
 
   return <View ref={ref} onLayout={event => {
     if (Platform.OS !== 'web') setWidth(event.nativeEvent.layout.width);
   }} style={[s.board, { borderRadius: size === 6 ? 999 : 3 }]}
-    accessibilityLabel={`${size === 6 ? 'Six-arm' : 'Classic'} Ludo board. Stars protect tokens. Full token positions and move controls below.`}>
+    accessibilityLabel={`${size === 6 ? 'Six-arm' : 'Classic'} Ludo board. Tap a highlighted token to move it.`}>
     <BoardArt size={size} cell={cell}/>
     <View pointerEvents="none" style={[s.printBorder, { borderRadius: size === 6 ? 999 : 3 }]} />
-    {[...stacks].map(([key, stack]) => <View key={key}
-      accessibilityLabel={stack.descriptions.join('. ')} accessible
-      style={[s.token, tokenStyle(stack.color, stack.active), {
-        left: (stack.point[1] - 0.48) * cell,
-        top: (stack.point[0] - 0.48) * cell,
-      }]}>
-      {tokenText(stack.labels.length > 1 ? `${stack.labels[0]} +${stack.labels.length - 1}` : stack.labels[0], stack.color)}
-    </View>)}
+    {[...stacks].map(([key, { point, tokens }]) => {
+      const front = tokens.find(token => token.movable) ?? tokens[0];
+      const style = [s.token, tokenStyle(front.color, front.movable), { left: (point[1] - 0.48) * cell, top: (point[0] - 0.48) * cell }];
+      const label = tokenText(tokens.length > 1 ? `${front.label} +${tokens.length - 1}` : front.label);
+      const description = tokens.map(token => token.description).join('. ');
+      const hitSlop = front.inYard ? (yardGrid(size, front.color).side / 2 - 0.96) * cell / 2 : 0;
+      return front.movable ? <Pressable key={key} accessibilityRole="button"
+        accessibilityLabel={`Move ${front.description}`}
+        accessibilityHint={tokens.length > 1 ? 'Choose another stacked token using the move buttons below.' : undefined}
+        hitSlop={hitSlop} onPress={() => onMove(front.index)} style={style}>{label}</Pressable>
+        : <View key={key} accessible accessibilityLabel={description} style={style}>{label}</View>;
+    })}
     {motion?.tokens.map(({ seat, token, from, to }) => {
       const { color } = game.players[seat];
       const [startRow, startCol] = tokenPoint(size, color, token, from);
       const [endRow, endCol] = tokenPoint(size, color, token, to);
       return <Animated.View key={`${seat}-${token}`} accessible
         accessibilityLabel={`${COLORS[color]} token ${token + 1}, ${to === -1 ? 'returning to base' : `moving to ${tokenLocation(to, lane, finish)}`}`}
-        style={[s.token, tokenStyle(color, true), {
+        style={[s.token, tokenStyle(color, false), {
           left: -0.48 * cell,
           top: -0.48 * cell,
           transform: [
@@ -143,7 +151,7 @@ export function LudoBoard({ game, frame }: { game: Ludo; frame?: LudoFrame | nul
             { translateY: motion.progress.interpolate({ inputRange: [0, 1], outputRange: [startRow * cell, endRow * cell] }) },
           ],
         }]}>
-        {tokenText(`${COLORS[color][0]}${token + 1}`, color)}
+        {tokenText(`${COLORS[color][0]}${token + 1}`)}
       </Animated.View>;
     })}
   </View>;
@@ -151,9 +159,12 @@ export function LudoBoard({ game, frame }: { game: Ludo; frame?: LudoFrame | nul
 
 const s = StyleSheet.create({
   board: { width: '100%', maxWidth: 560, aspectRatio: 1, alignSelf: 'center', backgroundColor: '#CCE0DF', overflow: 'hidden' },
-  yardPad: { position: 'absolute', borderRadius: 999, borderWidth: 1 },
+  yard: { position: 'absolute', borderWidth: 1, borderColor: '#33443A', alignItems: 'center', justifyContent: 'center' },
+  yardGrid: { borderWidth: 1, backgroundColor: '#FFFDF6' },
+  yardDivider: { position: 'absolute' },
+  yardName: { position: 'absolute', bottom: 2, fontWeight: '800', color: '#17261F' },
   printBorder: { ...StyleSheet.absoluteFill, borderWidth: 2, borderColor: '#24443C' },
   tile: { position: 'absolute', borderWidth: 0.75, borderColor: '#38443C', alignItems: 'center', justifyContent: 'center' },
-  token: { position: 'absolute', backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center' },
-  tokenText: { fontWeight: '900', textAlign: 'center' },
+  token: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  tokenText: { color: '#FFF', fontWeight: '900', textAlign: 'center' },
 });

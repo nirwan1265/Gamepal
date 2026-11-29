@@ -35,6 +35,11 @@ export default function LudoScreen() {
     return ()=>clearTimeout(timer);
   },[accept,game,bot,difficulty,error,confirmExit,playing]));
   const legal=game ? legalTokens(game):[];
+  const canChooseToken = game?.die !== undefined && !bot && !confirmExit && game.winner === undefined;
+  const movableTokens = canChooseToken && !playing ? legal : [];
+  function moveToken(token: number) {
+    if (game && movableTokens.includes(token)) accept(game, token);
+  }
   function button(label:string,action:()=>void,disabled=false) {return <Pressable accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={action} style={[s.button,disabled && s.disabled]}><Text style={s.buttonText}>{label}</Text></Pressable>;}
   const standings = game && (
     <>{game.players.map(p=><View key={p.color} style={s.score}><Text style={{color:colors[p.color],fontWeight:'800'}}>{p.name} · {COLORS[p.color]}</Text><Text>{p.tokens.filter(t=>t===finish).length}/4 home</Text><Text>{p.tokens.map((t,i)=>`${i+1}: ${t===-1 ? 'yard' : t===finish ? 'home' : t>=lane ? `lane ${t-lane+1}` : `track ${t+1}${safe.has(square(p.color,t,game.boardSize)) ? ' ★ safe' : ''}`}`).join(' · ')}</Text></View>)}</>
@@ -64,16 +69,17 @@ export default function LudoScreen() {
         <AnimatedDie face={frame?.face ?? lastFace} rolling={frame?.rolling ?? false}/>
         <View style={s.turnInfo}>
           <Text accessibilityLiveRegion="polite" style={s.notice}>{frame?.note ?? game.message}</Text>
+          {!!movableTokens.length && <Text style={s.copy}>Tap a highlighted token on the board.</Text>}
           {game.winner === undefined && !bot && !confirmExit && game.die === undefined && button('Roll dice', () => accept(game), playing)}
         </View>
       </View>
-      {game.winner === undefined && !bot && !confirmExit && game.die !== undefined && <View style={s.tokens}>
+      </TurnPanel>}
+      <LudoBoard game={game} frame={frame} movableTokens={movableTokens} onMove={moveToken}/>
+      {canChooseToken && <View style={s.tokens}>
         {game.players[game.current].tokens.map((p, i) => <View key={i} style={s.tokenOption}>
-          {button(`Token ${i + 1} · ${p === -1 ? 'Yard' : p === finish ? 'Home' : p >= lane ? `Home lane ${p - lane + 1}/5` : `Track ${p + 1}/${lane}`}${!playing && legal.includes(i) ? ' · Move' : ''}`, () => accept(game, i), playing || !legal.includes(i))}
+          {button(`Token ${i + 1} · ${p === -1 ? 'Yard' : p === finish ? 'Home' : p >= lane ? `Home lane ${p - lane + 1}/5` : `Track ${p + 1}/${lane}`}${movableTokens.includes(i) ? ' · Move' : ''}`, () => moveToken(i), !movableTokens.includes(i))}
         </View>)}
       </View>}
-      </TurnPanel>}
-      <LudoBoard game={game} frame={frame}/>
       {!!error && <><Text style={s.copy}>{error}</Text>{button('Retry computer turn',()=>setError(''))}</>}
       <Text style={s.copy}>★ Safe squares · Tokens show colour initials and numbers. Stacked tokens show +count.</Text>
       {game.winner === undefined ? standings : <ResultDetails label="Final token positions">{standings}</ResultDetails>}

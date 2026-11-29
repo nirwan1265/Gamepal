@@ -4,10 +4,29 @@ export function rotate([row,col]: Point, times: number): Point {
   for(let i=0;i<times;i++) [row,col]=[col,14-row];
   return [row,col];
 }
+export function classicPoint(point: Point): Point {
+  const [row, col] = rotate(point, 3);
+  return [row + 0.5, col + 0.5];
+}
+
+export function yardGrid(size: 4 | 6, color: number) {
+  return {
+    center: size === 6 ? sixYard(color) : classicPoint(rotate([2.5, 2.5], color)),
+    side: size === 6 ? 2.2 : 4.2,
+  };
+}
+
+export function yardSlot(size: 4 | 6, color: number, token: number): Point {
+  const { center: [row, col], side } = yardGrid(size, color);
+  return [row + (token < 2 ? -1 : 1) * side / 4, col + (token % 2 ? 1 : -1) * side / 4];
+}
 const arm: Point[] = [[6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8]];
 export const TRACK=Array.from({length:4},(_,i)=>arm.map(p=>rotate(p,i))).flat();
 export function position(color: number, token: number, progress: number): Point {
-  if(progress===-1) return rotate([2+Math.floor(token/2)*2,2+(token%2)*2],color);
+  if (progress === -1) {
+    const [row, col] = yardSlot(4, color, token);
+    return rotate([row - 0.5, col - 0.5], 1);
+  }
   if(progress<=50) return TRACK[(color*13+progress)%52];
   if(progress<56) return rotate([7,progress-50],color);
   return rotate([7,6],color);
@@ -26,10 +45,7 @@ const sixArm: Point[] = [
 const sixRaw=Array.from({length:6},(_,i)=>sixArm.map(([x,y])=>radial(x,y,i))).flat();
 export const SIX_TRACK=[...sixRaw.slice(8),...sixRaw.slice(0,8)];
 export function sixPosition(color:number, token:number, progress:number): Point {
-  if(progress===-1) {
-    const a=(color*60+30)*Math.PI/180;
-    return [10-5.8*Math.cos(a)+(Math.floor(token/2)-0.5)*1.1,10+5.8*Math.sin(a)+(token%2-0.5)*1.1];
-  }
+  if (progress === -1) return yardSlot(6, color, token);
   if(progress<77) return SIX_TRACK[(color*13+progress)%78];
   return radial(0,82-progress+2,color);
 }

@@ -53,7 +53,7 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Snakes & Ladders uses `gamepal-random-v2`. `src/games/snakes/engine.ts` owns board generation and resolves each turn into bites, a landing, and an optional jump. `src/games/snakes/paths.ts` shares the board geometry with playback. `src/components/snakes/useTurnPlayback.ts` controls the animation sequence and `app/play/snakes-and-ladders.tsx` schedules computer turns. See `docs/SNAKES_AND_LADDERS_RULESET.md`.
 - Baghchal uses `src/games/baghchal/engine.ts` for legal moves and outcomes and `computer.ts` for solo choices. `app/play/baghchal.tsx` animates each accepted move using `lastMove.capturedAt` and hands off after it settles. See `docs/BAGHCHAL_RULESET.md`.
 - Carrom: `src/games/carrom/computer.ts` owns legal shot search and `physics.ts` owns fixed Planck steps and live contact reports. `src/components/CarromAimGuide.tsx` renders the guide. `src/components/CarromPieces.tsx` runs the release, interpolates motion, and plays pocket drops. `app/play/carrom.tsx` validates shots and settles the exact simulation snapshot after the last drop. Read `docs/CARROM_RULESET.md` and `docs/CARROM_PHYSICS.md`.
-- Ludo uses `src/games/ludo/engine.ts` for rules and move traces, `board.ts` for both layouts, and `computer.ts` for solo strategies. `src/components/LudoBoard.tsx` draws the board and moving tokens. `src/components/ludo/useLudoPlayback.ts` sequences actions, and `app/play/ludo.tsx` schedules computer turns after settlement. Both Ludo and Snakes & Ladders use `src/components/AnimatedDie.tsx`. Read `docs/LUDO_RULESET.md` for the six-arm house extension and strategy limits.
+- Ludo uses `src/games/ludo/engine.ts` for rules and move traces, `board.ts` for both layouts, and `computer.ts` for solo strategies. `src/components/LudoBoard.tsx` draws the four-slot yards and moving tokens and makes legal tokens tappable. `src/components/ludo/useLudoPlayback.ts` sequences actions, and `app/play/ludo.tsx` schedules computer turns after settlement. Both Ludo and Snakes & Ladders use `src/components/AnimatedDie.tsx`. Read `docs/LUDO_RULESET.md` for the six-arm house extension and strategy limits.
 - In Between solo: `src/games/inbetween/computer.ts` owns restricted observations/odds/wagers; `computer.test.ts` verifies privacy, penalties and full tables. `app/play/in-between.tsx` queues accepted wagers while `src/components/InBetweenFelt.tsx` deals the posts, flips the third card and transfers chips. The transfer uses the engine’s signed wager result before any boot refill. Read `docs/IN_BETWEEN_RULESET.md`.
 - Joker solo: `src/games/joker/table.ts` owns setup/preparation/draw/pair/loser transitions; `computer.ts` chooses positions using only a card count and executes shuffles; `computer.test.ts` verifies complete games, draw traces, and safe-seat handling; `app/play/joker.tsx` sequences the shared deal and card transfers before committing each turn. `src/components/JokerMotion.tsx` renders the discard pile and final flip. Read `docs/JOKER_RULESET.md` for random-only behavior.
 - Call Break solo: `src/games/callbreak/table.ts` owns bid/play/history/scoring transitions; `computer.ts` owns restricted observations and strategies; `computer.test.ts` verifies full five-deal matches; `app/play/call-break.tsx` owns scheduling and private/public presentation. The shared card transfer animates plays and collection with targets from `src/games/callbreak/presentation.ts`. See `docs/CALL_BREAK_RULESET.md`.
@@ -70,6 +70,12 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Older handoff entries are in `docs/AGENT_HISTORY.md`. Preserve the owner’s Git identity above and inspect diffs before committing.
 
 ## Handoff log
+
+### 2026-11-29T17:18:54-05:00 — Codex
+
+- Updated both Ludo boards with square 2×2 yard grids and centered team-colour pieces with white labels.
+- Enabled direct taps for legal pieces after a roll. A movable token appears at the front of a stack. Full-size buttons below the board let players choose any legal token.
+- Verification covered 214 tests, TypeScript, and Expo exports for web, iOS, and Android. Phone-width browser checks covered both layouts, a touch-emulated tap on the six-arm board, stacked pieces, and input locking during exit confirmation. Physical-device taps and readability remain open.
 
 ### 2026-11-29T15:34:16-05:00 — Codex
 
@@ -187,9 +193,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Added tumbling dice, movement through each intermediate square, and capture returns in Ludo. Human and computer actions share playback on classic and six-arm boards. The board measures its rendered width so tokens and track stay aligned across viewport sizes.
 - Each action uses the engine’s move trace. Controls wait until the movement and any captured pieces have arrived at base before offering the next roll. Navigating away stops playback, settling the accepted action if the screen is kept mounted.
 - Verification included all 183 tests, TypeScript, and the Expo web export. Phone-width browser checks covered the die, intermediate steps, capture returns and bonus rolls on both boards, plus a computer turn, board resizing, navigation during a roll, and the shared die in Snakes & Ladders. Next check is pacing on a physical phone.
-
-### 2026-11-28T13:10:01-05:00 — Codex
-
-- Animated human and computer turns in Snakes & Ladders. The die tumbles to its sampled face, the token moves one square at a time, and it follows the drawn ladder or snake when triggered. The camera follows along both board axes and the tokens start on a visible strip.
-- Hard heads and any pre-roll bites animate before the die. While a turn is playing, the screen locks additional rolls and the next computer waits for settlement. Leaving ends playback and settles the accepted result if the screen is kept mounted.
-- Verification: 182 tests, TypeScript, and Expo web export passed. Phone-width browser checks covered a die tumbling, intermediate squares, ladder and snake movement, Hard bite order, automatic solo play on a 1,000-square board, and navigation during a turn. Physical-device animation pacing remains open.

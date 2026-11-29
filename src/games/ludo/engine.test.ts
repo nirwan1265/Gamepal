@@ -1,6 +1,6 @@
 import { describe,it,expect } from 'vitest';
 import { boardRules, createLudo,roll,move,legalTokens,resolveMove,square } from './engine';
-import { TRACK,position } from './board';
+import { TRACK, classicPoint, position, sixPosition, yardGrid, yardSlot } from './board';
 describe('Ludo',()=>{
   it('supports 2–4 seats, opposite two-player corners, and validates rolls',()=>{
     expect(createLudo(['A','B']).players.map(p=>p.color)).toEqual([0,2]);
@@ -54,6 +54,22 @@ describe('Ludo',()=>{
       expect(Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])).toBeLessThanOrEqual(2);
     }
     expect(square(2,3)).toBe(29);
+  });
+  it('puts the four numbered yard tokens in the four grid-cell centres on both boards', () => {
+    for (const size of [4, 6] as const) {
+      for (let color = 0; color < size; color++) {
+        const { center: [row, col], side } = yardGrid(size, color);
+        const offset = side / 4;
+        const expected = [[row - offset, col - offset], [row - offset, col + offset],
+          [row + offset, col - offset], [row + offset, col + offset]];
+        for (const [token, point] of expected.entries()) {
+          expect(yardSlot(size, color, token)).toEqual(point);
+          const rendered = size === 4 ? classicPoint(position(color, token, -1)) : sixPosition(color, token, -1);
+          expect(rendered[0]).toBeCloseTo(point[0]);
+          expect(rendered[1]).toBeCloseTo(point[1]);
+        }
+      }
+    }
   });
   it('can complete a whole three-player match with legal moves',()=>{
     let seed=42;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
