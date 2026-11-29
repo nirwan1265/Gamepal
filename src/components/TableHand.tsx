@@ -12,6 +12,7 @@ type Reorder = {
   onTap?: (id: string) => void;
   dropTarget?: {
     accepts: (id: string) => boolean;
+    dragTogether?: readonly string[];
     contains: (point: CardDragPoint) => Promise<boolean>;
     onDrop: (id: string, point: CardDragPoint) => void;
     onDragActive: (active: boolean) => void;
@@ -23,7 +24,10 @@ type Drag = {
   start: CardDragPoint;
   bounds: ReturnType<typeof measureAnchor>;
   target?: Reorder['dropTarget'];
+  companions?: readonly string[];
 };
+
+type Preview = { source: number; x: number; y: number; insertion?: number; companions?: readonly string[] };
 
 function placeCard(order: Reorder, from: number, to: number) {
   if (from === to || !order.ids[to]) return;
@@ -40,7 +44,7 @@ export function TableHand({ seat, name, active, children, empty, trailing, reord
   reorder?: Reorder;
 }) {
   const [width, setWidth] = useState(0);
-  const [preview, setPreview] = useState<{ source: number; x: number; y: number; insertion?: number }>();
+  const [preview, setPreview] = useState<Preview>();
   const rail = useRef<ComponentRef<typeof View>>(null);
   const drag = useRef<Drag | undefined>(undefined);
   const version = useRef(0);
@@ -49,7 +53,7 @@ export function TableHand({ seat, name, active, children, empty, trailing, reord
   const advance = cardAdvance(width, DENSE_CARD.width, cards.length, gap);
   const order = reorder && reorder.ids.length === cards.length && (cards.length > 1 || reorder.dropTarget)
     ? reorder : undefined;
-  const key = order ? JSON.stringify([seat, advance, order.ids, Boolean(order.dropTarget)]) : '';
+  const key = order ? JSON.stringify([seat, advance, order.ids, Boolean(order.dropTarget), order.dropTarget?.dragTogether]) : '';
   const live = useRef({ order, key });
   live.current = { order, key };
 
@@ -66,15 +70,17 @@ export function TableHand({ seat, name, active, children, empty, trailing, reord
     if (!order) return;
     if (!drag.current) {
       version.current++;
-      const target = order.dropTarget?.accepts(order.ids[source]) ? order.dropTarget : undefined;
-      drag.current = { source, start, bounds: measureAnchor(rail.current ?? undefined), target };
+      const id = order.ids[source];
+      const target = order.dropTarget?.accepts(id) ? order.dropTarget : undefined;
+      const companions = target?.dragTogether?.filter(other => other !== id);
+      drag.current = { source, start, bounds: measureAnchor(rail.current ?? undefined), target, companions };
       target?.onDragActive(true);
     }
     if (drag.current.source !== source) return;
     const distance = point.x - drag.current.start.x;
     const lift = point.y - drag.current.start.y;
     if (drag.current.target && lift < -16) {
-      setPreview({ source, x: distance, y: lift - 8 });
+      setPreview({ source, x: distance, y: lift - 8, companions: drag.current.companions });
       return;
     }
     const offset = Math.max(-source * advance, Math.min((cards.length - source - 1) * advance, distance));
@@ -102,6 +108,7 @@ export function TableHand({ seat, name, active, children, empty, trailing, reord
     placeCard(currentOrder, source, fanDropIndex(source, point.x - accepted.start.x, advance, cards.length));
   }
 
+  const companions = preview?.companions ?? [];
   return <View style={styles.hand} testID="table-hand">
     <View accessible accessibilityLabel={`Your seat, ${name}`} style={styles.avatar}>
       <TableSeatAvatar seat={seat} active={active} compact />
@@ -109,13 +116,18 @@ export function TableHand({ seat, name, active, children, empty, trailing, reord
     {cards.length > 0 ? <View ref={rail} collapsable={false} style={styles.cards} testID="table-hand-fan"
       onLayout={event => setWidth(event.nativeEvent.layout.width)}>
       {cards.map((card, index) => {
-        const moving = order && preview?.source === index ? preview : undefined;
+        const companionIndex = order ? companions.indexOf(order.ids[index]) : -1;
+        const offset = companionIndex < 0 ? 0 : companions.length - companionIndex;
+        const moving = order && preview && (preview.source === index || offset > 0) ? preview : undefined;
         const nudge = order && cards.length > 1 ? (direction: -1 | 1) => {
           if (!drag.current) placeCard(order, index, index + direction);
         } : undefined;
         return <View key={isValidElement(card) ? card.key : index}
           style={[styles.cardSlot, index > 0 && { marginLeft: advance - DENSE_CARD.width, zIndex: index },
-            moving && { zIndex: cards.length, transform: [{ translateX: moving.x }, { translateY: moving.y }] }]}>
+            moving && { zIndex: cards.length + companions.length - offset, transform: [
+              { translateX: moving.x + (moving.source - index) * advance - offset * 12 },
+              { translateY: moving.y - offset * 4 },
+            ] }]}>
           <CardFanContext.Provider value={{ advance, nudge }}>
             {order ? <CardDragGesture enabled onTap={() => order.onTap?.(order.ids[index])}
               onDrag={(point, start) => move(index, point, start)} onEnd={point => void drop(index, point)} onNudge={nudge}>

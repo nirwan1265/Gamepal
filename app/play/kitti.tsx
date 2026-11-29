@@ -3,6 +3,8 @@ import { ScoreTable } from '@/src/components/ScoreTable';
 import { TableHand } from '@/src/components/TableHand';
 import { CardTable } from '@/src/components/CardTable';
 import { CardDealMotion } from '@/src/components/CardDealMotion';
+import type { CardDragPoint } from '@/src/components/CardDragGesture';
+import { measureAnchor, type CardAnchor } from '@/src/components/CardTransfer';
 import { KittiPotStack, KittiShowdown } from '@/src/components/kitti/KittiShowdown';
 import { TableScenery } from '@/src/components/TableScenery';
 import { HandOrderControls } from '@/src/components/HandOrderControls';
@@ -18,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PlayingCard } from '@/src/components/PlayingCard';
 import { flashHandLabels, rankFlashHand, type FlashCard, type FlashSequenceRule } from '@/src/games/flash/engine';
 import { dealKitti, resolveKitti, splitCarriedPot, validateKittiGroups, type KittiGroups, type KittiResolution } from '@/src/games/kitti/engine';
+import { contains } from '@/src/games/handLayout';
 
 import {chooseKittiGroups,type Difficulty} from '@/src/games/kitti/computer';
 
@@ -39,6 +42,8 @@ export default function KittiPlayScreen() {
   const dealRef = useRef<KittiRound | null>(null);
   const settlementRef = useRef<PendingSettlement | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [draggingGroup, setDraggingGroup] = useState(false);
+  const groupDrop = useRef<CardAnchor>(null);
   const [message, setMessage] = useState<string>();
   const [finalSummary, setFinalSummary] = useState<FinalSummary>();
 
@@ -87,6 +92,7 @@ export default function KittiPlayScreen() {
   const activePlayer = round?.players[round.currentPlayer];
   const handOrder = useHandOrder(activePlayer?.id, activePlayer?.hand);
   const selectedCards = useMemo(() => activePlayer?.hand.filter((card) => selectedIds.includes(card.id)) ?? [], [activePlayer, selectedIds]);
+  const canAddGroup = !!round?.turnReady && !botTurn && !!activePlayer && activePlayer.groups.length < 3 && selectedCards.length === 3;
 
   function startDeal(preserve = false, carriedPot = 0, requestedDealer = playerCount - 1) {
     if (dealRef.current || settlementRef.current) return;
@@ -126,13 +132,17 @@ export default function KittiPlayScreen() {
   }
 
   function addGroup() {
-    if (!round || !activePlayer || selectedCards.length !== 3 || activePlayer.groups.length >= 3) return;
+    if (!round || !activePlayer || !canAddGroup) return;
     const selected = new Set(selectedIds);
     const players = round.players.map((player) => player.id === activePlayer.id ? { ...player, hand: player.hand.filter((card) => !selected.has(card.id)), groups: [...player.groups, selectedCards] } : player);
     cue('card');
     setRound({ ...round, players });
     setSelectedIds([]);
     setMessage(undefined);
+  }
+
+  async function onGroupDrop(point: CardDragPoint) {
+    return contains(await measureAnchor(groupDrop.current ?? undefined), point);
   }
 
   function undoLastGroup() {
@@ -325,7 +335,13 @@ export default function KittiPlayScreen() {
     <TableScenery />
     <PlayColumns contentStyle={styles.arrangePage} hand={
       <TableHand seat={viewer.id} name={viewer.name} active={!botTurn}
-        reorder={!botTurn ? { ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder, onTap: toggleCard } : undefined}
+        reorder={!botTurn ? {
+          ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder, onTap: toggleCard,
+          dropTarget: canAddGroup ? {
+            accepts: id => selectedIds.includes(id), dragTogether: selectedIds,
+            contains: onGroupDrop, onDrop: addGroup, onDragActive: setDraggingGroup,
+          } : undefined,
+        } : undefined}
         empty={viewer.status === 'packed' ? 'Packed' : 'Split committed'}>
         {!botTurn && handOrder.ordered.length > 0 && handOrder.ordered.map(card => (
           <PlayingCard key={card.id} card={card} dense
@@ -341,6 +357,10 @@ export default function KittiPlayScreen() {
           <View><Text style={styles.potLabel}>CARRIED IN</Text><Text style={styles.potValue}>{formatChips(round.carriedIn)}</Text></View>
           <View><Text style={styles.potLabel}>LEDGER</Text><Text style={styles.potValue}>{formatSigned(ledgers[viewer.id])}</Text></View>
         </View>
+        {!botTurn && viewer.groups.length < 3 && <View ref={groupDrop} collapsable={false} testID="kitti-group-drop"
+          style={[styles.groupDrop, canAddGroup && styles.groupDropReady, canAddGroup && draggingGroup && styles.groupDropActive]}>
+          <Text style={styles.groupDropLabel}>Drop group {viewer.groups.length + 1} here</Text>
+        </View>}
       </CardTable>
     }>
       {botTurn ? <TurnPanel player={`${activePlayer?.name} · ${botError ? 'Paused' : 'Arranging…'}`}
@@ -352,7 +372,7 @@ export default function KittiPlayScreen() {
           </Pressable>
         </>}
       </TurnPanel> : <TurnPanel player={splitTitle}
-        instruction={activePlayer?.groups.length === 3 ? 'Commit your strongest-to-weakest split.' : 'Select three cards for the next group, strongest first.'}>
+        instruction={activePlayer?.groups.length === 3 ? 'Commit your strongest-to-weakest split.' : 'Select three cards, strongest group first. Drag any selected card to the drop area, or tap Add as group.'}>
         {!!activePlayer?.groups.length && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groupStrip}>
           {activePlayer.groups.map((group, index) => <View key={index} style={styles.stagedGroup}>
             <Text style={styles.groupIndex}>GROUP {index + 1}</Text>
@@ -362,8 +382,8 @@ export default function KittiPlayScreen() {
         </ScrollView>}
         <HandOrderControls {...handOrder} />
         {activePlayer!.groups.length < 3 && <Text style={styles.hint}>{selectedIds.length} of 3 selected</Text>}
-        {activePlayer!.groups.length < 3 && <Pressable accessibilityRole="button" disabled={selectedIds.length !== 3}
-          style={[styles.addButton, selectedIds.length !== 3 && styles.disabled]} onPress={addGroup}>
+        {activePlayer!.groups.length < 3 && <Pressable accessibilityRole="button" disabled={!canAddGroup}
+          style={[styles.addButton, !canAddGroup && styles.disabled]} onPress={addGroup}>
           <Text style={styles.addText}>Add as group {activePlayer!.groups.length + 1}</Text>
         </Pressable>}
         {activePlayer!.groups.length > 0 && <Pressable accessibilityRole="button" style={styles.undoButton} onPress={undoLastGroup}><Text style={styles.undoText}>Undo last group</Text></Pressable>}
@@ -396,6 +416,10 @@ const styles = StyleSheet.create({
   handoff: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }, nepali: { color: '#D5A94E', fontSize: 30, fontWeight: '900', textAlign: 'center', marginBottom: 18 }, handoffName: { color: '#FFF8EA', fontSize: 37, fontWeight: '900', textAlign: 'center', marginTop: 7 }, handoffCopy: { color: '#C8D3CC', fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 9, maxWidth: 360 },
   arrangePage: { padding: 4, paddingBottom: 16 }, potBar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 5, width: '100%', backgroundColor: '#17261F', borderRadius: 14, padding: 13 }, potLabel: { color: '#C8D3CC', fontSize: 8, fontWeight: '800' }, potValue: { color: '#FFF8EA', fontSize: 12, fontWeight: '900', marginTop: 3 }, groupStrip: { gap: 8, paddingVertical: 13 }, stagedGroup: { backgroundColor: '#FFF8EA', borderRadius: 13, borderWidth: 1, borderColor: '#DCCFB9', padding: 8 }, groupIndex: { color: '#A93831', fontSize: 8, fontWeight: '900' }, tinyCards: { flexDirection: 'row', gap: 3, marginTop: 5 }, groupKind: { color: '#246B57', fontSize: 9, fontWeight: '900', textTransform: 'capitalize', marginTop: 5 },
   addButton: { minHeight: 50, backgroundColor: '#246B57', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 15 }, addText: { color: '#FFF8EA', fontWeight: '900' }, undoButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 6 }, undoText: { color: '#A93831', fontWeight: '800' }, packButton: { minHeight: 48, backgroundColor: '#A93831', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 9 }, packText: { color: '#FFF8EA', fontWeight: '900' }, disabled: { opacity: 0.4 }, error: { color: '#A93831', fontSize: 12, fontWeight: '700', textAlign: 'center', marginTop: 10 },
+  groupDrop: { width: '100%', minHeight: 44, marginTop: 6, paddingHorizontal: 6, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderRadius: 12, borderStyle: 'dashed', borderColor: '#9EBEAA', backgroundColor: '#154C3B' },
+  groupDropReady: { borderColor: '#FFD886' },
+  groupDropActive: { backgroundColor: '#765924', borderStyle: 'solid' },
+  groupDropLabel: { color: '#FFF8EA', textAlign: 'center', fontSize: 13, fontWeight: '800' },
   resultPage: { padding: 14, paddingBottom: 45 }, finalPage: { padding: 20, paddingBottom: 45 }, roundWins: { flexDirection: 'row', gap: 7, marginTop: 18 }, roundWin: { flex: 1, backgroundColor: '#246B57', borderRadius: 12, padding: 10 }, roundNumber: { color: '#C8D3CC', fontSize: 7, fontWeight: '900' }, roundWinner: { color: '#FFF8EA', fontSize: 11, fontWeight: '900', marginTop: 4 }, playerResult: { borderTopWidth: 1, borderTopColor: '#E3D7C2', padding: 10 }, playerResultName: { color: '#17261F', fontSize: 12, fontWeight: '900' }, groupResultRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 8 }, resultGroup: { backgroundColor: '#F4ECDD', borderRadius: 9, padding: 6 }, packed: { color: '#A93831', fontSize: 10, marginTop: 5 }, quitButton: { minHeight: 49, borderWidth: 1, borderColor: '#D5A94E', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 9 }, quitText: { color: '#D5A94E', fontWeight: '900' },
 
 });

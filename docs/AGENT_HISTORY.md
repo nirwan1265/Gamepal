@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T09:24:58-05:00 — Codex
+
+- Added always-visible score tables below the result headline in Flash, Kitti, In Between, Call Break, Joker, Dhumbal, and Jutpatti. The table uses each game's chip, point, or round-win totals. Joker lists the safe players and the final Joker holder. Selected games keep full hand details available below the scores.
+- Expanded the Call Break tabletop. Each played card flies face up from the hand or computer seat, the four-card trick pauses in view, then collects to the winner's pile. Solo and local play share the animation and preserve private handoffs.
+- Verified 192 tests, TypeScript, and exports for web, iOS and Android. Browser checks covered the score tables in all seven games, a full 52-card Call Break deal, computer collection, the 320px results layout, and Marriage's shared draw and discard playback. Physical-phone animation pacing remains open.
+
 ### 2026-11-29T09:10:21-05:00 — Codex
 
 - Restored the always-visible Marriage settlement table below the winning hand, with per-seat maal, signed round change, closing balance, and itemized maal. Corrected the solo win heading.
