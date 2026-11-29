@@ -15,12 +15,26 @@ export const GROUP_WIDTH = 190;
 export const GROUP_GAP = 9;
 export const GROUP_INSET = 10;
 export const GROUP_CARD_GAP = 5;
+export const finalCardAnchor = (id: string) => `final:${id}`;
 
 export function describeTransfer(before: Round, after: Round, action: MarriageAction, showHand: boolean, lastCustomCard?: string): MarriageTransfer | undefined {
   const visible = showHand && before.handVisible;
   const player = before.players[before.currentPlayer];
   const updated = after.players[before.currentPlayer];
   if (action.type === 'see-maal') return;
+
+  if (action.type === 'return-final') {
+    if (!visible) return;
+    const looseIds = new Set(player.hand.map(card => card.id));
+    const returned = updated.hand.filter(card => !looseIds.has(card.id));
+    return {
+      label: returned.length === 1 ? 'Returning card to your hand…' : 'Returning group to your hand…',
+      movingIds: returned.map(card => card.id),
+      flights: returned.map((card, index) => ({
+        from: finalCardAnchor(card.id), to: 'hand', card, spreadX: (index - (returned.length - 1) / 2) * 6,
+      })),
+    };
+  }
 
   if (action.type === 'draw') {
     let to = 'hand';

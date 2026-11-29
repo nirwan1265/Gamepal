@@ -21,7 +21,7 @@ import { PlayingCard } from '@/src/components/PlayingCard';
 import { CardDealMotion } from '@/src/components/CardDealMotion';
 import { CardTransfer, type CardAnchor } from '@/src/components/CardTransfer';
 import type { MarriageCard } from '@/src/games/marriage/deck';
-import { describeTransfer, GROUP_CARD_GAP, GROUP_GAP, GROUP_INSET, GROUP_WIDTH, handCardAnchor, type MarriageTransfer } from '@/src/games/marriage/presentation';
+import { describeTransfer, finalCardAnchor, GROUP_CARD_GAP, GROUP_GAP, GROUP_INSET, GROUP_WIDTH, handCardAnchor, type MarriageTransfer } from '@/src/games/marriage/presentation';
 import { finalGroupLabel, getMaalRole, maalRoleLabel } from '@/src/games/marriage/rules';
 import {createRound, playMarriage, type Round, type MarriageAction} from '@/src/games/marriage/engine';
 import {chooseMarriageAction, observeMarriage, type Difficulty} from '@/src/games/marriage/computer';
@@ -313,6 +313,7 @@ export default function MarriagePlayScreen() {
   const canDiscard = handReady && round.hasDrawn && !readyToWin && !moving && !handOrder.arranging;
   const readyToSee = !activePlayer?.hasSeenMaal && activePlayer?.openingGroups.length === 3;
   const canGroup = handReady && !round.hasDrawn && !moving && !handOrder.arranging;
+  const canReturnGroup = handReady && !moving && !handOrder.arranging;
   const totalMaal = viewer?.hasSeenMaal && round.maalCard ? scorePlayerMaal(viewer, round.maalCard).total : undefined;
   const botStatus = botError ? 'Paused' : moving ? 'Playing…' : 'Thinking…';
   const turnName = botTurn ? `${activePlayer?.name} · ${botStatus}`
@@ -415,11 +416,26 @@ export default function MarriagePlayScreen() {
           <>
             <View style={styles.finalPanel}>
               <View ref={anchor('groups')} collapsable={false} style={styles.openingHeader}><View><Text style={styles.openingEyebrow}>FINISH THE HAND</Text><Text style={styles.openingTitle}>Final groups · {activePlayer.finalGroups.length}</Text></View><Text style={styles.openingHelp}>{activePlayer.hand.length} loose cards</Text></View>
+              {!!activePlayer.finalGroups.length && <Text style={styles.groupEditHint}>Tap a card to return it to your hand. If the rest no longer forms a group, the whole group returns.</Text>}
               {!!activePlayer.finalGroups.length && <ScrollView ref={finalStrip} horizontal scrollEnabled={!moving} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groupsStrip} onContentSizeChange={() => finalStrip.current?.scrollToEnd({ animated: true })}>
                 {activePlayer.finalGroups.map((group, groupIndex) => (
-                  <View key={`final-${groupIndex}`} style={styles.openingGroup}>
-                    <View style={styles.groupCards}>{group.cards.map((card) => <PlayingCard key={card.id} card={card} compact highlighted={card.id === round.drawnCardId} />)}</View>
-                    <View style={styles.groupMeta}><Text style={styles.groupKind}>{finalGroupLabel(group.kind)}</Text><Text style={styles.committedText}>Committed</Text></View>
+                  <View key={group.cards[0].id} style={styles.openingGroup}>
+                    <View style={styles.groupCards}>{group.cards.map(card => {
+                      const returning = playback?.transfer.movingIds?.includes(card.id);
+                      return <View key={card.id} ref={anchor(finalCardAnchor(card.id))} collapsable={false}
+                        style={[styles.groupCardSlot, returning && styles.cardLifted]} accessibilityElementsHidden={returning}
+                        importantForAccessibility={returning ? 'no-hide-descendants' : 'auto'}>
+                        <PlayingCard card={card} compact disabled={!canReturnGroup} highlighted={card.id === round.drawnCardId}
+                          onPress={() => act({ type: 'return-final', groupIndex, cardId: card.id })} />
+                      </View>;
+                    })}</View>
+                    <View style={styles.finalGroupMeta}>
+                      <Text style={[styles.groupKind, styles.finalGroupKind]}>{finalGroupLabel(group.kind)}</Text>
+                      <Pressable accessibilityRole="button" accessibilityLabel={`Return group ${groupIndex + 1} to hand`}
+                        disabled={!canReturnGroup} style={styles.returnGroup} onPress={() => act({ type: 'return-final', groupIndex })}>
+                        <Text style={styles.returnGroupText}>Return group</Text>
+                      </Pressable>
+                    </View>
                   </View>
                 ))}
               </ScrollView>}
@@ -552,6 +568,12 @@ const styles = StyleSheet.create({
   openingGroup: { width: GROUP_WIDTH, backgroundColor: '#E9E0CD', borderRadius: 13, padding: GROUP_INSET },
   groupCards: { flexDirection: 'row', flexWrap: 'wrap', gap: GROUP_CARD_GAP },
   groupMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
+  groupCardSlot: { width: 50, height: 70 },
+  groupEditHint: { color: '#786140', fontSize: 12, lineHeight: 17, marginTop: 3 },
+  finalGroupMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  finalGroupKind: { flex: 1 },
+  returnGroup: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7, borderRadius: 8, backgroundColor: '#FAF2DF' },
+  returnGroupText: { color: '#603B16', fontSize: 11, fontWeight: '800' },
   groupKind: { color: '#246B57', fontSize: 12, fontWeight: '900' },
   committedText: { color: '#786C5E', fontSize: 9, fontWeight: '800', textTransform: 'uppercase' },
   secondaryButton: { minHeight: 46, backgroundColor: '#246B57', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 12 },

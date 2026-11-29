@@ -61,7 +61,7 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Dhumbal and Jutpatti share `src/components/DrawPairsTable.tsx` for deal, draw, discard, and settlement playback. `src/games/drawpairs/presentation.ts` projects private and public card flights. `src/components/DrawPairsReveal.tsx` flips all Dhumbal hands or the three Jutpatti pairs validated by `src/games/drawpairs/engine.ts`. See `docs/DRAW_PAIR_RULESETS.md`.
 - `src/components/CardTable.tsx` renders the public wood-rimmed tabletop and avatar seats for all eight card games. `TableScenery.tsx` loads the device's background preference. Add artwork in `assets/backgrounds/` and icons in `assets/icons/`. The seat avatar is the future opt-in video display slot. Current play is local.
 - `src/games/cardOrder.ts` and `src/hooks/useHandOrder.ts` provide suit order and private, per-seat hand arrangement. Joker's explicit Shuffle and Switch also change its draw order as before. In Between deals table posts in their play order.
-- Marriage stores the latest throw and normalized landing spots in the screen. `DiscardFelt.tsx` stacks nearby cards and only offers the current top card for drawing. `DiscardGesture.tsx` handles drag release and the action dock offers button-based throws. Public Seen badges carry no score information. The viewer's private live maal total uses the same calculation as settlement.
+- Marriage stores the latest throw and normalized landing spots in the screen. `DiscardFelt.tsx` stacks nearby cards and only offers the current top card for drawing. `DiscardGesture.tsx` handles drag release and the action dock offers button-based throws. Final groups are private arrangements until declaration. `return-final` releases one card if the remaining group is valid, or returns the whole group. Public Seen badges carry no score information. The viewer's private live maal total uses the same calculation as settlement.
 - Flash uses `src/games/flash/table.ts` for rules and settlement and `computer.ts` for privacy-filtered strategy. `app/play/flash.tsx` waits for wager and reveal playback before settling accepted actions. `src/components/flash/FlashMotion.tsx` renders chips and card flips. Flash and Marriage share `src/components/CardDealMotion.tsx`. See `docs/FLASH_RULESET.md`.
 - Marriage uses `src/games/marriage/engine.ts` for validated actions and settlement and `computer.ts` for restricted bot observations and strategy. `presentation.ts` projects private or public card flights. `src/components/CardDealMotion.tsx` renders the shared deal and `src/components/CardTransfer.tsx` renders transfers. `app/play/marriage.tsx` coordinates playback, private hands, bot turns, and settlement.
 - Marriage practice is complete for the current prototype, not a full tournament rules implementation. Remaining: dublees, foul rules, selectable regional variants, stock-exhaustion policy, stronger bot search and physical-phone playtesting. Never silently invent these rules; see `docs/MARRIAGE_RULESET.md`.
@@ -70,6 +70,12 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Older handoff entries are in `docs/AGENT_HISTORY.md`. Preserve the owner’s Git identity above and inspect diffs before committing.
 
 ## Handoff log
+
+### 2026-11-29T12:31:59-05:00 — Codex
+
+- Made Marriage final groups editable after seeing maal. Players can return a single card from a valid group or return the entire group to their hand. Removing a card that breaks the group returns every card in it. The return animates privately, including after a draw.
+- Opening groups remain committed. Final groups can be built before drawing, and declaration still requires just one loose card after the draw. Maal and balances use the same settlement.
+- Verified 205 tests, strict TypeScript, and Expo exports for web, iOS, and Android. A 390px browser round covered single and full returns, a broken group, edits after drawing, a private handoff, regrouping, and a winning declaration. Next: check the edit controls and return animations on physical phones.
 
 ### 2026-11-29T12:19:35-05:00 — Codex
 
@@ -187,12 +193,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Fixed Carrom markings and aim graphics that drifted off the playing surface at desktop widths. Markings and the short goti arrow use board percentages, while web gestures read the responder's current rendered width. Native gestures read its layout width.
 - Removed both fine aim controls. Tap or drag to aim and pull back to shoot. The optional Button controls panel still offers placement and power. The short direction arrow starts at the struck goti's edge, and protected aims get a red warning.
 - Verification: TypeScript, all 178 tests and web export passed. Browser checks confirmed aligned baselines and arrows across a desktop-to-phone resize, target changes on tap, and pull-and-release with mouse and emulated touch. On-device feel still needs a physical phone check.
-
-### 2026-11-28T11:38:32-05:00 — Codex
-
-- Added Carrom solo at Easy/Medium/Hard, choice of White/Black and singles/doubles. Doubles gives the human a computer partner opposite; local play remains. Computers use the same placement/protected-shot validation, Planck simulation and queen/foul/victory settlement as humans.
-- Easy adds aim/power error to plausible shots; Medium ranks pocket approaches; Hard evaluates at most twelve shots including alternate power and sampled cushions. It uses public positions only, yields between trials and remains a bounded heuristic requiring phone calibration.
-- Added the owner's requested goti direction preview: aim stops at the first contact/cushion, with a ghost striker and small arrow along the contact normal. Glancing hits show their outgoing initial direction. This does not predict low-power reach, subsequent collisions, spin or complete bank paths.
-- Added bot aim preview, control locking, retry, rematch/setup and navigation/exit cancellation. Navigating away mid-shot rolls back that uncommitted animation to the last settled board. No rules for blocked-baseline passes were invented; no legal sampled placement reports an error with retry/end controls.
-- Verification: 178 tests pass; strict TypeScript and production web export pass. Tests cover all singles/doubles seats, legal shots, nonmutation, repeated physics settlement with 19-piece conservation, cancellation, a physics-resolved win and direct/glancing/occluded aim geometry. Mobile-width browser verified Hard's automatic break, return to the human, a human shot handing back to the computer, and visible direction preview/precision controls.
-- Next: owner physical-phone playtest difficulty, doubles pacing, preview readability and CPU cost. No accounts/networking/stakes added. Current rules docs and the file map above support the next Codex account.

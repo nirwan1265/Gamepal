@@ -5,7 +5,7 @@ export type OpeningGroup={cards:Card[];kind:OpeningGroupKind;isInitialTunnella:b
 export type FinalGroup={cards:Card[];kind:FinalGroupKind};
 export type Player={id:number;name:string;hand:Card[];dealtCardIds:string[];openingGroups:OpeningGroup[];finalGroups:FinalGroup[];hasSeenMaal:boolean;hasDrawnOnce:boolean};
 export type Round={players:Player[];stock:Card[];discardPile:Card[];currentPlayer:number;handVisible:boolean;hasDrawn:boolean;drawnCardId?:string;maalCard?:Card;winnerId?:number;result?:SettlementRow[]};
-export type MarriageAction={type:'group';ids:string[]}|{type:'see-maal'}|{type:'draw';source:'stock'|'discard'}|{type:'discard';id:string}|{type:'win'};
+export type MarriageAction={type:'group';ids:string[]}|{type:'return-final';groupIndex:number;cardId?:string}|{type:'see-maal'}|{type:'draw';source:'stock'|'discard'}|{type:'discard';id:string}|{type:'win'};
 export function createRound(names:string[],random=Math.random):Round{
   const deal=dealMarriage(names.length,random);
   return {players:deal.hands.map((hand,id)=>({id,name:names[id],hand,dealtCardIds:hand.map(c=>c.id),openingGroups:[],finalGroups:[],hasSeenMaal:false,hasDrawnOnce:false})),stock:deal.stock,discardPile:[deal.firstDiscard],currentPlayer:0,handVisible:false,hasDrawn:false};
@@ -14,6 +14,25 @@ export function playMarriage(g:Round,a:MarriageAction,options:{randomIndex?:(len
   if(g.winnerId!==undefined)throw Error('Round finished.');
   const p=g.players[g.currentPlayer];
   const replace=(player:Player)=>g.players.map((v,i)=>i===g.currentPlayer?player:v);
+  if (a.type === 'return-final') {
+    if (!p.hasSeenMaal || !g.maalCard) throw Error('See maal before editing final groups.');
+    const group = p.finalGroups[a.groupIndex];
+    if (!Number.isInteger(a.groupIndex) || !group) throw Error('Choose a final group.');
+    const finalGroups = [...p.finalGroups];
+    let returned = group.cards;
+    if (a.cardId !== undefined) {
+      const card = group.cards.find(card => card.id === a.cardId);
+      if (!card) throw Error('Choose a card from this final group.');
+      const remaining = group.cards.filter(item => item.id !== card.id);
+      const validation = validateFinalGroup(remaining, g.maalCard);
+      if (validation.valid) {
+        finalGroups[a.groupIndex] = { cards: remaining, kind: validation.kind };
+        returned = [card];
+      }
+    }
+    if (returned === group.cards) finalGroups.splice(a.groupIndex, 1);
+    return { ...g, players: replace({ ...p, hand: [...p.hand, ...returned], finalGroups }) };
+  }
   if(a.type==='group'){
     if(g.hasDrawn)throw Error('Commit groups before drawing.');
     const cards=a.ids.map(id=>p.hand.find(c=>c.id===id));

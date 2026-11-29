@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRound, playMarriage, type MarriageAction } from './engine';
 import { createMarriageDeck } from './deck';
-import { describeTransfer, handCardAnchor } from './presentation';
+import { describeTransfer, finalCardAnchor, handCardAnchor } from './presentation';
 
 describe('Marriage animation privacy', () => {
   it('uses a face-down card for a stock draw and shows only the public top discard', () => {
@@ -45,5 +45,20 @@ describe('Marriage animation privacy', () => {
     const transfer = describeTransfer(before, after, action, false);
     expect(transfer?.flights).toEqual([{ from: 'hand', to: 'discard', card: undefined }]);
     expect(after.discardPile.at(-1)?.id).toBe(action.id);
+  });
+
+  it('moves only the returned final cards to the visible hand', () => {
+    const before = { ...createRound(['A', 'B'], () => 0), handVisible: true };
+    const cards = createMarriageDeck().filter(card => card.rank === '7' && card.suit === 'clubs');
+    before.maalCard = before.stock[0];
+    before.players[0].finalGroups = [{ cards, kind: 'tunnella' }];
+    before.players[0].hasSeenMaal = true;
+    const action = { type: 'return-final', groupIndex: 0, cardId: cards[0].id } as const;
+    const after = playMarriage(before, action);
+    const transfer = describeTransfer(before, after, action, true);
+    expect(transfer?.flights.map(flight => flight.from)).toEqual(cards.map(card => finalCardAnchor(card.id)));
+    expect(transfer?.flights.every(flight => flight.to === 'hand')).toBe(true);
+    expect(transfer?.movingIds).toEqual(cards.map(card => card.id));
+    expect(describeTransfer(before, after, action, false)).toBeUndefined();
   });
 });
