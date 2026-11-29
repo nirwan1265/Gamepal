@@ -2,6 +2,14 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-28T11:10:57-05:00 — Codex
+
+- Added In Between solo against 1–16 computers with Easy/Medium/Hard, timed bet/pass and result advancement, visible posts/results/ledgers, retry and equal pot settlement on exit. Preserved local play, five rounds, boot-only economics and both post penalties.
+- Easy bets casually; Medium favors wide gaps; Hard estimates expected value including double-post penalties and passes when nonpositive. The API exposes only current posts and public setup/pot. It does not inspect stock, other posts, or remember prior exposed cards. Tests include the exact zero-edge double-post case to avoid floating-point wagers.
+- Simplified Joker to one random opponent mode as requested. Removed difficulty controls/types/branches and updated current docs; retained 60 seeded full-game tests and local shuffle/switch controls.
+- Verification: 160 tests pass, TypeScript and web export pass. New tests cover legal wagers, privacy, both penalties, 2/17-seat five-round completion and zero-sum closing. Mobile-width browser checked In Between setup, forced human pass and automatic bot turn. Physical-phone pacing remains outstanding.
+- Next: owner playtest odds/pacing and random Joker. More advanced public-card counting is optional future work; no accounts, networking or real money added. See the updated file map for the next Codex account.
+
 ### 2026-11-28T11:07:19-05:00 — Codex
 
 - Added Joker solo against three computers, Easy/Medium/Hard style selection, private automatic draws, public counts/pair totals, retry/exit, rematches and return to setup. Safe humans can spectate remaining bots; local four-player shuffle/switch controls remain available.

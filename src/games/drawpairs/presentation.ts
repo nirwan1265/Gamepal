@@ -1,8 +1,8 @@
 import { handCardAnchor, type CardMotion } from '../cardMotion';
 import type { Action } from './computer';
-import type { Table } from './engine';
+import type { JutPair, Table } from './engine';
 
-export function describeDhumbalTransfer(before: Table, after: Table, action: Action, player: string, privateHand: boolean): CardMotion | undefined {
+export function describeDrawPairsTransfer(before: Table, after: Table, action: Action, player: string, privateHand: boolean): CardMotion | undefined {
   if (action.type === 'draw') {
     const fromStock = action.source === 'stock';
     const drawn = after.hands[before.current].at(-1)!;
@@ -25,4 +25,10 @@ export function describeDhumbalTransfer(before: Table, after: Table, action: Act
       })),
     };
   }
+}
+
+export function jutPairDetail(pair: JutPair, wild?: string): string | undefined {
+  const count = pair.filter(card => card.rank === wild).length;
+  if (count === 2) return `Two wild ${wild}s`;
+  if (count === 1) return `Uses a wild ${wild}`;
 }

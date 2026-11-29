@@ -3,14 +3,16 @@ import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
 import { useGameFeedback } from './GameFeedback';
 import { PlayingCard } from './PlayingCard';
-import { total, type Table } from '@/src/games/drawpairs/engine';
+import type { MarriageCard } from '@/src/games/marriage/deck';
 
 const TURN_MS = 520;
-const NEXT_HAND_MS = 280;
+const NEXT_GROUP_MS = 280;
 
-export function DhumbalShowdown({ hands, names, announcement, onComplete }: {
-  hands: Table['hands'];
-  names: string[];
+type RevealGroup = { cards: MarriageCard[]; label: string; detail?: string };
+
+export function DrawPairsReveal({ groups, wild, announcement, onComplete }: {
+  groups: RevealGroup[];
+  wild?: string;
   announcement: string;
   onComplete: () => void;
 }) {
@@ -21,9 +23,9 @@ export function DhumbalShowdown({ hands, names, announcement, onComplete }: {
   useEffect(() => {
     let lastCount = 0;
     let hold: ReturnType<typeof setTimeout> | undefined;
-    const duration = (hands.length - 1) * NEXT_HAND_MS + TURN_MS;
+    const duration = (groups.length - 1) * NEXT_GROUP_MS + TURN_MS;
     const listener = progress.addListener(({ value }) => {
-      const count = Math.min(hands.length, Math.max(0, 1 + Math.floor((value - TURN_MS / 2) / NEXT_HAND_MS)));
+      const count = Math.min(groups.length, Math.max(0, 1 + Math.floor((value - TURN_MS / 2) / NEXT_GROUP_MS)));
       if (count === lastCount) return;
       lastCount = count;
       setFaceUpCount(count);
@@ -32,7 +34,7 @@ export function DhumbalShowdown({ hands, names, announcement, onComplete }: {
     const flip = Animated.timing(progress, { toValue: duration, duration, easing: Easing.linear, useNativeDriver: false });
     flip.start(({ finished }) => {
       if (finished) {
-        setFaceUpCount(hands.length);
+        setFaceUpCount(groups.length);
         hold = setTimeout(onComplete, 1300);
       }
     });
@@ -41,26 +43,26 @@ export function DhumbalShowdown({ hands, names, announcement, onComplete }: {
       flip.stop();
       if (hold !== undefined) clearTimeout(hold);
     };
-  }, [cue, hands.length, onComplete, progress]);
+  }, [cue, groups.length, onComplete, progress]);
 
   return <View style={s.scene}>
     <Text accessibilityRole="header" style={s.title}>{announcement}</Text>
-    {hands.map((hand, seat) => {
-      const faceUp = seat < faceUpCount;
-      const first = seat * NEXT_HAND_MS;
+    {groups.map(({ cards, label, detail }, index) => {
+      const faceUp = index < faceUpCount;
+      const first = index * NEXT_GROUP_MS;
       const rotate = progress.interpolate({
         inputRange: [first, first + TURN_MS / 2, first + TURN_MS],
         outputRange: ['0deg', '90deg', '0deg'],
         extrapolate: 'clamp',
       });
-      return <View key={seat} style={s.hand}>
+      return <View key={index} style={s.hand}>
         <View style={s.heading}>
-          <Text style={s.name}>{names[seat]}</Text>
-          {faceUp && <Text style={s.points}>{total(hand)} points</Text>}
+          <Text style={s.name}>{label}</Text>
+          {faceUp && detail && <Text style={s.detail}>{detail}</Text>}
         </View>
         <View style={s.cards}>
-          {hand.map(card => <Animated.View key={card.id} style={{ transform: [{ perspective: 600 }, { rotateY: rotate }] }}>
-            <PlayingCard card={faceUp ? card : undefined} faceDown={!faceUp} compact />
+          {cards.map(card => <Animated.View key={card.id} style={{ transform: [{ perspective: 600 }, { rotateY: rotate }] }}>
+            <PlayingCard card={faceUp ? card : undefined} faceDown={!faceUp} highlighted={faceUp && card.rank === wild} compact />
           </Animated.View>)}
         </View>
       </View>;
@@ -74,6 +76,6 @@ const s = StyleSheet.create({
   hand: { paddingVertical: 5, paddingHorizontal: 7, borderRadius: 11, backgroundColor: '#264C3E', gap: 5 },
   heading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   name: { color: '#FFF8EA', fontSize: 14, fontWeight: '800', flexShrink: 1 },
-  points: { color: '#FFE6A8', fontSize: 12, fontWeight: '800' },
+  detail: { color: '#FFE6A8', fontSize: 12, fontWeight: '800' },
   cards: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
 });

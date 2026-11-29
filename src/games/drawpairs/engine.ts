@@ -1,14 +1,36 @@
 import { createMarriageDeck, shuffleCards, marriageRanks, type MarriageCard as Card } from '../marriage/deck';
 import {discardInstruction} from './instructions';
 export type Mode = 'dhumbal' | 'jutpatti';
-export type Table = { mode: Mode; hands: Card[][]; stock: Card[]; pile: Card[]; indicator?: Card; wild?: string; current: number; dealer: number; drawn: boolean; throws: number; winner?: number; caught?: number; changes?: number[] };
+export type JutPair = [Card, Card];
+export type Table = { mode: Mode; hands: Card[][]; stock: Card[]; pile: Card[]; indicator?: Card; wild?: string; current: number; dealer: number; drawn: boolean; throws: number; winner?: number; caught?: number; changes?: number[]; winningPairs?: JutPair[] };
 export const total = (hand: Card[]) => hand.reduce((sum,c)=>sum+Math.min(10,marriageRanks.indexOf(c.rank)+1),0);
-export function paired(hand:Card[],wild?:string) {
-  if(hand.length!==6)return false;
-  const counts=new Map<string,number>();let jokers=0;
-  for(const c of hand)if(c.rank===wild)jokers++;else counts.set(c.rank,(counts.get(c.rank)??0)+1);
-  const odd=[...counts.values()].filter(n=>n%2).length;
-  return odd<=jokers && (jokers-odd)%2===0;
+export function jutPairs(hand: Card[], wild?: string): JutPair[] | undefined {
+  if (hand.length !== 6) return undefined;
+  const unmatched = new Map<string, Card>();
+  const wilds: Card[] = [];
+  const pairs: JutPair[] = [];
+  for (const card of hand) {
+    if (card.rank === wild) {
+      wilds.push(card);
+      continue;
+    }
+    const partner = unmatched.get(card.rank);
+    if (partner) {
+      pairs.push([partner, card]);
+      unmatched.delete(card.rank);
+    } else {
+      unmatched.set(card.rank, card);
+    }
+  }
+  if (unmatched.size > wilds.length) return undefined;
+  // After the unmatched cards get one wild each, an even number of wilds remains.
+  let index = 0;
+  for (const card of unmatched.values()) pairs.push([card, wilds[index++]]);
+  for (; index < wilds.length; index += 2) pairs.push([wilds[index], wilds[index + 1]]);
+  return pairs;
+}
+export function paired(hand: Card[], wild?: string) {
+  return jutPairs(hand, wild) !== undefined;
 }
 export function deal(mode:Mode,count:number,dealer=count-1,random= Math.random):Table {
   if(!Number.isInteger(count)||count<2||count>6||dealer<0||dealer>=count)throw Error('Choose 2–6 players.');
@@ -43,6 +65,7 @@ function settle(g:Table,caller?:number):Table {
 export function declare(g:Table):Table {
   if(g.winner!==undefined)throw Error('Round finished.');
   if(g.mode==='dhumbal'){if(g.drawn||total(g.hands[g.current])>5)throw Error('Call before drawing with 5 points or fewer.');return settle(g,g.current);}
-  if(!g.drawn||!paired(g.hands[g.current],g.wild))throw Error('Draw first and complete three pairs.');
-  return {...g,winner:g.current,changes:g.hands.map((_,i)=>i===g.current?1:0)};
+  const winningPairs = g.drawn ? jutPairs(g.hands[g.current], g.wild) : undefined;
+  if (!winningPairs) throw Error('Draw first and complete three pairs.');
+  return {...g,winningPairs,winner:g.current,changes:g.hands.map((_,i)=>i===g.current?1:0)};
 }

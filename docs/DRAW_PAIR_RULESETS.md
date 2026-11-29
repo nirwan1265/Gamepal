@@ -7,7 +7,7 @@ Reviewed 2026-11-28 against [Nepali Games Dhumbal](https://nepali.games/dhumbal/
 
 Both use 52 unique cards, private pass-and-play handoffs, stock recycling preserving top discard, and engine validation. Multi-card Dhumbal discards put the last selected-in-hand-order card on top (explicit prototype ordering). Solo play supports 1–5 computer opponents or local pass-and-play. No stakes, persistent scores, or online play. Physical-phone playtesting remains outstanding.
 
-Dhumbal animates the face-down deal, stock and discard draws, and individual or set discards. A valid call flips every hand and shows its point total before scores appear. The 200-throw settlement also reveals all hands.
+Both games animate the face-down deal, stock and discard draws, and discards. Dhumbal’s valid call and 200-throw settlement reveal every hand and its point total. A valid Jut declaration flips the winning hand in three groups and labels any wild cards used. The score screen keeps the winning pairs together.
 
 Owner clarification, 2026-11-28: Jutpatti uses one chosen **rank** as wild, so all cards of that rank can pair with anything. No printed Joker is added. The existing one-below-indicator selection convention remains the preset; this clarification confirms rank-based wilds rather than a single physical joker.
 
@@ -15,4 +15,4 @@ Owner clarification, 2026-11-28: Jutpatti uses one chosen **rank** as wild, so a
 
 Easy chooses random draws/discards but recognizes legal declarations. Medium prefers lower Dhumbal totals or more Jutpatti pairs/wilds. Hard evaluates one-turn expectations over unknown cards and avoids risky Dhumbal calls against short opposing hands unless its total is at most two. These are bounded heuristics, not perfect play. All levels use the same rules.
 
-The decision API receives only its own hand, the public discard pile/indicator, stock count and opponent hand sizes. It never receives other hands or stock order. Timed turns cancel on navigation blur, setup or exit confirmation; local multiplayer remains available. Dhumbal commits accepted actions once after playback or on navigation blur. A computer’s private cards stay hidden until the round-end reveal.
+The decision API receives only its own hand, the public discard pile/indicator, stock count and opponent hand sizes. It never receives other hands or stock order. Timed turns cancel on navigation blur, setup or exit confirmation; local multiplayer remains available. Both games commit accepted actions once after playback or on navigation blur. Computer stock draws travel face down.

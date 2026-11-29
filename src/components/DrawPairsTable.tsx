@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CardDealMotion } from './CardDealMotion';
 import { CardTable } from './CardTable';
 import { CardTransfer, type CardAnchor } from './CardTransfer';
-import { DhumbalShowdown } from './DhumbalShowdown';
+import { DrawPairsReveal } from './DrawPairsReveal';
 import { useGameFeedback } from './GameFeedback';
 import { ResultDetails, ResultPanel, TurnPanel } from './GamePanels';
 import { HandOrderControls } from './HandOrderControls';
@@ -18,7 +18,7 @@ import { handCardAnchor, type CardMotion } from '../games/cardMotion';
 import { chooseAction, observe, type Action, type Difficulty } from '../games/drawpairs/computer';
 import { deal, declare, discard, draw, total, type Mode, type Table } from '../games/drawpairs/engine';
 import { turnInstruction } from '../games/drawpairs/instructions';
-import { describeDhumbalTransfer } from '../games/drawpairs/presentation';
+import { describeDrawPairsTransfer, jutPairDetail } from '../games/drawpairs/presentation';
 import { useHandOrder } from '@/src/hooks/useHandOrder';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 
@@ -114,15 +114,11 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
     lastAccepted.current = before;
     cue('card');
     setError('');
-    if (!dhumbal) {
-      commit(before, after);
-      return;
-    }
-    const transfer = describeDhumbalTransfer(before, after, action, playerName(before.current), privateHand);
+    const transfer = describeDrawPairsTransfer(before, after, action, playerName(before.current), privateHand);
     const accepted: Playback = { before, after, action, transfer, phase: transfer ? 'transfer' : 'reveal' };
     pendingMove.current = accepted;
     setPlayback(accepted);
-  }, [commit, cue, dhumbal, playerName]);
+  }, [cue, playerName]);
 
   useFocusEffect(useCallback(() => {
     if (!game || !botTurn || dealing || playback || exit || error) return;
@@ -150,10 +146,8 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
     const next = deal(mode, count, nextRound && game ? (game.dealer + 1) % count : count - 1);
     handOrder.resetDeal();
     cue('card');
-    if (dhumbal) {
-      pendingDeal.current = next;
-      setDealing(next);
-    } else setGame(next);
+    pendingDeal.current = next;
+    setDealing(next);
     if (nextRound) setRound(value => value + 1);
     else {
       setScores(Array(count).fill(0));
@@ -177,25 +171,30 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
 
   if (playback?.phase === 'reveal') {
     const caller = playback.before.current;
+    const table = playback.after;
+    const pairs = table.winningPairs;
+    const name = playerName(caller);
+    const verb = pairs ? 'declared Jut' : 'called Dhumbal';
     const announcement = playback.action.type === 'declare'
-      ? solo && caller === 0 ? 'You called Dhumbal' : `${playerName(caller)} called Dhumbal`
+      ? `${name} ${verb}`
       : 'Round limit reached';
+    const groups = pairs
+      ? pairs.map((cards, index) => ({ cards, label: `Pair ${index + 1}`, detail: jutPairDetail(cards, table.wild) }))
+      : table.hands.map((cards, id) => ({ cards, label: playerName(id), detail: `${total(cards)} points` }));
     return <SafeAreaView style={s.dark} edges={['bottom']}>
-      <Stack.Screen options={{ title: 'Dhumbal reveal' }} />
+      <Stack.Screen options={{ title: pairs ? 'Jut reveal' : 'Dhumbal reveal' }} />
       <ScrollView contentContainerStyle={s.revealPage}>
-        <DhumbalShowdown hands={playback.after.hands} names={playback.after.hands.map((_, id) => playerName(id))}
-          announcement={announcement} onComplete={finishMove} />
+        <DrawPairsReveal groups={groups} wild={table.wild} announcement={announcement} onComplete={finishMove} />
       </ScrollView>
     </SafeAreaView>;
   }
 
   const winner = game?.winner;
-  const liveHand = game && winner === undefined && visible && !botTurn;
-  const animateBoard = dhumbal && game && winner === undefined && (liveHand || botTurn);
-  const pile = game && (moving?.action.type === 'draw' && moving.action.source === 'pile' ? game.pile.slice(0, -1) : game.pile);
-  const board = game && (animateBoard || liveHand) && <CardTable viewer={game.current} current={game.current}
+  const showBoard = game && winner === undefined && (visible || botTurn);
+  const topDiscard = game?.pile.at(moving?.action.type === 'draw' && moving.action.source === 'pile' ? -2 : -1);
+  const board = showBoard && <CardTable viewer={game.current} current={game.current}
     seats={game.hands.map((cards, id) => ({ id, name: playerName(id), status: `${cards.length} cards`, cards: cards.length }))}>
-    {dhumbal ? <View style={s.piles}>
+    <View style={s.piles}>
       <View style={s.pileColumn}>
         <View ref={anchor('stock')} collapsable={false} style={s.cardSlot}>
           <PlayingCard faceDown compact />
@@ -204,15 +203,13 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
       </View>
       <View style={s.pileColumn}>
         <View ref={anchor('discard')} collapsable={false} style={s.cardSlot}>
-          {!!pile?.length && <PlayingCard card={pile.at(-1)} compact />}
+          {topDiscard && <PlayingCard card={topDiscard} compact />}
         </View>
         <Text style={s.feltText}>Discard {game.pile.length}</Text>
       </View>
-    </View> : <>
-      <View style={s.cards}><PlayingCard faceDown compact /><PlayingCard card={game.pile.at(-1)} compact /></View>
-      <Text style={s.feltText}>Stock {game.stock.length} · Discard {game.pile.length}</Text>
-    </>}
-    {animateBoard && botTurn && <View style={s.botSeat}>
+    </View>
+    {game.indicator && <Text style={s.indicator}>Indicator {game.indicator.rank} of {game.indicator.suit} · {game.wild}s are wild.</Text>}
+    {botTurn && <View style={s.botSeat}>
       <TableSeatAvatar seat={game.current} active />
       <View ref={anchor('hand')} collapsable={false} style={s.botHand}><PlayingCard faceDown compact /></View>
     </View>}
@@ -228,7 +225,15 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
         : solo && winnerId === 0 ? `You win round ${round}!` : `${playerName(winnerId)} wins round ${round}`}
         detail={dhumbal ? `Round ${round} · ${playerName(winnerId)} · Winning hand ${total(settled.hands[winnerId])} points` : 'Declared Jut with three pairs'}
         score={matchDone ? `${topScore} points total` : dhumbal ? `+${settled.changes![winnerId]} points this round` : '+1 round win'}>
-        <View style={s.cards}>{settled.hands[winnerId].map(card => <PlayingCard compact key={card.id} card={card} />)}</View>
+        {settled.winningPairs ? <View style={s.winningPairs}>
+          {settled.winningPairs.map((pair, index) => {
+            const detail = jutPairDetail(pair, settled.wild);
+            return <View key={index} style={s.winningPair}>
+              <Text style={s.feltText}>Pair {index + 1}{detail ? ` · ${detail}` : ''}</Text>
+              <View style={s.pairCards}>{pair.map(card => <PlayingCard compact key={card.id} card={card} highlighted={card.rank === settled.wild} />)}</View>
+            </View>;
+          })}
+        </View> : <View style={s.cards}>{settled.hands[winnerId].map(card => <PlayingCard compact key={card.id} card={card} />)}</View>}
       </ResultPanel>
       <ScoreTable title="Round scores" columns={dhumbal ? ['Hand', 'Change', 'Total'] : ['Round wins', 'Total wins']}
         rows={settled.hands.map((cards, id) => {
@@ -258,9 +263,9 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
   const discarded = moving?.action.type === 'discard' ? new Set(moving.action.ids) : undefined;
   return <SafeAreaView style={s.shell} edges={['bottom']}>
     <Stack.Screen options={{ title }} />
-    {(liveHand || animateBoard) && <TableScenery />}
+    {showBoard && <TableScenery />}
     <View ref={anchor('table')} collapsable={false} style={s.live}>
-      {animateBoard && <View style={s.tabletop}>{board}</View>}
+      {showBoard && <View style={s.tabletop}>{board}</View>}
       <ScrollView scrollEnabled={!moving} contentContainerStyle={s.page}>
         {!game ? <>
           <Text style={s.title}>{title}</Text>
@@ -280,17 +285,14 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
           : botTurn ? <View style={s.panel}>
             <Text accessibilityLiveRegion="polite" style={s.title}>{playerName(game.current)} · {error ? 'Paused' : game.drawn ? 'Choosing a discard…' : 'Thinking…'}</Text>
             <Text>Round {round} · {difficulty} · {hand?.length} cards</Text>
-            {!dhumbal && <><PlayingCard faceDown /><Text>Top discard</Text><PlayingCard card={game.pile.at(-1)} /></>}
             <Text>Your hand stays private. Computer hands are revealed at the end of the round.</Text>
           </View> : !visible ? <>
             <Text style={s.title}>{solo ? 'Your turn' : `Pass to ${playerName(game.current)}`}</Text>
             <Text>Round {round}. {solo ? 'Ready to play?' : 'Other players should look away.'}</Text>
             {button('Reveal my hand', () => setVisible(true))}
           </> : <>
-            {!animateBoard && board}
             <TurnPanel player={`${solo ? 'Your turn' : playerName(game.current)} · Round ${round}`}
               instruction={turnInstruction(mode, game.drawn)}>
-              {game.indicator && <Text>Indicator {game.indicator.rank} of {game.indicator.suit} · {game.wild}s are wild.</Text>}
               {!game.drawn && <>
                 {button('Draw stock', () => act({ type: 'draw', source: 'stock' }), !!moving)}
                 {button('Take top discard', () => act({ type: 'draw', source: 'pile' }), !!moving)}
@@ -344,6 +346,10 @@ const s = StyleSheet.create({
   botHand: { transform: [{ scale: 0.64 }], marginVertical: -13, marginHorizontal: -9 },
   selfSeat: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   feltText: { color: '#FFF8EA', fontWeight: '800', fontSize: 12 },
+  indicator: { color: '#FFE6A8', fontWeight: '700', fontSize: 12, marginBottom: 7, textAlign: 'center' },
+  winningPairs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
+  winningPair: { alignItems: 'center', gap: 4, backgroundColor: '#315649', borderRadius: 8, padding: 4 },
+  pairCards: { flexDirection: 'row', gap: 4 },
   title: { fontSize: 24, fontWeight: '800', color: '#17261F' },
   bold: { fontWeight: '800', color: '#17261F' },
   button: { minHeight: 48, padding: 14, backgroundColor: '#D5A94E', borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
