@@ -55,10 +55,3 @@ export function dealMarriage(playerCount: number, random: () => number = Math.ra
   const firstDiscard = deck[cursor];
   return { hands, firstDiscard, stock: deck.slice(cursor + 1) };
 }
-
-export function sortMarriageHand(cards: MarriageCard[]): MarriageCard[] {
-  return [...cards].sort((left, right) => {
-    const suitDifference = marriageSuits.indexOf(left.suit) - marriageSuits.indexOf(right.suit);
-    return suitDifference || marriageRanks.indexOf(left.rank) - marriageRanks.indexOf(right.rank);
-  });
-}

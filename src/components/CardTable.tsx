@@ -1,11 +1,13 @@
 import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { TableSeatAvatar } from './TableSeatAvatar';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 export type TableSeat = {
   id: number;
   name: string;
   status: string;
   cards: number;
+  seenMaal?: boolean;
 };
 
 type Props = {
@@ -35,13 +37,9 @@ export function CardTable({ seats, viewer, current, currentCardsRef, children }:
     const active = seat.id === current;
     const outside = opponents.length > 2 && (index === 0 || index === opponents.length - 1);
     return (
-      <View key={seat.id} accessible accessibilityLabel={`${seat.name}, ${seat.status}${active ? ', current turn' : ''}`}
+      <View key={seat.id} accessible accessibilityLabel={`${seat.name}, ${seat.status}${seat.seenMaal ? ', maal seen' : ''}${active ? ', current turn' : ''}`}
         style={[styles.seat, overflow && styles.railSeat, !overflow && outside && styles.outsideSeat]}>
-        <View style={[styles.avatar, active && styles.activeAvatar]}>
-          <Text style={[styles.initials, active && styles.activeInitials]}>
-            {seat.name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('').toUpperCase()}
-          </Text>
-        </View>
+        <TableSeatAvatar seat={seat.id} active={active} seen={seat.seenMaal} />
         <Text numberOfLines={1} style={styles.name}>{seat.name}</Text>
         <Text numberOfLines={1} style={[styles.status, active && styles.activeStatus]}>{active ? 'Playing' : seat.status}</Text>
         <View ref={active ? currentCardsRef : undefined} collapsable={false} style={styles.backs}>
@@ -53,31 +51,32 @@ export function CardTable({ seats, viewer, current, currentCardsRef, children }:
     );
   });
 
-  return <View style={styles.table}>
-    <View pointerEvents="none" style={styles.feltLine} />
-    {overflow ? (
-      <ScrollView ref={rail} horizontal style={styles.rail} contentContainerStyle={styles.railContent}
-        accessibilityLabel="Opponent seats" showsHorizontalScrollIndicator>
-        {seatsAroundTable}
-      </ScrollView>
-    ) : <View style={styles.opponents}>{seatsAroundTable}</View>}
-    <View style={styles.center}>{children}</View>
+  return <View style={styles.rim}>
+    <Image pointerEvents="none" source={require('../../assets/boards/polished-maple.jpg')} resizeMode="cover" style={styles.grain} />
+    <View style={styles.table}>
+      <View pointerEvents="none" style={styles.feltLine} />
+      {overflow ? (
+        <ScrollView ref={rail} horizontal style={styles.rail} contentContainerStyle={styles.railContent}
+          accessibilityLabel="Opponent seats" showsHorizontalScrollIndicator>
+          {seatsAroundTable}
+        </ScrollView>
+      ) : <View style={styles.opponents}>{seatsAroundTable}</View>}
+      <View style={styles.center}>{children}</View>
+    </View>
   </View>;
 }
 
 const styles = StyleSheet.create({
-  table: { borderRadius: 28, borderWidth: 5, borderColor: '#8B6743', backgroundColor: '#123F35', paddingHorizontal: 7, paddingVertical: 8, overflow: 'hidden' },
-  feltLine: { ...StyleSheet.absoluteFill, margin: 4, borderWidth: 1, borderColor: '#53917B', borderRadius: 21 },
+  rim: { borderRadius: 47, overflow: 'hidden', borderWidth: 3, borderColor: '#543824', padding: 6, backgroundColor: '#805438' },
+  grain: { position: 'absolute', width: '100%', height: '100%', opacity: 0.45 },
+  table: { borderRadius: 36, borderWidth: 2, borderColor: '#99663C', backgroundColor: '#16513F', paddingHorizontal: 5, paddingVertical: 6, overflow: 'hidden' },
+  feltLine: { ...StyleSheet.absoluteFill, margin: 4, borderWidth: 1, borderColor: '#53917B', borderRadius: 31 },
   opponents: { flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'flex-start' },
   rail: { flexGrow: 0 },
   railContent: { paddingBottom: 6 },
   seat: { flex: 1, maxWidth: 100, minWidth: 0, alignItems: 'center', paddingHorizontal: 1, gap: 1 },
   railSeat: { width: RAIL_SEAT_WIDTH, flex: 0 },
   outsideSeat: { marginTop: 12 },
-  avatar: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#275D4D', borderColor: '#6EA18B', borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  activeAvatar: { backgroundColor: '#F0CA80', borderColor: '#FFF4CD' },
-  initials: { color: '#FFF5DF', fontSize: 12, fontWeight: '900' },
-  activeInitials: { color: '#2F2C19' },
   name: { color: '#FFF8EA', fontSize: 12, fontWeight: '800', maxWidth: '100%' },
   status: { color: '#C1DBCE', fontSize: 10, fontWeight: '600', maxWidth: '100%' },
   activeStatus: { color: '#FFE4AA', fontWeight: '800' },

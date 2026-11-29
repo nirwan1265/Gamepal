@@ -1,4 +1,5 @@
-import { sortMarriageHand, type MarriageCard } from './deck';
+import { sortCardsBySuit } from '../cardOrder';
+import type { MarriageCard } from './deck';
 import type { MarriageAction, Round } from './engine';
 
 export type CardFlight = {
@@ -23,7 +24,7 @@ export const GROUP_GAP = 9;
 export const GROUP_INSET = 10;
 export const GROUP_CARD_GAP = 5;
 
-export function describeTransfer(before: Round, after: Round, action: MarriageAction, showHand: boolean): MarriageTransfer | undefined {
+export function describeTransfer(before: Round, after: Round, action: MarriageAction, showHand: boolean, lastCustomCard?: string): MarriageTransfer | undefined {
   const visible = showHand && before.handVisible;
   const player = before.players[before.currentPlayer];
   const updated = after.players[before.currentPlayer];
@@ -31,10 +32,12 @@ export function describeTransfer(before: Round, after: Round, action: MarriageAc
 
   if (action.type === 'draw') {
     let to = 'hand';
-    if (visible) {
-      const sorted = sortMarriageHand(updated.hand);
+    if (visible && lastCustomCard) {
+      to = handCardAnchor(lastCustomCard);
+    } else if (visible) {
+      const sorted = sortCardsBySuit(updated.hand);
       const index = sorted.findIndex(card => card.id === after.drawnCardId);
-      const hand = sortMarriageHand(player.hand);
+      const hand = sortCardsBySuit(player.hand);
       const existing = hand[index] ?? hand.at(-1);
       if (existing) to = handCardAnchor(existing.id);
     }

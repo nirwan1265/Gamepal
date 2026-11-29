@@ -21,3 +21,19 @@ Use case: product-mockup. Asset type: two background surfaces used behind markin
 ## Sound cues
 
 `assets/sounds/` contains four short synthesized WAV clips for cards, chips, dice and board pieces. `src/components/GameFeedback.tsx` loads them and applies the two device-local preferences.
+
+## Card table scenery and player icons
+
+`assets/backgrounds/mountains.jpg` and `assets/backgrounds/ocean.jpg` are original images made with the built-in ImageGen tool. Register new backgrounds in `src/components/TableScenery.tsx` so they appear in Settings. The silhouettes, Seen eye and maal chip live in `assets/icons/` and render through the player seat and Marriage hand components.
+
+**Mountains prompt**
+
+```text
+Original landscape game background, 16:9 wide, available as a full-bleed backdrop behind an interactive Nepali card table. Painterly yet realistic view over a Himalayan foothill valley with distant snow-dusted peaks, evergreen slopes and blue-green atmospheric haze. Soft morning light, warm highlights, uncluttered lower valley; peaks in upper third. No people, furniture, buildings, cards, chips, letters, framing, symbols or interface.
+```
+
+**Ocean prompt**
+
+```text
+Original landscape game background, 16:9 wide, available as a full-bleed backdrop behind an interactive card table. Painterly yet realistic elevated view across a warm turquoise ocean from a remote seaside terrace, horizon near upper third, soft clouds, distant island at far right and a few subdued palms at edges. Relaxed late-afternoon daylight, rich teal, blue and tan. Lower half simple subdued water and shore; no foreground furniture, table, people, cards, chips, text, framing, symbols or interface.
+```

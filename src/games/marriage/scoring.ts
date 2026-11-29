@@ -1,4 +1,5 @@
 import type { MarriageCard } from './deck';
+import type { Player } from './engine';
 import { getMaalRole } from './rules';
 
 export type SettlementPlayer = {
@@ -17,6 +18,11 @@ export type SettlementRow = SettlementPlayer & {
   change: number;
   closingBalance: number;
 };
+
+export function scorePlayerMaal(player: Player, tiplu: MarriageCard, hand = player.hand): MaalScore {
+  const cards = [...hand, ...player.openingGroups.flatMap(group => group.cards), ...player.finalGroups.flatMap(group => group.cards)];
+  return scoreMaalBreakdown(cards, tiplu, player.openingGroups.filter(group => group.isInitialTunnella).length);
+}
 
 export function scoreMaal(cards: MarriageCard[], tiplu: MarriageCard): number {
   return scoreMaalBreakdown(cards, tiplu, 0).total;

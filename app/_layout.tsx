@@ -1,10 +1,11 @@
 import { Stack, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { GameFeedback } from '@/src/components/GameFeedback';
+import { TableSceneryProvider } from '@/src/components/TableScenery';
 import { StatusBar } from 'expo-status-bar';
 
 export default function RootLayout() {
-  return <GameFeedback><GameStack /></GameFeedback>;
+  return <GameFeedback><TableSceneryProvider><GameStack /></TableSceneryProvider></GameFeedback>;
 }
 
 function GameStack() {
@@ -17,7 +18,7 @@ function GameStack() {
           headerStyle: { backgroundColor: '#17261F' },
           headerTintColor: '#FFF8EA',
           headerTitleStyle: { fontWeight: '700' },
-          headerRight: () => <Pressable accessibilityRole="button" accessibilityLabel="Game feedback settings" onPress={() => router.push('/settings')} style={styles.settings}><Text style={styles.label}>Settings</Text></Pressable>,
+          headerRight: () => <Pressable accessibilityRole="button" accessibilityLabel="Game settings" onPress={() => router.push('/settings')} style={styles.settings}><Text style={styles.label}>Settings</Text></Pressable>,
           contentStyle: { backgroundColor: '#F4ECDD' },
         }}
       >

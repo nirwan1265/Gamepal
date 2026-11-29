@@ -1,3 +1,8 @@
+import { TableSeatAvatar } from '@/src/components/TableSeatAvatar';
+import { CardTable } from '@/src/components/CardTable';
+import { TableScenery } from '@/src/components/TableScenery';
+import { HandOrderControls } from '@/src/components/HandOrderControls';
+import { useHandOrder } from '@/src/hooks/useHandOrder';
 import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
 import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
@@ -48,6 +53,7 @@ export default function KittiPlayScreen() {
   },[round,botTurn,difficulty,sequenceRule,ledgers,retry,cue]));
 
   const activePlayer = round?.players[round.currentPlayer];
+  const handOrder = useHandOrder(activePlayer?.id, activePlayer?.hand);
   const selectedCards = useMemo(() => activePlayer?.hand.filter((card) => selectedIds.includes(card.id)) ?? [], [activePlayer, selectedIds]);
 
   function startDeal(preserve = false, carriedPot = 0, requestedDealer = playerCount - 1) {
@@ -57,6 +63,7 @@ export default function KittiPlayScreen() {
     cue('card');
     const dealer = normalizeSeat(requestedDealer, playerCount);
     const nextLedgers = baseLedgers.map((value) => value - boot);
+    handOrder.resetDeal();
     setLedgers(nextLedgers);
     setFinalSummary(undefined);
     setBotError('');
@@ -109,11 +116,13 @@ export default function KittiPlayScreen() {
       return;
     }
     const players = round.players.map((player) => player.id === activePlayer.id ? { ...player, status: 'ready' as const } : player);
+    handOrder.close();
     continueArranging({ ...round, players });
   }
 
   function pack() {
     if (!round || !activePlayer || activePlayer.groups.length) return;
+    handOrder.close();
     const players = round.players.map((player) => player.id === activePlayer.id ? { ...player, status: 'packed' as const } : player);
     const remaining = players.filter((player) => player.status !== 'packed');
     if (remaining.length === 1) finishWithWinner({ ...round, players }, remaining[0].id);
@@ -231,9 +240,17 @@ export default function KittiPlayScreen() {
     return <SafeAreaView style={styles.darkSafe} edges={['bottom']}><Stack.Screen options={{ title: solo?'Your split':`${activePlayer?.name}'s split` }} /><View style={styles.handoff}><Text style={styles.nepali}>किट्टी</Text><Text style={styles.eyebrow}>{solo?'YOUR TURN':'PASS THE PHONE'}</Text><Text style={styles.handoffName}>{activePlayer?.name}</Text><Text style={styles.handoffCopy}>Arrange your nine cards privately. Your strongest group must go first.</Text><Pressable style={styles.goldButton} onPress={beginTurn}><Text style={styles.goldText}>See my nine cards</Text></Pressable></View></SafeAreaView>;
   }
 
-  return <SafeAreaView style={styles.safeArea} edges={['bottom']}><Stack.Screen options={{ title: solo?'Your split':`${activePlayer?.name}'s split` }} /><ScrollView contentContainerStyle={styles.arrangePage}><TurnPanel player={solo ? 'Your split' : `${activePlayer?.name}’s split`}
+  return <SafeAreaView style={styles.safeArea} edges={['bottom']}><Stack.Screen options={{ title: solo?'Your split':`${activePlayer?.name}'s split` }} /><TableScenery /><ScrollView contentContainerStyle={styles.arrangePage}><CardTable viewer={activePlayer!.id} current={round.currentPlayer}
+      seats={round.players.map(player => ({ id: player.id, name: player.name, status: player.status, cards: player.status === 'packed' ? 0 : 9 }))}>
+      <View style={styles.potBar}><View><Text style={styles.potLabel}>POT</Text><Text style={styles.potValue}>{formatChips(round.pot)}</Text></View><View><Text style={styles.potLabel}>CARRIED IN</Text><Text style={styles.potValue}>{formatChips(round.carriedIn)}</Text></View><View><Text style={styles.potLabel}>LEDGER</Text><Text style={styles.potValue}>{formatSigned(ledgers[activePlayer!.id])}</Text></View></View>
+    </CardTable>
+    <TurnPanel player={solo ? 'Your split' : `${activePlayer?.name}’s split`}
     instruction={activePlayer?.groups.length === 3 ? 'Commit your strongest-to-weakest split.' : 'Select three cards for the next group, strongest first.'}>
-    <View style={styles.potBar}><View><Text style={styles.potLabel}>POT</Text><Text style={styles.potValue}>{formatChips(round.pot)}</Text></View><View><Text style={styles.potLabel}>CARRIED IN</Text><Text style={styles.potValue}>{formatChips(round.carriedIn)}</Text></View><View><Text style={styles.potLabel}>LEDGER</Text><Text style={styles.potValue}>{formatSigned(ledgers[activePlayer!.id])}</Text></View></View>{!!activePlayer?.groups.length && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groupStrip}>{activePlayer.groups.map((group, index) => <View key={index} style={styles.stagedGroup}><Text style={styles.groupIndex}>GROUP {index + 1}</Text><View style={styles.tinyCards}>{group.map((card) => <PlayingCard key={card.id} card={card} compact />)}</View><Text style={styles.groupKind}>{flashHandLabels[rankFlashHand(group, sequenceRule).category]}</Text></View>)}</ScrollView>}<Text style={styles.handTitle}>Your cards · {selectedIds.length} selected</Text><View style={styles.handGrid}>{activePlayer?.hand.map((card) => <PlayingCard key={card.id} card={card} compact selected={selectedIds.includes(card.id)} onPress={() => toggleCard(card.id)} />)}</View>{activePlayer!.groups.length < 3 && <Pressable disabled={selectedIds.length !== 3} style={[styles.addButton, selectedIds.length !== 3 && styles.disabled]} onPress={addGroup}><Text style={styles.addText}>Add as group {activePlayer!.groups.length + 1}</Text></Pressable>}{activePlayer!.groups.length > 0 && <Pressable style={styles.undoButton} onPress={undoLastGroup}><Text style={styles.undoText}>Undo last group</Text></Pressable>}{activePlayer!.groups.length === 3 && <Pressable style={styles.goldButton} onPress={commitSplit}><Text style={styles.goldText}>Commit strongest-to-weakest split</Text></Pressable>}{activePlayer!.groups.length === 0 && <Pressable style={styles.packButton} onPress={pack}><Text style={styles.packText}>Pack this deal</Text></Pressable>}{!!message && <Text style={styles.error}>{message}</Text>}</TurnPanel></ScrollView></SafeAreaView>;
+    {!!activePlayer?.groups.length && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groupStrip}>{activePlayer.groups.map((group, index) => <View key={index} style={styles.stagedGroup}><Text style={styles.groupIndex}>GROUP {index + 1}</Text><View style={styles.tinyCards}>{group.map((card) => <PlayingCard key={card.id} card={card} compact />)}</View><Text style={styles.groupKind}>{flashHandLabels[rankFlashHand(group, sequenceRule).category]}</Text></View>)}</ScrollView>}<View style={styles.selfSeat}><TableSeatAvatar seat={activePlayer!.id} active /><Text style={styles.handTitle}>Your cards · {selectedIds.length} selected</Text></View>
+    <HandOrderControls {...handOrder} arrange={() => { setSelectedIds([]); handOrder.arrange(); }} />
+    <View style={styles.handGrid}>{handOrder.ordered.map(card => <PlayingCard key={card.id} card={card} compact
+      selected={handOrder.arranging ? handOrder.picked === card.id : selectedIds.includes(card.id)}
+      onPress={() => handOrder.arranging ? handOrder.choose(card.id) : toggleCard(card.id)} />)}</View>{activePlayer!.groups.length < 3 && <Pressable disabled={selectedIds.length !== 3} style={[styles.addButton, selectedIds.length !== 3 && styles.disabled]} onPress={addGroup}><Text style={styles.addText}>Add as group {activePlayer!.groups.length + 1}</Text></Pressable>}{activePlayer!.groups.length > 0 && <Pressable style={styles.undoButton} onPress={undoLastGroup}><Text style={styles.undoText}>Undo last group</Text></Pressable>}{activePlayer!.groups.length === 3 && <Pressable style={styles.goldButton} onPress={commitSplit}><Text style={styles.goldText}>Commit strongest-to-weakest split</Text></Pressable>}{activePlayer!.groups.length === 0 && <Pressable style={styles.packButton} onPress={pack}><Text style={styles.packText}>Pack this deal</Text></Pressable>}{!!message && <Text style={styles.error}>{message}</Text>}</TurnPanel></ScrollView></SafeAreaView>;
 }
 
 function Choice({ selected, label, onPress }: { selected: boolean; label: string; onPress: () => void }) { return <Pressable accessibilityRole="button" onPress={onPress} style={[styles.choice, selected && styles.choiceSelected]}><Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text></Pressable>; }
@@ -243,6 +260,7 @@ function formatChips(value: number) { return `${value.toLocaleString(undefined, 
 function formatSigned(value: number) { return `${value >= 0 ? '+' : ''}${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}`; }
 
 const styles = StyleSheet.create({
+  selfSeat: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   winningTypes: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
   winningType: { backgroundColor: '#F3E7CC', borderRadius: 8, padding: 6, gap: 4 },
   winningTypeLabel: { textAlign: 'center', color: '#263B32', fontSize: 12, fontWeight: '800' },

@@ -1,3 +1,6 @@
+import { TableSeatAvatar } from '@/src/components/TableSeatAvatar';
+import { CardTable } from '@/src/components/CardTable';
+import { TableScenery } from '@/src/components/TableScenery';
 import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
 import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
@@ -48,7 +51,8 @@ export default function InBetween() {
   const leaders = table?.names.filter((_, i) => table.ledger[i] === topScore) ?? [];
   const signedChips = `${topScore >= 0 ? '+' : ''}${topScore.toFixed(2)} chips`;
 
-  return <SafeAreaView style={s.page}><Stack.Screen options={{title: 'In Between'}}/><ScrollView contentContainerStyle={s.content}>
+  return <SafeAreaView style={s.page}><Stack.Screen options={{title: 'In Between'}}/>
+    {table && ready && !table.ended && !botTurn && <TableScenery />}<ScrollView contentContainerStyle={s.content}>
     {!table ? <>
       <Text style={s.title}>इन बिट्विन · In Between</Text>
       <Text style={s.copy}>Two posts, one wager: will the next card fall strictly between? Aces high. Five rounds. Boot-only play-chip ledger; balances can go negative. Remaining pot is shared equally when the table ends.</Text>
@@ -80,9 +84,16 @@ export default function InBetween() {
       {button('Reveal my posts',()=>setReady(true))}
       {table.turn===0 && button('End table & split pot',()=>setTable(finish(table)))}
     </> : <>
+      <CardTable viewer={actor(table)} current={actor(table)}
+        seats={table.names.map((name, id) => ({ id, name, cards: 2, status: 'Waiting' }))}>
+        <View style={s.cards}>
+          {table.posts[actor(table)].map(card => <PlayingCard key={card.id} card={card} compact />)}
+          {table.result?.card && <PlayingCard card={table.result.card} compact highlighted />}
+        </View>
+      </CardTable>
       <TurnPanel player={solo ? 'Your turn' : `${table.names[actor(table)]}’s turn`}
         instruction={`Round ${table.round}/5 · Pot ${table.pot} chips · Post costs ${table.doublePost ? '2×' : '1×'}`}>
-      <View style={s.cards}>{table.posts[actor(table)].map(c=><PlayingCard key={c.id} card={c}/>)}{table.result?.card && <PlayingCard card={table.result.card} highlighted/>}</View>
+      <TableSeatAvatar seat={actor(table)} active />
       {table.result ? <><Text style={s.copy}>{table.result.text}</Text>{button('Continue',()=>{setTable(advance(table));setReady(false);setWager(String(table.boot));})}</> : playable(table.posts[actor(table)]) ? <>
         <Text>Wager: {table.boot}–{table.pot} whole chips</Text><TextInput accessibilityLabel="Wager" style={s.input} keyboardType="number-pad" value={wager} onChangeText={setWager}/>
         {button('Bet & reveal', () => placeWager(Number(wager)))}{button('Bet the pot', () => placeWager(table.pot))}{button('Pass', () => placeWager(0))}

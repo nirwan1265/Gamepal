@@ -1,3 +1,7 @@
+import { HandOrderControls } from '@/src/components/HandOrderControls';
+import { useHandOrder } from '@/src/hooks/useHandOrder';
+import { TableScenery } from '@/src/components/TableScenery';
+import { TableSeatAvatar } from '@/src/components/TableSeatAvatar';
 import { CardTable } from '@/src/components/CardTable';
 import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
 import { useGameFeedback } from '@/src/components/GameFeedback';
@@ -105,6 +109,8 @@ export default function FlashPlayScreen() {
   },[round,botTurn,difficulty,sequenceRule,retry,accept,dealing,moving,botError]));
 
   const activePlayer = round?.players[round.currentPlayer];
+  const viewer = solo ? round?.players[0] : activePlayer;
+  const handOrder = useHandOrder(viewer?.id, viewer?.hand);
   const activePlayers = useMemo(() => round?.players.filter((player) => player.status === 'blind' || player.status === 'seen') ?? [], [round]);
   const betRange = round && activePlayer ? legalBetRange(round.currentStake, activePlayer.status === 'seen', Number.POSITIVE_INFINITY) : undefined;
 
@@ -125,6 +131,7 @@ export default function FlashPlayScreen() {
     cue('card');
     dealRef.current = next;
     setDealing(next);
+    handOrder.resetDeal();
     setBotError('');
     setBetInput(boot.toString());
     setMessage(undefined);
@@ -140,7 +147,10 @@ export default function FlashPlayScreen() {
 
   function act(action:FlashAction){
     if (!round?.turnReady || botTurn || moving) return;
-    try { accept(round, action); }
+    try {
+      accept(round, action);
+      handOrder.close();
+    }
     catch(e) { setMessage((e as Error).message); }
   }
   function seeCards(){act({type:'see'});}
@@ -230,12 +240,12 @@ export default function FlashPlayScreen() {
     );
   }
 
-  const viewer = solo ? round.players[0] : activePlayer!;
+  const seat = viewer!;
   const turnReady = round.turnReady && !botTurn;
-  const handVisible = (turnReady || botTurn) && viewer.status === 'seen';
-  const seated = viewer.status !== 'folded' && viewer.status !== 'out';
+  const handVisible = (turnReady || botTurn) && seat.status === 'seen';
+  const seated = seat.status !== 'folded' && seat.status !== 'out';
   const turnName = botTurn ? `${activePlayer?.name} · ${botError ? 'Paused' : moving ? 'Playing…' : 'Thinking…'}`
-    : !turnReady && !solo ? `Pass the phone to ${viewer.name}` : solo ? 'Your turn' : `${viewer.name}’s turn`;
+    : !turnReady && !solo ? `Pass the phone to ${seat.name}` : solo ? 'Your turn' : `${seat.name}’s turn`;
 
   const opponent = activePlayers.length === 2 ? activePlayers.find((player) => player.id !== activePlayer?.id) : undefined;
   const showCost = activePlayer ? round.currentStake * (activePlayer.status === 'seen' ? 2 : 1) : 0;
@@ -244,8 +254,9 @@ export default function FlashPlayScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
       <Stack.Screen options={{ title: 'Flash table' }} />
+      <TableScenery />
       <View style={styles.tableFrame}>
-        <CardTable viewer={viewer.id} current={round.currentPlayer}
+        <CardTable viewer={seat.id} current={round.currentPlayer}
           seats={round.players.map(player => ({
             id: player.id,
             name: player.name,
@@ -258,19 +269,23 @@ export default function FlashPlayScreen() {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.tablePage}>
         <TurnPanel player={turnName}>
           <View style={styles.handArea}>
+            <TableSeatAvatar seat={seat.id} active={turnReady} />
             <Text style={styles.handLabel}>
-              {!seated ? 'You packed' : handVisible ? flashHandLabels[rankFlashHand(viewer.hand, sequenceRule).category] : 'Your hand · face down'}
+              {!seated ? 'You packed' : handVisible ? flashHandLabels[rankFlashHand(seat.hand, sequenceRule).category] : 'Your hand · face down'}
             </Text>
             {seated && <View style={styles.cards}>
-              {viewer.hand.map((card, index) => <View key={card.id} style={{ transform: [{ rotate: `${(index - 1) * 7}deg` }] }}>
-                <PlayingCard compact card={handVisible ? card : undefined} faceDown={!handVisible} />
+              {handOrder.ordered.map((card, index) => <View key={card.id} style={{ transform: [{ rotate: `${(index - 1) * 7}deg` }] }}>
+                <PlayingCard compact card={handVisible ? card : undefined} faceDown={!handVisible}
+                  selected={handOrder.arranging && handOrder.picked === card.id}
+                  onPress={handVisible && turnReady && handOrder.arranging ? () => handOrder.choose(card.id) : undefined} />
               </View>)}
             </View>}
-            {turnReady && viewer.status === 'blind' && <Pressable accessibilityRole="button" disabled={moving}
+            {turnReady && seat.status === 'blind' && <Pressable accessibilityRole="button" disabled={moving}
               style={[styles.seeButton, moving && styles.disabled]} onPress={seeCards}><Text style={styles.seeButtonText}>Look at my cards</Text></Pressable>}
           </View>
+          {turnReady && handVisible && <HandOrderControls {...handOrder} disabled={moving} />}
           {turnReady ? <>
-            <Text style={styles.betTitle}>{viewer.status === 'blind' ? 'Blind bet · 1× to 2× stake' : 'Seen bet · 2× to 4× stake'}</Text>
+            <Text style={styles.betTitle}>{seat.status === 'blind' ? 'Blind bet · 1× to 2× stake' : 'Seen bet · 2× to 4× stake'}</Text>
             {betRange ? <>
               <Text style={styles.betRange}>Bet {betRange.min.toLocaleString()}–{formatChips(betRange.max)}.</Text>
               <View style={styles.betInputRow}>
@@ -300,8 +315,8 @@ export default function FlashPlayScreen() {
           </Pressable>}
         </TurnPanel>
         <View style={styles.tableHeader}>
-          <Stat label="Your ledger" value={formatSigned(viewer.balance)} />
-          <Stat label="Deal wager" value={formatChips(viewer.contribution)} />
+          <Stat label="Your ledger" value={formatSigned(seat.balance)} />
+          <Stat label="Deal wager" value={formatChips(seat.contribution)} />
         </View>
       </ScrollView>
     </SafeAreaView>

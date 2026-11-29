@@ -1,6 +1,6 @@
 import {dealMarriage,type MarriageCard as Card} from './deck';
 import {validateOpeningGroup,validateFinalGroup,type OpeningGroupKind,type FinalGroupKind} from './rules';
-import {scoreMaalBreakdown,settleRound,type SettlementRow} from './scoring';
+import {scorePlayerMaal,settleRound,type SettlementRow} from './scoring';
 export type OpeningGroup={cards:Card[];kind:OpeningGroupKind;isInitialTunnella:boolean};
 export type FinalGroup={cards:Card[];kind:FinalGroupKind};
 export type Player={id:number;name:string;hand:Card[];dealtCardIds:string[];openingGroups:OpeningGroup[];finalGroups:FinalGroup[];hasSeenMaal:boolean;hasDrawnOnce:boolean};
@@ -49,8 +49,7 @@ export function playMarriage(g:Round,a:MarriageAction,options:{randomIndex?:(len
   if(a.type==='win'){
     if(!p.hasSeenMaal||!g.maalCard||p.hand.length!==1)throw Error('Group all cards, then draw and discard the last card.');
     const result=settleRound(g.players.map(player=>{
-      const cards=[...(player.id===p.id?[]:player.hand),...player.openingGroups.flatMap(v=>v.cards),...player.finalGroups.flatMap(v=>v.cards)];
-      const maal=scoreMaalBreakdown(cards,g.maalCard!,player.openingGroups.filter(v=>v.isInitialTunnella).length);
+      const maal=scorePlayerMaal(player,g.maalCard!,player.id===p.id ? [] : player.hand);
       return {id:player.id,name:player.name,balance:options.balances?.[player.id]??0,hasSeenMaal:player.hasSeenMaal,maalPoints:player.hasSeenMaal?maal.total:0,breakdown:player.hasSeenMaal?maal.items:[]};
     }),p.id,options.stake??1);
     return {...g,players:replace({...p,hand:[]}),discardPile:[...g.discardPile,p.hand[0]],winnerId:p.id,result,drawnCardId:undefined};
