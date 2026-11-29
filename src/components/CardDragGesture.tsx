@@ -4,8 +4,9 @@ export type CardDragPoint = { x: number; y: number };
 
 const DRAG_DISTANCE = 8;
 
-export function CardDragGesture({ enabled, onTap, onDrag, onEnd, onNudge, children }: {
+export function CardDragGesture({ enabled, vertical, onTap, onDrag, onEnd, onNudge, children }: {
   enabled: boolean;
+  vertical?: boolean;
   onTap: () => void;
   onDrag: (point: CardDragPoint, start: CardDragPoint) => void;
   onEnd: (point?: CardDragPoint) => void;
@@ -13,12 +14,20 @@ export function CardDragGesture({ enabled, onTap, onDrag, onEnd, onNudge, childr
   children: ReactNode;
 }) {
   const host = useRef<ComponentRef<typeof View>>(null);
-  const live = useRef({ enabled, onTap, onDrag, onEnd, onNudge });
-  live.current = { enabled, onTap, onDrag, onEnd, onNudge };
+  const live = useRef({ enabled, vertical, onTap, onDrag, onEnd, onNudge });
+  live.current = { enabled, vertical, onTap, onDrag, onEnd, onNudge };
   const nativeDrag = useRef(false);
   const responder = useRef(PanResponder.create({
-    onStartShouldSetPanResponderCapture: () => live.current.enabled,
-    onPanResponderGrant: () => { nativeDrag.current = false; },
+    onStartShouldSetPanResponderCapture: () => live.current.enabled && !live.current.vertical,
+    onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
+      !!live.current.vertical && live.current.enabled && Math.abs(dy) >= DRAG_DISTANCE && Math.abs(dy) > Math.abs(dx),
+    onPanResponderGrant: (_, gesture) => {
+      nativeDrag.current = !!live.current.vertical;
+      if (nativeDrag.current) {
+        const point = { x: gesture.x0, y: gesture.y0 };
+        live.current.onDrag(point, point);
+      }
+    },
     onPanResponderTerminationRequest: () => false,
     onShouldBlockNativeResponder: () => true,
     onPanResponderMove: (_, gesture) => {
@@ -69,7 +78,16 @@ export function CardDragGesture({ enabled, onTap, onDrag, onEnd, onNudge, childr
 
     function move(event: PointerEvent) {
       if (!pointer || pointer.id !== event.pointerId || !live.current.enabled) return;
-      if (!pointer.dragged && Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < DRAG_DISTANCE) return;
+      if (!pointer.dragged) {
+        const dx = event.clientX - pointer.x;
+        const dy = event.clientY - pointer.y;
+        if (Math.hypot(dx, dy) < DRAG_DISTANCE) return;
+        if (live.current.vertical && event.pointerType === 'touch' && Math.abs(dx) >= Math.abs(dy)) {
+          suppressClick = true;
+          end();
+          return;
+        }
+      }
       pointer.dragged = true;
       live.current.onDrag({ x: event.clientX, y: event.clientY }, { x: pointer.x, y: pointer.y });
     }
@@ -109,7 +127,7 @@ export function CardDragGesture({ enabled, onTap, onDrag, onEnd, onNudge, childr
   }, [enabled]);
 
   return <View ref={host} collapsable={false} {...(Platform.OS === 'web' ? {} : responder.panHandlers)}
-    style={Platform.OS === 'web' && enabled ? { touchAction: 'none', userSelect: 'none' } as object : undefined}>
+    style={Platform.OS === 'web' && enabled ? { touchAction: vertical ? 'pan-x' : 'none', userSelect: 'none' } as object : undefined}>
     {children}
   </View>;
 }

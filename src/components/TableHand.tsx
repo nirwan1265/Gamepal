@@ -1,4 +1,4 @@
-import { Children, isValidElement, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Children, isValidElement, useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { cardAdvance, contains, fanDropIndex, placeInHand } from '@/src/games/handLayout';
 import { CardDragGesture, type CardDragPoint } from './CardDragGesture';
@@ -34,7 +34,7 @@ function placeCard(order: Reorder, from: number, to: number) {
   order.onOrder(placeInHand([...order.ids], order.ids[from], { target: order.ids[to], after: to > from }));
 }
 
-export function TableHand({ seat, name, active, children, empty, trailing, reorder }: {
+export function TableHand({ seat, name, active, children, empty, trailing, reorder, handRef, dropActive }: {
   seat: number;
   name: string;
   active?: boolean;
@@ -42,6 +42,8 @@ export function TableHand({ seat, name, active, children, empty, trailing, reord
   empty?: string;
   trailing?: ReactNode;
   reorder?: Reorder;
+  handRef?: Ref<ComponentRef<typeof View>>;
+  dropActive?: boolean;
 }) {
   const [width, setWidth] = useState(0);
   const [preview, setPreview] = useState<Preview>();
@@ -109,7 +111,7 @@ export function TableHand({ seat, name, active, children, empty, trailing, reord
   }
 
   const companions = preview?.companions ?? [];
-  return <View style={styles.hand} testID="table-hand">
+  return <View ref={handRef} collapsable={false} style={[styles.hand, dropActive && styles.dropActive]} testID="table-hand">
     <View accessible accessibilityLabel={`Your seat, ${name}`} style={styles.avatar}>
       <TableSeatAvatar seat={seat} active={active} compact />
     </View>
@@ -149,6 +151,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#193C32', borderRadius: 12, borderWidth: 1, borderColor: '#A77842', minHeight: 50,
   },
   avatar: { width: 37, alignItems: 'center', flexShrink: 0 },
+  dropActive: { borderColor: '#FFD886', backgroundColor: '#295849' },
   cards: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', paddingTop: 8, paddingBottom: 4 },
   cardSlot: { width: DENSE_CARD.width, flexShrink: 0 },
   dropMark: { position: 'absolute', top: 6, bottom: 3, width: 2, borderRadius: 1, backgroundColor: '#FFD886' },

@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T10:24:34-05:00 — Codex
+
+- Animated the shuffle and all nine face-down cards per seat in Kitti. Local and solo play reveal one group at a time after all splits are committed and identify the winner of each comparison.
+- Animated the chip stack landing at the winning seat, including pack wins. The carry stack stays centered and remains visible through the next shuffle. The results screen still shows the full deal ledger and optional hand details. Playback uses the existing rules and pot settlement.
+- Verified 192 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Mobile-width browser play covered private dealing, sequential reveals, an accumulated-pot payout, five-seat solo Hard, and exactly-once settlement after visiting Settings mid-animation. Next: check animation pacing on physical phones.
+
 ### 2026-11-29T09:24:58-05:00 — Codex
 
 - Added always-visible score tables below the result headline in Flash, Kitti, In Between, Call Break, Joker, Dhumbal, and Jutpatti. The table uses each game's chip, point, or round-win totals. Joker lists the safe players and the final Joker holder. Selected games keep full hand details available below the scores.
