@@ -8,7 +8,9 @@ export function outcome(posts: FlashCard[], card: FlashCard): 'inside' | 'post' 
   const value = ranks.indexOf(card.rank);
   return value === low || value === high ? 'post' : value > low && value < high ? 'inside' : 'outside';
 }
-export type Table = { names: string[]; ledger: number[]; pot: number; boot: number; doublePost: boolean; round: number; turn: number; posts: FlashCard[][]; stock: FlashCard[]; result?: { card?: FlashCard; text: string }; ended: boolean };
+export type WagerResult = { card: FlashCard; change: number; text: string };
+type TurnResult = WagerResult | { card?: undefined; text: string };
+export type Table = { names: string[]; ledger: number[]; pot: number; boot: number; doublePost: boolean; round: number; turn: number; posts: FlashCard[][]; stock: FlashCard[]; result?: TurnResult; ended: boolean };
 function deal(count: number, random: () => number) {
   const deck = shuffleFlashCards(createFlashDeck(), random);
   return { posts: Array.from({length: count}, (_, i) => [deck[i], deck[i+count]]), stock: deck.slice(count*2) };
@@ -30,7 +32,7 @@ export function bet(t: Table, amount: number): Table {
   let pot = t.pot-change;
   const refill = pot === 0;
   if(refill) { ledger = ledger.map(n => n-t.boot); pot = t.boot*t.names.length; }
-  return {...t, ledger, pot, stock: t.stock.slice(1), result: {card, text: `${landed === 'inside' ? 'Inside — won' : landed === 'post' ? 'Hit a post — lost' : 'Outside — lost'} ${Math.abs(change)} chips.${refill ? ' Pot refilled: everyone paid the boot.' : ''}`}};
+  return {...t, ledger, pot, stock: t.stock.slice(1), result: {card, change, text: `${landed === 'inside' ? 'Inside — won' : landed === 'post' ? 'Hit a post — lost' : 'Outside — lost'} ${Math.abs(change)} chips.${refill ? ' Pot refilled: everyone paid the boot.' : ''}`}};
 }
 export function finish(t: Table): Table {
   if(t.ended) return t;

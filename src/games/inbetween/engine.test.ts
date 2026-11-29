@@ -15,6 +15,7 @@ describe('In Between',()=>{
     t={...t,posts:[[card('4'),card('9')],t.posts[1]],stock:[card('4')]};
     const result=bet(t,10);
     expect(result.ledger[0]).toBe(-25);
+    expect(result.result).toMatchObject({ card: card('4'), change: -20 });
     expect(result.ledger.reduce((a,b)=>a+b,0)+result.pot).toBe(0);
     expect(()=>bet(result,5)).toThrow();
     expect(finish(result).ledger.reduce((a,b)=>a+b,0)).toBeCloseTo(0);
@@ -27,6 +28,7 @@ describe('In Between',()=>{
     const result=bet(t,10);
     expect(result.pot).toBe(10);
     expect(result.ledger).toEqual([0,-10]);
+    expect(result.result).toMatchObject({ card: card('8'), change: 10 });
   });
   it('deals 17 unique pairs and completes five full rounds',()=>{
     let t=start(Array.from({length:17},(_,i)=>String(i)),5,false,()=>0.42);
