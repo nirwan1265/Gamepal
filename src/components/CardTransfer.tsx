@@ -9,7 +9,7 @@ type Rect = { x: number; y: number; w: number; h: number };
 type Point = { x: number; y: number };
 type FlightPath = CardFlight & { start: Point; end: Point };
 
-function measureAnchor(view?: CardAnchor): Promise<Rect | undefined> {
+export function measureAnchor(view?: CardAnchor): Promise<Rect | undefined> {
   if (!view) return Promise.resolve(undefined);
   if (Platform.OS === 'web') {
     const box = (view as unknown as HTMLElement).getBoundingClientRect();

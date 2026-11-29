@@ -1,6 +1,8 @@
 import { ScoreTable } from '@/src/components/ScoreTable';
 import { TableSeatAvatar } from '@/src/components/TableSeatAvatar';
 import { CardTable } from '@/src/components/CardTable';
+import { CardDealMotion } from '@/src/components/CardDealMotion';
+import { KittiPotStack, KittiShowdown } from '@/src/components/kitti/KittiShowdown';
 import { TableScenery } from '@/src/components/TableScenery';
 import { HandOrderControls } from '@/src/components/HandOrderControls';
 import { useHandOrder } from '@/src/hooks/useHandOrder';
@@ -8,7 +10,7 @@ import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePane
 import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 import { Stack, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -21,6 +23,7 @@ import {chooseKittiGroups,type Difficulty} from '@/src/games/kitti/computer';
 type KittiPlayer = { id: number; name: string; hand: FlashCard[]; groups: FlashCard[][]; status: 'arranging' | 'ready' | 'packed' };
 type KittiResult = { resolution: KittiResolution; ledgers: number[]; wonByPacking?: boolean };
 type KittiRound = { players: KittiPlayer[]; dealer: number; currentPlayer: number; boot: number; pot: number; carriedIn: number; turnReady: boolean; result?: KittiResult };
+type PendingSettlement = { round: KittiRound; result: KittiResult };
 type FinalSummary = { names: string[]; ledgers: number[]; sharedPot: number };
 
 export default function KittiPlayScreen() {
@@ -30,6 +33,10 @@ export default function KittiPlayScreen() {
   const [sequenceRule, setSequenceRule] = useState<FlashSequenceRule>('akq-high');
   const [ledgers, setLedgers] = useState<number[]>([]);
   const [round, setRound] = useState<KittiRound>();
+  const [dealing, setDealing] = useState<KittiRound>();
+  const [settling, setSettling] = useState<PendingSettlement>();
+  const dealRef = useRef<KittiRound | null>(null);
+  const settlementRef = useRef<PendingSettlement | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [message, setMessage] = useState<string>();
   const [finalSummary, setFinalSummary] = useState<FinalSummary>();
@@ -39,8 +46,31 @@ export default function KittiPlayScreen() {
   const [solo,setSolo]=useState(initialSolo),[difficulty,setDifficulty]=useState<Difficulty>('easy');
   const [botError,setBotError]=useState(''),[retry,setRetry]=useState(0);
   const botTurn=!!round&&!round.result&&solo&&round.currentPlayer!==0;
+
+  const finishDeal = useCallback(() => {
+    const accepted = dealRef.current;
+    if (!accepted) return;
+    dealRef.current = null;
+    setRound(accepted);
+    setDealing(undefined);
+  }, []);
+
+  const finishSettlement = useCallback(() => {
+    const accepted = settlementRef.current;
+    if (!accepted) return;
+    settlementRef.current = null;
+    setLedgers(accepted.result.ledgers);
+    setRound({ ...accepted.round, turnReady: false, result: accepted.result });
+    setSettling(undefined);
+  }, []);
+
+  useFocusEffect(useCallback(() => () => {
+    finishDeal();
+    finishSettlement();
+  }, [finishDeal, finishSettlement]));
+
   useFocusEffect(useCallback(()=>{
-    if(!round||!botTurn)return;
+    if(!round||!botTurn||dealing||settling)return;
     const timer=setTimeout(()=>{try{
       const p=round.players[round.currentPlayer];
       const groups=chooseKittiGroups(p.hand,difficulty,sequenceRule,round.players.filter(v=>v.id!==p.id&&v.status!=='packed').length);
@@ -51,13 +81,14 @@ export default function KittiPlayScreen() {
       continueArranging({...round,players});setBotError('');
     }catch(e){setBotError((e as Error).message);}},650);
     return ()=>clearTimeout(timer);
-  },[round,botTurn,difficulty,sequenceRule,ledgers,retry,cue]));
+  },[round,botTurn,dealing,settling,difficulty,sequenceRule,ledgers,retry,cue]));
 
   const activePlayer = round?.players[round.currentPlayer];
   const handOrder = useHandOrder(activePlayer?.id, activePlayer?.hand);
   const selectedCards = useMemo(() => activePlayer?.hand.filter((card) => selectedIds.includes(card.id)) ?? [], [activePlayer, selectedIds]);
 
   function startDeal(preserve = false, carriedPot = 0, requestedDealer = playerCount - 1) {
+    if (dealRef.current || settlementRef.current) return;
     const boot = Math.max(1, Math.floor(Number(bootInput) || 10));
     const baseLedgers = preserve ? ledgers.slice(0, playerCount) : Array.from({ length: playerCount }, () => 0);
     const hands = dealKitti(playerCount);
@@ -68,7 +99,7 @@ export default function KittiPlayScreen() {
     setLedgers(nextLedgers);
     setFinalSummary(undefined);
     setBotError('');
-    setRound({
+    const nextRound: KittiRound = {
       players: hands.map((hand, id) => ({ id, name: solo?(id===0?'You':`Computer ${id}`):(names[id].trim() || `Player ${id + 1}`), hand, groups: [], status: 'arranging' })),
       dealer,
       currentPlayer: normalizeSeat(dealer + 1, playerCount),
@@ -76,13 +107,15 @@ export default function KittiPlayScreen() {
       pot: carriedPot + boot * playerCount,
       carriedIn: carriedPot,
       turnReady: false,
-    });
+    };
+    dealRef.current = nextRound;
+    setDealing(nextRound);
     setSelectedIds([]);
     setMessage(undefined);
   }
 
   function beginTurn() {
-    if (!round) return;
+    if (!round || dealRef.current || settlementRef.current) return;
     setRound({ ...round, turnReady: true });
     setMessage(undefined);
   }
@@ -110,7 +143,7 @@ export default function KittiPlayScreen() {
   }
 
   function commitSplit() {
-    if (!round || !activePlayer) return;
+    if (!round?.turnReady || !activePlayer || botTurn || settlementRef.current) return;
     const validation = validateKittiGroups(activePlayer.groups, sequenceRule);
     if (!validation.valid) {
       setMessage(validation.reason);
@@ -122,12 +155,18 @@ export default function KittiPlayScreen() {
   }
 
   function pack() {
-    if (!round || !activePlayer || activePlayer.groups.length) return;
+    if (!round?.turnReady || !activePlayer || activePlayer.groups.length || botTurn || settlementRef.current) return;
     handOrder.close();
     const players = round.players.map((player) => player.id === activePlayer.id ? { ...player, status: 'packed' as const } : player);
     const remaining = players.filter((player) => player.status !== 'packed');
-    if (remaining.length === 1) finishWithWinner({ ...round, players }, remaining[0].id);
-    else continueArranging({ ...round, players });
+    const nextRound = { ...round, players };
+    if (remaining.length === 1) {
+      queueSettlement(nextRound, {
+        roundWinners: [undefined, undefined, undefined], winnerId: remaining[0].id, isKitti: false, isSalami: false,
+      }, true);
+    } else {
+      continueArranging(nextRound);
+    }
   }
 
   function continueArranging(nextRound: KittiRound) {
@@ -144,21 +183,15 @@ export default function KittiPlayScreen() {
 
   function finishComparisons(nextRound: KittiRound) {
     const contenders = nextRound.players.filter((player) => player.status === 'ready').map((player) => ({ id: player.id, groups: player.groups as KittiGroups }));
-    const resolution = resolveKitti(contenders, sequenceRule);
-    if (resolution.winnerId !== undefined) {
-      finishWithWinner(nextRound, resolution.winnerId, resolution);
-      return;
-    }
-    // The boot was already recorded in the ledger; a Kitti leaves the pot untouched for the next deal.
-    setRound({ ...nextRound, turnReady: false, result: { resolution, ledgers } });
+    queueSettlement(nextRound, resolveKitti(contenders, sequenceRule));
   }
 
-  function finishWithWinner(nextRound: KittiRound, winnerId: number, existingResolution?: KittiResolution) {
-    const wonByPacking = existingResolution === undefined;
-    const resolution = existingResolution ?? { roundWinners: [undefined, undefined, undefined], winnerId, isKitti: false, isSalami: false };
-    const nextLedgers = ledgers.map((value, id) => id === winnerId ? value + nextRound.pot : value);
-    setLedgers(nextLedgers);
-    setRound({ ...nextRound, turnReady: false, result: { resolution, ledgers: nextLedgers, wonByPacking } });
+  function queueSettlement(nextRound: KittiRound, resolution: KittiResolution, wonByPacking = false) {
+    if (settlementRef.current) return;
+    const nextLedgers = ledgers.map((value, id) => id === resolution.winnerId ? value + nextRound.pot : value);
+    const accepted = { round: nextRound, result: { resolution, ledgers: nextLedgers, wonByPacking } };
+    settlementRef.current = accepted;
+    setSettling(accepted);
   }
 
   function nextDeal() {
@@ -168,12 +201,33 @@ export default function KittiPlayScreen() {
   }
 
   function endTable() {
-    if (!round?.result) return;
+    if (!round?.result || dealRef.current) return;
     const sharedPot = round.result.resolution.isKitti ? round.pot : 0;
     const finalLedgers = splitCarriedPot(ledgers, sharedPot);
     setLedgers(finalLedgers);
     setFinalSummary({ names: round.players.map((player) => player.name), ledgers: finalLedgers, sharedPot });
     setRound(undefined);
+  }
+
+  if (dealing) {
+    return <SafeAreaView style={styles.darkSafe} edges={['bottom']}>
+      <Stack.Screen options={{ title: 'Kitti · deal' }} />
+      <ScrollView contentContainerStyle={styles.dealPage}>
+        {dealing.carriedIn > 0 && <KittiPotStack label={`Carry pot · ${formatChips(dealing.carriedIn)}`} />}
+        <CardDealMotion names={dealing.players.map(player => player.name)} cardsPerSeat={9}
+          firstSeat={dealing.currentPlayer} onComplete={finishDeal} />
+      </ScrollView>
+    </SafeAreaView>;
+  }
+
+  if (settling) {
+    return <SafeAreaView style={styles.darkSafe} edges={['bottom']}>
+      <Stack.Screen options={{ title: 'Kitti · showdown' }} />
+      <ScrollView contentContainerStyle={styles.showdownPage}>
+        <KittiShowdown players={settling.round.players} resolution={settling.result.resolution} sequenceRule={sequenceRule}
+          amount={formatChips(settling.round.pot)} wonByPacking={!!settling.result.wonByPacking} onComplete={finishSettlement} />
+      </ScrollView>
+    </SafeAreaView>;
   }
 
   if (finalSummary) {
@@ -213,6 +267,7 @@ export default function KittiPlayScreen() {
       <ScrollView contentContainerStyle={styles.resultPage}>
         <ResultPanel title={winner ? solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!` : 'The pot carries!'} detail={detail}
           score={winner ? `${formatSigned(round.pot - round.boot)} chips this deal` : undefined}>
+          {resolution.isKitti && <KittiPotStack label={`Carry pot · ${formatChips(round.pot)}`} />}
           {winner && !wonByPacking && <View style={styles.winningTypes}>
             {roundWinners.map(index => (
               <View key={index} style={styles.winningType}>
@@ -291,6 +346,8 @@ const styles = StyleSheet.create({
   winningType: { backgroundColor: '#F3E7CC', borderRadius: 8, padding: 6, gap: 4 },
   winningTypeLabel: { textAlign: 'center', color: '#263B32', fontSize: 12, fontWeight: '800' },
   safeArea: { flex: 1, backgroundColor: '#F4ECDD' }, darkSafe: { flex: 1, backgroundColor: '#17261F' },
+  dealPage: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 12, gap: 12 },
+  showdownPage: { padding: 12, paddingBottom: 30 },
   setupPage: { padding: 20, paddingBottom: 45 }, eyebrow: { color: '#D5A94E', fontSize: 10, fontWeight: '900', letterSpacing: 1.4, textAlign: 'center' }, setupTitle: { color: '#17261F', fontSize: 34, fontWeight: '900', textAlign: 'center', marginTop: 7 }, setupCopy: { color: '#425047', fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 8, marginBottom: 15 },
   label: { color: '#17261F', fontSize: 11, fontWeight: '900', marginTop: 14, marginBottom: 7, letterSpacing: 0.7 }, hint: { color: '#786C5E', fontSize: 11, lineHeight: 16, marginTop: 7 }, hintCenter: { color: '#786C5E', fontSize: 10, textAlign: 'center', marginTop: 9 },
   stepper: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', backgroundColor: '#FFF8EA', borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: '#DCCFB9' }, stepButton: { width: 54, minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E7DDC9' }, stepText: { fontSize: 25, fontWeight: '800', color: '#17261F' }, stepValue: { width: 58, textAlign: 'center', fontSize: 19, fontWeight: '900', color: '#17261F' },
