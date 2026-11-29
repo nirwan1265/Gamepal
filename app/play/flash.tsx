@@ -3,7 +3,7 @@ import { ScoreTable } from '@/src/components/ScoreTable';
 import { HandOrderControls } from '@/src/components/HandOrderControls';
 import { useHandOrder } from '@/src/hooks/useHandOrder';
 import { TableScenery } from '@/src/components/TableScenery';
-import { TableSeatAvatar } from '@/src/components/TableSeatAvatar';
+import { TableHand } from '@/src/components/TableHand';
 import { CardTable } from '@/src/components/CardTable';
 import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
 import { useGameFeedback } from '@/src/components/GameFeedback';
@@ -269,7 +269,17 @@ export default function FlashPlayScreen() {
     <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: 'Flash table' }} />
       <TableScenery />
-      <PlayColumns contentStyle={styles.tablePage} locked={moving} board={
+      <PlayColumns contentStyle={styles.tablePage} locked={moving} hand={
+        <TableHand seat={seat.id} name={seat.name} active={turnReady} empty="Packed" locked={moving}>
+          {seated && handOrder.ordered.map((card, index) => (
+            <View key={card.id} style={{ transform: [{ rotate: `${(index - 1) * 5}deg` }] }}>
+              <PlayingCard dense card={handVisible ? card : undefined} faceDown={!handVisible}
+                selected={handOrder.arranging && handOrder.picked === card.id}
+                onPress={handVisible && turnReady && handOrder.arranging ? () => handOrder.choose(card.id) : undefined} />
+            </View>
+          ))}
+        </TableHand>
+      } board={
         <CardTable fill viewer={seat.id} current={round.currentPlayer}
           seats={round.players.map(player => ({
             id: player.id,
@@ -282,17 +292,9 @@ export default function FlashPlayScreen() {
       }>
         <TurnPanel player={turnName}>
           <View style={styles.handArea}>
-            <TableSeatAvatar seat={seat.id} active={turnReady} />
             <Text style={styles.handLabel}>
               {!seated ? 'You packed' : handVisible ? flashHandLabels[rankFlashHand(seat.hand, sequenceRule).category] : 'Your hand · face down'}
             </Text>
-            {seated && <View style={styles.cards}>
-              {handOrder.ordered.map((card, index) => <View key={card.id} style={{ transform: [{ rotate: `${(index - 1) * 7}deg` }] }}>
-                <PlayingCard compact card={handVisible ? card : undefined} faceDown={!handVisible}
-                  selected={handOrder.arranging && handOrder.picked === card.id}
-                  onPress={handVisible && turnReady && handOrder.arranging ? () => handOrder.choose(card.id) : undefined} />
-              </View>)}
-            </View>}
             {turnReady && seat.status === 'blind' && <Pressable accessibilityRole="button" disabled={moving}
               style={[styles.seeButton, moving && styles.disabled]} onPress={seeCards}><Text style={styles.seeButtonText}>Look at my cards</Text></Pressable>}
           </View>
@@ -382,7 +384,7 @@ const styles = StyleSheet.create({
   seeButton: { minHeight: 45, backgroundColor: '#FFF8EA', borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, marginTop: 8 }, seeButtonText: { color: '#17261F', fontWeight: '900' },
   betTitle: { color: '#17261F', fontSize: 17, fontWeight: '900' }, betRange: { color: '#603B16', fontSize: 12, marginTop: 5 },
   betButton: { marginTop: 0 },
-  betInputRow: { flexDirection: 'row', gap: 7, alignItems: 'center', marginTop: 2 }, betInput: { flex: 1, marginBottom: 0 }, quickButton: { minHeight: 48, minWidth: 54, backgroundColor: '#E7DDC9', borderRadius: 11, alignItems: 'center', justifyContent: 'center' }, quickText: { color: '#603B16', fontWeight: '900', fontSize: 12 },
+  betInputRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, alignItems: 'center', marginTop: 2 }, betInput: { flex: 1, minWidth: 48, marginBottom: 0 }, quickButton: { minHeight: 48, minWidth: 44, backgroundColor: '#E7DDC9', borderRadius: 11, alignItems: 'center', justifyContent: 'center' }, quickText: { color: '#603B16', fontWeight: '900', fontSize: 12 },
   message: { color: '#603B16', fontSize: 11, lineHeight: 17, textAlign: 'center', marginTop: 9 },
   showButton: { minHeight: 48, backgroundColor: '#246B57', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 10 }, showButtonText: { color: '#FFF8EA', fontWeight: '900' },
   foldButton: { minHeight: 48, backgroundColor: '#A93831', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 9 }, foldButtonText: { color: '#FFF8EA', fontWeight: '900' }, disabled: { opacity: 0.4 },

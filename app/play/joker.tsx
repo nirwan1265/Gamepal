@@ -13,7 +13,7 @@ import { FinalJokerReveal, JokerDiscardPile, JokerFace } from '@/src/components/
 import { PlayingCard } from '@/src/components/PlayingCard';
 import { ScoreTable } from '@/src/components/ScoreTable';
 import { TableScenery } from '@/src/components/TableScenery';
-import { TableSeatAvatar } from '@/src/components/TableSeatAvatar';
+import { TableHand } from '@/src/components/TableHand';
 import type { CardMotion } from '@/src/games/cardMotion';
 import { sortCardsBySuit } from '@/src/games/cardOrder';
 import { chooseJokerIndex, playJokerComputer } from '@/src/games/joker/computer';
@@ -277,6 +277,7 @@ export default function JokerScreen() {
   }
 
   const table = opening?.after ?? game!;
+  const viewer = table.players[opening || solo ? 0 : table.current];
   const drawMotion = playback && 'draw' in playback ? playback : undefined;
   const showHand = !opening && game?.privateReady && !botTurn;
   const canDraw = !!showHand && !playback;
@@ -287,8 +288,25 @@ export default function JokerScreen() {
     <Stack.Screen options={{ title: 'Joker table' }} />
     <TableScenery />
     <View ref={anchor('table')} collapsable={false} style={s.live}>
-      <PlayColumns contentStyle={s.play} locked={!!playback} board={
-        <CardTable fill viewer={opening || solo ? 0 : table.current} current={opening ? -1 : table.current}
+      <PlayColumns contentStyle={s.play} locked={!!playback} hand={
+        <TableHand seat={viewer.id} name={viewer.name} active={!!showHand} locked={!!playback}
+          empty={viewer.hand.length ? 'Hand hidden' : 'Safe'}>
+          {showHand && handOrder.ordered.map(card => {
+            const partner = drawMotion?.draw.pair?.[1].id === card.id && drawMotion.phase !== 'draw';
+            const selected = selectedOwn.includes(card.id);
+            return <View key={card.id} style={partner && s.lifted}
+              accessibilityElementsHidden={partner} importantForAccessibility={partner ? 'no-hide-descendants' : 'auto'}>
+              {card.rank === 'JOKER'
+                ? canDraw
+                  ? <Pressable accessibilityRole="button" accessibilityLabel="Joker" onPress={() => toggleOwn(card.id)}
+                    style={selected && s.selected}><JokerFace /></Pressable>
+                  : <JokerFace />
+                : <PlayingCard card={card} dense selected={selected} onPress={canDraw ? () => toggleOwn(card.id) : undefined} />}
+            </View>;
+          })}
+        </TableHand>
+      } board={
+        <CardTable fill viewer={viewer.id} current={opening ? -1 : table.current}
           seats={table.players.map(player => {
             const count = player.hand.length + (opening ? player.pairs * 2 : 0);
             return { id: player.id, name: player.name, cards: count, status: count ? cardCount(count) : 'Safe' };
@@ -299,18 +317,15 @@ export default function JokerScreen() {
           <View style={s.felt}>
             {!opening && <>
               <Text style={s.centerLabel}>{botTurn ? `${active?.name} draws from ${target?.name}` : `Draw from ${target?.name}`}</Text>
-              <View style={s.targetCards}>
+              <ScrollView horizontal scrollEnabled={!playback} style={s.targetRail} contentContainerStyle={s.targetCards}>
                 {target?.hand.map((_, index) => {
                   const lifted = index === drawMotion?.draw.index;
                   return <View key={index} ref={anchor(drawSlot(index))} collapsable={false} style={lifted && s.lifted}
                     accessibilityElementsHidden={lifted} importantForAccessibility={lifted ? 'no-hide-descendants' : 'auto'}>
-                    <PlayingCard faceDown compact onPress={canDraw ? () => drawAt(index) : undefined} />
+                    <PlayingCard faceDown dense onPress={canDraw ? () => drawAt(index) : undefined} />
                   </View>;
                 })}
-              </View>
-              {showHand && <Pressable accessibilityRole="button" style={[s.random, !canDraw && s.disabled]} disabled={!canDraw} onPress={() => drawAt()}>
-                <Text style={s.goldText}>Random shuffle & draw</Text>
-              </Pressable>}
+              </ScrollView>
             </>}
             <View style={s.receivingArea}>
               <View style={s.receipt}>
@@ -331,23 +346,10 @@ export default function JokerScreen() {
       }>
         {showHand && <TurnPanel player={solo ? 'Your turn' : `${active?.name}’s turn`}
           instruction={canDraw ? 'Pick a face-down card or draw at random.' : undefined}>
-          <View style={s.selfSeat}>
-            <TableSeatAvatar seat={table.current} active />
-            <Text style={s.panelTitle}>Your hand · {active?.pairs} pairs discarded</Text>
-          </View>
-          <View style={s.cards}>{handOrder.ordered.map(card => {
-            const partner = drawMotion?.draw.pair?.[1].id === card.id && drawMotion.phase !== 'draw';
-            const selected = selectedOwn.includes(card.id);
-            return <View key={card.id} style={partner && s.lifted}
-              accessibilityElementsHidden={partner} importantForAccessibility={partner ? 'no-hide-descendants' : 'auto'}>
-              {card.rank === 'JOKER'
-                ? canDraw
-                  ? <Pressable accessibilityRole="button" accessibilityLabel="Joker" onPress={() => toggleOwn(card.id)}
-                    style={selected && s.selected}><JokerFace /></Pressable>
-                  : <JokerFace />
-                : <PlayingCard card={card} compact selected={selected} onPress={canDraw ? () => toggleOwn(card.id) : undefined} />}
-            </View>;
-          })}</View>
+          <Text style={s.panelTitle}>Your hand · {active?.pairs} pairs discarded</Text>
+          <Pressable accessibilityRole="button" style={[s.random, !canDraw && s.disabled]} disabled={!canDraw} onPress={() => drawAt()}>
+            <Text style={s.goldText}>Random shuffle & draw</Text>
+          </Pressable>
           <View style={s.actions}>
             <Pressable disabled={!canDraw} style={s.small} onPress={() => active && arrangeOwn(shuffleJokerCards(active.hand))}><Text style={s.smallText}>Shuffle my hand</Text></Pressable>
             <Pressable disabled={!canDraw || selectedOwn.length !== 2} style={[s.small, selectedOwn.length !== 2 && s.disabled]} onPress={switchOwn}>
@@ -404,7 +406,8 @@ const s = StyleSheet.create({
   felt: { width: '100%', alignItems: 'center', paddingHorizontal: 5, paddingBottom: 10 },
   centerLabel: { color: '#FFF7E5', fontWeight: '800', textAlign: 'center' },
   centerCaption: { color: '#C1DBCE', fontWeight: '700', fontSize: 11, textAlign: 'center', marginTop: 4 },
-  targetCards: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 5, paddingTop: 7 },
+  targetRail: { width: '100%', flexGrow: 0 },
+  targetCards: { flexGrow: 1, flexDirection: 'row', justifyContent: 'center', gap: 5, paddingVertical: 5 },
   random: { minHeight: 44, backgroundColor: '#D5A94E', borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 13, marginTop: 8 },
   receivingArea: { width: '100%', maxWidth: 278, position: 'relative', alignItems: 'center', paddingRight: 66, paddingTop: 10, minHeight: 115 },
   receipt: { flexDirection: 'row', gap: 5 },
@@ -412,10 +415,8 @@ const s = StyleSheet.create({
   pilePosition: { position: 'absolute', right: 4, top: 9 },
   seatAnchor: { width: 12, height: 1 },
   seatPairs: { color: '#C1DBCE', fontWeight: '600', fontSize: 10 },
-  selfSeat: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   panelTitle: { color: '#17261F', fontSize: 16, fontWeight: '900', flexShrink: 1 },
   panelMessage: { color: '#3F5548', fontSize: 14, lineHeight: 20 },
-  cards: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 12, paddingTop: 7 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 14 },
   small: { flex: 1, minHeight: 45, backgroundColor: '#FFF8EA', borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   smallText: { color: '#603B16', fontSize: 11, fontWeight: '900', textAlign: 'center' },

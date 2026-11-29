@@ -4,7 +4,7 @@ import { CardTransfer, type CardAnchor } from '@/src/components/CardTransfer';
 import { TrickFelt, TrickPile } from '@/src/components/CallBreakTricks';
 import { handCardAnchor, type CardMotion } from '@/src/games/cardMotion';
 import { describeTrickMotion, trickPileAnchor, type TrickMotion } from '@/src/games/callbreak/presentation';
-import { TableSeatAvatar } from '@/src/components/TableSeatAvatar';
+import { TableHand } from '@/src/components/TableHand';
 import { CardTable } from '@/src/components/CardTable';
 import { TableScenery } from '@/src/components/TableScenery';
 import { HandOrderControls } from '@/src/components/HandOrderControls';
@@ -202,43 +202,42 @@ export default function CallBreakScreen() {
     <Stack.Screen options={{ title: 'Call Break table' }} />
     <TableScenery />
     <View ref={anchor('table')} collapsable={false} style={s.live}>
-      <PlayColumns contentStyle={s.play} locked={!!playback} board={
+      <PlayColumns contentStyle={s.play} locked={!!playback} hand={
+        <TableHand seat={viewer!.id} name={viewer!.name} active={turnReady} locked={!!playback}
+          empty="Hand hidden"
+          trailing={<TrickPile count={viewer!.tricks} anchor={anchor(trickPileAnchor(viewer!.id))} receiving={receiver === viewer!.id} />}>
+          {showHand && handOrder.ordered.map(card => (
+            <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false}
+              style={playback?.motion.played.card.id === card.id && s.lifted}>
+              <PlayingCard card={card} dense selected={handOrder.arranging && handOrder.picked === card.id}
+                disabled={turnReady && !handOrder.arranging && !bidding && !legalIds.has(card.id)}
+                onPress={!turnReady ? undefined : handOrder.arranging ? () => handOrder.choose(card.id)
+                  : bidding ? undefined : () => act({ type: 'play', id: card.id })} />
+            </View>
+          ))}
+        </TableHand>
+      } board={
         <CardTable fill viewer={viewer!.id} current={round.current}
           seats={round.players.map(player => ({
             id: player.id,
             name: player.name,
             cards: player.hand.length,
-            status: player.bid === undefined ? 'Awaiting call' : `Call ${player.bid} · ${player.tricks} won`,
+            status: player.bid === undefined ? 'No call yet' : `Call ${player.bid}`,
           }))}
           currentCardsRef={botTurn ? anchor('hand') : undefined}
-          renderSeatExtra={seat => <TrickPile count={round.players[seat.id].tricks} anchor={anchor(trickPileAnchor(seat.id))}
+          renderSeatExtra={seat => <TrickPile compact count={round.players[seat.id].tricks} anchor={anchor(trickPileAnchor(seat.id))}
             receiving={receiver === seat.id} />}>
           {bidding ? <View style={s.callStatus}><Text style={s.feltText}>Deal {dealNumber}/5 · Bidding · ♠ Trump</Text></View>
             : <TrickFelt trickNumber={round.trickNumber} cards={trickCards} names={round.players.map(player => player.name)}
               collecting={stage === 'collect' && Boolean(playback)} anchor={anchor} lastWinner={lastWinner} />}
-          <View style={s.nearSeat}>
-            <TableSeatAvatar seat={viewer!.id} active={turnReady} />
-            <Text numberOfLines={1} style={s.feltText}>{viewer!.name} · Call {viewer!.bid ?? '–'}</Text>
-            <TrickPile count={viewer!.tricks} anchor={anchor(trickPileAnchor(viewer!.id))} receiving={receiver === viewer!.id} />
-          </View>
         </CardTable>
       }>
         <TurnPanel player={turnName} instruction={instruction}>
+          {viewer!.bid !== undefined && <Text style={s.copy}>Your call · {viewer!.bid}</Text>}
           {!showHand && !botTurn && <Pressable accessibilityRole="button" style={s.gold} onPress={beginTurn}>
             <Text style={s.goldText}>{bidding ? 'See hand & make call' : 'Play my card'}</Text>
           </Pressable>}
-          {showHand && <>
-            {turnReady && <HandOrderControls {...handOrder} />}
-            <View style={s.hand}>
-              {handOrder.ordered.map(card => <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false}
-                style={playback?.motion.played.card.id === card.id && s.lifted}>
-                <PlayingCard card={card} compact selected={handOrder.arranging && handOrder.picked === card.id}
-                  disabled={turnReady && !handOrder.arranging && !bidding && !legalIds.has(card.id)}
-                  onPress={!turnReady ? undefined : handOrder.arranging ? () => handOrder.choose(card.id)
-                    : bidding ? undefined : () => act({ type: 'play', id: card.id })} />
-              </View>)}
-            </View>
-          </>}
+          {showHand && turnReady && <HandOrderControls {...handOrder} />}
           {turnReady && bidding && <View style={s.bidGrid}>{[1, 2, 3, 4, 5, 6, 7, 8].map(value => (
             <Pressable key={value} accessibilityRole="button" disabled={handOrder.arranging}
               style={[s.bid, handOrder.arranging && s.disabled]} onPress={() => act({ type: 'bid', value })}>
@@ -275,10 +274,8 @@ const s = StyleSheet.create({
   gold: { minHeight: 50, backgroundColor: '#D5A94E', borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 12, paddingHorizontal: 18 },
   goldText: { color: '#17261F', fontSize: 14, fontWeight: '900' },
   callStatus: { backgroundColor: '#205E4C', borderRadius: 14, padding: 14 },
-  nearSeat: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, maxWidth: '100%', paddingHorizontal: 8 },
   feltText: { color: '#FFF8EA', fontWeight: '800', fontSize: 12, flexShrink: 1 },
   trickCards: { flexDirection: 'row', justifyContent: 'center', gap: 7, marginTop: 9, flexWrap: 'wrap' },
-  hand: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingTop: 7 },
   lifted: { opacity: 0 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 10 },
   small: { flex: 1, minHeight: 44, backgroundColor: '#E7DDC9', borderRadius: 11, alignItems: 'center', justifyContent: 'center' },

@@ -1,6 +1,6 @@
 import { PlayColumns } from '@/src/components/PlayColumns';
 import { ScoreTable } from '@/src/components/ScoreTable';
-import { TableSeatAvatar } from '@/src/components/TableSeatAvatar';
+import { TableHand } from '@/src/components/TableHand';
 import { CardTable } from '@/src/components/CardTable';
 import { CardDealMotion } from '@/src/components/CardDealMotion';
 import { KittiPotStack, KittiShowdown } from '@/src/components/kitti/KittiShowdown';
@@ -316,23 +316,63 @@ export default function KittiPlayScreen() {
     </SafeAreaView>;
   }
 
-  if(botTurn)return <SafeAreaView style={styles.darkSafe} edges={['left', 'right', 'bottom']}><Stack.Screen options={{title:'Kitti · computer split'}}/><View style={styles.handoff}><Text accessibilityLiveRegion="polite" style={styles.handoffName}>{activePlayer?.name} · {botError?'Paused':'Arranging…'}</Text><Text style={styles.handoffCopy}>{difficulty} · Pot {formatChips(round.pot)}. Computer groups stay hidden until everyone is ready.</Text><View style={styles.tinyCards}><PlayingCard faceDown/><PlayingCard faceDown/><PlayingCard faceDown/></View>{!!botError&&<><Text style={styles.error}>{botError}</Text><Pressable style={styles.goldButton} onPress={()=>{setBotError('');setRetry(n=>n+1);}}><Text style={styles.goldText}>Retry computer split</Text></Pressable></>}</View></SafeAreaView>;
-
-  if (!round.turnReady) {
+  if (!round.turnReady && !botTurn) {
     return <SafeAreaView style={styles.darkSafe} edges={['left', 'right', 'bottom']}><Stack.Screen options={{ title: solo?'Your split':`${activePlayer?.name}'s split` }} /><View style={styles.handoff}><Text style={styles.nepali}>किट्टी</Text><Text style={styles.eyebrow}>{solo?'YOUR TURN':'PASS THE PHONE'}</Text><Text style={styles.handoffName}>{activePlayer?.name}</Text><Text style={styles.handoffCopy}>Arrange your nine cards privately. Your strongest group must go first.</Text><Pressable style={styles.goldButton} onPress={beginTurn}><Text style={styles.goldText}>See my nine cards</Text></Pressable></View></SafeAreaView>;
   }
 
-  return <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}><Stack.Screen options={{ title: solo?'Your split':`${activePlayer?.name}'s split` }} /><TableScenery /><PlayColumns contentStyle={styles.arrangePage} board={<CardTable fill viewer={activePlayer!.id} current={round.currentPlayer}
-      seats={round.players.map(player => ({ id: player.id, name: player.name, status: player.status, cards: player.status === 'packed' ? 0 : 9 }))}>
-      <View style={styles.potBar}><View><Text style={styles.potLabel}>POT</Text><Text style={styles.potValue}>{formatChips(round.pot)}</Text></View><View><Text style={styles.potLabel}>CARRIED IN</Text><Text style={styles.potValue}>{formatChips(round.carriedIn)}</Text></View><View><Text style={styles.potLabel}>LEDGER</Text><Text style={styles.potValue}>{formatSigned(ledgers[activePlayer!.id])}</Text></View></View>
-    </CardTable>}>
-    <TurnPanel player={solo ? 'Your split' : `${activePlayer?.name}’s split`}
-    instruction={activePlayer?.groups.length === 3 ? 'Commit your strongest-to-weakest split.' : 'Select three cards for the next group, strongest first.'}>
-    {!!activePlayer?.groups.length && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groupStrip}>{activePlayer.groups.map((group, index) => <View key={index} style={styles.stagedGroup}><Text style={styles.groupIndex}>GROUP {index + 1}</Text><View style={styles.tinyCards}>{group.map((card) => <PlayingCard key={card.id} card={card} compact />)}</View><Text style={styles.groupKind}>{flashHandLabels[rankFlashHand(group, sequenceRule).category]}</Text></View>)}</ScrollView>}<View style={styles.selfSeat}><TableSeatAvatar seat={activePlayer!.id} active /><Text style={styles.handTitle}>Your cards · {selectedIds.length} selected</Text></View>
-    <HandOrderControls {...handOrder} arrange={() => { setSelectedIds([]); handOrder.arrange(); }} />
-    <View style={styles.handGrid}>{handOrder.ordered.map(card => <PlayingCard key={card.id} card={card} compact
-      selected={handOrder.arranging ? handOrder.picked === card.id : selectedIds.includes(card.id)}
-      onPress={() => handOrder.arranging ? handOrder.choose(card.id) : toggleCard(card.id)} />)}</View>{activePlayer!.groups.length < 3 && <Pressable disabled={selectedIds.length !== 3} style={[styles.addButton, selectedIds.length !== 3 && styles.disabled]} onPress={addGroup}><Text style={styles.addText}>Add as group {activePlayer!.groups.length + 1}</Text></Pressable>}{activePlayer!.groups.length > 0 && <Pressable style={styles.undoButton} onPress={undoLastGroup}><Text style={styles.undoText}>Undo last group</Text></Pressable>}{activePlayer!.groups.length === 3 && <Pressable style={styles.goldButton} onPress={commitSplit}><Text style={styles.goldText}>Commit strongest-to-weakest split</Text></Pressable>}{activePlayer!.groups.length === 0 && <Pressable style={styles.packButton} onPress={pack}><Text style={styles.packText}>Pack this deal</Text></Pressable>}{!!message && <Text style={styles.error}>{message}</Text>}</TurnPanel></PlayColumns></SafeAreaView>;
+  const viewer = solo ? round.players[0] : activePlayer!;
+  const splitTitle = solo ? 'Your split' : `${activePlayer?.name}’s split`;
+  return <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+    <Stack.Screen options={{ title: 'Kitti table' }} />
+    <TableScenery />
+    <PlayColumns contentStyle={styles.arrangePage} hand={
+      <TableHand seat={viewer.id} name={viewer.name} active={!botTurn} empty={viewer.status === 'packed' ? 'Packed' : 'Split committed'}>
+        {!botTurn && handOrder.ordered.length > 0 && handOrder.ordered.map(card => (
+          <PlayingCard key={card.id} card={card} dense
+            selected={handOrder.arranging ? handOrder.picked === card.id : selectedIds.includes(card.id)}
+            onPress={() => handOrder.arranging ? handOrder.choose(card.id) : toggleCard(card.id)} />
+        ))}
+      </TableHand>
+    } board={
+      <CardTable fill viewer={viewer.id} current={round.currentPlayer}
+        seats={round.players.map(player => ({ id: player.id, name: player.name, status: player.status, cards: player.status === 'packed' ? 0 : 9 }))}>
+        <View style={styles.potBar}>
+          <View><Text style={styles.potLabel}>POT</Text><Text style={styles.potValue}>{formatChips(round.pot)}</Text></View>
+          <View><Text style={styles.potLabel}>CARRIED IN</Text><Text style={styles.potValue}>{formatChips(round.carriedIn)}</Text></View>
+          <View><Text style={styles.potLabel}>LEDGER</Text><Text style={styles.potValue}>{formatSigned(ledgers[viewer.id])}</Text></View>
+        </View>
+      </CardTable>
+    }>
+      {botTurn ? <TurnPanel player={`${activePlayer?.name} · ${botError ? 'Paused' : 'Arranging…'}`}
+        instruction="Computer groups stay hidden until the showdown.">
+        {!!botError && <>
+          <Text style={styles.error}>{botError}</Text>
+          <Pressable accessibilityRole="button" style={styles.goldButton} onPress={() => { setBotError(''); setRetry(n => n + 1); }}>
+            <Text style={styles.goldText}>Retry computer split</Text>
+          </Pressable>
+        </>}
+      </TurnPanel> : <TurnPanel player={splitTitle}
+        instruction={activePlayer?.groups.length === 3 ? 'Commit your strongest-to-weakest split.' : 'Select three cards for the next group, strongest first.'}>
+        {!!activePlayer?.groups.length && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groupStrip}>
+          {activePlayer.groups.map((group, index) => <View key={index} style={styles.stagedGroup}>
+            <Text style={styles.groupIndex}>GROUP {index + 1}</Text>
+            <View style={styles.tinyCards}>{group.map(card => <PlayingCard key={card.id} card={card} compact />)}</View>
+            <Text style={styles.groupKind}>{flashHandLabels[rankFlashHand(group, sequenceRule).category]}</Text>
+          </View>)}
+        </ScrollView>}
+        <HandOrderControls {...handOrder} arrange={() => { setSelectedIds([]); handOrder.arrange(); }} />
+        {activePlayer!.groups.length < 3 && <Text style={styles.hint}>{selectedIds.length} of 3 selected</Text>}
+        {activePlayer!.groups.length < 3 && <Pressable accessibilityRole="button" disabled={selectedIds.length !== 3}
+          style={[styles.addButton, selectedIds.length !== 3 && styles.disabled]} onPress={addGroup}>
+          <Text style={styles.addText}>Add as group {activePlayer!.groups.length + 1}</Text>
+        </Pressable>}
+        {activePlayer!.groups.length > 0 && <Pressable accessibilityRole="button" style={styles.undoButton} onPress={undoLastGroup}><Text style={styles.undoText}>Undo last group</Text></Pressable>}
+        {activePlayer!.groups.length === 3 && <Pressable accessibilityRole="button" style={styles.goldButton} onPress={commitSplit}><Text style={styles.goldText}>Commit strongest-to-weakest split</Text></Pressable>}
+        {activePlayer!.groups.length === 0 && <Pressable accessibilityRole="button" style={styles.packButton} onPress={pack}><Text style={styles.packText}>Pack this deal</Text></Pressable>}
+        {!!message && <Text style={styles.error}>{message}</Text>}
+      </TurnPanel>}
+    </PlayColumns>
+  </SafeAreaView>;
 }
 
 function Choice({ selected, label, onPress }: { selected: boolean; label: string; onPress: () => void }) { return <Pressable accessibilityRole="button" onPress={onPress} style={[styles.choice, selected && styles.choiceSelected]}><Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text></Pressable>; }
@@ -342,7 +382,6 @@ function formatChips(value: number) { return `${value.toLocaleString(undefined, 
 function formatSigned(value: number) { return `${value >= 0 ? '+' : ''}${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}`; }
 
 const styles = StyleSheet.create({
-  selfSeat: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   winningTypes: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
   winningType: { backgroundColor: '#F3E7CC', borderRadius: 8, padding: 6, gap: 4 },
   winningTypeLabel: { textAlign: 'center', color: '#263B32', fontSize: 12, fontWeight: '800' },
@@ -355,7 +394,7 @@ const styles = StyleSheet.create({
   input: { minHeight: 48, backgroundColor: '#FFF8EA', borderWidth: 1, borderColor: '#DCCFB9', borderRadius: 12, paddingHorizontal: 13, color: '#17261F', fontSize: 15, marginBottom: 8 }, choiceRow: { flexDirection: 'row', gap: 9 }, choice: { flex: 1, minHeight: 48, backgroundColor: '#E7DDC9', borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' }, choiceSelected: { backgroundColor: '#F4DCA6', borderColor: '#D5A94E' }, choiceText: { color: '#603B16', fontWeight: '800' }, choiceTextSelected: { color: '#17261F' },
   goldButton: { minHeight: 52, backgroundColor: '#D5A94E', borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 14, paddingHorizontal: 18 }, goldText: { color: '#17261F', fontSize: 14, fontWeight: '900' },
   handoff: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }, nepali: { color: '#D5A94E', fontSize: 30, fontWeight: '900', textAlign: 'center', marginBottom: 18 }, handoffName: { color: '#FFF8EA', fontSize: 37, fontWeight: '900', textAlign: 'center', marginTop: 7 }, handoffCopy: { color: '#C8D3CC', fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 9, maxWidth: 360 },
-  arrangePage: { padding: 4, paddingBottom: 16 }, potBar: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: '#17261F', borderRadius: 14, padding: 13 }, potLabel: { color: '#C8D3CC', fontSize: 8, fontWeight: '800' }, potValue: { color: '#FFF8EA', fontSize: 12, fontWeight: '900', marginTop: 3 }, groupStrip: { gap: 8, paddingVertical: 13 }, stagedGroup: { backgroundColor: '#FFF8EA', borderRadius: 13, borderWidth: 1, borderColor: '#DCCFB9', padding: 8 }, groupIndex: { color: '#A93831', fontSize: 8, fontWeight: '900' }, tinyCards: { flexDirection: 'row', gap: 3, marginTop: 5 }, groupKind: { color: '#246B57', fontSize: 9, fontWeight: '900', textTransform: 'capitalize', marginTop: 5 }, handTitle: { color: '#17261F', fontSize: 15, fontWeight: '900', marginTop: 14, marginBottom: 10 }, handGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingTop: 7 },
+  arrangePage: { padding: 4, paddingBottom: 16 }, potBar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 5, width: '100%', backgroundColor: '#17261F', borderRadius: 14, padding: 13 }, potLabel: { color: '#C8D3CC', fontSize: 8, fontWeight: '800' }, potValue: { color: '#FFF8EA', fontSize: 12, fontWeight: '900', marginTop: 3 }, groupStrip: { gap: 8, paddingVertical: 13 }, stagedGroup: { backgroundColor: '#FFF8EA', borderRadius: 13, borderWidth: 1, borderColor: '#DCCFB9', padding: 8 }, groupIndex: { color: '#A93831', fontSize: 8, fontWeight: '900' }, tinyCards: { flexDirection: 'row', gap: 3, marginTop: 5 }, groupKind: { color: '#246B57', fontSize: 9, fontWeight: '900', textTransform: 'capitalize', marginTop: 5 },
   addButton: { minHeight: 50, backgroundColor: '#246B57', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 15 }, addText: { color: '#FFF8EA', fontWeight: '900' }, undoButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 6 }, undoText: { color: '#A93831', fontWeight: '800' }, packButton: { minHeight: 48, backgroundColor: '#A93831', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 9 }, packText: { color: '#FFF8EA', fontWeight: '900' }, disabled: { opacity: 0.4 }, error: { color: '#A93831', fontSize: 12, fontWeight: '700', textAlign: 'center', marginTop: 10 },
   resultPage: { padding: 14, paddingBottom: 45 }, finalPage: { padding: 20, paddingBottom: 45 }, roundWins: { flexDirection: 'row', gap: 7, marginTop: 18 }, roundWin: { flex: 1, backgroundColor: '#246B57', borderRadius: 12, padding: 10 }, roundNumber: { color: '#C8D3CC', fontSize: 7, fontWeight: '900' }, roundWinner: { color: '#FFF8EA', fontSize: 11, fontWeight: '900', marginTop: 4 }, playerResult: { borderTopWidth: 1, borderTopColor: '#E3D7C2', padding: 10 }, playerResultName: { color: '#17261F', fontSize: 12, fontWeight: '900' }, groupResultRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 8 }, resultGroup: { backgroundColor: '#F4ECDD', borderRadius: 9, padding: 6 }, packed: { color: '#A93831', fontSize: 10, marginTop: 5 }, quitButton: { minHeight: 49, borderWidth: 1, borderColor: '#D5A94E', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 9 }, quitText: { color: '#D5A94E', fontWeight: '900' },
 

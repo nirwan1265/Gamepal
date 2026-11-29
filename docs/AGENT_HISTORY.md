@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-28T21:43:37-05:00 — Codex
+
+- Animated Flash's shuffle and three-card face-down deal across 2–17 seats. Large tables wrap into rows. Marriage uses the same animation component with its 21-card packets and private handoff.
+- Human and computer bets move chips into the pot before the total and turn update. A paid show animates its fee, then flips the six cards in the two live hands before displaying the result. Wagers and settlement come from the existing engine. Leaving an animation stops playback and settles an accepted action if the screen stays mounted.
+- Verification: all 186 tests, TypeScript, and Expo web export passed. Browser checks at phone widths covered a blind two-seat deal, a wager and paid show, a packed seat excluded from the reveal, a computer wager and show, 17 filled seats at 320px, dealer rotation, navigation during shuffle, and Marriage's shared deal. Physical phone pacing remains open.
+
 ### 2026-11-28T21:30:03-05:00 — Codex
 
 - Animated Marriage's shuffle and deal with face-down packets of three and visible counts up to 21 for each seat. Human draws and discards travel between piles and hand, while opening and final groups fan into their trays. A declared win animates the last discard before scoring.

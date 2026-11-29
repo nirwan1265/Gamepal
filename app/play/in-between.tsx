@@ -1,10 +1,8 @@
-import { PlayColumns } from '@/src/components/PlayColumns';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { CardTable } from '@/src/components/CardTable';
 import { ResultPanel, TurnPanel } from '@/src/components/GamePanels';
 import { InBetweenFelt } from '@/src/components/InBetweenFelt';
 import { ScoreTable } from '@/src/components/ScoreTable';
@@ -181,14 +179,10 @@ export default function InBetween() {
   return <SafeAreaView style={s.page} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title: 'In Between' }} />
     <TableScenery />
-    <PlayColumns contentStyle={s.controls} locked={!!playback} board={
-      <CardTable fill viewer={seat} current={seat}
-        seats={table.names.map((player, id) => ({ id, name: player, cards: 2, status: 'Waiting' }))}>
-        <InBetweenFelt key={`${table.round}:${table.turn}`} posts={posts} player={name} seatId={seat}
-          balance={table.ledger[seat]} pot={table.pot} wager={playback?.result} result={table.result}
-          onDealt={postsDealt} onSettled={completeWager} />
-      </CardTable>
-    }>
+    <InBetweenFelt key={`${table.round}:${table.turn}`} posts={posts} seatId={seat} viewer={solo ? 0 : seat}
+      seats={table.names.map((player, id) => ({ id, name: player, cards: 2, status: 'Waiting' }))}
+      balance={table.ledger[solo ? 0 : seat]} pot={table.pot} wager={playback?.result} result={table.result}
+      onDealt={postsDealt} onSettled={completeWager}>
       <TurnPanel player={turnName} instruction={`${roundStatus} · Post costs ${table.doublePost ? '2×' : '1×'}`}>
         {table.result && <>
           <Text accessibilityLiveRegion="polite" style={s.copy}>{table.result.text}</Text>
@@ -212,14 +206,13 @@ export default function InBetween() {
       {table.names.map((player, id) => <View key={id} style={s.row}>
         <Text>{player}</Text><Text>{table.ledger[id].toFixed(2)} chips</Text>
       </View>)}
-    </PlayColumns>
+    </InBetweenFelt>
   </SafeAreaView>;
 }
 
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#F4ECDD' },
   content: { padding: 20, gap: 12 },
-  controls: { width: '100%', maxWidth: 690, alignSelf: 'center', paddingHorizontal: 12, paddingBottom: 24, gap: 8 },
   title: { fontSize: 25, fontWeight: '800', color: '#17261F' },
   copy: { fontSize: 15, lineHeight: 23, color: '#33443A' },
   input: { minHeight: 48, borderWidth: 1, borderColor: '#88765C', borderRadius: 10, padding: 12, backgroundColor: '#FFF8EA' },

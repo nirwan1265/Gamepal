@@ -13,8 +13,9 @@ export function useWidePlay() {
   };
 }
 
-export function PlayColumns({ board, children, contentStyle, locked, square, controlsRef }: {
+export function PlayColumns({ board, hand, children, contentStyle, locked, square, controlsRef }: {
   board?: ReactNode;
+  hand?: ReactNode;
   children: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
   locked?: boolean;
@@ -22,11 +23,11 @@ export function PlayColumns({ board, children, contentStyle, locked, square, con
   controlsRef?: Ref<ComponentRef<typeof ScrollView>>;
 }) {
   const { wide } = useWidePlay();
+  const boardStyle = [styles.board, wide && (square ? styles.square : styles.wideBoard)];
+  const table = board && <ScrollView scrollEnabled={!locked} style={hand ? styles.controls : boardStyle}
+    contentContainerStyle={[styles.surface, wide && styles.wideSurface]}>{board}</ScrollView>;
   return <View style={[styles.layout, wide && Boolean(board) && styles.wide]}>
-    {board && <ScrollView scrollEnabled={!locked} style={[styles.board, wide && (square ? styles.square : styles.wideBoard)]}
-      contentContainerStyle={[styles.surface, wide && styles.wideSurface]}>
-      {board}
-    </ScrollView>}
+    {board && hand ? <View style={boardStyle}>{table}{hand}</View> : table}
     <ScrollView ref={controlsRef} keyboardShouldPersistTaps="handled" scrollEnabled={!locked} style={styles.controls}
       contentContainerStyle={contentStyle}>{children}</ScrollView>
   </View>;

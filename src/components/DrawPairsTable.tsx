@@ -11,10 +11,10 @@ import { DrawPairsReveal } from './DrawPairsReveal';
 import { useGameFeedback } from './GameFeedback';
 import { ResultDetails, ResultPanel, TurnPanel } from './GamePanels';
 import { HandOrderControls } from './HandOrderControls';
-import { PlayingCard } from './PlayingCard';
+import { DENSE_CARD, PlayingCard } from './PlayingCard';
 import { ScoreTable } from './ScoreTable';
 import { TableScenery } from './TableScenery';
-import { TableSeatAvatar } from './TableSeatAvatar';
+import { TableHand } from './TableHand';
 import { handCardAnchor, type CardMotion } from '../games/cardMotion';
 import { chooseAction, observe, type Action, type Difficulty } from '../games/drawpairs/computer';
 import { deal, declare, discard, draw, total, type Mode, type Table } from '../games/drawpairs/engine';
@@ -193,7 +193,8 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
   const winner = game?.winner;
   const showBoard = game && winner === undefined && (visible || botTurn);
   const topDiscard = game?.pile.at(moving?.action.type === 'draw' && moving.action.source === 'pile' ? -2 : -1);
-  const board = showBoard && <CardTable fill viewer={game.current} current={game.current}
+  const viewer = game && (solo ? 0 : game.current);
+  const board = showBoard && <CardTable fill viewer={viewer!} current={game.current} currentCardsRef={botTurn ? anchor('hand') : undefined}
     seats={game.hands.map((cards, id) => ({ id, name: playerName(id), status: `${cards.length} cards`, cards: cards.length }))}>
     <View style={s.piles}>
       <View style={s.pileColumn}>
@@ -210,10 +211,6 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
       </View>
     </View>
     {game.indicator && <Text style={s.indicator}>Indicator {game.indicator.rank} of {game.indicator.suit} · {game.wild}s are wild.</Text>}
-    {botTurn && <View style={s.botSeat}>
-      <TableSeatAvatar seat={game.current} active />
-      <View ref={anchor('hand')} collapsable={false} style={s.botHand}><PlayingCard faceDown compact /></View>
-    </View>}
   </CardTable>;
 
   function results(settled: Table, winnerId: number) {
@@ -266,7 +263,21 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
     <Stack.Screen options={{ title }} />
     {showBoard && <TableScenery />}
     <View ref={anchor('table')} collapsable={false} style={s.live}>
-      <PlayColumns board={board} contentStyle={s.page} locked={!!moving}>
+      <PlayColumns board={board} contentStyle={s.page} locked={!!moving} hand={showBoard && (
+        <TableHand seat={viewer!} name={playerName(viewer!)} active={!botTurn} empty="Hand hidden" locked={!!moving}>
+          {!botTurn && visible && handOrder.ordered.map(card => {
+            const flying = drawn?.id === card.id || discarded?.has(card.id);
+            return <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false}
+              style={[DENSE_CARD, flying && s.inFlight]} accessibilityElementsHidden={!!flying}
+              importantForAccessibility={flying ? 'no-hide-descendants' : 'auto'}>
+              {!flying && <PlayingCard dense card={card}
+                selected={handOrder.arranging ? handOrder.picked === card.id : !moving && selected.includes(card.id)}
+                onPress={moving ? undefined : () => handOrder.arranging ? handOrder.choose(card.id)
+                  : setSelected(previous => previous.includes(card.id) ? previous.filter(id => id !== card.id) : [...previous, card.id])} />}
+            </View>;
+          })}
+        </TableHand>
+      )}>
         {!game ? <>
           <Text style={s.title}>{title}</Text>
           <Text>{dhumbal
@@ -297,22 +308,8 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
                 {button('Draw stock', () => act({ type: 'draw', source: 'stock' }), !!moving)}
                 {button('Take top discard', () => act({ type: 'draw', source: 'pile' }), !!moving)}
               </>}
-              <View style={s.selfSeat}>
-                <TableSeatAvatar seat={game.current} active />
-                <Text style={s.bold}>Your hand {dhumbal ? `· ${total(game.hands[game.current])} points` : ''}</Text>
-              </View>
+              {dhumbal && <Text style={s.bold}>Your hand · {total(game.hands[game.current])} points</Text>}
               <HandOrderControls {...handOrder} disabled={!!moving} arrange={() => { setSelected([]); handOrder.arrange(); }} />
-              <View style={s.cards}>{handOrder.ordered.map(card => {
-                const flying = drawn?.id === card.id || discarded?.has(card.id);
-                return <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false}
-                  style={[s.cardSlot, flying && s.inFlight]} accessibilityElementsHidden={!!flying}
-                  importantForAccessibility={flying ? 'no-hide-descendants' : 'auto'}>
-                  {!flying && <PlayingCard compact card={card}
-                    selected={handOrder.arranging ? handOrder.picked === card.id : !moving && selected.includes(card.id)}
-                    onPress={moving ? undefined : () => handOrder.arranging ? handOrder.choose(card.id)
-                      : setSelected(previous => previous.includes(card.id) ? previous.filter(id => id !== card.id) : [...previous, card.id])} />}
-                </View>;
-              })}</View>
               {game.drawn && button('Discard selected', () => act({ type: 'discard', ids: selected }), !!moving)}
               {button(dhumbal ? 'Call Dhumbal' : 'Declare Jut', () => act({ type: 'declare' }), !!moving)}
               {button('Hide hand', () => { handOrder.close(); setVisible(false); }, !!moving)}
@@ -341,9 +338,6 @@ const s = StyleSheet.create({
   pileColumn: { alignItems: 'center', gap: 3 },
   cardSlot: { width: 50, height: 70 },
   inFlight: { opacity: 0 },
-  botSeat: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  botHand: { transform: [{ scale: 0.64 }], marginVertical: -13, marginHorizontal: -9 },
-  selfSeat: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   feltText: { color: '#FFF8EA', fontWeight: '800', fontSize: 12 },
   indicator: { color: '#FFE6A8', fontWeight: '700', fontSize: 12, marginBottom: 7, textAlign: 'center' },
   winningPairs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },

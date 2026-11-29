@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { TableSeatAvatar } from './TableSeatAvatar';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useWidePlay } from './PlayColumns';
@@ -17,21 +17,24 @@ type Props = {
   current: number;
   renderSeatExtra?: (seat: TableSeat) => ReactNode;
   currentCardsRef?: (view: ComponentRef<typeof View> | null) => void;
-  sideSeats?: boolean;
   fill?: boolean;
   children: ReactNode;
 };
 
 const RAIL_SEAT_WIDTH = 82;
 
-export function CardTable({ seats, viewer, current, renderSeatExtra, currentCardsRef, sideSeats, fill, children }: Props) {
+export function CardTable({ seats, viewer, current, renderSeatExtra, currentCardsRef, fill, children }: Props) {
   const { wide, short } = useWidePlay();
+  const [width, setWidth] = useState(0);
   const rail = useRef<ComponentRef<typeof ScrollView>>(null);
   const ownIndex = seats.findIndex(seat => seat.id === viewer);
   const opponents = [...seats.slice(ownIndex + 1), ...seats.slice(0, ownIndex)];
-  const activeIndex = opponents.findIndex(seat => seat.id === current);
-  const overflow = opponents.length > 4;
-  const flankTable = sideSeats && wide && !overflow && opponents.length > 1;
+  const flankTable = wide && opponents.length > 1;
+  const across = flankTable ? opponents.slice(1, -1) : opponents;
+  const activeIndex = across.findIndex(seat => seat.id === current);
+  const overflow = across.length > 4;
+  const narrow = width > 0 && width < 470;
+  const sideWidth = narrow ? Math.min(67, Math.max(46, (width - 246) / 2)) : short ? 67 : 84;
   const railSeatWidth = wide ? 128 : RAIL_SEAT_WIDTH;
 
   useEffect(() => {
@@ -45,8 +48,8 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
     const outside = opponents.length > 2 && (index === 0 || index === opponents.length - 1);
     return (
       <View key={seat.id} accessible accessibilityLabel={`${seat.name}, ${seat.status}${seat.seenMaal ? ', maal seen' : ''}${active ? ', current turn' : ''}`}
-        style={[styles.seat, wide && !side && styles.wideSeat, side && styles.sideSeat, side && short && styles.shortSideSeat,
-          overflow && { width: railSeatWidth, maxWidth: railSeatWidth, flexGrow: 0, flexBasis: 'auto' },
+        style={[styles.seat, wide && !side && styles.wideSeat, side && [styles.sideSeat, { width: sideWidth }],
+          overflow && !side && { width: railSeatWidth, maxWidth: railSeatWidth, flexGrow: 0, flexBasis: 'auto' },
           !wide && !overflow && outside && styles.outsideSeat]}>
         {wide && !side ? <View style={styles.seatIdentity}>
           <TableSeatAvatar seat={seat.id} active={active} seen={seat.seenMaal} compact />
@@ -70,14 +73,15 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
     );
   }
 
-  const across = flankTable ? opponents.slice(1, -1) : opponents;
   const topSeats = across.map((seat, index) => renderSeat(seat, index));
   const center = <View style={[styles.center, short && styles.shortCenter, wide && fill && styles.fillCenter,
     flankTable && styles.flankedCenter]}>{children}</View>;
 
-  return <View style={[styles.rim, wide && styles.wideRim, short && styles.shortRim, wide && fill && styles.fill]} testID="card-table">
+  return <View style={[styles.rim, wide && styles.wideRim, short && styles.shortRim, wide && fill && styles.fill]}
+    onLayout={wide ? event => setWidth(event.nativeEvent.layout.width) : undefined} testID="card-table">
     <Image pointerEvents="none" source={require('../../assets/boards/polished-maple.jpg')} resizeMode="cover" style={styles.grain} />
-    <View style={[styles.table, wide && styles.wideFelt, short && styles.shortFelt, wide && fill && styles.fill]}>
+    <View style={[styles.table, wide && styles.wideFelt, short && styles.shortFelt,
+      wide && narrow && styles.narrowFelt, wide && fill && styles.fill]}>
       <View pointerEvents="none" style={styles.feltLine} />
       {overflow ? (
         <ScrollView ref={rail} horizontal style={styles.rail} contentContainerStyle={styles.railContent}
@@ -102,14 +106,14 @@ const styles = StyleSheet.create({
   table: { borderRadius: 36, borderWidth: 2, borderColor: '#99663C', backgroundColor: '#16513F', paddingHorizontal: 5, paddingVertical: 6, overflow: 'hidden' },
   wideFelt: { paddingHorizontal: 19, paddingVertical: 4, borderRadius: 49, backgroundColor: '#176448' },
   shortFelt: { paddingVertical: 2, borderRadius: 31, borderWidth: 1 },
+  narrowFelt: { paddingHorizontal: 8 },
   feltLine: { ...StyleSheet.absoluteFill, margin: 4, borderWidth: 1, borderColor: '#53917B', borderRadius: 31 },
   opponents: { flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'flex-start', gap: 3 },
   rail: { flexGrow: 0 },
   railContent: { paddingBottom: 6 },
   seat: { flex: 1, maxWidth: 100, minWidth: 0, alignItems: 'center', paddingHorizontal: 1, gap: 1 },
-  wideSeat: { maxWidth: 155, flexDirection: 'row', justifyContent: 'center', gap: 4, minHeight: 34 },
-  sideSeat: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: 84, gap: 2, paddingHorizontal: 2 },
-  shortSideSeat: { width: 67 },
+  wideSeat: { maxWidth: 205, flexDirection: 'row', justifyContent: 'center', gap: 4, minHeight: 34 },
+  sideSeat: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', gap: 2, paddingHorizontal: 2 },
   seatIdentity: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 4, maxWidth: '100%' },
   seatCopy: { flexShrink: 1, minWidth: 0 },
   outsideSeat: { marginTop: 12 },
