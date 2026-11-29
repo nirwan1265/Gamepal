@@ -19,7 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PlayingCard } from '@/src/components/PlayingCard';
 import { CardDealMotion } from '@/src/components/CardDealMotion';
-import { CardTransfer, type CardAnchor } from '@/src/components/marriage/CardTransfer';
+import { CardTransfer, type CardAnchor } from '@/src/components/CardTransfer';
 import type { MarriageCard } from '@/src/games/marriage/deck';
 import { describeTransfer, GROUP_CARD_GAP, GROUP_GAP, GROUP_INSET, GROUP_WIDTH, handCardAnchor, type MarriageTransfer } from '@/src/games/marriage/presentation';
 import { finalGroupLabel, getMaalRole, maalRoleLabel } from '@/src/games/marriage/rules';

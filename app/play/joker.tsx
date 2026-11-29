@@ -1,9 +1,10 @@
+import { ScoreTable } from '@/src/components/ScoreTable';
 import { TableSeatAvatar } from '@/src/components/TableSeatAvatar';
 import { useHandOrder } from '@/src/hooks/useHandOrder';
 import { CardTable } from '@/src/components/CardTable';
 import { TableScenery } from '@/src/components/TableScenery';
 import { sortCardsBySuit } from '@/src/games/cardOrder';
-import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
+import { ResultPanel, TurnPanel } from '@/src/components/GamePanels';
 import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 import { Stack, useFocusEffect } from 'expo-router';
@@ -84,9 +85,25 @@ export default function JokerScreen() {
 
   if (game.loserId !== undefined) {
     const loser = game.players[game.loserId];
-    return <SafeAreaView style={s.dark}><Stack.Screen options={{ title: 'Joker result' }} /><ScrollView contentContainerStyle={s.result}><ResultPanel title={`${loser.name} has the Joker`} detail="Everyone else discarded all their cards safely.">
-      <View style={s.jokerCard}><Text style={s.jokerSmall}>🃏</Text><Text style={s.jokerText}>JOKER</Text></View>
-    </ResultPanel><ResultDetails label="Pairs discarded by player"><View style={s.table}>{game.players.map((player)=><View key={player.id} style={[s.row,player.id===game.loserId&&s.loser]}><Text style={s.rowName}>{player.name}{player.id===game.loserId?' · Loser':' · Safe'}</Text><Text style={s.rowMeta}>{player.pairs} pairs discarded</Text></View>)}</View></ResultDetails><Pressable style={s.gold} onPress={start}><Text style={s.goldText}>Shuffle & play again</Text></Pressable><Pressable style={s.gold} onPress={()=>setGame(undefined)}><Text style={s.goldText}>Back to setup</Text></Pressable></ScrollView></SafeAreaView>;
+    const safe = game.players.filter(player => player.id !== loser.id).map(player => player.name);
+    return <SafeAreaView style={s.dark}>
+      <Stack.Screen options={{ title: 'Joker result' }} />
+      <ScrollView contentContainerStyle={s.result}>
+        <ResultPanel title={solo && game.loserId !== 0 ? 'You’re safe!' : `${safe.join(' · ')} are safe`}
+          detail={solo && game.loserId === 0 ? 'You have the final Joker.' : `${loser.name} has the final Joker.`}>
+          <View style={s.jokerCard}><Text style={s.jokerSmall}>🃏</Text><Text style={s.jokerText}>JOKER</Text></View>
+        </ResultPanel>
+        <ScoreTable title="Round results" columns={['Pairs discarded']} rows={game.players.map(player => ({
+          id: player.id,
+          name: player.name,
+          status: player.id === game.loserId ? 'Lost · final Joker' : 'Safe',
+          highlighted: player.id !== game.loserId,
+          cells: [{ value: player.pairs }],
+        }))} />
+        <Pressable style={s.gold} onPress={start}><Text style={s.goldText}>Shuffle & play again</Text></Pressable>
+        <Pressable style={s.gold} onPress={() => setGame(undefined)}><Text style={s.goldText}>Back to setup</Text></Pressable>
+      </ScrollView>
+    </SafeAreaView>;
   }
 
   if(botTurn)return <SafeAreaView style={s.dark}><Stack.Screen options={{title:'Joker · computer turn'}}/><ScrollView contentContainerStyle={s.result}><Text accessibilityLiveRegion="polite" style={s.handoffName}>{active?.name} · {botError?'Paused':'Drawing…'}</Text><Text style={s.copyLight}>Random draw · Drawing from {target?.name}</Text>{!game.players[0].hand.length&&<Text style={s.copyLight}>You are safe! Watching the remaining players.</Text>}<View style={s.cards}><PlayingCard faceDown/><PlayingCard faceDown/></View><Text style={s.copyLight}>{message}</Text><View style={s.table}>{game.players.map(p=><View style={s.row} key={p.id}><Text style={s.rowName}>{p.name} · {p.hand.length?`${p.hand.length} cards`:'Safe'}</Text><Text style={s.rowMeta}>{p.pairs} pairs discarded</Text></View>)}</View>{!!botError&&<><Text style={s.copyLight}>{botError}</Text><Pressable style={s.gold} onPress={()=>{setBotError('');setRetry(n=>n+1);}}><Text style={s.goldText}>Retry computer turn</Text></Pressable></>}<Pressable style={s.gold} onPress={()=>setGame(undefined)}><Text style={s.goldText}>End practice · back to setup</Text></Pressable></ScrollView></SafeAreaView>;

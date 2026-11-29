@@ -14,13 +14,14 @@ type Props = {
   seats: TableSeat[];
   viewer: number;
   current: number;
+  renderSeatExtra?: (seat: TableSeat) => ReactNode;
   currentCardsRef?: (view: ComponentRef<typeof View> | null) => void;
   children: ReactNode;
 };
 
 const RAIL_SEAT_WIDTH = 82;
 
-export function CardTable({ seats, viewer, current, currentCardsRef, children }: Props) {
+export function CardTable({ seats, viewer, current, renderSeatExtra, currentCardsRef, children }: Props) {
   const rail = useRef<ComponentRef<typeof ScrollView>>(null);
   const ownIndex = seats.findIndex(seat => seat.id === viewer);
   const opponents = [...seats.slice(ownIndex + 1), ...seats.slice(0, ownIndex)];
@@ -47,6 +48,7 @@ export function CardTable({ seats, viewer, current, currentCardsRef, children }:
             <View key={card} style={[styles.back, { left: 4 + card * 8, transform: [{ rotate: `${(card - 1) * 9}deg` }] }]} />
           ))}
         </View>
+        {renderSeatExtra?.(seat)}
       </View>
     );
   });

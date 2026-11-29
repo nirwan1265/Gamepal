@@ -1,7 +1,8 @@
 import { useEffect, useState, type ComponentRef } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { PlayingCard } from '@/src/components/PlayingCard';
-import { GROUP_GAP, GROUP_INSET, GROUP_WIDTH, type CardFlight, type MarriageTransfer } from '@/src/games/marriage/presentation';
+import { GROUP_GAP, GROUP_INSET, GROUP_WIDTH } from '@/src/games/marriage/presentation';
+import type { CardFlight, CardMotion } from '@/src/games/cardMotion';
 
 export type CardAnchor = ComponentRef<typeof View>;
 type Rect = { x: number; y: number; w: number; h: number };
@@ -23,10 +24,10 @@ function measureAnchor(view?: CardAnchor): Promise<Rect | undefined> {
   });
 }
 
-export function CardTransfer({ transfer, anchors, onComplete }: {
-  transfer: MarriageTransfer;
+export function CardTransfer<T extends CardMotion>({ transfer, anchors, onComplete }: {
+  transfer: T;
   anchors: Map<string, CardAnchor>;
-  onComplete: (transfer: MarriageTransfer) => void;
+  onComplete: (transfer: T) => void;
 }) {
   const [paths, setPaths] = useState<FlightPath[]>([]);
   const [progress] = useState(() => new Animated.Value(0));
@@ -83,7 +84,7 @@ export function CardTransfer({ transfer, anchors, onComplete }: {
 
   return <View pointerEvents="none" style={styles.layer}>
     <Text accessibilityLiveRegion="polite" style={styles.notice}>{transfer.label}</Text>
-    {paths.map(({ start, end, card, to }, index) => {
+    {paths.map(({ start, end, card, to, endScale = 1 }, index) => {
       const stagger = paths.length > 1 ? index / (paths.length - 1) * 0.36 : 0;
       const arrival = paths.length > 1 ? stagger + 0.64 : 1;
       const path = [stagger, (stagger + arrival) / 2, arrival];
@@ -95,6 +96,7 @@ export function CardTransfer({ transfer, anchors, onComplete }: {
           { translateX: progress.interpolate({ inputRange: path, outputRange: [start.x, (start.x + end.x) / 2, end.x], extrapolate: 'clamp' }) },
           { translateY: progress.interpolate({ inputRange: path, outputRange: [start.y, (start.y + end.y) / 2 - arc, end.y], extrapolate: 'clamp' }) },
           { rotate: progress.interpolate({ inputRange: path, outputRange: ['0deg', tilt, '0deg'], extrapolate: 'clamp' }) },
+          { scale: progress.interpolate({ inputRange: [path[0], path[2]], outputRange: [1, endScale], extrapolate: 'clamp' }) },
         ],
       }]}><PlayingCard compact faceDown={!card} card={card}/></Animated.View>;
     })}

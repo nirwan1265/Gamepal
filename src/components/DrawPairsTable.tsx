@@ -1,3 +1,4 @@
+import { ScoreTable } from './ScoreTable';
 import { TableSeatAvatar } from '@/src/components/TableSeatAvatar';
 import { CardTable } from './CardTable';
 import { HandOrderControls } from './HandOrderControls';
@@ -37,29 +38,46 @@ export function DrawPairsTable({mode}:{mode:Mode}){
   const button=(label:string,fn:()=>void)=><Pressable accessibilityRole="button" style={s.button} onPress={fn}><Text style={s.bold}>{label}</Text></Pressable>;
   function update(fn:()=>Table){if(handOrder.arranging)return;try{const next=fn();cue('card');if(next.winner!==undefined)setScores(old=>old.map((n,i)=>n+next.changes![i]));if(next.current!==game?.current)setVisible(false);setGame(next);setSelected([]);setError('');}catch(e){setError((e as Error).message);}}
   function start(next=false){handOrder.resetDeal();setGame(deal(mode,count,next&&game?(game.dealer+1)%count:count-1));cue('card');if(!next){setScores(Array(count).fill(0));setRound(1);}else setRound(n=>n+1);setVisible(false);setSelected([]);setError('');setExit(false);}
+  const winner = game?.winner;
+  const matchDone = mode === 'dhumbal' && round === 3 && winner !== undefined;
+  const topScore = Math.max(...scores);
+  const leaders = scores.flatMap((score, id) => score === topScore ? [id] : []);
   const liveHand = game && game.winner === undefined && visible && !botTurn;
   return <View style={s.shell}>
     {liveHand && <TableScenery />}
     <ScrollView contentContainerStyle={s.page}><Stack.Screen options={{title}}/>
     {!game && <><Text style={s.title}>{title}</Text><Text>{mode==='dhumbal'?'Draw one, discard one or a same-rank set. A=1, J/Q/K=10. Call before drawing at 5 or less; tied or beaten calls cost 25.':'Draw one, then discard one. Declare Jut instead of discarding when all six cards make three pairs. Same ranks pair; wild cards pair with anything.'}</Text></>}
     {!game?<>{button(solo?'Solo · play against computers':'Local · pass and play',()=>setSolo(v=>!v))}{solo&&<>{button(`Difficulty: ${difficulty}`,()=>setDifficulty(v=>v==='easy'?'medium':v==='medium'?'hard':'easy'))}<Text>Easy makes random choices. Medium builds pairs or reduces points. Hard compares possible future draws using only public information and its own hand.</Text></>}{button(`${count} players · tap to change (2–6)`,()=>setCount(n=>n===6?2:n+1))}{!solo&&names.slice(0,count).map((n,i)=><TextInput key={i} accessibilityLabel={`Player ${i+1} name`} style={s.input} value={n} onChangeText={text=>setNames(old=>old.map((v,j)=>i===j?text:v))}/>)}{button('Deal cards',()=>start())}</>:
-    game.winner !== undefined ? <>
-      <ResultPanel title={`${playerName(game.winner)} wins round ${round}`}
-        detail={mode === 'dhumbal' ? `Winning hand · ${total(game.hands[game.winner])} points` : 'Declared Jut with three pairs'}
-        score={mode === 'dhumbal' ? `+${game.changes![game.winner]} points this round` : '+1 round win'}>
-        <View style={s.cards}>{game.hands[game.winner].map(card => <PlayingCard compact key={card.id} card={card} />)}</View>
+    winner !== undefined ? <>
+      <ResultPanel title={matchDone
+        ? leaders.length > 1 ? `${leaders.map(playerName).join(' & ')} tie the match` : solo && leaders[0] === 0 ? 'You win the match!' : `${playerName(leaders[0])} wins the match!`
+        : solo && winner === 0 ? `You win round ${round}!` : `${playerName(winner)} wins round ${round}`}
+        detail={mode === 'dhumbal' ? `Round ${round} · ${playerName(winner)} · Winning hand ${total(game.hands[winner])} points` : 'Declared Jut with three pairs'}
+        score={matchDone ? `${topScore} points total` : mode === 'dhumbal' ? `+${game.changes![winner]} points this round` : '+1 round win'}>
+        <View style={s.cards}>{game.hands[winner].map(card => <PlayingCard compact key={card.id} card={card} />)}</View>
       </ResultPanel>
-      {mode === 'dhumbal' && round === 3 && <Text style={s.bold}>
-        Match complete · {scores.flatMap((score, i) => score === Math.max(...scores) ? [playerName(i)] : []).join(' & ')} · {Math.max(...scores)} points
-      </Text>}
-      <ResultDetails label="Hands and total scores">
-        {game.caught !== undefined && <Text>{playerName(game.caught)} was caught calling and paid a 25-point penalty.</Text>}
-        {game.hands.map((hand, i) => <View key={i} style={s.panel}>
-          <Text style={s.bold}>{playerName(i)} · {mode === 'dhumbal' ? `Hand ${total(hand)} · Round ${game.changes![i]}` : `Round wins +${game.changes![i]}`} · Total {scores[i]}</Text>
+      <ScoreTable title="Round scores" columns={mode === 'dhumbal' ? ['Hand', 'Change', 'Total'] : ['Round wins', 'Total wins']}
+        rows={game.hands.map((hand, id) => {
+          const change = game.changes![id];
+          return {
+            id,
+            name: playerName(id),
+            status: id === winner ? 'Round winner' : id === game.caught ? 'Caught call · 25-point penalty' : undefined,
+            highlighted: matchDone ? leaders.includes(id) : id === winner,
+            cells: [
+              ...(mode === 'dhumbal' ? [{ value: total(hand) }] : []),
+              { value: `${change > 0 ? '+' : ''}${change}`, change },
+              { value: scores[id] },
+            ],
+          };
+        })} />
+      <ResultDetails label="All hands">
+        {game.hands.map((hand, id) => <View key={id} style={s.panel}>
+          <Text style={s.bold}>{playerName(id)}</Text>
           <View style={s.cards}>{hand.map(card => <PlayingCard compact key={card.id} card={card} />)}</View>
         </View>)}
       </ResultDetails>
-      {!(mode === 'dhumbal' && round === 3) && button('Next round', () => start(true))}
+      {!matchDone && button('Next round', () => start(true))}
       {button('Back to setup', () => setGame(undefined))}
     </> :
     botTurn?<View style={s.panel}><Text accessibilityLiveRegion="polite" style={s.title}>{playerName(game.current)} · {game.drawn?'Choosing a discard…':'Thinking…'}</Text><Text>Round {round} · {difficulty} · {game.hands[game.current].length} cards</Text><PlayingCard faceDown/><Text>Top discard</Text><PlayingCard card={game.pile.at(-1)}/><Text>Your hand stays private. Computer hands are revealed at the end of the round.</Text></View>:

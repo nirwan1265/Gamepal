@@ -1,7 +1,8 @@
+import { ScoreTable } from '@/src/components/ScoreTable';
 import { TableSeatAvatar } from '@/src/components/TableSeatAvatar';
 import { CardTable } from '@/src/components/CardTable';
 import { TableScenery } from '@/src/components/TableScenery';
-import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
+import { ResultPanel, TurnPanel } from '@/src/components/GamePanels';
 import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 import { Stack, useFocusEffect } from 'expo-router';
@@ -63,13 +64,15 @@ export default function InBetween() {
       {button(`Post penalty: ${doublePost ? 'double wager' : 'single wager'} · tap to switch`, () => setDoublePost(!doublePost))}
       {button('Shuffle & start table', () => { const n = Number(count); if(!Number.isInteger(n) || n<2 || n>17) throw new Error('Choose 2–17 players.'); setTable(start(Array.from({length:n},(_,i)=>solo?(i===0?'You':`Computer ${i}`):`Player ${i+1}`), Number(boot), doublePost)); setWager(boot); setReady(false); cue('card'); })}
     </> : table.ended ? <>
-      <ResultPanel title={`${leaders.join(' & ')} ${leaders.length > 1 ? 'tie' : 'wins'}!`}
+      <ResultPanel title={solo && leaders.length === 1 && table.ledger[0] === topScore ? 'You win!' : `${leaders.join(' & ')} ${leaders.length > 1 ? 'tie' : 'wins'}!`}
         detail="Final standings after the remaining pot was shared." score={signedChips} />
-      <ResultDetails label="Final chip ledger">
-        {table.names.map((name, i) => <View key={name} style={s.row}>
-          <Text>{name}</Text><Text>{table.ledger[i].toFixed(2)} chips</Text>
-        </View>)}
-      </ResultDetails>
+      <ScoreTable title="Final chip ledger" columns={['Net chips']} rows={table.names.map((name, id) => ({
+        id,
+        name,
+        status: table.ledger[id] === topScore ? leaders.length === 1 ? 'Winner' : 'Tied first' : undefined,
+        highlighted: table.ledger[id] === topScore,
+        cells: [{ value: `${table.ledger[id] > 0 ? '+' : ''}${table.ledger[id].toFixed(2)}`, change: table.ledger[id] }],
+      }))} />
       {button('New table',()=>setTable(undefined))}
     </> : botTurn ? <>
       <Text accessibilityLiveRegion="polite" style={s.title}>{table.names[actor(table)]} · {table.result?'Result':'Choosing a wager…'}</Text>

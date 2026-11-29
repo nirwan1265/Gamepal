@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { PlayingCard } from '@/src/components/PlayingCard';
 import type { MarriageCard } from '@/src/games/marriage/deck';
 import { discardSpots, middleDiscardSpot, type DiscardSpot } from '@/src/games/marriage/discardLayout';
-import type { CardAnchor } from './CardTransfer';
+import type { CardAnchor } from '../CardTransfer';
 
 export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, choosing, onDraw, onPlace, feltRef, cardRef }: {
   cards: MarriageCard[];

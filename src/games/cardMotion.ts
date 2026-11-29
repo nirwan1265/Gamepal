@@ -1,0 +1,18 @@
+import type { MarriageCard } from './marriage/deck';
+
+export type CardFlight = {
+  from: string;
+  to: string;
+  card?: MarriageCard;
+  spreadX?: number;
+  spreadY?: number;
+  endScale?: number;
+};
+
+export type CardMotion = {
+  label: string;
+  flights: CardFlight[];
+  groupIndex?: number;
+};
+
+export const handCardAnchor = (id: string) => `hand:${id}`;

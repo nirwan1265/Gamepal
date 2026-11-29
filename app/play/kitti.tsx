@@ -1,3 +1,4 @@
+import { ScoreTable } from '@/src/components/ScoreTable';
 import { TableSeatAvatar } from '@/src/components/TableSeatAvatar';
 import { CardTable } from '@/src/components/CardTable';
 import { TableScenery } from '@/src/components/TableScenery';
@@ -176,7 +177,23 @@ export default function KittiPlayScreen() {
   }
 
   if (finalSummary) {
-    return <SafeAreaView style={styles.darkSafe} edges={['bottom']}><Stack.Screen options={{ title: 'Kitti table settled' }} /><ScrollView contentContainerStyle={styles.finalPage}><Text style={styles.nepali}>किट्टी</Text><Text style={styles.eyebrow}>TABLE CLOSED</Text><Text style={styles.finalTitle}>Final ledger</Text><Text style={styles.finalCopy}>{finalSummary.sharedPot ? `${formatChips(finalSummary.sharedPot)} accumulated in the pot was divided equally.` : 'The pot had already been won, so there was nothing left to divide.'}</Text><View style={styles.finalLedger}>{finalSummary.names.map((name, id) => <View key={id} style={styles.ledgerRow}><Text style={styles.ledgerName}>{name}</Text><Text style={[styles.ledgerValue, finalSummary.ledgers[id] >= 0 ? styles.positive : styles.negative]}>{formatSigned(finalSummary.ledgers[id])}</Text></View>)}</View><Pressable style={styles.goldButton} onPress={() => { setFinalSummary(undefined); setLedgers([]); }}><Text style={styles.goldText}>Start a new table</Text></Pressable></ScrollView></SafeAreaView>;
+    const highest = Math.max(...finalSummary.ledgers);
+    const leaders = finalSummary.names.filter((_, id) => finalSummary.ledgers[id] === highest);
+    return <SafeAreaView style={styles.darkSafe} edges={['bottom']}>
+      <Stack.Screen options={{ title: 'Kitti table settled' }} />
+      <ScrollView contentContainerStyle={styles.finalPage}>
+        <ResultPanel title={leaders.length > 1 ? `${leaders.join(' & ')} tie for first` : solo && leaders[0] === 'You' ? 'You finish first' : `${leaders[0]} finishes first`}
+          detail={finalSummary.sharedPot ? `${formatChips(finalSummary.sharedPot)} from the carry pot was divided equally.` : 'Table settled'}
+          score={`${formatSigned(highest)} chips total`} />
+        <ScoreTable title="Final ledger" columns={['Net chips']} rows={finalSummary.names.map((name, id) => ({
+          id, name, highlighted: finalSummary.ledgers[id] === highest,
+          cells: [{ value: formatSigned(finalSummary.ledgers[id]), change: finalSummary.ledgers[id] }],
+        }))} />
+        <Pressable style={styles.goldButton} onPress={() => { setFinalSummary(undefined); setLedgers([]); }}>
+          <Text style={styles.goldText}>Start a new table</Text>
+        </Pressable>
+      </ScrollView>
+    </SafeAreaView>;
   }
 
   if (!round) {
@@ -194,7 +211,7 @@ export default function KittiPlayScreen() {
     return <SafeAreaView style={styles.darkSafe} edges={['bottom']}>
       <Stack.Screen options={{ title: 'Kitti result' }} />
       <ScrollView contentContainerStyle={styles.resultPage}>
-        <ResultPanel title={winner ? `${winner.name} wins!` : 'The pot carries!'} detail={detail}
+        <ResultPanel title={winner ? solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!` : 'The pot carries!'} detail={detail}
           score={winner ? `${formatSigned(round.pot - round.boot)} chips this deal` : undefined}>
           {winner && !wonByPacking && <View style={styles.winningTypes}>
             {roundWinners.map(index => (
@@ -205,29 +222,38 @@ export default function KittiPlayScreen() {
             ))}
           </View>}
         </ResultPanel>
-        <ResultDetails label="Comparisons, hands and ledger">
-          {!wonByPacking && <View style={styles.roundWins}>
+        <ScoreTable title="Deal ledger" columns={['Change', 'Total']} rows={round.players.map(player => {
+          const won = player.id === winner?.id;
+          const change = (won ? round.pot : 0) - round.boot;
+          return {
+            id: player.id,
+            name: player.name,
+            status: won ? 'Winner' : player.status === 'packed' ? 'Packed' : undefined,
+            highlighted: won,
+            cells: [
+              { value: formatSigned(change), change },
+              { value: formatSigned(resultLedgers[player.id]), change: resultLedgers[player.id] },
+            ],
+          };
+        })} />
+        {!wonByPacking && <ResultDetails label="Comparisons and hands">
+          <View style={styles.roundWins}>
             {resolution.roundWinners.map((id, index) => <View key={index} style={styles.roundWin}>
               <Text style={styles.roundNumber}>Round {index + 1}</Text>
               <Text style={styles.roundWinner}>{id === undefined ? 'Draw' : round.players[id].name}</Text>
             </View>)}
-          </View>}
-          <View style={styles.results}>
-            {round.players.map(player => <View key={player.id} style={styles.playerResult}>
-              <View style={styles.playerResultHead}>
-                <Text style={styles.playerResultName}>{player.name}{player.id === winner?.id ? ' · Winner' : ''}</Text>
-                <Text style={[styles.ledgerValue, resultLedgers[player.id] >= 0 ? styles.positive : styles.negative]}>{formatSigned(resultLedgers[player.id])}</Text>
-              </View>
-              {player.status === 'packed' ? <Text style={styles.packed}>Packed</Text> : <View style={styles.groupResultRow}>
-                {player.groups.map((group, index) => <View key={index} style={styles.resultGroup}>
-                  <Text style={styles.groupIndex}>{index + 1}</Text>
-                  <View style={styles.tinyCards}>{group.map(card => <PlayingCard key={card.id} card={card} compact />)}</View>
-                  <Text style={styles.groupKind}>{flashHandLabels[rankFlashHand(group, sequenceRule).category]}</Text>
-                </View>)}
-              </View>}
-            </View>)}
           </View>
-        </ResultDetails>
+          {round.players.map(player => <View key={player.id} style={styles.playerResult}>
+            <Text style={styles.playerResultName}>{player.name}</Text>
+            {player.status === 'packed' ? <Text style={styles.packed}>Packed</Text> : <View style={styles.groupResultRow}>
+              {player.groups.map((group, index) => <View key={index} style={styles.resultGroup}>
+                <Text style={styles.groupIndex}>{index + 1}</Text>
+                <View style={styles.tinyCards}>{group.map(card => <PlayingCard key={card.id} card={card} compact />)}</View>
+                <Text style={styles.groupKind}>{flashHandLabels[rankFlashHand(group, sequenceRule).category]}</Text>
+              </View>)}
+            </View>}
+          </View>)}
+        </ResultDetails>}
         <Pressable style={styles.goldButton} onPress={nextDeal}><Text style={styles.goldText}>{resolution.isKitti ? 'Add fresh boots & deal again' : 'Rotate dealer & deal again'}</Text></Pressable>
         <Pressable style={styles.quitButton} onPress={endTable}><Text style={styles.quitText}>Quit table & divide accumulated pot</Text></Pressable>
       </ScrollView>
@@ -273,6 +299,6 @@ const styles = StyleSheet.create({
   handoff: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }, nepali: { color: '#D5A94E', fontSize: 30, fontWeight: '900', textAlign: 'center', marginBottom: 18 }, handoffName: { color: '#FFF8EA', fontSize: 37, fontWeight: '900', textAlign: 'center', marginTop: 7 }, handoffCopy: { color: '#C8D3CC', fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 9, maxWidth: 360 },
   arrangePage: { padding: 12, paddingBottom: 45 }, potBar: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: '#17261F', borderRadius: 14, padding: 13 }, potLabel: { color: '#C8D3CC', fontSize: 8, fontWeight: '800' }, potValue: { color: '#FFF8EA', fontSize: 12, fontWeight: '900', marginTop: 3 }, groupStrip: { gap: 8, paddingVertical: 13 }, stagedGroup: { backgroundColor: '#FFF8EA', borderRadius: 13, borderWidth: 1, borderColor: '#DCCFB9', padding: 8 }, groupIndex: { color: '#A93831', fontSize: 8, fontWeight: '900' }, tinyCards: { flexDirection: 'row', gap: 3, marginTop: 5 }, groupKind: { color: '#246B57', fontSize: 9, fontWeight: '900', textTransform: 'capitalize', marginTop: 5 }, handTitle: { color: '#17261F', fontSize: 15, fontWeight: '900', marginTop: 14, marginBottom: 10 }, handGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingTop: 7 },
   addButton: { minHeight: 50, backgroundColor: '#246B57', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 15 }, addText: { color: '#FFF8EA', fontWeight: '900' }, undoButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 6 }, undoText: { color: '#A93831', fontWeight: '800' }, packButton: { minHeight: 48, backgroundColor: '#A93831', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 9 }, packText: { color: '#FFF8EA', fontWeight: '900' }, disabled: { opacity: 0.4 }, error: { color: '#A93831', fontSize: 12, fontWeight: '700', textAlign: 'center', marginTop: 10 },
-  resultPage: { padding: 14, paddingBottom: 45 }, finalPage: { padding: 20, paddingBottom: 45 }, finalTitle: { color: '#FFF8EA', fontSize: 31, fontWeight: '900', textAlign: 'center', marginTop: 6 }, finalCopy: { color: '#C8D3CC', fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 7 }, roundWins: { flexDirection: 'row', gap: 7, marginTop: 18 }, roundWin: { flex: 1, backgroundColor: '#246B57', borderRadius: 12, padding: 10 }, roundNumber: { color: '#C8D3CC', fontSize: 7, fontWeight: '900' }, roundWinner: { color: '#FFF8EA', fontSize: 11, fontWeight: '900', marginTop: 4 }, results: { backgroundColor: '#FFF8EA', borderRadius: 15, overflow: 'hidden', marginTop: 10 }, playerResult: { borderTopWidth: 1, borderTopColor: '#E3D7C2', padding: 10 }, playerResultHead: { flexDirection: 'row', justifyContent: 'space-between' }, playerResultName: { color: '#17261F', fontSize: 12, fontWeight: '900' }, groupResultRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 8 }, resultGroup: { backgroundColor: '#F4ECDD', borderRadius: 9, padding: 6 }, packed: { color: '#A93831', fontSize: 10, marginTop: 5 }, quitButton: { minHeight: 49, borderWidth: 1, borderColor: '#D5A94E', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 9 }, quitText: { color: '#D5A94E', fontWeight: '900' },
-  finalLedger: { backgroundColor: '#FFF8EA', borderRadius: 15, overflow: 'hidden', marginTop: 22 }, ledgerRow: { flexDirection: 'row', justifyContent: 'space-between', padding: 14, borderTopWidth: 1, borderTopColor: '#E3D7C2' }, ledgerName: { color: '#17261F', fontWeight: '900' }, ledgerValue: { fontWeight: '900' }, positive: { color: '#246B57' }, negative: { color: '#A93831' },
+  resultPage: { padding: 14, paddingBottom: 45 }, finalPage: { padding: 20, paddingBottom: 45 }, roundWins: { flexDirection: 'row', gap: 7, marginTop: 18 }, roundWin: { flex: 1, backgroundColor: '#246B57', borderRadius: 12, padding: 10 }, roundNumber: { color: '#C8D3CC', fontSize: 7, fontWeight: '900' }, roundWinner: { color: '#FFF8EA', fontSize: 11, fontWeight: '900', marginTop: 4 }, playerResult: { borderTopWidth: 1, borderTopColor: '#E3D7C2', padding: 10 }, playerResultName: { color: '#17261F', fontSize: 12, fontWeight: '900' }, groupResultRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 8 }, resultGroup: { backgroundColor: '#F4ECDD', borderRadius: 9, padding: 6 }, packed: { color: '#A93831', fontSize: 10, marginTop: 5 }, quitButton: { minHeight: 49, borderWidth: 1, borderColor: '#D5A94E', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 9 }, quitText: { color: '#D5A94E', fontWeight: '900' },
+
 });

@@ -1,3 +1,4 @@
+import { ScoreTable } from '@/src/components/ScoreTable';
 import { HandOrderControls } from '@/src/components/HandOrderControls';
 import { useHandOrder } from '@/src/hooks/useHandOrder';
 import { TableScenery } from '@/src/components/TableScenery';
@@ -223,15 +224,27 @@ export default function FlashPlayScreen() {
       <SafeAreaView style={styles.resultSafeArea} edges={['bottom']}>
         <Stack.Screen options={{ title: 'Flash result' }} />
         <ScrollView contentContainerStyle={styles.resultPage}>
-          <ResultPanel title={`${winner.name} wins!`}
+          <ResultPanel title={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`}
             detail={showdown ? `${winner.handLabel} · ${formatChips(round.pot)} pot. ${round.endReason ?? ''}` : `${round.endReason ?? ''} Pot ${formatChips(round.pot)}.`}
             score={`${formatSigned(winner.change)} chips this deal`}>
             {showdown && <View style={styles.cards}>{winner.hand.map(card => <PlayingCard key={card.id} card={card} compact />)}</View>}
           </ResultPanel>
-          <ResultDetails label="Deal ledger and hands">
-          <View style={styles.resultTable}>
-            {round.result.map((row) => <View key={row.id} style={[styles.resultRow, row.id === round.winnerId && styles.winnerRow]}><View style={styles.resultName}><Text style={styles.resultNameText}>{row.name}{row.id === round.winnerId ? ' · Winner' : ''}</Text><Text style={styles.resultMeta}>{row.handLabel} · wagered {formatChips(row.contribution)}</Text></View><View style={styles.miniCards}>{row.hand.map((card) => <PlayingCard key={card.id} card={card} compact />)}</View><View><Text style={[styles.change, row.change >= 0 ? styles.positive : styles.negative]}>{row.change >= 0 ? '+' : ''}{formatChips(row.change)}</Text><Text style={styles.balance}>{formatSigned(row.balance)} ledger</Text></View></View>)}
-          </View>
+          <ScoreTable title="Deal ledger" columns={['Wagered', 'Change', 'Total']} rows={round.result.map(row => ({
+            id: row.id,
+            name: row.name,
+            status: row.id === round.winnerId ? 'Winner' : row.status === 'folded' ? 'Packed' : row.handLabel,
+            highlighted: row.id === round.winnerId,
+            cells: [
+              { value: row.contribution.toLocaleString() },
+              { value: formatSigned(row.change), change: row.change },
+              { value: formatSigned(row.balance), change: row.balance },
+            ],
+          }))} />
+          <ResultDetails label="All hands">
+            {round.result.map(row => <View key={row.id} style={styles.resultHand}>
+              <Text style={styles.resultHandTitle}>{row.name} · {row.handLabel}</Text>
+              <View style={styles.resultCards}>{row.hand.map(card => <PlayingCard key={card.id} card={card} compact />)}</View>
+            </View>)}
           </ResultDetails>
           <Pressable accessibilityRole="button" style={styles.goldButton} onPress={startNextDeal}><Text style={styles.goldButtonText}>Rotate dealer & deal again</Text></Pressable>
           <Pressable style={styles.linkButton} onPress={() => setRound(undefined)}><Text style={styles.linkText}>New table</Text></Pressable>
@@ -375,6 +388,9 @@ const styles = StyleSheet.create({
   showButton: { minHeight: 48, backgroundColor: '#246B57', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 10 }, showButtonText: { color: '#FFF8EA', fontWeight: '900' },
   foldButton: { minHeight: 48, backgroundColor: '#A93831', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 9 }, foldButtonText: { color: '#FFF8EA', fontWeight: '900' }, disabled: { opacity: 0.4 },
   resultSafeArea: { flex: 1, backgroundColor: '#17261F' }, resultPage: { padding: 16, paddingBottom: 45 },
-  resultTable: { backgroundColor: '#FFF8EA', borderRadius: 16, overflow: 'hidden' }, resultRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: '#E3D7C2', padding: 10 }, winnerRow: { backgroundColor: '#F4DCA6' }, resultName: { flex: 1 }, resultNameText: { color: '#17261F', fontSize: 11, fontWeight: '900' }, resultMeta: { color: '#786C5E', fontSize: 8, marginTop: 2 }, miniCards: { flexDirection: 'row', gap: 2, transform: [{ scale: 0.72 }], marginHorizontal: -18 }, change: { textAlign: 'right', fontSize: 11, fontWeight: '900' }, balance: { color: '#786C5E', textAlign: 'right', fontSize: 8, marginTop: 2 }, positive: { color: '#246B57' }, negative: { color: '#A93831' },
+  resultHand: { gap: 6, padding: 9, borderRadius: 9, backgroundColor: '#FFF8EA' },
+  resultHandTitle: { color: '#17261F', fontWeight: '800' },
+  resultCards: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
+
   linkButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 8 }, linkText: { color: '#D5A94E', fontWeight: '900' },
 });

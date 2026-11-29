@@ -2,23 +2,15 @@ import { sortCardsBySuit } from '../cardOrder';
 import type { MarriageCard } from './deck';
 import type { MarriageAction, Round } from './engine';
 
-export type CardFlight = {
-  from: string;
-  to: string;
-  card?: MarriageCard;
-  spreadX?: number;
-  spreadY?: number;
-};
+import { handCardAnchor, type CardMotion } from '../cardMotion';
 
-export type MarriageTransfer = {
-  label: string;
-  flights: CardFlight[];
+export { handCardAnchor } from '../cardMotion';
+
+export type MarriageTransfer = CardMotion & {
   movingIds?: string[];
   liftDiscard?: boolean;
-  groupIndex?: number;
 };
 
-export const handCardAnchor = (id: string) => `hand:${id}`;
 export const GROUP_WIDTH = 190;
 export const GROUP_GAP = 9;
 export const GROUP_INSET = 10;
