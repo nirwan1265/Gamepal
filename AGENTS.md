@@ -70,6 +70,11 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 ## Handoff log
 
+### 2026-11-29T09:10:21-05:00 — Codex
+
+- Restored the always-visible Marriage settlement table below the winning hand, with per-seat maal, signed round change, closing balance, and itemized maal. Corrected the solo win heading.
+- Verified 191 tests, TypeScript, and the web export. A browser round through declaration showed matching +$20 and −$20 changes and an itemized 10-maal hand. The balance column fit at 320px.
+
 ### 2026-11-29T08:41:14-05:00 — Codex
 
 - Applied the scenic tabletop to all eight card games. Added a wood rim, round seat icons and selectable Mountains or Ocean in Settings. Placeholders are ready for a later owner-approved video project.
@@ -201,11 +206,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Verification: 115 tests pass, TypeScript and production web export pass. Tests cover complete opening-to-settlement bot wins at every level, privacy, legal five-seat turns/card conservation, joker groups, tunnella tracking, discard timing and Hard improving on greedy grouping. Browser at 390×844 verified solo setup/difficulty, human draw/discard, hidden automatic computer turn and return to human control. Physical-phone testing remains outstanding.
 - Corrected stale documentation about declaration timing and already-implemented tunnella bonuses. Added explicit account-to-account handoff instructions and archived older log entries.
 - Next: owner practice on phone, tune difficulty/turn pacing, and agree an exhausted-stock policy before adding recycling or redeals. No new traditional rules, accounts or networking introduced.
-
-### 2026-11-28T08:51:00-05:00 — Codex
-
-- Added default solo setup to Dhumbal and Jutpatti: one human, 1–5 computers, shared Easy/Medium/Hard difficulty. Retained local named pass-and-play, rotating deals and existing scoring.
-- Added pure bot observations excluding opponents’ identities/cards and stock order. Easy uses random choices, Medium optimizes points/pairs, Hard estimates one-turn outcomes over unknown cards and makes more cautious Dhumbal calls. All recognize legal Jut declarations; these are heuristics, not perfect players.
-- Computer turns run automatically with hidden hands and a thinking state. Navigation blur and exit confirmation cancel pending turns; errors offer retry. Results reveal hands as before.
-- Verification: 104 tests pass, TypeScript and production web export pass. New tests cover legal six-seat turns at all levels, hidden-state independence, wild-pair declarations, group discards, call caution and empty draw sources. Native-device and interactive UI playtesting remain outstanding.
-- Next: owner playtest solo difficulty and turn pacing on a phone; no rules changed or online play added.

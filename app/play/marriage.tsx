@@ -8,7 +8,7 @@ import { DiscardFelt } from '@/src/components/marriage/DiscardFelt';
 import { discardSpotAt, middleDiscardSpot, seatDiscardSpot, type DiscardSpot } from '@/src/games/marriage/discardLayout';
 import { scorePlayerMaal } from '@/src/games/marriage/scoring';
 import { CardTable } from '@/src/components/CardTable';
-import { ResultDetails, ResultPanel } from '@/src/components/GamePanels';
+import { ResultPanel } from '@/src/components/GamePanels';
 import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 import { Stack, useFocusEffect } from 'expo-router';
@@ -255,7 +255,7 @@ export default function MarriagePlayScreen() {
       <SafeAreaView style={styles.resultPage} edges={['bottom']}>
         <Stack.Screen options={{ title: 'Round complete' }} />
         <ScrollView contentContainerStyle={styles.resultContent}>
-          <ResultPanel title={`${winner.name} wins!`} detail={`Valid declaration · ${winningGroups.length} groups`}
+          <ResultPanel title={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`} detail={`Valid declaration · ${winningGroups.length} groups`}
             score={score && `${formatMoney(score.change, true)} this round · ${score.maalPoints} maal`}>
             <View style={styles.winningGroups}>
               {winningGroups.map((group, index) => <View key={index} style={styles.winningGroup}>
@@ -263,24 +263,40 @@ export default function MarriagePlayScreen() {
               </View>)}
             </View>
           </ResultPanel>
-          <ResultDetails label="Round ledger and maal breakdown">
-            <Text style={styles.settlementNote}>Pagat settlement · {formatMoney(Math.max(0.01, Number(stakeInput) || 1))} per point</Text>
-          <View style={styles.scoreTable}>
-            <View style={styles.scoreHeader}><Text style={[styles.scoreCell, styles.scoreName]}>Player</Text><Text style={styles.scoreCell}>Maal</Text><Text style={styles.scoreCell}>Round</Text><Text style={styles.scoreCell}>Balance</Text></View>
-            {round.result?.map((row) => (
-              <View key={row.id} style={styles.scoreEntry}>
-                <View style={styles.scoreRow}>
-                  <View style={styles.scoreName}><Text style={styles.scorePlayer}>{row.name}{row.id === round.winnerId ? ' · Winner' : ''}</Text><Text style={styles.scoreSeen}>{row.hasSeenMaal ? 'Seen maal' : 'Unseen maal'}</Text></View>
-                  <Text style={styles.scoreCell}>{row.maalPoints}</Text>
-                  <Text style={[styles.scoreCell, row.change >= 0 ? styles.positive : styles.negative]}>{formatMoney(row.change, true)}</Text>
-                  <Text style={styles.scoreCell}>{formatMoney(row.closingBalance)}</Text>
-                </View>
-                <Text style={styles.breakdownText}>{row.breakdown.length ? row.breakdown.map((item) => `${item.label} ×${item.count} = ${item.points}`).join('  +  ') : 'No counted maal (unseen maal is murdered in this preset).'}</Text>
+          <View style={styles.ledger}>
+            <Text accessibilityRole="header" style={styles.ledgerTitle}>Round ledger and maal breakdown</Text>
+            <Text style={styles.ledgerRate}>Pagat settlement · {formatMoney(Math.max(0.01, Number(stakeInput) || 1))} per point</Text>
+            <View style={styles.scoreTable}>
+              <View style={styles.scoreHeader}>
+                <Text style={[styles.scoreCell, styles.scoreName]}>Player</Text>
+                <Text style={[styles.scoreCell, styles.maalColumn]}>Maal</Text>
+                <Text style={styles.scoreCell}>Change</Text>
+                <Text style={styles.scoreCell}>Balance</Text>
               </View>
-            ))}
+              {round.result?.map(row => (
+                <View key={row.id} style={styles.scoreEntry}>
+                  <View style={[styles.scoreRow, row.id === winner.id && styles.winnerRow]}>
+                    <View style={styles.scoreName}>
+                      <Text style={styles.scorePlayer}>{row.name}{row.id === winner.id ? ' · Winner' : ''}</Text>
+                      <Text style={styles.scoreSeen}>{row.hasSeenMaal ? 'Seen maal' : 'Unseen maal'}</Text>
+                    </View>
+                    <Text style={[styles.scoreCell, styles.maalColumn]}>{row.maalPoints}</Text>
+                    <Text style={[styles.scoreCell, row.change > 0 && styles.positive, row.change < 0 && styles.negative]}>
+                      {formatMoney(row.change, row.change > 0)}
+                    </Text>
+                    <Text style={styles.scoreCell}>{formatMoney(row.closingBalance)}</Text>
+                  </View>
+                  <Text style={styles.breakdownText}>
+                    {row.breakdown.length ? row.breakdown.map(item => `${item.label} ×${item.count} = ${item.points}`).join('  +  ')
+                      : row.hasSeenMaal ? '0 maal scored' : 'Unseen maal scores 0'}
+                  </Text>
+                </View>
+              ))}
+            </View>
+            <Text style={styles.settlementNote}>
+              Round changes combine maal and the winner payment. The winner payment is 3 points for seen maal and 10 points for unseen maal.
+            </Text>
           </View>
-          <Text style={styles.settlementNote}>Settlement uses total maal plus the 3-point seen / 10-point unseen winner payment. Opening tunnella bonuses are counted; alternate Murder/Kidnap presets remain future options.</Text>
-          </ResultDetails>
           <Pressable style={styles.goldButton} onPress={() => startRound(true)}><Text style={styles.goldButtonText}>Next round · keep balances</Text></Pressable>
           <Pressable style={styles.newTableButton} onPress={() => setRound(undefined)}><Text style={styles.newTableText}>New table · reset balances</Text></Pressable>
         </ScrollView>
@@ -562,18 +578,23 @@ const styles = StyleSheet.create({
   resetButtonText: { color: '#7A211D', fontSize: 13, fontWeight: '700' },
   resultPage: { flex: 1, backgroundColor: '#17261F' },
   resultContent: { alignItems: 'center', padding: 22, paddingBottom: 45 },
+  ledger: { alignSelf: 'stretch', marginTop: 16, gap: 6 },
+  ledgerTitle: { color: '#FFF8EA', fontSize: 18, fontWeight: '900' },
+  ledgerRate: { color: '#C8D3CC', fontSize: 12 },
   scoreTable: { alignSelf: 'stretch', backgroundColor: '#FFF8EA', borderRadius: 16, overflow: 'hidden' },
   scoreHeader: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#D5A94E', paddingVertical: 10, paddingHorizontal: 10 },
   scoreEntry: { borderTopWidth: 1, borderTopColor: '#E3D7C2' },
   scoreRow: { flexDirection: 'row', alignItems: 'center', minHeight: 58, paddingVertical: 9, paddingHorizontal: 10 },
   scoreCell: { flex: 1, color: '#17261F', fontSize: 11, fontWeight: '800', textAlign: 'right' },
-  scoreName: { flex: 1.5, textAlign: 'left' },
+  scoreName: { flex: 1.5, minWidth: 0, textAlign: 'left' },
+  maalColumn: { flex: 0.62 },
+  winnerRow: { backgroundColor: '#FAEDCE' },
   scorePlayer: { color: '#17261F', fontSize: 12, fontWeight: '900' },
   scoreSeen: { color: '#786C5E', fontSize: 9, marginTop: 2 },
-  breakdownText: { color: '#603B16', backgroundColor: '#F4ECDD', fontSize: 10, lineHeight: 15, paddingVertical: 8, paddingHorizontal: 10 },
+  breakdownText: { color: '#603B16', backgroundColor: '#F4ECDD', fontSize: 12, lineHeight: 17, paddingVertical: 8, paddingHorizontal: 10 },
   positive: { color: '#246B57' },
   negative: { color: '#A93831' },
-  settlementNote: { color: '#C8D3CC', fontSize: 11, lineHeight: 17, textAlign: 'center', marginTop: 15, maxWidth: 460 },
+  settlementNote: { color: '#C8D3CC', fontSize: 11, lineHeight: 17, alignSelf: 'center', textAlign: 'center', marginTop: 3, maxWidth: 460 },
   newTableButton: { minHeight: 48, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   newTableText: { color: '#FFF8EA', fontSize: 13, fontWeight: '800' },
 });
