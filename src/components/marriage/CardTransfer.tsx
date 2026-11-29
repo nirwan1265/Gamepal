@@ -83,16 +83,18 @@ export function CardTransfer({ transfer, anchors, onComplete }: {
 
   return <View pointerEvents="none" style={styles.layer}>
     <Text accessibilityLiveRegion="polite" style={styles.notice}>{transfer.label}</Text>
-    {paths.map(({ start, end, card }, index) => {
+    {paths.map(({ start, end, card, to }, index) => {
       const stagger = paths.length > 1 ? index / (paths.length - 1) * 0.36 : 0;
       const arrival = paths.length > 1 ? stagger + 0.64 : 1;
       const path = [stagger, (stagger + arrival) / 2, arrival];
+      const arc = to === 'discard' ? 28 : 18;
+      const tilt = to === 'discard' ? '15deg' : index % 2 ? '8deg' : '-8deg';
       return <Animated.View key={index} pointerEvents="none" style={[styles.card, {
         opacity: progress.interpolate({ inputRange: [stagger - .001, stagger], outputRange: [0, 1], extrapolate: 'clamp' }),
         transform: [
           { translateX: progress.interpolate({ inputRange: path, outputRange: [start.x, (start.x + end.x) / 2, end.x], extrapolate: 'clamp' }) },
-          { translateY: progress.interpolate({ inputRange: path, outputRange: [start.y, (start.y + end.y) / 2 - 18, end.y], extrapolate: 'clamp' }) },
-          { rotate: progress.interpolate({ inputRange: path, outputRange: ['0deg', index % 2 ? '8deg' : '-8deg', '0deg'], extrapolate: 'clamp' }) },
+          { translateY: progress.interpolate({ inputRange: path, outputRange: [start.y, (start.y + end.y) / 2 - arc, end.y], extrapolate: 'clamp' }) },
+          { rotate: progress.interpolate({ inputRange: path, outputRange: ['0deg', tilt, '0deg'], extrapolate: 'clamp' }) },
         ],
       }]}><PlayingCard compact faceDown={!card} card={card}/></Animated.View>;
     })}

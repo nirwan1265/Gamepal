@@ -58,6 +58,7 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Joker solo: `src/games/joker/table.ts` owns setup/preparation/draw/pair/loser transitions; `computer.ts` chooses positions using only a card count and executes shuffles; `computer.test.ts` verifies complete games and safe-seat handling; `app/play/joker.tsx` schedules private bot turns and human-safe spectating. Read `docs/JOKER_RULESET.md` for random-only behavior.
 - Call Break solo: `src/games/callbreak/table.ts` owns bid/play/history/scoring transitions; `computer.ts` owns restricted observations and strategies; `computer.test.ts` verifies full five-deal matches; `app/play/call-break.tsx` owns scheduling and private/public presentation. See `docs/CALL_BREAK_RULESET.md`.
 - Kitti solo: `src/games/kitti/computer.ts` owns private-hand split strategies; `computer.test.ts` verifies all difficulties and settlements; `app/play/kitti.tsx` schedules bots through the existing comparison/ledger flow. See `docs/KITTI_RULESET.md` for the 280-partition Hard search and remaining variants.
+- `src/components/CardTable.tsx` renders the public tabletop and opponent seats shared by Flash and Marriage. Flash scrolls the opponent row at larger tables. Marriage pins stock and discard to the table and stores the latest throw in screen state so its card and player stay readable on a pickup.
 - Flash uses `src/games/flash/table.ts` for rules and settlement and `computer.ts` for privacy-filtered strategy. `app/play/flash.tsx` waits for wager and reveal playback before settling accepted actions. `src/components/flash/FlashMotion.tsx` renders chips and card flips. Flash and Marriage share `src/components/CardDealMotion.tsx`. See `docs/FLASH_RULESET.md`.
 - Marriage uses `src/games/marriage/engine.ts` for validated actions and settlement and `computer.ts` for restricted bot observations and strategy. `presentation.ts` projects private or public card flights. `src/components/CardDealMotion.tsx` renders the shared deal and `src/components/marriage/CardTransfer.tsx` renders transfers. `app/play/marriage.tsx` coordinates playback, private hands, bot turns, and settlement.
 - Marriage practice is complete for the current prototype, not a full tournament rules implementation. Remaining: dublees, foul rules, selectable regional variants, stock-exhaustion policy, stronger bot search and physical-phone playtesting. Never silently invent these rules; see `docs/MARRIAGE_RULESET.md`.
@@ -66,6 +67,13 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Older handoff entries are in `docs/AGENT_HISTORY.md`. Preserve the owner’s Git identity above and inspect diffs before committing.
 
 ## Handoff log
+
+### 2026-11-28T23:11:35-05:00 — Codex
+
+- Gave Flash and Marriage a shared felt tabletop with opponent seats, visible card backs, a highlighted turn, and the current player's hand below the table. Solo keeps the player's hand visible through computer turns. Local handoffs hide the next player's cards until they opt to reveal.
+- Anchored Marriage tosses to the player's card or the computer's seat and ended each throw on the public face-up pile. The most recent card and its discarder stay labeled when the pile is picked up. Stock draws and computer groups preserve their private card faces.
+- Kept Flash betting and paid-show playback on the tabletop, with a scrollable opponent row for larger tables.
+- Verification covered all 186 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Phone-width browser checks covered human and computer Marriage tosses, local privacy, picking up a discard, Flash hand persistence on a computer turn, paid show, and reaching seat 17 at 320 pixels. Next, check table spacing and toss pacing on physical phones.
 
 ### 2026-11-28T22:54:07-05:00 — Codex
 
@@ -198,9 +206,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Corrected shared-screen copy leaking Dhumbal instructions into Jutpatti. Turn guidance and invalid-discard errors are now game-specific, with a regression test. Jutpatti still declares three pairs rather than using hand-point calls.
 - Follow-up 2026-11-28T08:39:00-05:00: owner confirmed one chosen rank is wild, not one printed Joker. Existing pairing/deck logic already matches. Clarified the indicator label: every card of the joker rank pairs with any card. The one-below-indicator convention remains the preset.
 - Verification: TypeScript and all 93 tests pass, including the wording regression; TypeScript rechecked after the label clarification. Next: owner playtest Jutpatti pairs and declaration.
-
-### 2026-11-28T08:25:00-05:00 — Codex
-
-- Added playable local Dhumbal/Jhyap and Joot Paati/Jutpatti for 2–6 players, with private handoffs, shared card rendering, stock recycling, declaration checks, results and rotating deals.
-- Dhumbal uses five-point calls, same-rank group discards, caught-call penalty and three-round zero-sum scoring. Jutpatti uses three pairs with the rank below an out-of-play indicator wild, and running round wins. See `docs/DRAW_PAIR_RULESETS.md` for sources and explicit preset boundaries.
-- TypeScript passes; engine tests cover deck conservation, turn validation, calls, pairs and recycling. Native-device and full browser playtesting remain outstanding. No bots or money added. Next: owner playtest both variants, especially Dhumbal discard ordering and Jutpatti wilds.

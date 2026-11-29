@@ -125,7 +125,7 @@ export function FlashShowdown({ hands, onComplete }: {
 }
 
 const s = StyleSheet.create({
-  pot: { width: '100%', minHeight: 84, borderRadius: 14, backgroundColor: '#246B57' },
+  pot: { width: '100%', maxWidth: 350, minHeight: 84, borderRadius: 14, backgroundColor: '#1C5546' },
   wager: { position: 'absolute', top: 9, left: 12, maxWidth: '58%', gap: 2 },
   total: { position: 'absolute', top: 9, right: 12, alignItems: 'flex-end', gap: 2 },
   label: { fontSize: 11, fontWeight: '800', color: '#E3F2EB' },

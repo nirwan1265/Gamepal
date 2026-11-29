@@ -1,4 +1,5 @@
-import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
+import { CardTable } from '@/src/components/CardTable';
+import { ResultDetails, ResultPanel } from '@/src/components/GamePanels';
 import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 import { Stack, useFocusEffect } from 'expo-router';
@@ -10,7 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PlayingCard } from '@/src/components/PlayingCard';
 import { CardDealMotion } from '@/src/components/CardDealMotion';
 import { CardTransfer, type CardAnchor } from '@/src/components/marriage/CardTransfer';
-import { sortMarriageHand } from '@/src/games/marriage/deck';
+import { sortMarriageHand, type MarriageCard } from '@/src/games/marriage/deck';
 import { describeTransfer, GROUP_CARD_GAP, GROUP_GAP, GROUP_INSET, GROUP_WIDTH, handCardAnchor, type MarriageTransfer } from '@/src/games/marriage/presentation';
 import { finalGroupLabel, getMaalRole, maalRoleLabel } from '@/src/games/marriage/rules';
 import {createRound, playMarriage, type Round, type MarriageAction} from '@/src/games/marriage/engine';
@@ -28,6 +29,7 @@ export default function MarriagePlayScreen() {
   const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
   const [groupMessage, setGroupMessage] = useState<string>();
   const [showOpeningGroups, setShowOpeningGroups] = useState(false);
+  const [lastDiscard, setLastDiscard] = useState<{ card: MarriageCard; name: string }>();
 
   const initialSolo = useInitialSolo();
   const { cue } = useGameFeedback();
@@ -60,12 +62,17 @@ export default function MarriagePlayScreen() {
   }, []);
   const commit = useCallback((before: Round, after: Round) => {
     if (after.result) setWallets(after.result.map(row => row.closingBalance));
-    setRound(current => current === before ? after : current);
+    const returningToSoloPlayer = solo && before.currentPlayer !== 0 && after.currentPlayer === 0 && after.winnerId === undefined;
+    setRound(current => current === before ? returningToSoloPlayer ? { ...after, handVisible: true } : after : current);
+    const discarded = after.discardPile.at(-1);
+    if (discarded && after.discardPile.length > before.discardPile.length) {
+      setLastDiscard({ card: discarded, name: before.players[before.currentPlayer].name });
+    }
     setSelectedCardIds([]);
     setGroupMessage(undefined);
     setBotError('');
     if (after.currentPlayer !== before.currentPlayer) setShowOpeningGroups(false);
-  }, []);
+  }, [solo]);
   const finishMove = useCallback((finished?: MarriageTransfer) => {
     const accepted = moveRef.current;
     if (!accepted || (finished && accepted.transfer !== finished)) return;
@@ -106,7 +113,8 @@ export default function MarriagePlayScreen() {
   },[round,botTurn,difficulty,accept,retry,moving,dealing,botError]));
 
   const activePlayer = round?.players[round.currentPlayer];
-  const activeHand = useMemo(() => sortMarriageHand(activePlayer?.hand ?? []), [activePlayer?.hand]);
+  const viewer = solo ? round?.players[0] : activePlayer;
+  const activeHand = useMemo(() => sortMarriageHand(viewer?.hand ?? []), [viewer?.hand]);
   const selectedCards = activeHand.filter((card) => selectedCardIds.includes(card.id));
 
   function updateName(index: number, value: string) {
@@ -124,6 +132,7 @@ export default function MarriagePlayScreen() {
     cue('card');
     dealRef.current = next;
     setDealing(next);
+    setLastDiscard(undefined);
     setBotError('');
     setSelectedCardIds([]);
     setGroupMessage(undefined);
@@ -236,85 +245,86 @@ export default function MarriagePlayScreen() {
     );
   }
 
-  if (botTurn) return <SafeAreaView style={styles.handoff} edges={['bottom']}>
-    <Stack.Screen options={{ title: 'Marriage · computer turn' }}/>
-    <View ref={anchor('table')} collapsable={false} style={styles.computerTable}>
-      <Text accessibilityLiveRegion="polite" style={styles.handoffName}>{activePlayer?.name} · {botError ? 'Paused' : moving ? 'Playing…' : 'Thinking…'}</Text>
-      <Text style={styles.handoffText}>{difficulty} · {activePlayer?.openingGroups.length}/3 opening groups · {activePlayer?.finalGroups.length} final groups · {activePlayer?.hasSeenMaal ? 'Maal seen' : 'Maal not yet seen'}</Text>
-      <View style={styles.computerPiles}>
-        <View style={styles.computerPile}>
-          <View ref={anchor('stock')} collapsable={false} style={styles.cardWell}>{round.stock.length > 0 && <PlayingCard compact faceDown/>}</View>
-          <Text style={styles.pileLabel}>Stock</Text>
-        </View>
-        <View style={styles.computerPile}>
-          <View ref={anchor('hand')} collapsable={false} style={styles.cardWell}><PlayingCard compact faceDown/></View>
-          <Text style={styles.pileLabel}>Hand</Text>
-        </View>
-        <View style={styles.computerPile}>
-          <View ref={anchor('groups')} collapsable={false} style={styles.cardWell}>
-            {((activePlayer?.openingGroups.length ?? 0) + (activePlayer?.finalGroups.length ?? 0)) > 0 && <PlayingCard compact faceDown/>}
-          </View>
-          <Text style={styles.pileLabel}>Groups</Text>
-        </View>
-        <View style={styles.computerPile}>
-          <View ref={anchor('discard')} collapsable={false} style={[styles.cardWell, discardLifted && styles.cardLifted]}>
-            {round.discardPile.length > 0 && <PlayingCard compact card={round.discardPile.at(-1)}/>}
-          </View>
-          <Text style={styles.pileLabel}>Discard</Text>
-        </View>
-      </View>
-      {!!botError && <><Text style={styles.handoffText}>{botError}</Text><Pressable style={styles.goldButton} onPress={() => { setBotError(''); setRetry(n => n + 1); }}><Text style={styles.goldButtonText}>Retry computer turn</Text></Pressable></>}
-      <Pressable disabled={moving} style={[styles.goldButton, moving && styles.buttonDisabled]} onPress={() => setRound(undefined)}><Text style={styles.goldButtonText}>End practice · back to setup</Text></Pressable>
-      {transferLayer}
-    </View>
-  </SafeAreaView>;
+  const topDiscard = round.discardPile.at(-1);
+  const notedDiscard = lastDiscard?.card ?? topDiscard;
+  const handReady = !botTurn && round.handVisible;
+  const handShown = handReady || botTurn;
+  const canDraw = handReady && !moving && !round.hasDrawn;
+  const readyToWin = handReady && round.hasDrawn && activePlayer?.hasSeenMaal && activeHand.length === 1;
+  const botStatus = botError ? 'Paused' : moving ? 'Playing…' : 'Thinking…';
+  const turnName = botTurn ? `${activePlayer?.name} · ${botStatus}`
+    : handReady ? solo ? 'Your turn' : `${activePlayer?.name}’s turn`
+    : solo ? 'Your turn' : `Pass the phone to ${activePlayer?.name}`;
+  const instruction = botTurn ? `${activePlayer?.openingGroups.length}/3 opening groups · ${activePlayer?.finalGroups.length} final groups`
+    : !handReady ? 'Reveal the hand when you’re ready.'
+    : readyToWin ? 'Declare your completed hand and discard the last card.'
+    : round.hasDrawn ? 'Select one card to discard.'
+    : activePlayer?.hasSeenMaal ? 'Build final groups or draw one card.' : 'Build three opening groups to see maal, or draw one card.';
 
-  if (!round.handVisible) {
-    return (
-      <SafeAreaView style={styles.handoff} edges={['bottom']}>
-        <Stack.Screen options={{ title: 'Marriage table' }} />
-        <View style={styles.handoffDeck}><PlayingCard faceDown /><PlayingCard faceDown /><PlayingCard faceDown /></View>
-        <Text style={styles.handoffEyebrow}>{solo?'YOUR TURN':'PASS THE PHONE TO'}</Text>
-        <Text style={styles.handoffName}>{activePlayer?.name}</Text>
-        <Text style={styles.handoffText}>{solo?'Build three opening groups to see maal. Computers follow the same rules.':'Other players, look away before the hand is revealed.'}</Text>
-        <Pressable accessibilityRole="button" style={styles.goldButton} onPress={() => setRound({ ...round, handVisible: true })}><Text style={styles.goldButtonText}>Reveal my hand</Text></Pressable>
-      </SafeAreaView>
-    );
-  }
-
-  const topDiscard = round.discardPile[round.discardPile.length - 1];
   return (
     <SafeAreaView style={styles.table} edges={['bottom']}>
       <Stack.Screen options={{ title: 'Marriage table' }} />
       <View ref={anchor('table')} collapsable={false} style={styles.motionRoot}>
-      <ScrollView scrollEnabled={!moving} contentContainerStyle={styles.tableContent}>
-        <TurnPanel player={solo ? 'Your turn' : `${activePlayer?.name}’s turn`}
-          instruction={round.hasDrawn ? activePlayer?.hasSeenMaal && activeHand.length === 1
-            ? 'Declare your completed hand and discard the last card.' : 'Select one card to discard.' : activePlayer?.hasSeenMaal
-            ? 'Build final groups or draw one card.' : 'Build three pure groups to see maal, or draw one card.'}>
-        <View style={[styles.drawArea, round.hasDrawn && styles.drawAreaIdle]}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Draw from stock, ${round.stock.length} cards`} disabled={moving || round.hasDrawn || round.stock.length === 0} onPress={drawFromStock} style={styles.pileButton}>
-            <View ref={anchor('stock')} collapsable={false} style={styles.cardWell}><PlayingCard faceDown compact disabled={round.hasDrawn} /></View>
-            <Text style={styles.pileLabel}>Stock · {round.stock.length}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Draw from discard, ${round.discardPile.length} cards`} disabled={moving || round.hasDrawn || !topDiscard} onPress={drawFromDiscard} style={styles.pileButton}>
-            <View ref={anchor('discard')} collapsable={false} style={[styles.cardWell, discardLifted && styles.cardLifted]}><PlayingCard card={topDiscard} compact disabled={round.hasDrawn} /></View>
-            <Text style={styles.pileLabel}>Discard · {round.discardPile.length}</Text>
-          </Pressable>
+        <View style={styles.tabletop}>
+          <CardTable
+            seats={round.players.map(player => ({ id: player.id, name: player.name, cards: player.hand.length, status: `${player.hand.length} cards` }))}
+            viewer={viewer!.id} current={round.currentPlayer} currentCardsRef={botTurn ? anchor('hand') : undefined}>
+            <View style={styles.drawArea}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Draw from stock, ${round.stock.length} cards`}
+                disabled={!canDraw || round.stock.length === 0} onPress={drawFromStock} style={styles.pileButton}>
+                <View ref={anchor('stock')} collapsable={false} style={styles.cardWell}>
+                  {!!round.stock.length && <PlayingCard faceDown compact />}
+                </View>
+                <Text style={styles.pileLabel}>Stock · {round.stock.length}</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button"
+                accessibilityLabel={`Draw from discard, ${round.discardPile.length} cards${topDiscard ? `, ${topDiscard.rank} of ${topDiscard.suit} on top` : ''}`}
+                disabled={!canDraw || !topDiscard} onPress={drawFromDiscard} style={styles.pileButton}>
+                <View ref={anchor('discard')} collapsable={false} style={styles.cardWell}>
+                  {round.discardPile.length > 1 && <View style={styles.discardStack} />}
+                  {topDiscard && <View style={discardLifted && styles.cardLifted}><PlayingCard card={topDiscard} compact /></View>}
+                </View>
+                <Text style={styles.pileLabel}>Discard · {round.discardPile.length}</Text>
+              </Pressable>
+              {botTurn && <View ref={anchor('groups')} collapsable={false} style={styles.groupLanding}>
+                <Text style={styles.pileLabel}>Groups</Text>
+              </View>}
+            </View>
+            <View style={styles.discardNote} accessibilityLiveRegion="polite">
+              {notedDiscard && <Text numberOfLines={1} style={styles.discardNoteText}>
+                {notedDiscard.rank}{resultSuits[notedDiscard.suit]} · {!lastDiscard ? 'Top discard'
+                  : lastDiscard.name === 'You' && solo ? 'You discarded' : `Discarded by ${lastDiscard.name}`}
+              </Text>}
+            </View>
+          </CardTable>
+          <View style={styles.turn}>
+            <Text accessibilityRole="header" style={styles.turnName}>{turnName}</Text>
+            <Text accessibilityLiveRegion="polite" style={styles.turnHelp}>{instruction}</Text>
+          </View>
         </View>
-        </TurnPanel>
-
-        <View ref={anchor('hand')} collapsable={false}><Text style={styles.handTitle}>Your hand <Text style={styles.handCount}>{activeHand.length}</Text> <Text style={styles.selectedCount}>· {selectedCards.length} selected</Text></Text></View>
+        <ScrollView scrollEnabled={!moving} contentContainerStyle={styles.tableContent}>
+          {!handShown ? (
+            <Pressable accessibilityRole="button" style={[styles.goldButton, styles.revealButton]}
+              onPress={() => setRound({ ...round, handVisible: true })}><Text style={styles.goldButtonText}>Reveal my hand</Text></Pressable>
+          ) : <>
+        <View ref={!botTurn ? anchor('hand') : undefined} collapsable={false} style={styles.handArea}>
+        <View style={styles.handHeader}>
+          <Text style={styles.handTitle}>Your hand <Text style={styles.handCount}>{activeHand.length}</Text></Text>
+          <Text style={styles.selectedCount}>{selectedCards.length ? `${selectedCards.length} selected · ` : ''}
+            {formatMoney((wallets[viewer!.id] ?? Number(startingBalanceInput)) || 0)}</Text>
+        </View>
         <View style={styles.handGrid}>
           {activeHand.map((card) => {
-            const maalRole = activePlayer?.hasSeenMaal && round.maalCard ? getMaalRole(card, round.maalCard) : undefined;
+            const maalRole = viewer?.hasSeenMaal && round.maalCard ? getMaalRole(card, round.maalCard) : undefined;
             const isNew = card.id === round.drawnCardId;
             const lifted = playback?.transfer.movingIds?.includes(card.id);
-            return <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false} style={[styles.cardSlot, lifted && styles.cardLifted]}><PlayingCard card={card} compact disabled={moving} selected={selectedCardIds.includes(card.id)} highlighted={isNew} onPress={() => toggleCard(card.id)} />{isNew && <Text style={styles.newTag}>New</Text>}{maalRole && <Text style={styles.maalTag}>{maalRoleLabel(maalRole)}</Text>}</View>;
+            return <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false} style={[styles.cardSlot, lifted && styles.cardLifted]}><PlayingCard card={card} compact disabled={moving && !botTurn} selected={selectedCardIds.includes(card.id)} highlighted={isNew} onPress={botTurn ? undefined : () => toggleCard(card.id)} />{isNew && <Text style={styles.newTag}>New</Text>}{maalRole && <Text style={styles.maalTag}>{maalRoleLabel(maalRole)}</Text>}</View>;
           })}
         </View>
-
-        {round.hasDrawn && !(activePlayer?.hasSeenMaal && activeHand.length === 1) &&
+        </View>
+          </>}
+        {handReady && <>
+        {round.hasDrawn && !readyToWin &&
           <Pressable accessibilityRole="button" disabled={moving || selectedCardIds.length !== 1} onPress={discardSelected}
             style={[styles.primaryButton, (moving || selectedCardIds.length !== 1) && styles.buttonDisabled]}>
             <Text style={styles.primaryButtonText}>Discard selected card</Text>
@@ -377,16 +387,16 @@ export default function MarriagePlayScreen() {
           </>
         ) : null}
 
-        <View style={styles.playerStrip}>
-          {round.players.map((player, index) => (
-            <View key={player.id} style={[styles.playerPill, index === round.currentPlayer && styles.activePlayerPill]}>
-              <Text numberOfLines={1} style={[styles.playerPillName, index === round.currentPlayer && styles.activePlayerText]}>{player.name}</Text>
-              <Text style={[styles.playerPillCount, index === round.currentPlayer && styles.activePlayerText]}>{player.hand.length + [...player.openingGroups, ...player.finalGroups].reduce((total, group) => total + group.cards.length, 0)} cards · {formatMoney((wallets[player.id] ?? Number(startingBalanceInput)) || 0)}</Text>
-            </View>
-          ))}
-        </View>
-
-        <Pressable disabled={moving} onPress={() => setRound(undefined)} style={styles.resetButton}><Text style={styles.resetButtonText}>End prototype round</Text></Pressable>
+        </>}
+        {!!botError && botTurn && <>
+          <Text style={styles.groupMessage}>{botError}</Text>
+          <Pressable accessibilityRole="button" style={styles.goldButton} onPress={() => { setBotError(''); setRetry(n => n + 1); }}>
+            <Text style={styles.goldButtonText}>Retry computer turn</Text>
+          </Pressable>
+        </>}
+        <Pressable disabled={moving} onPress={() => setRound(undefined)} style={styles.resetButton}>
+          <Text style={styles.resetButtonText}>End prototype round</Text>
+        </Pressable>
       </ScrollView>
       {transferLayer}
       </View>
@@ -438,30 +448,29 @@ const styles = StyleSheet.create({
   primaryButtonText: { color: '#FFF', fontSize: 16, fontWeight: '900' },
   prototypeNote: { color: '#786C5E', fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 12 },
   handoff: { flex: 1, backgroundColor: '#17261F', alignItems: 'center', justifyContent: 'center', padding: 28 },
-  handoffDeck: { flexDirection: 'row', gap: 0, marginBottom: 36 },
-  handoffEyebrow: { color: '#D5A94E', fontSize: 11, fontWeight: '900', letterSpacing: 1.6 },
   handoffName: { color: '#FFF8EA', fontSize: 36, fontWeight: '900', textAlign: 'center', marginTop: 8 },
   handoffText: { color: '#C8D3CC', fontSize: 15, lineHeight: 22, textAlign: 'center', maxWidth: 310, marginTop: 9 },
   goldButton: { minHeight: 54, alignSelf: 'stretch', backgroundColor: '#D5A94E', borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginTop: 30 },
   goldButtonText: { color: '#17261F', fontSize: 16, fontWeight: '900' },
   table: { flex: 1, backgroundColor: '#E9E0CD' },
-  motionRoot: { flex: 1 },
-  computerTable: { width: '100%', maxWidth: 430, flex: 1, justifyContent: 'center', alignItems: 'center' },
-  computerPiles: { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'space-around', gap: 4, backgroundColor: '#246B57', borderRadius: 16, paddingVertical: 16, marginTop: 20 },
-  computerPile: { alignItems: 'center', minWidth: 50 },
-  cardWell: { width: 50, height: 70 },
+  motionRoot: { flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  tabletop: { paddingHorizontal: 12, paddingTop: 8 },
+  tableContent: { paddingHorizontal: 12, paddingBottom: 26 },
+  drawArea: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
+  pileButton: { alignItems: 'center', minWidth: 76 },
+  pileLabel: { color: '#FFF8EA', fontSize: 11, fontWeight: '800', marginTop: 3 },
+  cardWell: { width: 50, height: 70, borderWidth: 0 },
+  discardStack: { ...StyleSheet.absoluteFill, borderRadius: 8, backgroundColor: '#F3DFC2', borderWidth: 1, borderColor: '#CFB698', transform: [{ translateX: 3 }, { rotate: '7deg' }] },
   cardLifted: { opacity: 0 },
-  tableContent: { padding: 16, paddingBottom: 44 },
-  playerStrip: { flexDirection: 'row', gap: 7, marginTop: 14 },
-  playerPill: { flex: 1, minWidth: 0, backgroundColor: '#F7F0E2', borderRadius: 11, paddingVertical: 8, paddingHorizontal: 5, alignItems: 'center' },
-  activePlayerPill: { backgroundColor: '#A93831' },
-  playerPillName: { color: '#425047', fontSize: 10, fontWeight: '800', maxWidth: '100%' },
-  playerPillCount: { color: '#786C5E', fontSize: 8, marginTop: 2 },
-  activePlayerText: { color: '#FFF' },
-  drawArea: { flexDirection: 'row', justifyContent: 'center', gap: 20, backgroundColor: '#246B57', borderRadius: 12, paddingVertical: 8 },
-  pileButton: { alignItems: 'center', minWidth: 80 },
-  pileLabel: { color: '#FFF8EA', fontSize: 11, fontWeight: '800', marginTop: 7 },
-  drawAreaIdle: { backgroundColor: '#3F6559' },
+  groupLanding: { position: 'absolute', right: 5, minWidth: 50, minHeight: 52, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#699C87', borderRadius: 8 },
+  discardNote: { minHeight: 19, justifyContent: 'center', paddingHorizontal: 6 },
+  discardNoteText: { color: '#F6E1AA', fontSize: 11, fontWeight: '700' },
+  turn: { paddingVertical: 7, paddingHorizontal: 3, gap: 2 },
+  turnName: { color: '#17261F', fontSize: 18, fontWeight: '900' },
+  turnHelp: { color: '#43594D', fontSize: 13, fontWeight: '600' },
+  revealButton: { marginTop: 8 },
+  handArea: { backgroundColor: '#F8F0E1', borderWidth: 1, borderColor: '#D6CAB5', borderRadius: 14, padding: 8 },
+  handHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, gap: 4 },
   openingPanel: { backgroundColor: '#FFF8EA', borderRadius: 18, borderWidth: 1, borderColor: '#DCCFB9', padding: 15, marginTop: 14 },
   openingHeader: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
   openingEyebrow: { color: '#A93831', fontSize: 9, fontWeight: '900', letterSpacing: 1.2 },
@@ -485,7 +494,7 @@ const styles = StyleSheet.create({
   maalCopy: { flex: 1, marginLeft: 15 },
   maalTitle: { color: '#17261F', fontSize: 17, fontWeight: '900', marginTop: 3, textTransform: 'capitalize' },
   maalText: { color: '#603B16', fontSize: 12, lineHeight: 17, marginTop: 4 },
-  handTitle: { color: '#17261F', fontSize: 21, fontWeight: '900', marginTop: 20, marginBottom: 15 },
+  handTitle: { color: '#17261F', fontSize: 18, fontWeight: '900' },
   handCount: { color: '#A93831' },
   selectedCount: { color: '#786C5E', fontSize: 12 },
   handGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
