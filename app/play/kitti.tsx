@@ -151,13 +151,11 @@ export default function KittiPlayScreen() {
       return;
     }
     const players = round.players.map((player) => player.id === activePlayer.id ? { ...player, status: 'ready' as const } : player);
-    handOrder.close();
     continueArranging({ ...round, players });
   }
 
   function pack() {
     if (!round?.turnReady || !activePlayer || activePlayer.groups.length || botTurn || settlementRef.current) return;
-    handOrder.close();
     const players = round.players.map((player) => player.id === activePlayer.id ? { ...player, status: 'packed' as const } : player);
     const remaining = players.filter((player) => player.status !== 'packed');
     const nextRound = { ...round, players };
@@ -326,11 +324,13 @@ export default function KittiPlayScreen() {
     <Stack.Screen options={{ title: 'Kitti table' }} />
     <TableScenery />
     <PlayColumns contentStyle={styles.arrangePage} hand={
-      <TableHand seat={viewer.id} name={viewer.name} active={!botTurn} empty={viewer.status === 'packed' ? 'Packed' : 'Split committed'}>
+      <TableHand seat={viewer.id} name={viewer.name} active={!botTurn}
+        reorder={!botTurn ? { ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder, onTap: toggleCard } : undefined}
+        empty={viewer.status === 'packed' ? 'Packed' : 'Split committed'}>
         {!botTurn && handOrder.ordered.length > 0 && handOrder.ordered.map(card => (
           <PlayingCard key={card.id} card={card} dense
-            selected={handOrder.arranging ? handOrder.picked === card.id : selectedIds.includes(card.id)}
-            onPress={() => handOrder.arranging ? handOrder.choose(card.id) : toggleCard(card.id)} />
+            selected={selectedIds.includes(card.id)}
+            onPress={() => toggleCard(card.id)} />
         ))}
       </TableHand>
     } board={
@@ -360,7 +360,7 @@ export default function KittiPlayScreen() {
             <Text style={styles.groupKind}>{flashHandLabels[rankFlashHand(group, sequenceRule).category]}</Text>
           </View>)}
         </ScrollView>}
-        <HandOrderControls {...handOrder} arrange={() => { setSelectedIds([]); handOrder.arrange(); }} />
+        <HandOrderControls {...handOrder} />
         {activePlayer!.groups.length < 3 && <Text style={styles.hint}>{selectedIds.length} of 3 selected</Text>}
         {activePlayer!.groups.length < 3 && <Pressable accessibilityRole="button" disabled={selectedIds.length !== 3}
           style={[styles.addButton, selectedIds.length !== 3 && styles.disabled]} onPress={addGroup}>

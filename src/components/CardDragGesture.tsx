@@ -1,14 +1,14 @@
 import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { PanResponder, Platform, View } from 'react-native';
-import type { DiscardSpot as Point } from '@/src/games/marriage/discardLayout';
+export type CardDragPoint = { x: number; y: number };
 
 const DRAG_DISTANCE = 8;
 
 export function CardDragGesture({ enabled, onTap, onDrag, onEnd, onNudge, children }: {
   enabled: boolean;
   onTap: () => void;
-  onDrag: (point: Point) => void;
-  onEnd: (point?: Point) => void;
+  onDrag: (point: CardDragPoint, start: CardDragPoint) => void;
+  onEnd: (point?: CardDragPoint) => void;
   onNudge?: (direction: -1 | 1) => void;
   children: ReactNode;
 }) {
@@ -25,7 +25,7 @@ export function CardDragGesture({ enabled, onTap, onDrag, onEnd, onNudge, childr
       if (!live.current.enabled) return;
       if (!nativeDrag.current && Math.hypot(gesture.dx, gesture.dy) < DRAG_DISTANCE) return;
       nativeDrag.current = true;
-      live.current.onDrag({ x: gesture.moveX, y: gesture.moveY });
+      live.current.onDrag({ x: gesture.moveX, y: gesture.moveY }, { x: gesture.x0, y: gesture.y0 });
     },
     onPanResponderRelease: (event) => {
       const wasDragging = nativeDrag.current;
@@ -47,7 +47,7 @@ export function CardDragGesture({ enabled, onTap, onDrag, onEnd, onNudge, childr
     let pointer: { id: number; x: number; y: number; dragged: boolean } | undefined;
     let suppressClick = false;
 
-    function end(point?: Point) {
+    function end(point?: CardDragPoint) {
       const dragged = pointer?.dragged;
       pointer = undefined;
       window.removeEventListener('pointermove', move);
@@ -71,7 +71,7 @@ export function CardDragGesture({ enabled, onTap, onDrag, onEnd, onNudge, childr
       if (!pointer || pointer.id !== event.pointerId || !live.current.enabled) return;
       if (!pointer.dragged && Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < DRAG_DISTANCE) return;
       pointer.dragged = true;
-      live.current.onDrag({ x: event.clientX, y: event.clientY });
+      live.current.onDrag({ x: event.clientX, y: event.clientY }, { x: pointer.x, y: pointer.y });
     }
 
     function up(event: PointerEvent) {

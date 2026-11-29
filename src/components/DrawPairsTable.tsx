@@ -137,9 +137,14 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
   );
 
   function act(action: Action) {
-    if (!game || botTurn || !visible || handOrder.arranging) return;
+    if (!game || botTurn || !visible) return;
     try { accept(game, action, true); }
     catch (failure) { setError((failure as Error).message); }
+  }
+
+  function toggleCard(id: string) {
+    if (moving) return;
+    setSelected(previous => previous.includes(id) ? previous.filter(value => value !== id) : [...previous, id]);
   }
 
   function start(nextRound = false) {
@@ -264,16 +269,17 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
     {showBoard && <TableScenery />}
     <View ref={anchor('table')} collapsable={false} style={s.live}>
       <PlayColumns board={board} contentStyle={s.page} locked={!!moving} hand={showBoard && (
-        <TableHand seat={viewer!} name={playerName(viewer!)} active={!botTurn} empty="Hand hidden">
+        <TableHand seat={viewer!} name={playerName(viewer!)} active={!botTurn} empty="Hand hidden"
+          reorder={!botTurn && visible && !moving
+            ? { ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder, onTap: toggleCard } : undefined}>
           {!botTurn && visible && handOrder.ordered.map(card => {
             const flying = drawn?.id === card.id || discarded?.has(card.id);
             return <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false}
               style={[DENSE_CARD, flying && s.inFlight]} accessibilityElementsHidden={!!flying}
               importantForAccessibility={flying ? 'no-hide-descendants' : 'auto'}>
               {!flying && <PlayingCard dense card={card}
-                selected={handOrder.arranging ? handOrder.picked === card.id : !moving && selected.includes(card.id)}
-                onPress={moving ? undefined : () => handOrder.arranging ? handOrder.choose(card.id)
-                  : setSelected(previous => previous.includes(card.id) ? previous.filter(id => id !== card.id) : [...previous, card.id])} />}
+                selected={!moving && selected.includes(card.id)}
+                onPress={moving ? undefined : () => toggleCard(card.id)} />}
             </View>;
           })}
         </TableHand>
@@ -309,10 +315,10 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
                 {button('Take top discard', () => act({ type: 'draw', source: 'pile' }), !!moving)}
               </>}
               {dhumbal && <Text style={s.bold}>Your hand · {total(game.hands[game.current])} points</Text>}
-              <HandOrderControls {...handOrder} disabled={!!moving} arrange={() => { setSelected([]); handOrder.arrange(); }} />
+              <HandOrderControls {...handOrder} disabled={!!moving} />
               {game.drawn && button('Discard selected', () => act({ type: 'discard', ids: selected }), !!moving)}
               {button(dhumbal ? 'Call Dhumbal' : 'Declare Jut', () => act({ type: 'declare' }), !!moving)}
-              {button('Hide hand', () => { handOrder.close(); setVisible(false); }, !!moving)}
+              {button('Hide hand', () => setVisible(false), !!moving)}
             </TurnPanel>
           </>}
         {!!error && <Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text>}

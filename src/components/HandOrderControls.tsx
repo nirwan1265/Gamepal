@@ -1,20 +1,15 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-export function HandOrderControls({ arranging, arrange, resetSuit, disabled }: {
-  arranging: boolean;
-  arrange: () => void;
+export function HandOrderControls({ resetSuit, disabled }: {
   resetSuit: () => void;
   disabled?: boolean;
 }) {
   return <View style={styles.row}>
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: arranging }} disabled={disabled}
-      style={[styles.button, disabled && styles.disabled]} onPress={arrange}>
-      <Text style={styles.label}>{arranging ? 'Done arranging' : 'Arrange hand'}</Text>
+    <Pressable accessibilityRole="button" disabled={disabled}
+      style={[styles.button, disabled && styles.disabled]} onPress={resetSuit}>
+      <Text style={styles.label}>Sort by suit</Text>
     </Pressable>
-    {arranging && <>
-      <Pressable accessibilityRole="button" style={styles.button} onPress={resetSuit}><Text style={styles.label}>Sort by suit</Text></Pressable>
-      <Text style={styles.hint}>Tap two cards to swap their places.</Text>
-    </>}
+    <Text style={styles.hint}>Drag cards to reorder.</Text>
   </View>;
 }
 

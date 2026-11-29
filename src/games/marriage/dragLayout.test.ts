@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { edgeScroll, handPlacementAt, placeInHand } from './dragLayout';
+import { edgeScroll, handPlacementAt } from './dragLayout';
+import { placeInHand } from '../handLayout';
 
 it('inserts cards rather than swapping them, including cards returned from a group', () => {
   const ids = ['a', 'b', 'c', 'd'];

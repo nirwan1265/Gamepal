@@ -134,7 +134,7 @@ export default function CallBreakScreen() {
   }
 
   function act(action: Action) {
-    if (!round || botTurn || playback || handOrder.arranging || (!round.privateReady && !(solo && soloHandShown))) return;
+    if (!round || botTurn || playback || (!round.privateReady && !(solo && soloHandShown))) return;
     try { accept(round, action, true); }
     catch (error) { setMessage((error as Error).message); }
   }
@@ -200,21 +200,24 @@ export default function CallBreakScreen() {
     : turnReady ? bidding ? 'Call 1 to 8 tricks.' : 'Tap a legal card to play it.'
     : !showHand && !botTurn ? 'Reveal the hand when you’re ready.' : undefined;
 
+  function playCard(id: string) {
+    if (turnReady && !bidding && legalIds.has(id)) act({ type: 'play', id });
+  }
+
   return <SafeAreaView style={s.safe} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title: 'Call Break table' }} />
     <TableScenery />
     <View ref={anchor('table')} collapsable={false} style={s.live}>
       <PlayColumns contentStyle={s.play} controlsRef={controls} locked={!!playback} hand={
         <TableHand seat={viewer!.id} name={viewer!.name} active={turnReady}
+          reorder={showHand && turnReady ? { ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder, onTap: playCard } : undefined}
           empty="Hand hidden"
           trailing={<TrickPile count={viewer!.tricks} anchor={anchor(trickPileAnchor(viewer!.id))} receiving={receiver === viewer!.id} />}>
           {showHand && handOrder.ordered.map(card => (
             <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false}
               style={playback?.motion.played.card.id === card.id && s.lifted}>
-              <PlayingCard card={card} dense selected={handOrder.arranging && handOrder.picked === card.id}
-                disabled={turnReady && !handOrder.arranging && !bidding && !legalIds.has(card.id)}
-                onPress={!turnReady ? undefined : handOrder.arranging ? () => handOrder.choose(card.id)
-                  : bidding ? undefined : () => act({ type: 'play', id: card.id })} />
+              <PlayingCard card={card} dense disabled={turnReady && !bidding && !legalIds.has(card.id)}
+                onPress={turnReady && !bidding && legalIds.has(card.id) ? () => playCard(card.id) : undefined} />
             </View>
           ))}
         </TableHand>
@@ -241,8 +244,8 @@ export default function CallBreakScreen() {
           </Pressable>}
           {showHand && turnReady && <HandOrderControls {...handOrder} />}
           {turnReady && bidding && <View style={s.bidGrid}>{[1, 2, 3, 4, 5, 6, 7, 8].map(value => (
-            <Pressable key={value} accessibilityRole="button" disabled={handOrder.arranging}
-              style={[s.bid, handOrder.arranging && s.disabled]} onPress={() => act({ type: 'bid', value })}>
+            <Pressable key={value} accessibilityRole="button"
+              style={s.bid} onPress={() => act({ type: 'bid', value })}>
               <Text style={s.bidText}>{value}</Text>
             </Pressable>
           ))}</View>}
@@ -282,7 +285,6 @@ const s = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 8, marginTop: 10 },
   small: { flex: 1, minHeight: 44, backgroundColor: '#E7DDC9', borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   smallText: { color: '#603B16', fontSize: 11, fontWeight: '900' },
-  disabled: { opacity: 0.4 },
   bidGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
   bid: { width: '23%', minHeight: 48, backgroundColor: '#A93831', borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   bidText: { color: '#FFF8EA', fontSize: 18, fontWeight: '900' },

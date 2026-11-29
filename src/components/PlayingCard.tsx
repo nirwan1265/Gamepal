@@ -5,7 +5,8 @@ import type { MarriageCard } from '@/src/games/marriage/deck';
 
 const suitSymbols = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' } as const;
 export const DENSE_CARD = { width: 44, height: 58 };
-export const CardFanAdvance = createContext<number | undefined>(undefined);
+type Nudge = (direction: -1 | 1) => void;
+export const CardFanContext = createContext<{ advance: number; nudge?: Nudge } | undefined>(undefined);
 
 type Props = {
   card?: MarriageCard;
@@ -19,10 +20,12 @@ type Props = {
   onReorder?: (direction: -1 | 1) => void;
 };
 
-const reorderActions = [{ name: 'earlier', label: 'Move earlier' }, { name: 'later', label: 'Move later' }];
+export const cardReorderActions = [{ name: 'earlier', label: 'Move earlier' }, { name: 'later', label: 'Move later' }];
 
 export function PlayingCard({ card, faceDown, compact, dense, selected, highlighted, disabled, onPress, onReorder }: Props) {
-  const advance = useContext(CardFanAdvance);
+  const fan = useContext(CardFanContext);
+  const advance = fan?.advance;
+  const nudge = onReorder ?? fan?.nudge;
   const muted = advance !== undefined && disabled;
   const isRed = card?.suit === 'diamonds' || card?.suit === 'hearts';
   const width = compact ? 50 : 68;
@@ -34,15 +37,15 @@ export function PlayingCard({ card, faceDown, compact, dense, selected, highligh
 
   return (
     <Pressable
-      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityRole={onPress || nudge ? 'button' : undefined}
       accessibilityLabel={card ? `${card.rank} of ${card.suit}` : 'Face-down card'}
-      accessibilityActions={onReorder ? reorderActions : undefined}
-      onAccessibilityAction={onReorder ? event => {
+      accessibilityActions={nudge ? cardReorderActions : undefined}
+      onAccessibilityAction={nudge ? event => {
         const action = event.nativeEvent.actionName;
-        if (action === 'earlier' || action === 'later') onReorder(action === 'earlier' ? -1 : 1);
+        if (action === 'earlier' || action === 'later') nudge(action === 'earlier' ? -1 : 1);
       } : undefined}
-      disabled={!onPress || disabled}
-      onPress={onPress}
+      disabled={(!onPress || disabled) && !nudge}
+      onPress={disabled ? undefined : onPress}
       style={({ pressed }) => [
         styles.card,
         dense ? DENSE_CARD : { width, height },

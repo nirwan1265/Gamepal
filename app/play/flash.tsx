@@ -151,7 +151,6 @@ export default function FlashPlayScreen() {
     if (!round?.turnReady || botTurn || moving) return;
     try {
       accept(round, action);
-      handOrder.close();
     }
     catch(e) { setMessage((e as Error).message); }
   }
@@ -270,11 +269,10 @@ export default function FlashPlayScreen() {
       <Stack.Screen options={{ title: 'Flash table' }} />
       <TableScenery />
       <PlayColumns contentStyle={styles.tablePage} locked={moving} hand={
-        <TableHand seat={seat.id} name={seat.name} active={turnReady} empty="Packed">
+        <TableHand seat={seat.id} name={seat.name} active={turnReady} empty="Packed"
+          reorder={handVisible && turnReady && !moving ? { ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder } : undefined}>
           {seated && handOrder.ordered.map(card => (
-            <PlayingCard key={card.id} dense card={handVisible ? card : undefined} faceDown={!handVisible}
-              selected={handOrder.arranging && handOrder.picked === card.id}
-              onPress={handVisible && turnReady && handOrder.arranging ? () => handOrder.choose(card.id) : undefined} />
+            <PlayingCard key={card.id} dense card={handVisible ? card : undefined} faceDown={!handVisible} />
           ))}
         </TableHand>
       } board={

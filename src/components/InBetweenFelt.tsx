@@ -11,7 +11,8 @@ import type { CardMotion } from '@/src/games/cardMotion';
 import type { FlashCard } from '@/src/games/flash/engine';
 import type { WagerResult } from '@/src/games/inbetween/engine';
 
-const POST_DEALS: CardMotion[] = ['left', 'right'].map(side => ({
+const POST_SIDES = ['left', 'right'] as const;
+const POST_DEALS: CardMotion[] = POST_SIDES.map(side => ({
   label: `Dealing ${side} post…`,
   flights: [{ from: 'deck', to: side }],
 }));
@@ -34,6 +35,7 @@ export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wage
   children: ReactNode;
 }) {
   const [landed, setLanded] = useState(0);
+  const [reversedPosts, setReversedPosts] = useState(false);
   const [faceUp, setFaceUp] = useState(false);
   const [paying, setPaying] = useState(false);
   const [flip] = useState(() => new Animated.Value(0));
@@ -89,12 +91,13 @@ export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wage
   const status = moving ? winning ? `Chips to ${player}` : 'Chips to pot' : wager ? 'Revealing the third card…'
     : result ? result.card ? 'Third card revealed' : 'Passed' : deal ? ' ' : 'Posts dealt';
 
-  const postCards = ['left', 'right'].map((side, index) => (
-    <View key={side} style={s.column}>
-      <View ref={anchor(side)} collapsable={false} style={s.slot}>
+  const postOrder = reversedPosts ? [1, 0] : [0, 1];
+  const postCards = postOrder.map((index, position) => (
+    <View key={POST_SIDES[index]} style={s.column}>
+      <View ref={anchor(POST_SIDES[index])} collapsable={false} style={s.slot}>
         {landed > index && <PlayingCard card={posts[index]} dense />}
       </View>
-      <Text numberOfLines={1} style={[s.caption, ownTurn && s.postCaption]}>{index === 0 ? 'Left post' : 'Right post'}</Text>
+      <Text numberOfLines={1} style={[s.caption, ownTurn && s.postCaption]}>{position === 0 ? 'Left post' : 'Right post'}</Text>
     </View>
   ));
 
@@ -112,6 +115,10 @@ export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wage
   return <View ref={anchor('table')} collapsable={false} style={s.live}>
     <PlayColumns contentStyle={s.controls} locked={!!wager} hand={
       <TableHand seat={viewer} name={seats[viewer].name} active={ownTurn}
+        reorder={ownTurn && !deal && !wager && !result ? {
+          ids: postOrder.map(index => POST_SIDES[index]),
+          onOrder: ids => setReversedPosts(ids[0] === 'right'),
+        } : undefined}
         empty={`Watching ${player}`}
         trailing={<View ref={ownTurn ? seatAnchor : undefined} collapsable={false} style={s.balance}>
           <Image source={CHIP_IMAGE} style={s.balanceChip} accessible={false} />

@@ -185,6 +185,11 @@ export default function JokerScreen() {
     setSelectedOwn([]);
   }
 
+  function reorderOwn(ids: string[]) {
+    const cards = new Map(handOrder.ordered.map(card => [card.id, card]));
+    arrangeOwn(ids.map(id => cards.get(id)!));
+  }
+
   function toggleOwn(id: string) {
     setSelectedOwn(current => current.includes(id) ? current.filter(item => item !== id) : current.length < 2 ? [...current, id] : current);
   }
@@ -290,6 +295,7 @@ export default function JokerScreen() {
     <View ref={anchor('table')} collapsable={false} style={s.live}>
       <PlayColumns contentStyle={s.play} locked={!!playback} hand={
         <TableHand seat={viewer.id} name={viewer.name} active={!!showHand}
+          reorder={canDraw ? { ids: handOrder.ordered.map(card => card.id), onOrder: reorderOwn, onTap: toggleOwn } : undefined}
           empty={viewer.hand.length ? 'Hand hidden' : 'Safe'}>
           {showHand && handOrder.ordered.map(card => {
             const partner = drawMotion?.draw.pair?.[1].id === card.id && drawMotion.phase !== 'draw';
@@ -297,10 +303,7 @@ export default function JokerScreen() {
             return <View key={card.id} style={partner && s.lifted}
               accessibilityElementsHidden={partner} importantForAccessibility={partner ? 'no-hide-descendants' : 'auto'}>
               {card.rank === 'JOKER'
-                ? canDraw
-                  ? <Pressable accessibilityRole="button" accessibilityLabel="Joker" onPress={() => toggleOwn(card.id)}
-                    style={selected && s.selected}><JokerFace /></Pressable>
-                  : <JokerFace />
+                ? <JokerFace selected={selected} onPress={canDraw ? () => toggleOwn(card.id) : undefined} />
                 : <PlayingCard card={card} dense selected={selected} onPress={canDraw ? () => toggleOwn(card.id) : undefined} />}
             </View>;
           })}
@@ -347,6 +350,7 @@ export default function JokerScreen() {
         {showHand && <TurnPanel player={solo ? 'Your turn' : `${active?.name}’s turn`}
           instruction={canDraw ? 'Pick a face-down card or draw at random.' : undefined}>
           <Text style={s.panelTitle}>Your hand · {active?.pairs} pairs discarded</Text>
+          <Text style={s.panelMessage}>Drag cards to reorder.</Text>
           <Pressable accessibilityRole="button" style={[s.random, !canDraw && s.disabled]} disabled={!canDraw} onPress={() => drawAt()}>
             <Text style={s.goldText}>Random shuffle & draw</Text>
           </Pressable>
@@ -422,5 +426,4 @@ const s = StyleSheet.create({
   smallText: { color: '#603B16', fontSize: 11, fontWeight: '900', textAlign: 'center' },
   disabled: { opacity: 0.45 },
   lifted: { opacity: 0 },
-  selected: { borderColor: '#D5A94E', borderWidth: 3, transform: [{ translateY: -8 }] },
 });

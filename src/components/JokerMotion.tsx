@@ -1,17 +1,25 @@
 import { useContext, useEffect, useState } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useGameFeedback } from './GameFeedback';
-import { CardFanAdvance, DENSE_CARD, PlayingCard } from './PlayingCard';
+import { CardFanContext, cardReorderActions, DENSE_CARD, PlayingCard } from './PlayingCard';
 import type { CardAnchor } from './CardTransfer';
 
-export function JokerFace({ large = false }: { large?: boolean }) {
-  const advance = useContext(CardFanAdvance);
-  return <View accessibilityLabel="Joker face" style={[styles.face, large && styles.large, advance !== undefined && styles.fanFace]}>
+export function JokerFace({ large = false, selected, onPress }: { large?: boolean; selected?: boolean; onPress?: () => void }) {
+  const fan = useContext(CardFanContext);
+  const advance = fan?.advance;
+  return <Pressable accessibilityLabel={onPress || fan?.nudge ? 'Joker' : 'Joker face'}
+    accessibilityRole={onPress || fan?.nudge ? 'button' : undefined} disabled={!onPress && !fan?.nudge} onPress={onPress}
+    accessibilityActions={fan?.nudge ? cardReorderActions : undefined}
+    onAccessibilityAction={event => {
+      const action = event.nativeEvent.actionName;
+      if (action === 'earlier' || action === 'later') fan?.nudge?.(action === 'earlier' ? -1 : 1);
+    }}
+    style={[styles.face, large && styles.large, advance !== undefined && styles.fanFace, selected && styles.selected]}>
     <Text style={[styles.symbol, large && styles.largeSymbol,
       advance !== undefined && { fontSize: Math.max(9, Math.min(15, advance - 4)) }]}>🃏</Text>
     <Text style={[styles.rank, advance !== undefined && styles.fanRank]}>JOKER</Text>
-  </View>;
+  </Pressable>;
 }
 
 export function JokerDiscardPile({ pairs, anchor }: {
@@ -82,6 +90,7 @@ const styles = StyleSheet.create({
   rank: { color: '#A93831', fontSize: 8, fontWeight: '900' },
   fanFace: { ...DENSE_CARD, alignItems: 'flex-start', paddingLeft: 3 },
   fanRank: { fontSize: 7 },
+  selected: { borderColor: '#D5A94E', borderWidth: 3, transform: [{ translateY: -8 }] },
   pile: { alignItems: 'center', minWidth: 76 },
   pileSlot: { width: 54, height: 72, borderRadius: 9, borderWidth: 1, borderColor: '#78A999', borderStyle: 'dashed' },
   pileTop: { position: 'absolute', top: 0, left: 1 },

@@ -184,6 +184,7 @@ export default function InBetween() {
       balance={table.ledger[solo ? 0 : seat]} pot={table.pot} wager={playback?.result} result={table.result}
       onDealt={postsDealt} onSettled={completeWager}>
       <TurnPanel player={turnName} instruction={`${roundStatus} · Post costs ${table.doublePost ? '2×' : '1×'}`}>
+        {canBet && <Text style={s.copy}>Drag your posts to reorder.</Text>}
         {table.result && <>
           <Text accessibilityLiveRegion="polite" style={s.copy}>{table.result.text}</Text>
           {!botTurn && button('Continue', () => nextTurn(table))}
