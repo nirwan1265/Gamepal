@@ -2,6 +2,14 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-28T11:20:58-05:00 — Codex
+
+- Added Ludo solo against 1–5 computers with Easy/Medium/Hard and preserved local multiplayer. Easy chooses random legal tokens; Medium favors progress/safety; Hard also weighs captures and one-roll threats. Dice are equally random, with no future-roll knowledge. Strategies are heuristics, not exhaustive search.
+- Refreshed the classic board toward the owner's reference: green/yellow/red/blue yards, centre triangles, numbered tokens and safe stars. Added a circular six-arm 2–6-player board with Purple/Orange seats, 78 ring cells and 12 safe stars. Both use five private lane cells and exact finish; the longer board is explicitly `gamepal-six-arm-v1`, not an asserted traditional standard.
+- Added separate automatic roll/move delays, navigation/exit cleanup, retry, rematch/setup flow and full textual token positions including safe status. Both human and bot moves go through the shared engine.
+- Verification: 170 tests pass, TypeScript and production web export pass. Tests cover random choice, finishing/capture/escape tactics, six-arm geometry, all six colours' safe/capture behavior, private lanes, exact finish and full 2–6-seat matches across difficulties/layouts. Mobile-width browser verified six-player solo automatic rolls/moves and classic local layout/setup/exit.
+- Next: owner playtest phone readability/pacing and preferred six-player conventions. Strength calibration and physical-device testing remain outstanding. Source/variant distinctions, current catalog and file map are updated for the next Codex account. No backend, accounts or stakes added.
+
 ### 2026-11-28T11:10:57-05:00 — Codex
 
 - Added In Between solo against 1–16 computers with Easy/Medium/Hard, timed bet/pass and result advancement, visible posts/results/ledgers, retry and equal pot settlement on exit. Preserved local play, five rounds, boot-only economics and both post penalties.

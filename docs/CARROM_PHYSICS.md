@@ -6,6 +6,8 @@ Planck 1.5.1 replaces the original hand-written pairwise impulse loop. [Planck](
 
 `src/games/carrom/physics.ts` owns a zero-gravity world for each shot. Coins and striker are circular bodies; cushions are static edges. Bodies use bullet mode and 1/240-second fixed steps. The frame loop accumulates elapsed time, producing identical simulation results at ordinary 30/60/120-Hz render rates. Background gaps are capped at 100 ms. No arbitrary 15-second shot cutoff remains.
 
+`src/components/CarromPieces.tsx` owns the visible shot. The striker draws back along the locked aim, then snaps to the launch point before the first physics step. Live positions interpolate between fixed steps, and Planck contact impulses trigger brief marks at significant piece and cushion impacts. Each captured piece shrinks and fades toward the pocket centre. A shot settles once the physics is at rest and the last pocket drop has finished. Scoring uses the exact physics snapshot.
+
 ## Tunable approximations
 
 - The 1,000-unit drawing maps to a one-metre simulation board, a numerical scale rather than a measured physical board.
@@ -13,7 +15,7 @@ Planck 1.5.1 replaces the original hand-written pairwise impulse loop. [Planck](
 - Restitution is 0.85 between pieces and 0.8 against cushions. Contacts lose energy.
 - Constant sliding deceleration is 0.17 m/s²; contact friction is zero. This approximates board drag separately from piece contact.
 - Planck's global velocity threshold is reduced to 0.01 m/s for tabletop-speed rebounds. Any future Planck worlds share that setting.
-- Pocket capture remains a centre-distance check, radius 0.031 m, followed by body removal. It does not simulate the rim or falling motion.
+- Pocket capture uses a centre-distance check, radius 0.031 m, followed by body removal. The visible drop starts at the captured position after removal.
 - Rotation is fixed. No spin, rolling/sliding transitions, board powder variation, or calibrated material measurements are claimed. Carrom discs slide; copying pool ball spin parameters would not make this model realistic.
 
 Tests check head-on and glancing hits, follow-through, energy loss, maximum launch speed, friction, cushions, pockets, frame-rate equivalence and rack settling. These validate implementation behaviour, not real-world accuracy. Next calibration should compare known shots: straight free-slide distance, cushion rebound distance, and a thin cut toward a pocket, on both a real phone and a real board if available.

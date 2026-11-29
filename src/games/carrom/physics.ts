@@ -4,6 +4,7 @@ import { POCKETS, radius, type Disc } from './engine';
 // Board coordinates are converted to metres for Box2D's numerical scale.
 // These values tune game feel; they are not measurements of a real board.
 export const PHYSICS = { scale: 1000, dt: 1/240, deceleration: .17, pieceRestitution: .85, wallRestitution: .8, strikerMass: 2.8, pocketRadius: .031 } as const;
+export type CarromImpact = { x: number; y: number; strength: number; cushion: boolean };
 // Planck defaults to suppressing bounce below 1 m/s, too high for a metre-wide
 // tabletop. This process-wide setting is shared by all Carrom worlds.
 Settings.velocityThreshold=.01;
@@ -11,9 +12,11 @@ export class CarromSimulation {
   private world = new World(Vec2(0,0));
   private bodies = new Map<string, Body>();
   private discs: Disc[];
+  private previousPositions?: { x: number; y: number }[];
   private accumulator = 0;
-  constructor(input: Disc[]) {
+  constructor(input: Disc[], visuals?: { onImpact?: (impact: CarromImpact) => void }) {
     this.discs = input.map(d=>({...d}));
+    if (visuals) this.previousPositions = input.map(({ x, y }) => ({ x, y }));
     const wall=this.world.createBody();
     for(const [a,b] of [[[.02,.02],[.98,.02]],[[.98,.02],[.98,.98]],[[.98,.98],[.02,.98]],[[.02,.98],[.02,.02]]])
       wall.createFixture(new Edge(Vec2(a[0],a[1]),Vec2(b[0],b[1])),{friction:0,restitution:PHYSICS.wallRestitution});
@@ -29,6 +32,17 @@ export class CarromSimulation {
       const a=contact.getFixtureA().getBody(),b=contact.getFixtureB().getBody();
       contact.setRestitution(a.isStatic()||b.isStatic()?PHYSICS.wallRestitution:PHYSICS.pieceRestitution);
     });
+    const onImpact = visuals?.onImpact;
+    if (onImpact) this.world.on('post-solve', (contact, impulse) => {
+      const strength = Math.max(...impulse.normalImpulses);
+      if (strength < 0.06) return;
+      const point = contact.getWorldManifold(null)?.points[0];
+      if (!point) return;
+      onImpact({
+        x: point.x * PHYSICS.scale, y: point.y * PHYSICS.scale, strength,
+        cushion: contact.getFixtureA().getBody().isStatic() || contact.getFixtureB().getBody().isStatic(),
+      });
+    });
   }
   tick() {
     for(const body of this.bodies.values()) {
@@ -36,8 +50,10 @@ export class CarromSimulation {
       body.setLinearVelocity(speed ? Vec2(v.x*next/speed,v.y*next/speed):Vec2());
     }
     this.world.step(PHYSICS.dt,8,3);
-    for(const d of this.discs) {
+    for(const [index, d] of this.discs.entries()) {
       const body=this.bodies.get(d.id);if(!body)continue;
+      const previous = this.previousPositions?.[index];
+      if (previous) { previous.x = d.x; previous.y = d.y; }
       const p=body.getPosition(),v=body.getLinearVelocity();
       Object.assign(d,{x:p.x*1000,y:p.y*1000,vx:v.x*1000,vy:v.y*1000});
       if(POCKETS.some(([x,y])=>Math.hypot(p.x-x/1000,p.y-y/1000)<PHYSICS.pocketRadius)) {
@@ -52,4 +68,16 @@ export class CarromSimulation {
     return this.snapshot();
   }
   snapshot(){return this.discs.map(d=>({...d}));}
+
+  // Interpolate only the drawing. Settlement and the computer use exact fixed steps.
+  visualSnapshot(discs: Disc[]): Disc[] {
+    const previous = this.previousPositions;
+    if (!previous) return discs;
+    const lag = 1 - Math.max(0, Math.min(1, this.accumulator / PHYSICS.dt));
+    return discs.map((disc, index) => {
+      if (disc.pocketed) return disc;
+      const last = previous[index];
+      return { ...disc, x: disc.x + (last.x - disc.x) * lag, y: disc.y + (last.y - disc.y) * lag };
+    });
+  }
 }
