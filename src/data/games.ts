@@ -16,16 +16,6 @@ export type Game = {
 };
 
 export const games: Game[] = [
-  {slug:'dhumbal',name:'Dhumbal / Jhyap',nepaliName:'धुम्बल / झ्याप',kind:'Card',players:'2–6',duration:'3 rounds',summary:'Reduce your hand and call when your points are low.',equipment:['One 52-card deck.'],goal:'Earn the highest score across three rounds.',rules:['Deal five cards each. Draw one, then discard one card or a same-rank set.','Aces count 1; courts count 10. Call before drawing at 5 or less.','A tied or beaten caller pays 25 instead of their hand total. The lowest opponent wins; ties go clockwise from dealer’s left.','Winner collects the other hand totals as points. At 200 discards, lowest hand wins without a call penalty.'],houseRules:['nepali-dhumbal-v1: no printed jokers or sequence discards; empty hands must call on their next turn.']},
-  {slug:'jutpatti',name:'Joot Paati / Jutpatti',nepaliName:'जुटपत्ती',kind:'Card',players:'2–6',duration:'Varies',summary:'Draw, discard, and match your hand into three pairs.',equipment:['One 52-card deck.'],goal:'Declare three pairs after drawing your sixth card.',rules:['Deal five cards. Draw one from stock or discard, then discard one.','Same ranks pair regardless of suit. The rank below the separate indicator is wild; an ace indicator makes kings wild.','Declare Jut with six fully paired cards instead of discarding. Wild cards can pair with anything, including each other.','Each round win scores one; play more rounds or finish between deals.'],houseRules:['nepali-jutpatti-v1: five-card deal and one-below wild rank. Seven-card and no-wild versions are separate variants.']},
-  {
-    slug: 'baghchal', name: 'Baghchal', nepaliName: 'बाघचाल', kind: 'Board', players: '1–2', duration: 'Varies',
-    summary: 'Four tigers hunt twenty goats. Build a trap, protect the herd, or leap to victory.',
-    equipment: ['A 25-point board with connecting lines, four tigers, and twenty goats.'],
-    goal: 'Tigers capture five goats; goats trap all four tigers.',
-    rules: BAGHCHAL_HELP,
-    houseRules: ['Named default: nepali-baghchal-v1. Optional captures, one jump per turn. Play locally with a friend or choose Tigers/Goats against an Easy, Medium, or Hard computer.', 'Third repeated movement position or 400 total turns draws. Four-capture and no-repetition variants are not combined with this preset.'],
-  },
   {
     slug: 'marriage', name: 'Marriage', nepaliName: 'म्यारिज', kind: 'Card', players: '2–5', duration: '30–60 min',
     summary: 'Nepal’s 21-card rummy: reveal the hidden maal, build valid combinations, and finish your hand.',
@@ -102,6 +92,16 @@ export const games: Game[] = [
     goal: 'Grow your token total by correctly judging whether a third card falls between two post cards.',
     rules: ['Create a common pot and deal two face-up post cards to the active player.', 'If the posts match or are consecutive, apply the agreed automatic outcome or redeal rule.', 'Otherwise, the player chooses a stake up to the allowed limit.', 'Deal a third card. If its rank lies strictly between the posts, the player wins the stake from the pot.', 'If it lies outside, the stake goes into the pot. Matching a post usually loses—and some tables charge double.', 'Pass the turn and continue until the agreed end condition.'],
     houseRules: ['Playable preset: aces high, equal/consecutive posts pass, bets from boot to pot, empty pot refilled by all players.', 'Choose single or double loss on a post. Five rounds; quit between rounds to split the pot equally.', '2–6 recommended; 17 is an app extension. Boot-only play-chip ledger allows negative balances.'],
+  },
+  {slug:'dhumbal',name:'Dhumbal / Jhyap',nepaliName:'धुम्बल / झ्याप',kind:'Card',players:'2–6',duration:'3 rounds',summary:'Reduce your hand and call when your points are low.',equipment:['One 52-card deck.'],goal:'Earn the highest score across three rounds.',rules:['Deal five cards each. Draw one, then discard one card or a same-rank set.','Aces count 1; courts count 10. Call before drawing at 5 or less.','A tied or beaten caller pays 25 instead of their hand total. The lowest opponent wins; ties go clockwise from dealer’s left.','Winner collects the other hand totals as points. At 200 discards, lowest hand wins without a call penalty.'],houseRules:['nepali-dhumbal-v1: no printed jokers or sequence discards; empty hands must call on their next turn.']},
+  {slug:'jutpatti',name:'Joot Paati / Jutpatti',nepaliName:'जुटपत्ती',kind:'Card',players:'2–6',duration:'Varies',summary:'Draw, discard, and match your hand into three pairs.',equipment:['One 52-card deck.'],goal:'Declare three pairs after drawing your sixth card.',rules:['Deal five cards. Draw one from stock or discard, then discard one.','Same ranks pair regardless of suit. The rank below the separate indicator is wild; an ace indicator makes kings wild.','Declare Jut with six fully paired cards instead of discarding. Wild cards can pair with anything, including each other.','Each round win scores one; play more rounds or finish between deals.'],houseRules:['nepali-jutpatti-v1: five-card deal and one-below wild rank. Seven-card and no-wild versions are separate variants.']},
+  {
+    slug: 'baghchal', name: 'Baghchal', nepaliName: 'बाघचाल', kind: 'Board', players: '2', duration: 'Varies',
+    summary: 'Four tigers hunt twenty goats. Build a trap, protect the herd, or leap to victory.',
+    equipment: ['A 25-point board with connecting lines, four tigers, and twenty goats.'],
+    goal: 'Tigers capture five goats; goats trap all four tigers.',
+    rules: BAGHCHAL_HELP,
+    houseRules: ['Named default: nepali-baghchal-v1. Optional captures, one jump per turn. Play locally with a friend or choose Tigers/Goats against an Easy, Medium, or Hard computer.', 'Third repeated movement position or 400 total turns draws. Four-capture and no-repetition variants are not combined with this preset.'],
   },
   {
     slug: 'ludo', name: 'Ludo', nepaliName: 'लुडो', kind: 'Board', players: '2–6', duration: '20–45 min',

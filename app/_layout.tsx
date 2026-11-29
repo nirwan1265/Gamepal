@@ -1,7 +1,14 @@
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
+import { Pressable, StyleSheet, Text } from 'react-native';
+import { GameFeedback } from '@/src/components/GameFeedback';
 import { StatusBar } from 'expo-status-bar';
 
 export default function RootLayout() {
+  return <GameFeedback><GameStack /></GameFeedback>;
+}
+
+function GameStack() {
+  const router = useRouter();
   return (
     <>
       <StatusBar style="light" />
@@ -10,9 +17,13 @@ export default function RootLayout() {
           headerStyle: { backgroundColor: '#17261F' },
           headerTintColor: '#FFF8EA',
           headerTitleStyle: { fontWeight: '700' },
+          headerRight: () => <Pressable accessibilityRole="button" accessibilityLabel="Game feedback settings" onPress={() => router.push('/settings')} style={styles.settings}><Text style={styles.label}>Settings</Text></Pressable>,
           contentStyle: { backgroundColor: '#F4ECDD' },
         }}
       >
+        <Stack.Screen name="settings" options={{ title: 'Settings', headerRight: () => null }} />
+        <Stack.Screen name="play/dhumbal" options={{ title: 'Dhumbal' }} />
+        <Stack.Screen name="play/jutpatti" options={{ title: 'Joot Paati' }} />
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="game/[slug]" options={{ title: 'How to play' }} />
         <Stack.Screen name="play/marriage" options={{ title: 'Marriage table' }} />
@@ -29,3 +40,8 @@ export default function RootLayout() {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  settings: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
+  label: { color: '#FFF8EA', fontWeight: '700' },
+});

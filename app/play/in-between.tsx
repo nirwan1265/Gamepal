@@ -1,3 +1,6 @@
+import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
+import { useGameFeedback } from '@/src/components/GameFeedback';
+import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -15,33 +18,54 @@ export default function InBetween() {
   const [ready, setReady] = useState(false);
   const [wager, setWager] = useState('5');
   const [error, setError] = useState('');
-  const [solo,setSolo]=useState(true),[difficulty,setDifficulty]=useState<Difficulty>('easy');
+  const initialSolo = useInitialSolo();
+  const { cue } = useGameFeedback();
+  const [solo,setSolo]=useState(initialSolo),[difficulty,setDifficulty]=useState<Difficulty>('easy');
   const [retry,setRetry]=useState(0);
   const botTurn=!!table&&!table.ended&&solo&&actor(table)!==0;
   useFocusEffect(useCallback(()=>{
     if(!table||!botTurn)return;
     const timer=setTimeout(()=>{try{
       if(table.result){setTable(advance(table));setReady(false);setWager(String(table.boot));}
-      else setTable(bet(table,chooseInBetweenWager(observeInBetween(table),difficulty)));
+      else {
+        const amount = chooseInBetweenWager(observeInBetween(table), difficulty);
+        setTable(bet(table, amount));
+        if (amount > 0) cue('chip');
+      }
       setError('');
     }catch(e){setError((e as Error).message);}},table.result?1400:700);
     return ()=>clearTimeout(timer);
-  },[table,botTurn,difficulty,retry]));
+  },[table,botTurn,difficulty,retry,cue]));
   function action(fn: () => void) { try { fn(); setError(''); } catch(e) { setError((e as Error).message); } }
   const button = (label: string, fn: () => void) => <Pressable accessibilityRole="button" style={s.button} onPress={() => action(fn)}><Text style={s.buttonText}>{label}</Text></Pressable>;
+  function placeWager(amount: number) {
+    if (!table) return;
+    setTable(bet(table, amount));
+    if (amount > 0) cue('chip');
+  }
+
+  const topScore = table ? Math.max(...table.ledger) : 0;
+  const leaders = table?.names.filter((_, i) => table.ledger[i] === topScore) ?? [];
+  const signedChips = `${topScore >= 0 ? '+' : ''}${topScore.toFixed(2)} chips`;
+
   return <SafeAreaView style={s.page}><Stack.Screen options={{title: 'In Between'}}/><ScrollView contentContainerStyle={s.content}>
-    <Text style={s.title}>इन बिट्विन · In Between</Text>
     {!table ? <>
+      <Text style={s.title}>इन बिट्विन · In Between</Text>
       <Text style={s.copy}>Two posts, one wager: will the next card fall strictly between? Aces high. Five rounds. Boot-only play-chip ledger; balances can go negative. Remaining pot is shared equally when the table ends.</Text>
       {button(solo?'Solo · switch to local friends':'Local friends · switch to solo',()=>setSolo(v=>!v))}
       {solo&&<>{button(`Difficulty: ${difficulty} · tap to change`,()=>setDifficulty(v=>v==='easy'?'medium':v==='medium'?'hard':'easy'))}<Text style={s.copy}>You and 1–16 computers. Easy bets casually; Medium favors wide gaps; Hard calculates odds and post penalties. Computers cannot see the next card.</Text></>}
       <Text>Players (2–17; 2–6 recommended)</Text><TextInput accessibilityLabel="Player count" style={s.input} keyboardType="number-pad" value={count} onChangeText={setCount}/>
       <Text>Boot (whole chips, 1–1000)</Text><TextInput accessibilityLabel="Boot" style={s.input} keyboardType="number-pad" value={boot} onChangeText={setBoot}/>
       {button(`Post penalty: ${doublePost ? 'double wager' : 'single wager'} · tap to switch`, () => setDoublePost(!doublePost))}
-      {button('Shuffle & start table', () => { const n = Number(count); if(!Number.isInteger(n) || n<2 || n>17) throw new Error('Choose 2–17 players.'); setTable(start(Array.from({length:n},(_,i)=>solo?(i===0?'You':`Computer ${i}`):`Player ${i+1}`), Number(boot), doublePost)); setWager(boot); setReady(false); })}
+      {button('Shuffle & start table', () => { const n = Number(count); if(!Number.isInteger(n) || n<2 || n>17) throw new Error('Choose 2–17 players.'); setTable(start(Array.from({length:n},(_,i)=>solo?(i===0?'You':`Computer ${i}`):`Player ${i+1}`), Number(boot), doublePost)); setWager(boot); setReady(false); cue('card'); })}
     </> : table.ended ? <>
-      <Text style={s.title}>Table settled</Text><Text style={s.copy}>The remaining pot was divided equally. Net changes include all boots and wagers. Fractional shares are displayed to two decimals.</Text>
-      {table.names.map((name,i)=><View key={name} style={s.row}><Text>{name}{table.ledger[i]===Math.max(...table.ledger) ? ' · Winner' : ''}</Text><Text>{table.ledger[i].toFixed(2)} chips</Text></View>)}
+      <ResultPanel title={`${leaders.join(' & ')} ${leaders.length > 1 ? 'tie' : 'wins'}!`}
+        detail="Final standings after the remaining pot was shared." score={signedChips} />
+      <ResultDetails label="Final chip ledger">
+        {table.names.map((name, i) => <View key={name} style={s.row}>
+          <Text>{name}</Text><Text>{table.ledger[i].toFixed(2)} chips</Text>
+        </View>)}
+      </ResultDetails>
       {button('New table',()=>setTable(undefined))}
     </> : botTurn ? <>
       <Text accessibilityLiveRegion="polite" style={s.title}>{table.names[actor(table)]} · {table.result?'Result':'Choosing a wager…'}</Text>
@@ -56,12 +80,14 @@ export default function InBetween() {
       {button('Reveal my posts',()=>setReady(true))}
       {table.turn===0 && button('End table & split pot',()=>setTable(finish(table)))}
     </> : <>
-      <Text style={s.title}>{table.names[actor(table)]}</Text><Text style={s.copy}>Round {table.round}/5 · Pot {table.pot} · Boot {table.boot} · Post costs {table.doublePost ? '2×' : '1×'}</Text>
+      <TurnPanel player={solo ? 'Your turn' : `${table.names[actor(table)]}’s turn`}
+        instruction={`Round ${table.round}/5 · Pot ${table.pot} chips · Post costs ${table.doublePost ? '2×' : '1×'}`}>
       <View style={s.cards}>{table.posts[actor(table)].map(c=><PlayingCard key={c.id} card={c}/>)}{table.result?.card && <PlayingCard card={table.result.card} highlighted/>}</View>
       {table.result ? <><Text style={s.copy}>{table.result.text}</Text>{button('Continue',()=>{setTable(advance(table));setReady(false);setWager(String(table.boot));})}</> : playable(table.posts[actor(table)]) ? <>
         <Text>Wager: {table.boot}–{table.pot} whole chips</Text><TextInput accessibilityLabel="Wager" style={s.input} keyboardType="number-pad" value={wager} onChangeText={setWager}/>
-        {button('Bet & reveal',()=>setTable(bet(table,Number(wager))))}{button('Bet the pot',()=>setTable(bet(table,table.pot)))}{button('Pass',()=>setTable(bet(table,0)))}
-      </> : <><Text style={s.copy}>Equal or consecutive posts: no winning rank between them.</Text>{button('Pass this turn',()=>setTable(bet(table,0)))}</>}
+        {button('Bet & reveal', () => placeWager(Number(wager)))}{button('Bet the pot', () => placeWager(table.pot))}{button('Pass', () => placeWager(0))}
+      </> : <><Text style={s.copy}>Equal or consecutive posts: no winning rank between them.</Text>{button('Pass this turn', () => placeWager(0))}</>}
+      </TurnPanel>
       {table.names.map((name,i)=><View key={name} style={s.row}><Text>{name}</Text><Text>{table.ledger[i].toFixed(2)} chips</Text></View>)}
     </>}
     {!!error && <Text accessibilityRole="alert" style={s.copy}>{error}</Text>}

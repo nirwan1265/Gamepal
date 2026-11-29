@@ -1,0 +1,72 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAudioPlayer } from 'expo-audio';
+import * as Haptics from 'expo-haptics';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
+
+type Cue = 'card' | 'chip' | 'dice' | 'piece';
+type Preference = 'sound' | 'vibration';
+
+const storageKeys = { sound: 'gamepal.feedback.sound', vibration: 'gamepal.feedback.vibration' };
+const FeedbackContext = createContext<{
+  sound: boolean;
+  vibration: boolean;
+  ready: boolean;
+  setPreference: (preference: Preference, enabled: boolean) => void;
+  cue: (event: Cue) => void;
+} | null>(null);
+
+export function GameFeedback({ children }: { children: ReactNode }) {
+  const [sound, setSound] = useState(false);
+  const [vibration, setVibration] = useState(false);
+  const [ready, setReady] = useState(false);
+  const card = useAudioPlayer(require('../../assets/sounds/card.wav'));
+  const chip = useAudioPlayer(require('../../assets/sounds/chip.wav'));
+  const dice = useAudioPlayer(require('../../assets/sounds/dice.wav'));
+  const piece = useAudioPlayer(require('../../assets/sounds/piece.wav'));
+
+  useEffect(() => {
+    let mounted = true;
+    AsyncStorage.multiGet([storageKeys.sound, storageKeys.vibration]).then((entries) => {
+      if (!mounted) return;
+      const preferences = new Map(entries);
+      setSound(preferences.get(storageKeys.sound) === 'on');
+      setVibration(preferences.get(storageKeys.vibration) === 'on');
+    }).catch(() => {}).finally(() => {
+      if (mounted) setReady(true);
+    });
+    return () => { mounted = false; };
+  }, []);
+
+  const setPreference = useCallback((preference: Preference, enabled: boolean) => {
+    if (!ready) return;
+    if (preference === 'sound') setSound(enabled);
+    else setVibration(enabled);
+    void AsyncStorage.setItem(storageKeys[preference], enabled ? 'on' : 'off').catch(() => {});
+  }, [ready]);
+
+  const cue = useCallback((event: Cue) => {
+    if (sound) {
+      const player = { card, chip, dice, piece }[event];
+      // Reset before each one-shot cue. Keep web play in the gesture when one is present.
+      void player.seekTo(0).catch(() => {});
+      player.play();
+    }
+    if (vibration) {
+      const pulse = Platform.OS === 'android'
+        ? Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Segment_Tick)
+        : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      void pulse.catch(() => {});
+    }
+  }, [card, chip, dice, piece, sound, vibration]);
+
+  return <FeedbackContext.Provider value={{ sound, vibration, ready, setPreference, cue }}>
+    {children}
+  </FeedbackContext.Provider>;
+}
+
+export function useGameFeedback() {
+  const feedback = useContext(FeedbackContext);
+  if (!feedback) throw new Error('GameFeedback must wrap the game routes.');
+  return feedback;
+}

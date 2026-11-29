@@ -1,6 +1,9 @@
+import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
+import { useGameFeedback } from '@/src/components/GameFeedback';
+import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { POCKETS, canPlace, createCarrom, directShotBlock, launch, ownKind, radius, resting, settle, strikerPosition, team, type Disc, type Match } from '@/src/games/carrom/engine';
 import { chooseShot, type Difficulty, type Shot } from '@/src/games/carrom/computer';
@@ -13,13 +16,22 @@ import { CarromMarkings } from '@/src/components/CarromMarkings';
 export default function CarromScreen() {
   const [count,setCount]=useState(2),[names,setNames]=useState(['Player 1','Player 2','Player 3','Player 4']);
   const [game,setGame]=useState<Match>(),[discs,setDiscs]=useState<Disc[]>([]),[busy,setBusy]=useState(false);
-  const [solo,setSolo]=useState(true),[difficulty,setDifficulty]=useState<Difficulty>('medium'),[humanSeat,setHumanSeat]=useState(0);
+  const initialSolo = useInitialSolo();
+  const { cue } = useGameFeedback();
+  const [solo,setSolo]=useState(initialSolo),[difficulty,setDifficulty]=useState<Difficulty>('medium'),[humanSeat,setHumanSeat]=useState(0);
   const bot=Boolean(game && solo && game.current!==humanSeat && game.winner===undefined);
   const [extraControls,setExtraControls]=useState(false);
   const [offset,setOffset]=useState(.5),[angle,setAngle]=useState(-Math.PI/2),[power,setPower]=useState(0),[dragging,setDragging]=useState(false),[error,setError]=useState(''),[confirm,setConfirm]=useState(false);
   const frame=useRef<number|undefined>(undefined),running=useRef(false);
-  // Leaving mid-shot cancels the animation; the last settled board is retained.
-  useFocusEffect(useCallback(()=>()=>{if(frame.current!==undefined)cancelAnimationFrame(frame.current);running.current=false;setBusy(false);setDragging(false);setPower(0);},[]));
+  // Opening feedback settings leaves an accepted shot running on the mounted board.
+  useEffect(() => () => {
+    if (frame.current !== undefined) cancelAnimationFrame(frame.current);
+    running.current = false;
+  }, []);
+  useFocusEffect(useCallback(() => () => {
+    setDragging(false);
+    setPower(0);
+  }, []));
   useEffect(()=>setError(''),[angle,offset]);
   const pos=game ? strikerPosition(game,offset):[500,850];
   const available=game && canPlace(game,pos[0],pos[1]);
@@ -31,6 +43,7 @@ export default function CarromScreen() {
     if(!game || running.current || game.winner!==undefined)return;
     let simulation:Disc[];
     try{simulation=launch(game,shot.offset,shot.angle,shot.power);}catch(e){setPower(0);setError((e as Error).message);return;}
+    cue('piece');
     const physics=new CarromSimulation(simulation);
     const before=game;running.current=true;setBusy(true);setError('');let lastTime:number|undefined;
     function animate(time:number){
@@ -45,7 +58,7 @@ export default function CarromScreen() {
       } catch(e) {running.current=false;setBusy(false);setError((e as Error).message);}
     }
     frame.current=requestAnimationFrame(animate);
-  },[game]);
+  },[game,cue]);
   function shoot(p:number) {
     if(bot || confirm || p<.02)return;
     fireShot({offset,angle,power:p});
@@ -68,9 +81,13 @@ export default function CarromScreen() {
   const setupNames=solo ? Array.from({length:count},(_,i)=>i===humanSeat ? 'You' : `Computer ${i+1}${count===4 && i%2===humanSeat%2 ? ' · partner' : ''}`) : names.slice(0,count);
   function start(){const g=createCarrom(setupNames);setGame(g);setDiscs(g.discs);setOffset(.5);setAngle(-Math.PI/2);adjustPower(0);setConfirm(false);setError('');}
   const displayed=busy?discs:game?.discs??[];
+  const boardScore = game && (
+    <Text style={s.copy}>White: {game.discs.filter(d=>d.kind==='white'&&d.pocketed).length}/9 · Black: {game.discs.filter(d=>d.kind==='black'&&d.pocketed).length}/9 · Queen: {game.queen}{'\n'}Due — white {game.due[0]}, black {game.due[1]}</Text>
+  );
+
   return <SafeAreaView style={s.page}><Stack.Screen options={{title:'Carrom'}}/><ScrollView scrollEnabled={!dragging} contentContainerStyle={s.content}>
-    <Text style={s.title}>क्यारम · Carrom</Text>
     {!game ? <>
+      <Text style={s.title}>क्यारम · Carrom</Text>
       <Text style={s.copy}>One board: pocket your nine pieces and cover the queen. White breaks. Four players form two teams with partners opposite. Pocketing your own piece keeps the turn; the opponent’s piece ends it.</Text>
       <Text style={s.copy}>House rules · Protected baseline: pieces on or behind your baseline, or touching either of your corner arrows, need a cushion or another piece first. Blocked direct aims must be changed before shooting.</Text>
       <View style={s.row}>{button(`Solo practice${solo?' ✓':''}`,()=>setSolo(true))}{button(`Local players${!solo?' ✓':''}`,()=>setSolo(false))}</View>
@@ -84,11 +101,21 @@ export default function CarromScreen() {
       <Text style={s.copy}>White: {setupNames.filter((_,i)=>i%2===0).join(' + ')}{'\n'}Black: {setupNames.filter((_,i)=>i%2===1).join(' + ')}{'\n'}White starts; partners sit opposite. Striker foul returns your pocketed pieces plus one due and ends the turn. Queen requires an own piece from an earlier shot. Last own piece before queen cover loses the board.</Text>
       {button('Start board',start)}
     </> : <>
-      <Text style={s.title}>{game.winner!==undefined ? `${ownKind(game.winner).toUpperCase()} wins · ${game.points} points` : `${game.names[game.current]} · ${ownKind(team(game))}`}</Text>
-      <Text accessibilityLiveRegion="polite" style={s.notice}>{busy?'Pieces moving…':game.message}</Text>
-      {bot && !busy && <Text accessibilityLiveRegion="polite" style={s.copy}>{game.names[game.current]} is lining up a {difficulty} shot…</Text>}
-      {!bot && game.winner===undefined && <Text style={s.copy}>Slide the striker to place it. Tap or drag to aim, then pull the striker back and release. The short arrow shows where the first goti starts moving.</Text>}
+      {game.winner !== undefined ? <ResultPanel
+        title={`${ownKind(game.winner) === 'white' ? 'White' : 'Black'} wins!`}
+        detail={`${game.names.filter((_, seat) => seat % 2 === game.winner).join(' + ')} · ${game.message}`}
+        score={`+${game.points} points`} />
+      : <TurnPanel player={`${game.names[game.current]} · ${ownKind(team(game))}`}
+        instruction={busy ? 'Pieces moving…' : confirm ? 'Board paused.' : bot
+          ? `${game.names[game.current]} is lining up a ${difficulty} shot.`
+          : 'Slide to place the striker, aim, then pull back and release.'}>
+        {!busy && <Text style={s.copy}>{game.message}</Text>}
+      </TurnPanel>}
       <View style={s.board}>
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <Image source={require('../../assets/boards/polished-maple.jpg')} style={s.surface} />
+          <View style={s.boardInset} />
+        </View>
         <CarromMarkings/>
         {POCKETS.map(([x,y],i)=><View key={i} style={[s.pocket,{left:`${x/10-3.6}%`,top:`${y/10-3.6}%`}]}/>)}
 
@@ -110,7 +137,7 @@ export default function CarromScreen() {
         <CarromBoardControls side={side} position={[pos[0],pos[1]]} angle={angle} disabled={busy||bot||confirm||game.winner!==undefined} onPlace={setOffset} onAim={setAngle} onPower={adjustPower} onShoot={shoot} onDragging={setDragging}/>
       </View>
       {!busy && game.winner===undefined && blocked && <Text accessibilityLiveRegion="polite" style={s.error}>Protected piece in this aim. Hit a cushion or another piece first.</Text>}
-      <Text style={s.copy}>White: {game.discs.filter(d=>d.kind==='white'&&d.pocketed).length}/9 · Black: {game.discs.filter(d=>d.kind==='black'&&d.pocketed).length}/9 · Queen: {game.queen}{'\n'}Due — white {game.due[0]}, black {game.due[1]}</Text>
+      {game.winner !== undefined ? <ResultDetails label="Board scores and queen status">{boardScore}</ResultDetails> : boardScore}
       {game.winner===undefined && !bot && !confirm && <>
         {!available && <Text style={s.error}>Striker is blocked. Slide it to a clear position on your baseline.</Text>}
         {button(extraControls?'Hide button controls':'Button controls',()=>setExtraControls(v=>!v),busy)}
@@ -125,4 +152,4 @@ export default function CarromScreen() {
     </>}
   </ScrollView></SafeAreaView>;
 }
-const s=StyleSheet.create({page:{flex:1,backgroundColor:'#F4E9D8'},content:{padding:16,gap:12},title:{fontSize:24,fontWeight:'900',color:'#302019'},copy:{fontSize:14,lineHeight:21,color:'#49372C'},notice:{padding:12,backgroundColor:'#FFF8E9',fontSize:15,lineHeight:22,color:'#302019',borderRadius:10},row:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,flexWrap:'wrap'},grow:{flex:1},input:{minHeight:48,padding:12,borderWidth:1,borderColor:'#89715A',borderRadius:10},button:{minHeight:48,padding:12,justifyContent:'center',alignItems:'center',backgroundColor:'#DAB05B',borderRadius:12},buttonText:{fontWeight:'800',color:'#302019'},disabled:{opacity:.45},board:{width:'100%',maxWidth:520,alignSelf:'center',aspectRatio:1,backgroundColor:'#DFB383',borderWidth:8,borderColor:'#6A3928',borderRadius:22,overflow:'hidden'},pocket:{position:'absolute',width:'7.2%',height:'7.2%',borderRadius:999,backgroundColor:'#201D1A',borderWidth:2,borderColor:'#6F4B38'},disc:{position:'absolute',borderRadius:999,borderWidth:1,borderColor:'#786252'},pullRing:{position:'absolute',borderRadius:99,borderWidth:2},powerLabel:{position:'absolute',width:44,marginLeft:-22,textAlign:'center',backgroundColor:'#FFF8E9',color:'#302019',fontWeight:'900',paddingVertical:4,borderRadius:6},error:{color:'#9C2020',fontSize:14}});
+const s=StyleSheet.create({page:{flex:1,backgroundColor:'#F4E9D8'},content:{padding:16,gap:12},title:{fontSize:24,fontWeight:'900',color:'#302019'},copy:{fontSize:14,lineHeight:21,color:'#49372C'},row:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,flexWrap:'wrap'},grow:{flex:1},input:{minHeight:48,padding:12,borderWidth:1,borderColor:'#89715A',borderRadius:10},button:{minHeight:48,padding:12,justifyContent:'center',alignItems:'center',backgroundColor:'#DAB05B',borderRadius:12},buttonText:{fontWeight:'800',color:'#302019'},disabled:{opacity:.45},board:{width:'100%',maxWidth:520,alignSelf:'center',aspectRatio:1,backgroundColor:'#DFB383',borderWidth:8,borderColor:'#663A26',borderRadius:22,overflow:'hidden'},surface:{width:'100%',height:'100%'},boardInset:{...StyleSheet.absoluteFill,borderWidth:2,borderColor:'#A3693D',borderRadius:13},pocket:{position:'absolute',width:'7.2%',height:'7.2%',borderRadius:999,backgroundColor:'#201D1A',borderWidth:2,borderColor:'#6F4B38'},disc:{position:'absolute',borderRadius:999,borderWidth:1,borderColor:'#786252'},pullRing:{position:'absolute',borderRadius:99,borderWidth:2},powerLabel:{position:'absolute',width:44,marginLeft:-22,textAlign:'center',backgroundColor:'#FFF8E9',color:'#302019',fontWeight:'900',paddingVertical:4,borderRadius:6},error:{color:'#9C2020',fontSize:14}});

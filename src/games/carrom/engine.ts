@@ -11,7 +11,7 @@ export function createCarrom(names: string[]): Match {
   const discs: Disc[]=[{id:'queen',kind:'queen',x:500,y:500,vx:0,vy:0,pocketed:false}];
   let index=0;
   for(const [count,r] of [[6,38],[12,76]]) for(let i=0;i<count;i++) {const a=i*Math.PI*2/count;discs.push({id:`man-${index}`,kind:index++%2===0?'white':'black',x:500+Math.cos(a)*r,y:500+Math.sin(a)*r,vx:0,vy:0,pocketed:false});}
-  return {names:names.map((n,i)=>n.trim() || `Player ${i+1}`),current:0,discs,queen:'board',due:[0,0],message:'White breaks. Slide the striker, aim, then pull back and release.'};
+  return {names:names.map((n,i)=>n.trim() || `Player ${i+1}`),current:0,discs,queen:'board',due:[0,0],message:'White breaks.'};
 }
 export function strikerPosition(g: Match, offset: number): [number,number] {
   let x=180+640*Math.max(0,Math.min(1,offset)),y=850;

@@ -1,0 +1,53 @@
+import { useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+export function TurnPanel({ player, instruction, children }: {
+  player: string;
+  instruction?: string;
+  children?: ReactNode;
+}) {
+  return <View style={styles.turn}>
+    <Text accessibilityRole="header" style={styles.player}>{player}</Text>
+    {instruction && <Text accessibilityLiveRegion="polite" style={styles.instruction}>{instruction}</Text>}
+    {children}
+  </View>;
+}
+
+export function ResultPanel({ title, detail, score, children }: {
+  title: string;
+  detail: string;
+  score?: string;
+  children?: ReactNode;
+}) {
+  return <View style={styles.result}>
+    <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.title}>{title}</Text>
+    <Text style={styles.detail}>{detail}</Text>
+    {score && <Text style={styles.score}>{score}</Text>}
+    {children}
+  </View>;
+}
+
+export function ResultDetails({ label, children }: { label: string; children: ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
+
+  return <View style={styles.details}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded }} onPress={() => setExpanded(current => !current)} style={styles.toggle}>
+      <Text style={styles.toggleText}>{label}</Text>
+      <Text style={styles.toggleText}>{expanded ? '−' : '+'}</Text>
+    </Pressable>
+    {expanded && children}
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  turn: { backgroundColor: '#FFF8EA', borderRadius: 14, borderWidth: 1, borderColor: '#DCCFB9', padding: 12, gap: 6 },
+  player: { color: '#17261F', fontSize: 20, fontWeight: '900' },
+  instruction: { color: '#3F5548', fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  result: { alignSelf: 'stretch', backgroundColor: '#243E32', borderColor: '#C49955', borderWidth: 1, borderRadius: 16, padding: 18, alignItems: 'center', gap: 8 },
+  title: { color: '#FFF8EA', fontSize: 29, textAlign: 'center', fontWeight: '900' },
+  detail: { color: '#E0E9E1', fontSize: 15, lineHeight: 21, textAlign: 'center' },
+  score: { color: '#FFE19C', fontSize: 20, fontWeight: '900', textAlign: 'center' },
+  details: { alignSelf: 'stretch', gap: 8 },
+  toggle: { minHeight: 46, marginTop: 8, paddingHorizontal: 14, borderRadius: 10, backgroundColor: '#F3E7CC', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  toggleText: { color: '#263B32', fontSize: 14, fontWeight: '800' },
+});

@@ -1,3 +1,6 @@
+import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
+import { useGameFeedback } from '@/src/components/GameFeedback';
+import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -23,7 +26,9 @@ export default function FlashPlayScreen() {
   const [betInput, setBetInput] = useState('');
   const [message, setMessage] = useState<string>();
 
-  const [solo,setSolo]=useState(true),[difficulty,setDifficulty]=useState<Difficulty>('easy');
+  const initialSolo = useInitialSolo();
+  const { cue } = useGameFeedback();
+  const [solo,setSolo]=useState(initialSolo),[difficulty,setDifficulty]=useState<Difficulty>('easy');
   const [botError,setBotError]=useState(''),[retry,setRetry]=useState(0);
   const [dealing, setDealing] = useState<FlashRound>();
   const dealRef = useRef<FlashRound | null>(null);
@@ -73,15 +78,17 @@ export default function FlashPlayScreen() {
     setMessage(undefined);
     if (action.type === 'bet' || action.type === 'show') {
       Keyboard.dismiss();
+      cue('chip');
       const wager = { name: before.players[before.currentPlayer].name, amount: after.pot - before.pot, showFee: action.type === 'show' };
       const pending = { before, after, wager };
       activePlayback.current = pending;
       setPlayback(pending);
     } else {
+      cue('card');
       commit(before, after);
       setBetInput(action.type === 'see' ? (after.currentStake * 2).toString() : '');
     }
-  }, [commit, sequenceRule]);
+  }, [commit, sequenceRule, cue]);
 
   useFocusEffect(useCallback(()=>{
     if(!round||!botTurn||dealing||moving||botError)return;
@@ -109,6 +116,7 @@ export default function FlashPlayScreen() {
       ? i === 0 ? 'You' : `Computer ${i}`
       : names[i].trim() || `Player ${i + 1}`);
     const next = createFlashRound(seats, boot, balances, requestedDealer);
+    cue('card');
     dealRef.current = next;
     setDealing(next);
     setBotError('');
@@ -193,15 +201,22 @@ export default function FlashPlayScreen() {
   }
 
   if (round.result) {
-    const winner = round.players.find((player) => player.id === round.winnerId)!;
+    const winner = round.result.find(row => row.id === round.winnerId)!;
+    const showdown = round.result.filter(row => row.status === 'blind' || row.status === 'seen').length === 2;
     return (
       <SafeAreaView style={styles.resultSafeArea} edges={['bottom']}>
         <Stack.Screen options={{ title: 'Flash result' }} />
         <ScrollView contentContainerStyle={styles.resultPage}>
-          <Text style={styles.winnerMark}>फ्लास</Text><Text style={styles.eyebrow}>POT WON · {formatChips(round.pot)}</Text><Text style={styles.resultTitle}>{winner.name} wins!</Text><Text style={styles.resultReason}>{round.endReason}</Text>
+          <ResultPanel title={`${winner.name} wins!`}
+            detail={showdown ? `${winner.handLabel} · ${formatChips(round.pot)} pot. ${round.endReason ?? ''}` : `${round.endReason ?? ''} Pot ${formatChips(round.pot)}.`}
+            score={`${formatSigned(winner.change)} chips this deal`}>
+            {showdown && <View style={styles.cards}>{winner.hand.map(card => <PlayingCard key={card.id} card={card} compact />)}</View>}
+          </ResultPanel>
+          <ResultDetails label="Deal ledger and hands">
           <View style={styles.resultTable}>
             {round.result.map((row) => <View key={row.id} style={[styles.resultRow, row.id === round.winnerId && styles.winnerRow]}><View style={styles.resultName}><Text style={styles.resultNameText}>{row.name}{row.id === round.winnerId ? ' · Winner' : ''}</Text><Text style={styles.resultMeta}>{row.handLabel} · wagered {formatChips(row.contribution)}</Text></View><View style={styles.miniCards}>{row.hand.map((card) => <PlayingCard key={card.id} card={card} compact />)}</View><View><Text style={[styles.change, row.change >= 0 ? styles.positive : styles.negative]}>{row.change >= 0 ? '+' : ''}{formatChips(row.change)}</Text><Text style={styles.balance}>{formatSigned(row.balance)} ledger</Text></View></View>)}
           </View>
+          </ResultDetails>
           <Pressable accessibilityRole="button" style={styles.goldButton} onPress={startNextDeal}><Text style={styles.goldButtonText}>Rotate dealer & deal again</Text></Pressable>
           <Pressable style={styles.linkButton} onPress={() => setRound(undefined)}><Text style={styles.linkText}>New table</Text></Pressable>
         </ScrollView>
@@ -209,7 +224,7 @@ export default function FlashPlayScreen() {
     );
   }
 
-  const potTray = <FlashPot amount={round.pot} wager={playback?.wager} onPaid={onPaid}/>;
+  const potTray = <FlashPot amount={round.pot} stake={round.currentStake} wager={playback?.wager} onPaid={onPaid}/>;
 
   if(botTurn)return <SafeAreaView style={styles.safeArea} edges={['bottom']}><Stack.Screen options={{title:'Flash · computer turn'}}/><View style={styles.handoffPage}>
     <Text accessibilityLiveRegion="polite" style={styles.handoffTitle}>{activePlayer?.name} · {botError ? 'Paused' : moving ? 'Playing…' : 'Thinking…'}</Text>
@@ -235,33 +250,33 @@ export default function FlashPlayScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-      <Stack.Screen options={{ title: solo?'Your turn':`${activePlayer?.name}'s turn` }} />
-      <View style={styles.potHeader}>{potTray}</View>
+      <Stack.Screen options={{ title: 'Flash table' }} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.tablePage}>
-        <View style={styles.tableHeader}><Stat label="Stake" value={formatChips(round.currentStake)} /><Stat label="Your ledger" value={formatSigned(activePlayer?.balance ?? 0)} /><Stat label="Deal wager" value={formatChips(activePlayer?.contribution ?? 0)} /></View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.playerStrip}>{round.players.map((player) => <View key={player.id} style={[styles.playerPill, player.id === activePlayer?.id && styles.currentPill, (player.status === 'folded' || player.status === 'out') && styles.inactivePill]}><Text style={styles.playerName}>{player.name}</Text><Text style={styles.playerStatus}>{player.status === 'folded' ? 'Packed' : player.status === 'out' ? 'Sitting out' : player.status}</Text></View>)}</ScrollView>
-
-        <View style={styles.handArea}>
-          <Text style={styles.handLabel}>{activePlayer?.status === 'blind' ? 'YOUR CARDS ARE BLIND' : flashHandLabels[rankFlashHand(activePlayer!.hand, sequenceRule).category].toUpperCase()}</Text>
-          <View style={styles.cards}>{activePlayer?.hand.map((card) => <PlayingCard key={card.id} card={activePlayer.status === 'seen' ? card : undefined} faceDown={activePlayer.status === 'blind'} />)}</View>
-          {activePlayer?.status === 'blind' && <Pressable accessibilityRole="button" disabled={moving} style={[styles.seeButton, moving && styles.disabled]} onPress={seeCards}><Text style={styles.seeButtonText}>Look at my cards</Text></Pressable>}
-        </View>
-
-        <View style={styles.betCard}>
+        <TurnPanel player={solo ? 'Your turn' : `${activePlayer?.name}’s turn`}>
+          {potTray}
           <Text style={styles.betTitle}>{activePlayer?.status === 'blind' ? 'Blind bet · 1× to 2× stake' : 'Seen bet · 2× to 4× stake'}</Text>
           {betRange ? <>
-            <Text style={styles.betRange}>You may gamble {formatChips(betRange.min)}–{formatChips(betRange.max)} this turn.</Text>
+            <Text style={styles.betRange}>Bet {betRange.min.toLocaleString()}–{formatChips(betRange.max)}.</Text>
             <View style={styles.betInputRow}>
               <TextInput accessibilityLabel="Bet amount" editable={!moving} value={betInput} onChangeText={setBetInput} keyboardType="number-pad" style={[styles.input, styles.betInput]}/>
               <Pressable disabled={moving} style={styles.quickButton} onPress={() => setBetInput(betRange.min.toString())}><Text style={styles.quickText}>Min</Text></Pressable>
               <Pressable disabled={moving} style={styles.quickButton} onPress={() => setBetInput(betRange.max.toString())}><Text style={styles.quickText}>Max</Text></Pressable>
             </View>
-            <Pressable accessibilityRole="button" disabled={moving} style={[styles.goldButton, moving && styles.disabled]} onPress={placeBet}><Text style={styles.goldButtonText}>Put chips in</Text></Pressable>
-          </> : <Text style={styles.error}>Your wallet cannot cover the minimum bet. You must pack.</Text>}
+            <Pressable accessibilityRole="button" disabled={moving} style={[styles.goldButton, styles.betButton, moving && styles.disabled]} onPress={placeBet}><Text style={styles.goldButtonText}>Put chips in</Text></Pressable>
+          </> : <Text style={styles.error}>The bet range is unavailable. You can pack this hand.</Text>}
           {!!message && <Text style={styles.message}>{message}</Text>}
+        <View style={styles.handArea}>
+          <Text style={styles.handLabel}>{activePlayer?.status === 'blind' ? 'YOUR CARDS ARE BLIND' : flashHandLabels[rankFlashHand(activePlayer!.hand, sequenceRule).category].toUpperCase()}</Text>
+          <View style={styles.cards}>{activePlayer?.hand.map((card) => <PlayingCard key={card.id} compact card={activePlayer.status === 'seen' ? card : undefined} faceDown={activePlayer.status === 'blind'} />)}</View>
+          {activePlayer?.status === 'blind' && <Pressable accessibilityRole="button" disabled={moving} style={[styles.seeButton, moving && styles.disabled]} onPress={seeCards}><Text style={styles.seeButtonText}>Look at my cards</Text></Pressable>}
+        </View>
+
           {activePlayers.length === 2 && <Pressable accessibilityRole="button" disabled={moving || !canRequestShow} style={[styles.showButton, (moving || !canRequestShow) && styles.disabled]} onPress={requestShow}><Text style={styles.showButtonText}>{activePlayer?.status === 'seen' && opponent?.status === 'blind' ? 'Cannot show a blind player' : `Pay ${formatChips(showCost)} for show`}</Text></Pressable>}
           <Pressable accessibilityRole="button" disabled={moving} style={[styles.foldButton, moving && styles.disabled]} onPress={fold}><Text style={styles.foldButtonText}>Pack / fold</Text></Pressable>
-        </View>
+        </TurnPanel>
+        <View style={styles.tableHeader}><Stat label="Your ledger" value={formatSigned(activePlayer?.balance ?? 0)} /><Stat label="Deal wager" value={formatChips(activePlayer?.contribution ?? 0)} /></View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.playerStrip}>{round.players.map((player) => <View key={player.id} style={[styles.playerPill, player.id === activePlayer?.id && styles.currentPill, (player.status === 'folded' || player.status === 'out') && styles.inactivePill]}><Text style={styles.playerName}>{player.name}</Text><Text style={styles.playerStatus}>{player.status === 'folded' ? 'Packed' : player.status === 'out' ? 'Sitting out' : player.status}</Text></View>)}</ScrollView>
+
       </ScrollView>
     </SafeAreaView>
   );
@@ -286,7 +301,6 @@ function formatSigned(amount: number): string {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#F4ECDD' },
   motionPage: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  potHeader: { paddingHorizontal: 12, paddingTop: 12 },
   computerPot: { width: '100%', maxWidth: 420, marginTop: 18 },
   setupPage: { padding: 20, paddingBottom: 48 },
   eyebrow: { color: '#D5A94E', fontSize: 11, fontWeight: '900', letterSpacing: 1.4, textAlign: 'center' },
@@ -311,19 +325,19 @@ const styles = StyleSheet.create({
   winnerMark: { color: '#D5A94E', fontSize: 30, fontWeight: '900', textAlign: 'center', marginBottom: 20 },
   handoffTitle: { color: '#FFF8EA', fontSize: 37, fontWeight: '900', marginTop: 8, textAlign: 'center' },
   handoffText: { color: '#C8D3CC', fontSize: 15, lineHeight: 23, maxWidth: 360, textAlign: 'center', marginTop: 10 },
-  tablePage: { padding: 12, paddingBottom: 45 },
+  tablePage: { padding: 12, paddingBottom: 45, gap: 10, width: '100%', maxWidth: 720, alignSelf: 'center' },
   tableHeader: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   stat: { flexGrow: 1, minWidth: '23%', backgroundColor: '#17261F', borderRadius: 12, padding: 10 }, statLabel: { color: '#C8D3CC', fontSize: 8, fontWeight: '800', textTransform: 'uppercase' }, statValue: { color: '#FFF8EA', fontSize: 13, fontWeight: '900', marginTop: 3 },
   playerStrip: { gap: 7, paddingVertical: 10 }, playerPill: { backgroundColor: '#FFF8EA', borderRadius: 10, borderWidth: 1, borderColor: '#DCCFB9', paddingHorizontal: 12, paddingVertical: 8, minWidth: 92 }, currentPill: { backgroundColor: '#F4DCA6', borderColor: '#D5A94E' }, inactivePill: { opacity: 0.45 }, playerName: { color: '#17261F', fontSize: 11, fontWeight: '900' }, playerStatus: { color: '#786C5E', fontSize: 8, textTransform: 'uppercase', marginTop: 2 },
-  handArea: { backgroundColor: '#246B57', borderRadius: 20, padding: 18, alignItems: 'center' }, handLabel: { color: '#FFF8EA', fontSize: 11, fontWeight: '900', letterSpacing: 1, marginBottom: 15 }, cards: { flexDirection: 'row', gap: 9 },
-  seeButton: { minHeight: 45, backgroundColor: '#FFF8EA', borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 25, marginTop: 16 }, seeButtonText: { color: '#17261F', fontWeight: '900' },
-  betCard: { backgroundColor: '#FFF8EA', borderRadius: 18, borderWidth: 1, borderColor: '#DCCFB9', padding: 16, marginTop: 10 },
+  handArea: { backgroundColor: '#246B57', borderRadius: 14, padding: 10, alignItems: 'center' }, handLabel: { color: '#FFF8EA', fontSize: 11, fontWeight: '900', letterSpacing: 1, marginBottom: 6 }, cards: { flexDirection: 'row', gap: 9 },
+  seeButton: { minHeight: 45, backgroundColor: '#FFF8EA', borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, marginTop: 8 }, seeButtonText: { color: '#17261F', fontWeight: '900' },
   betTitle: { color: '#17261F', fontSize: 17, fontWeight: '900' }, betRange: { color: '#603B16', fontSize: 12, marginTop: 5 },
-  betInputRow: { flexDirection: 'row', gap: 7, alignItems: 'center', marginTop: 12 }, betInput: { flex: 1, marginBottom: 0 }, quickButton: { minHeight: 48, minWidth: 54, backgroundColor: '#E7DDC9', borderRadius: 11, alignItems: 'center', justifyContent: 'center' }, quickText: { color: '#603B16', fontWeight: '900', fontSize: 12 },
+  betButton: { marginTop: 0 },
+  betInputRow: { flexDirection: 'row', gap: 7, alignItems: 'center', marginTop: 2 }, betInput: { flex: 1, marginBottom: 0 }, quickButton: { minHeight: 48, minWidth: 54, backgroundColor: '#E7DDC9', borderRadius: 11, alignItems: 'center', justifyContent: 'center' }, quickText: { color: '#603B16', fontWeight: '900', fontSize: 12 },
   message: { color: '#603B16', fontSize: 11, lineHeight: 17, textAlign: 'center', marginTop: 9 },
   showButton: { minHeight: 48, backgroundColor: '#246B57', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 10 }, showButtonText: { color: '#FFF8EA', fontWeight: '900' },
   foldButton: { minHeight: 48, backgroundColor: '#A93831', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 9 }, foldButtonText: { color: '#FFF8EA', fontWeight: '900' }, disabled: { opacity: 0.4 },
-  resultSafeArea: { flex: 1, backgroundColor: '#17261F' }, resultPage: { padding: 16, paddingBottom: 45 }, resultTitle: { color: '#FFF8EA', fontSize: 36, fontWeight: '900', textAlign: 'center', marginTop: 7 }, resultReason: { color: '#C8D3CC', fontSize: 13, textAlign: 'center', marginTop: 6 },
-  resultTable: { backgroundColor: '#FFF8EA', borderRadius: 16, overflow: 'hidden', marginTop: 22 }, resultRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: '#E3D7C2', padding: 10 }, winnerRow: { backgroundColor: '#F4DCA6' }, resultName: { flex: 1 }, resultNameText: { color: '#17261F', fontSize: 11, fontWeight: '900' }, resultMeta: { color: '#786C5E', fontSize: 8, marginTop: 2 }, miniCards: { flexDirection: 'row', gap: 2, transform: [{ scale: 0.72 }], marginHorizontal: -18 }, change: { textAlign: 'right', fontSize: 11, fontWeight: '900' }, balance: { color: '#786C5E', textAlign: 'right', fontSize: 8, marginTop: 2 }, positive: { color: '#246B57' }, negative: { color: '#A93831' },
+  resultSafeArea: { flex: 1, backgroundColor: '#17261F' }, resultPage: { padding: 16, paddingBottom: 45 },
+  resultTable: { backgroundColor: '#FFF8EA', borderRadius: 16, overflow: 'hidden' }, resultRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: '#E3D7C2', padding: 10 }, winnerRow: { backgroundColor: '#F4DCA6' }, resultName: { flex: 1 }, resultNameText: { color: '#17261F', fontSize: 11, fontWeight: '900' }, resultMeta: { color: '#786C5E', fontSize: 8, marginTop: 2 }, miniCards: { flexDirection: 'row', gap: 2, transform: [{ scale: 0.72 }], marginHorizontal: -18 }, change: { textAlign: 'right', fontSize: 11, fontWeight: '900' }, balance: { color: '#786C5E', textAlign: 'right', fontSize: 8, marginTop: 2 }, positive: { color: '#246B57' }, negative: { color: '#A93831' },
   linkButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 8 }, linkText: { color: '#D5A94E', fontWeight: '900' },
 });

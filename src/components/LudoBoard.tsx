@@ -34,6 +34,13 @@ const BoardArt = memo(function BoardArt({ size, cell }: { size: BoardSize; cell:
       const size=six ? 3.5 : 6;
       return <View key={color} style={{position:'absolute',left:(center[1]-size/2)*cell,top:(center[0]-size/2)*cell,width:size*cell,height:size*cell,backgroundColor:fills[color],borderRadius:six ? size*cell/2 : 0,borderWidth:1,borderColor:'#33443A',alignItems:'center',justifyContent:'center'}}><View style={{width:'72%',height:'72%',borderRadius:cell*0.6,backgroundColor:'#FFF'}}/><Text style={{position:'absolute',bottom:2,fontSize:Math.max(9,cell*0.45),fontWeight:'800',color:'#17261F'}}>{COLORS[color]}</Text></View>;
     })}
+    {Array.from({ length: size }, (_, color) => Array.from({ length: 4 }, (_, token) => {
+      const [row, col] = tokenPoint(size, color, token, -1);
+      return <View key={`pad${color}-${token}`} style={[s.yardPad, {
+        left: (col - 0.42) * cell, top: (row - 0.42) * cell, width: 0.84 * cell, height: 0.84 * cell,
+        borderColor: LUDO_COLORS[color], backgroundColor: fills[color] + '28',
+      }]} />;
+    }))}
     {six && track.map((point,i)=>{
       const next=track[(i+1)%track.length];
       const dx=(next[1]-point[1])*cell,dy=(next[0]-point[0])*cell;
@@ -113,6 +120,7 @@ export function LudoBoard({ game, frame }: { game: Ludo; frame?: LudoFrame | nul
   }} style={[s.board, { borderRadius: size === 6 ? 999 : 3 }]}
     accessibilityLabel={`${size === 6 ? 'Six-arm' : 'Classic'} Ludo board. Stars protect tokens. Full token positions and move controls below.`}>
     <BoardArt size={size} cell={cell}/>
+    <View pointerEvents="none" style={[s.printBorder, { borderRadius: size === 6 ? 999 : 3 }]} />
     {[...stacks].map(([key, stack]) => <View key={key}
       accessibilityLabel={stack.descriptions.join('. ')} accessible
       style={[s.token, tokenStyle(stack.color, stack.active), {
@@ -142,8 +150,10 @@ export function LudoBoard({ game, frame }: { game: Ludo; frame?: LudoFrame | nul
 }
 
 const s = StyleSheet.create({
-  board: { width: '100%', maxWidth: 560, aspectRatio: 1, alignSelf: 'center', backgroundColor: '#D7E9E8', overflow: 'hidden' },
-  tile: { position: 'absolute', borderWidth: 0.5, borderColor: '#38443C', alignItems: 'center', justifyContent: 'center' },
+  board: { width: '100%', maxWidth: 560, aspectRatio: 1, alignSelf: 'center', backgroundColor: '#CCE0DF', overflow: 'hidden' },
+  yardPad: { position: 'absolute', borderRadius: 999, borderWidth: 1 },
+  printBorder: { ...StyleSheet.absoluteFill, borderWidth: 2, borderColor: '#24443C' },
+  tile: { position: 'absolute', borderWidth: 0.75, borderColor: '#38443C', alignItems: 'center', justifyContent: 'center' },
   token: { position: 'absolute', backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center' },
   tokenText: { fontWeight: '900', textAlign: 'center' },
 });

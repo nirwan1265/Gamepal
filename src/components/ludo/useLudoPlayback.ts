@@ -1,3 +1,4 @@
+import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Animated, Easing, Platform } from 'react-native';
@@ -18,6 +19,7 @@ export type LudoFrame = {
 };
 
 export function useLudoPlayback(onSettled: (before: Ludo, after: Ludo) => void) {
+  const { cue } = useGameFeedback();
   const [action, setAction] = useState<Action | null>(null);
   const [frame, setFrame] = useState<LudoFrame | null>(null);
   const [lastFace, setLastFace] = useState<number>();
@@ -33,10 +35,11 @@ export function useLudoPlayback(onSettled: (before: Ludo, after: Ludo) => void) 
     } else {
       next = { kind: 'move', before, ...resolveMove(before, token) };
     }
+    cue(next.kind === 'roll' ? 'dice' : 'piece');
     active.current = next;
     lastAccepted.current = before;
     setAction(next);
-  }, []);
+  }, [cue]);
 
   const settle = useCallback((accepted: Action) => {
     if (active.current !== accepted) return;

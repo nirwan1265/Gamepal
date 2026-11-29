@@ -1,6 +1,9 @@
+import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
+import { useGameFeedback } from '@/src/components/GameFeedback';
+import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { coordinates, EDGES, jumpMiddle, pointName } from '@/src/games/baghchal/board';
 import { createBaghchal, legalMoves, play, trappedTigers, type Baghchal, type Move, type Side } from '@/src/games/baghchal/engine';
@@ -50,7 +53,9 @@ export default function BaghchalScreen() {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [names, setNames] = useState({ goats: 'Player 1', tigers: 'Player 2' });
   const [game, setGame] = useState<Baghchal>();
-  const [mode, setMode] = useState<'computer' | 'local'>('computer');
+  const initialSolo = useInitialSolo();
+  const { cue } = useGameFeedback();
+  const [mode, setMode] = useState<'computer' | 'local'>(initialSolo ? 'computer' : 'local');
   const [humanSide, setHumanSide] = useState<Side>('goats');
   const [difficulty, setDifficulty] = useState<Difficulty>('easy');
   const [retry, setRetry] = useState(0);
@@ -73,12 +78,13 @@ export default function BaghchalScreen() {
   const acceptMove = useCallback((before: Baghchal, move: Move) => {
     if (activePlayback.current || lastAccepted.current === before) return;
     const action = { before, after: play(before, move), progress: new Animated.Value(0) };
+    cue('piece');
     activePlayback.current = action;
     lastAccepted.current = before;
     setPlayback(action);
     setSelected(undefined);
     setError('');
-  }, []);
+  }, [cue]);
 
   const settle = useCallback((action: Playback) => {
     if (activePlayback.current !== action) return;
@@ -153,10 +159,18 @@ export default function BaghchalScreen() {
     return <Pressable accessibilityRole="button" accessibilityState={{ selected: active, disabled }} disabled={disabled} onPress={action}
       style={[s.button, active && s.activeButton, disabled && s.disabled]}><Text style={[s.buttonText, active && s.light]}>{label}</Text></Pressable>;
   }
+  const stats = game && (
+        <View style={s.stats}>
+          <View style={s.stat}><Text style={s.number}>{20 - game.placed}</Text><Text style={s.statLabel}>Goats to place</Text></View>
+          <View style={s.stat}><Text style={s.number}>{game.captured}/5</Text><Text style={s.statLabel}>Goats captured</Text></View>
+          <View style={s.stat}><Text style={s.number}>{trappedTigers(game)}/4</Text><Text style={s.statLabel}>Tigers trapped</Text></View>
+        </View>
+  );
+
   return <SafeAreaView edges={['bottom']} style={s.page}><Stack.Screen options={{ title: 'Baghchal' }}/>
     <ScrollView ref={scroll} contentContainerStyle={s.content}>
-      <Text style={s.eyebrow}>बाघचाल · TIGERS & GOATS</Text>
       {!game ? <>
+        <Text style={s.eyebrow}>बाघचाल · TIGERS & GOATS</Text>
         <Text style={s.title}>Four hunters. One herd.</Text>
         <Text style={s.copy}>Learn against the computer, or share this device with a friend. No dice, no hidden hands: every move is your choice.</Text>
         <View style={s.choices}><View style={s.grow}>{button('Play computer', () => setMode('computer'), mode === 'computer')}</View><View style={s.grow}>{button('Two players', () => setMode('local'), mode === 'local')}</View></View>
@@ -176,28 +190,29 @@ export default function BaghchalScreen() {
         <Text style={s.copy}>Goats start. Legal destinations light up when you select a piece. A third repeated movement position or 400 total turns ends in a draw.</Text>
         {button('Start game · goats first', () => start())}
       </> : <>
-        <Text style={s.title}>{game.result ? game.result.winner === 'draw' ? 'Game drawn' : name(game.result.winner) === 'You' ? 'You win!' : name(game.result.winner) + ' wins!' : name(game.turn) + (game.turn === 'goats' ? ' · Goats' : ' · Tigers')}</Text>
-        {mode === 'computer' && <Text style={s.copy}>You: {humanSide === 'goats' ? 'Goats' : 'Tigers'} · Computer: {DIFFICULTIES[difficulty].label}</Text>}
-        <Text style={s.phase}>{game.placed < 20 ? 'PHASE 1 · PLACE THE HERD' : 'PHASE 2 · MOVE THE HERD'} · TURN {game.ply + (game.result ? 0 : 1)}</Text>
-        <View style={s.stats}>
-          <View style={s.stat}><Text style={s.number}>{20 - game.placed}</Text><Text style={s.statLabel}>Goats to place</Text></View>
-          <View style={s.stat}><Text style={s.number}>{game.captured}/5</Text><Text style={s.statLabel}>Goats captured</Text></View>
-          <View style={s.stat}><Text style={s.number}>{trappedTigers(game)}/4</Text><Text style={s.statLabel}>Tigers trapped</Text></View>
-        </View>
-        <Text accessibilityLiveRegion="polite" style={s.notice}>{game.result ? game.result.reason : end ? 'Game paused. Keep playing or end the game below.' : animating ? animating.from === null ?
-          `Placing a goat at ${pointName(animating.to)}…` : animating.capturedAt !== undefined ?
-          `Tiger jumps over the goat at ${pointName(animating.capturedAt)}…` :
-          `${animating.side === 'tigers' ? 'Tiger' : 'Goat'} moving to ${pointName(animating.to)}…` :
-          computerTurn ? botFailed ? 'Computer paused. Retry its move below.' : 'Computer is thinking…' : placing ?
-          'Tap an empty + point to place one goat.' : selected === undefined ?
-          'Choose a ' + (game.turn === 'goats' ? 'goat' : 'tiger') + ', then tap a highlighted destination.' :
-          pointName(selected) + ' selected. + is a step; × is a capture. Tap the piece again to cancel.'}</Text>
+        {game.result ? <ResultPanel
+          title={game.result.winner === 'draw' ? 'Game drawn' : name(game.result.winner) === 'You' ? 'You win!' : `${name(game.result.winner)} wins!`}
+          detail={game.lastMove ? `${game.result.reason} Last move to ${pointName(game.lastMove.to)}.` : game.result.reason}
+          score={`${game.captured} goats captured · ${trappedTigers(game)} tigers trapped`} />
+        : <TurnPanel player={`${name(game.turn)} · ${game.turn === 'goats' ? 'Goats' : 'Tigers'}`}
+          instruction={end ? 'Game paused.' : animating ? animating.capturedAt !== undefined
+            ? `Tiger jumps over the goat at ${pointName(animating.capturedAt)}.` : `Moving to ${pointName(animating.to)}…`
+            : computerTurn ? botFailed ? 'Retry the computer move below.' : 'Computer is thinking…'
+            : placing ? 'Tap an empty + point to place a goat.'
+            : selected === undefined ? `Choose a ${game.turn === 'goats' ? 'goat' : 'tiger'}, then a highlighted point.`
+            : `${pointName(selected)} selected. + is a step and × is a capture.`}>
+          <Text style={s.phase}>Turn {game.ply + 1} · {20 - game.placed} goats to place · {game.captured}/5 captured · {trappedTigers(game)}/4 tigers trapped</Text>
+        </TurnPanel>}
         <View style={s.board}>
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Image source={require('../../assets/boards/painted-wood.jpg')} style={s.surface} />
+            <View style={s.boardInset} />
+          </View>
           {EDGES.map(([a, b]) => {
             const p = coordinates(a), q = coordinates(b);
             const ax = .1 + p.col * .2, ay = .1 + p.row * .2, bx = .1 + q.col * .2, by = .1 + q.row * .2;
             const length = Math.hypot(bx - ax, by - ay);
-            return <View key={a + '-' + b} pointerEvents="none" style={{ position: 'absolute', left: ((ax + bx - length) * 50) + '%' as `${number}%`, top: ((ay + by) * 50) + '%' as `${number}%`, marginTop: -1, width: (length * 100) + '%' as `${number}%`, height: 2, backgroundColor: '#8D7048', transform: [{ rotate: Math.atan2(by - ay, bx - ax) + 'rad' }] }}/>;
+            return <View key={a + '-' + b} pointerEvents="none" style={{ position: 'absolute', left: ((ax + bx - length) * 50) + '%' as `${number}%`, top: ((ay + by) * 50) + '%' as `${number}%`, marginTop: -1, width: (length * 100) + '%' as `${number}%`, height: 2, backgroundColor: '#385247', transform: [{ rotate: Math.atan2(by - ay, bx - ax) + 'rad' }] }}/>;
           })}
           {game.board.map((piece, point) => {
             const destination = destinations.find(m => m.to === point);
@@ -217,6 +232,7 @@ export default function BaghchalScreen() {
         </View>
         <Text style={s.copy}>T Tigers · G Goats · + Legal step/place · × Capture{'\n'}Outlined point = last move. Pieces sit on the intersections.</Text>
         <Text accessibilityLiveRegion="polite" style={s.message}>{mode === 'computer' && game.lastMove && game.lastMove.side !== humanSide ? 'Computer: ' : ''}{game.message}</Text>
+        {game.result && <ResultDetails label="Board statistics">{stats}</ResultDetails>}
         {!!error && <Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text>}
         {computerTurn && botFailed && !end && button('Retry computer move', () => { setError(''); setRetry(n => n + 1); })}
         {!game.result && <Text style={s.tip}>{(mode === 'computer' ? humanSide : game.turn) === 'goats' ? 'Goat tip: a goat blocks a tiger only if the landing point behind it is blocked too. Watch for jumps!' : 'Tiger tip: captures are optional. Keep escape routes open, even if a goat looks tempting.'}</Text>}
@@ -237,12 +253,13 @@ const s = StyleSheet.create({
   button: { minHeight: 48, padding: 12, borderRadius: 12, backgroundColor: '#D5A94E', alignItems: 'center', justifyContent: 'center' }, buttonText: { color: '#17261F', fontWeight: '800', fontSize: 15 },
   choices: { flexDirection: 'row', gap: 8 }, grow: { flex: 1 }, activeButton: { backgroundColor: '#21634D' },
   phase: { color: '#566348', fontWeight: '800', fontSize: 11 }, stats: { flexDirection: 'row', gap: 6 }, stat: { flex: 1, padding: 10, backgroundColor: '#FFFBF3', borderRadius: 12, alignItems: 'center' }, number: { fontSize: 23, fontWeight: '900', color: '#17261F' }, statLabel: { fontSize: 11, color: '#425047', textAlign: 'center' },
-  notice: { padding: 12, backgroundColor: '#DCEBDD', borderRadius: 12, fontSize: 15, lineHeight: 21, color: '#163E2A', fontWeight: '700' },
-  board: { width: '100%', maxWidth: 520, aspectRatio: 1, alignSelf: 'center', backgroundColor: '#EBD1A4', borderRadius: 18 },
+  board: { width: '100%', maxWidth: 520, aspectRatio: 1, alignSelf: 'center', backgroundColor: '#C8D2A9', borderRadius: 16, overflow: 'hidden' },
+  surface: { width: '100%', height: '100%' },
+  boardInset: { ...StyleSheet.absoluteFill, borderColor: '#496753', borderWidth: 6, borderRadius: 16 },
   point: { position: 'absolute', width: 44, height: 44, marginLeft: -22, marginTop: -22, alignItems: 'center', justifyContent: 'center', borderRadius: 12 }, selected: { backgroundColor: '#196B52' },
   movingPiece: { position: 'absolute', marginLeft: -15.5, marginTop: -15.5 },
   hidden: { opacity: 0 }, disabled: { opacity: 0.55 },
   piece: { width: 31, height: 31, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1 }, tiger: { backgroundColor: '#8D3C19', borderColor: '#572713' }, goat: { backgroundColor: '#FFFDF4', borderColor: '#756340' }, empty: { backgroundColor: 'transparent', borderColor: 'transparent' }, destination: { backgroundColor: '#21634D', borderColor: '#164932' }, last: { borderWidth: 3, borderColor: '#244E94' },
-  symbol: { fontSize: 20, fontWeight: '900', color: '#17261F' }, light: { color: '#FFFDF4' }, coordinate: { position: 'absolute', top: 38, fontSize: 9, color: '#17261F', backgroundColor: '#EBD1A4', paddingHorizontal: 2 },
+  symbol: { fontSize: 20, fontWeight: '900', color: '#17261F' }, light: { color: '#FFFDF4' }, coordinate: { position: 'absolute', top: 38, fontSize: 9, color: '#17261F', backgroundColor: '#DBE2C7', paddingHorizontal: 2 },
   message: { fontSize: 14, lineHeight: 21, color: '#33443A' }, error: { color: '#9C2020', fontSize: 14 }, tip: { padding: 12, backgroundColor: '#FFF8EA', borderRadius: 12, color: '#68502A', fontSize: 14, lineHeight: 21 },
 });

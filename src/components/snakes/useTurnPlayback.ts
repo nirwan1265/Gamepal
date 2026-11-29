@@ -1,3 +1,4 @@
+import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Animated, Easing, Platform } from 'react-native';
@@ -22,6 +23,7 @@ export function useTurnPlayback(
   onSettled: (before: Game, after: Game) => void,
   follow: (point: Point) => void,
 ) {
+  const { cue } = useGameFeedback();
   const [playback, setPlayback] = useState<Playback | null>(null);
   const [frame, setFrame] = useState<Frame | null>(null);
   const active = useRef<Playback | null>(null);
@@ -31,10 +33,11 @@ export function useTurnPlayback(
     if (active.current || lastStarted.current === before || before.winner !== undefined) return;
     const die = 1 + Math.floor(Math.random() * 6);
     const accepted = { before, die, turn: resolveTurn(before, die) };
+    cue('dice');
     active.current = accepted;
     lastStarted.current = before;
     setPlayback(accepted);
-  }, []);
+  }, [cue]);
 
   const finish = useCallback((accepted: Playback) => {
     if (active.current !== accepted) return;

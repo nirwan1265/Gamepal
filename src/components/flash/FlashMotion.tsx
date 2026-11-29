@@ -14,8 +14,9 @@ function Chip() {
   return <View style={s.chip}><View style={s.chipCenter}/></View>;
 }
 
-export function FlashPot({ amount, wager, onPaid }: {
+export function FlashPot({ amount, stake, wager, onPaid }: {
   amount: number;
+  stake: number;
   wager?: Wager;
   onPaid: (wager: Wager) => void;
 }) {
@@ -38,10 +39,10 @@ export function FlashPot({ amount, wager, onPaid }: {
   }, [wager, progress, onPaid]);
 
   return <View style={s.pot}>
-    {wager && <View accessibilityLiveRegion="polite" style={s.wager}>
-      <Text numberOfLines={1} style={s.label}>{wager.name}{wager.showFee ? ' · Show fee' : ' · Bet'}</Text>
-      <Text style={s.chips}>+{wager.amount.toLocaleString()} chips</Text>
-    </View>}
+    <View accessibilityLiveRegion="polite" style={s.wager}>
+      <Text numberOfLines={1} style={s.label}>{wager ? `${wager.name} · ${wager.showFee ? 'Show fee' : 'Bet'}` : 'Stake'}</Text>
+      <Text style={s.chips}>{wager ? `+${wager.amount.toLocaleString()}` : stake.toLocaleString()} chips</Text>
+    </View>
     <View style={s.total} accessibilityLiveRegion="polite">
       <Text style={s.label}>Pot</Text>
       <Text style={s.chips}>{amount.toLocaleString()} chips</Text>
