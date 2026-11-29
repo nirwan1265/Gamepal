@@ -8,13 +8,15 @@ Eight starred squares (starts and eight positions after each start) prevent capt
 
 Gamepal chooses the first player randomly rather than holding a preliminary dice contest. No roll-count draw limit, stakes, or persistence. Solo opponents are described below. These are explicit product choices. Masters describes a different entry movement and blocking stacks; those are not blended into this preset.
 
-Both board layouts divide each starting yard into four square slots, one per token. Pieces use their team colour with white initials and numbers. After rolling, tap a highlighted piece to move it. When pieces stack, a legal piece appears at the front. The full-size buttons below the board let players choose any legal piece, including one covered by a stack.
+The portrait play screen seats players above and below the board. Classic seats align with their matching corners. The six-arm board uses two rows of up to three seats, with the side seats at the outer edges. Each seat shows the player's name, team avatar and home count. The active seat is marked Turn, and the dice and move prompt stay together below the board.
+
+Each starting yard has four square slots, one per token. Pieces use their team colour with white initials and numbers. Tap the die to roll, then tap a highlighted piece to move it. When pieces stack, a legal piece appears at the front. Open Choose a token by number to move a legal piece covered by a stack or to use full-size buttons.
 
 ## Solo and expanded boards — 2026-11-28
 
 Solo practice has one human (seat 0) and 1–5 computers. Local play remains available. Dice use the same independent random generator at every difficulty. Easy chooses uniformly among legal tokens; Medium favors finishing, bringing tokens out, progress and safe destinations, with a small capture/threat preference. Hard additionally values captures and escaping opponents that could land on the token with a roll of 1–6. All information is public. These are heuristic strategies, not exhaustive search or a guarantee of winning. Timers stop on navigation, ending a game or opening exit confirmation; bot errors offer retry.
 
-Classic `nepali-ludo-v1` retains its 52-square ring, progress 0–50, five lane cells at 51–55 and finish 56. Its refreshed visual has coloured yards, centre triangles and protected stars, oriented like the owner's reference. Stacks show a count, and every player's token positions appear below the board.
+Classic `nepali-ludo-v1` retains its 52-square ring, progress 0–50, five lane cells at 51–55 and finish 56. Its board has coloured yards, centre triangles and protected stars. Stacks show a count, and every player's token positions are available below the board.
 
 `gamepal-six-arm-v1` is an explicitly **Gamepal house extension**, inspired by the owner's second image, available to 2–6 players. It uses six 13-square sectors: a 78-square ring, progress 0–76, five private lane cells at 77–81, and exact finish 82. Starts are 13 squares apart; starts and eight squares after each start are protected (12 total). Four tokens per player, bonus rolls, third-six handling, capture and no-blockade behavior remain the classic preset's rules. Two seats are opposite; other counts occupy consecutive sectors. Purple and Orange distinguish the extra seats. Smaller player counts may also choose this longer board.
 

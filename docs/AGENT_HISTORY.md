@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-28T15:00:08-05:00 — Codex
+
+- Added tumbling dice, movement through each intermediate square, and capture returns in Ludo. Human and computer actions share playback on classic and six-arm boards. The board measures its rendered width so tokens and track stay aligned across viewport sizes.
+- Each action uses the engine’s move trace. Controls wait until the movement and any captured pieces have arrived at base before offering the next roll. Navigating away stops playback, settling the accepted action if the screen is kept mounted.
+- Verification included all 183 tests, TypeScript, and the Expo web export. Phone-width browser checks covered the die, intermediate steps, capture returns and bonus rolls on both boards, plus a computer turn, board resizing, navigation during a roll, and the shared die in Snakes & Ladders. Next check is pacing on a physical phone.
+
 ### 2026-11-28T13:10:01-05:00 — Codex
 
 - Animated human and computer turns in Snakes & Ladders. The die tumbles to its sampled face, the token moves one square at a time, and it follows the drawn ladder or snake when triggered. The camera follows along both board axes and the tokens start on a visible strip.

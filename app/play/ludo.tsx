@@ -1,12 +1,12 @@
-import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
+import { ResultDetails, ResultPanel } from '@/src/components/GamePanels';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, boardRules, createLudo, legalTokens, square, type Ludo, type BoardSize } from '@/src/games/ludo/engine';
-import { AnimatedDie } from '@/src/components/AnimatedDie';
-import { LudoBoard, LUDO_COLORS as colors } from '@/src/components/LudoBoard';
+import { LUDO_COLORS as colors } from '@/src/components/LudoBoard';
+import { LudoArena } from '@/src/components/ludo/LudoArena';
 import { useLudoPlayback } from '@/src/components/ludo/useLudoPlayback';
 import { chooseToken, type Difficulty } from '@/src/games/ludo/computer';
 
@@ -36,6 +36,7 @@ export default function LudoScreen() {
   },[accept,game,bot,difficulty,error,confirmExit,playing]));
   const legal=game ? legalTokens(game):[];
   const canChooseToken = game?.die !== undefined && !bot && !confirmExit && game.winner === undefined;
+  const canRoll = !!game && game.die === undefined && game.winner === undefined && !bot && !confirmExit && !playing;
   const movableTokens = canChooseToken && !playing ? legal : [];
   function moveToken(token: number) {
     if (game && movableTokens.includes(token)) accept(game, token);
@@ -44,7 +45,8 @@ export default function LudoScreen() {
   const standings = game && (
     <>{game.players.map(p=><View key={p.color} style={s.score}><Text style={{color:colors[p.color],fontWeight:'800'}}>{p.name} · {COLORS[p.color]}</Text><Text>{p.tokens.filter(t=>t===finish).length}/4 home</Text><Text>{p.tokens.map((t,i)=>`${i+1}: ${t===-1 ? 'yard' : t===finish ? 'home' : t>=lane ? `lane ${t-lane+1}` : `track ${t+1}${safe.has(square(p.color,t,game.boardSize)) ? ' ★ safe' : ''}`}`).join(' · ')}</Text></View>)}</>
   );
-  return <SafeAreaView style={s.page}><Stack.Screen options={{title:'Ludo'}}/><ScrollView contentContainerStyle={s.content}>
+  return <SafeAreaView edges={['left', 'right', 'bottom']} style={s.page}><Stack.Screen options={{title:'Ludo'}}/>
+  <ScrollView key={game ? 'match' : 'setup'} contentContainerStyle={[s.content, game && s.matchContent]}>
     {!game ? <>
       <Text style={s.title}>लुडो · Ludo</Text>
       <Text style={s.copy}>Race all four tokens home. Six to enter; stars are safe. Exact roll to finish. Six, capture, or home earns another roll. Third consecutive six forfeits the turn. No blockades.</Text>
@@ -62,29 +64,23 @@ export default function LudoScreen() {
         setError('');
       })}
     </> : <>
-      {game.winner !== undefined ? <ResultPanel title={`${game.players[game.winner].name} wins!`}
-        detail={game.message} score="4 of 4 tokens home" />
-      : <TurnPanel player={`${game.players[game.current].name} · ${COLORS[game.players[game.current].color]}`}>
-      <View style={s.diceRow}>
-        <AnimatedDie face={frame?.face ?? lastFace} rolling={frame?.rolling ?? false}/>
-        <View style={s.turnInfo}>
-          <Text accessibilityLiveRegion="polite" style={s.notice}>{frame?.note ?? game.message}</Text>
-          {!!movableTokens.length && <Text style={s.copy}>Tap a highlighted token on the board.</Text>}
-          {game.winner === undefined && !bot && !confirmExit && game.die === undefined && button('Roll dice', () => accept(game), playing)}
-        </View>
-      </View>
-      </TurnPanel>}
-      <LudoBoard game={game} frame={frame} movableTokens={movableTokens} onMove={moveToken}/>
-      {canChooseToken && <View style={s.tokens}>
+      {game.winner !== undefined && <ResultPanel
+        title={game.players[game.winner].name === 'You' ? 'You win!' : `${game.players[game.winner].name} wins!`}
+        detail={game.message} score="4 of 4 tokens home" />}
+      <LudoArena game={game} frame={frame} lastFace={lastFace} canRoll={canRoll}
+        movableTokens={movableTokens} onRoll={() => { if (canRoll) accept(game); }} onMove={moveToken} />
+      {canChooseToken && <ResultDetails label="Choose a token by number"><View style={s.tokens}>
         {game.players[game.current].tokens.map((p, i) => <View key={i} style={s.tokenOption}>
           {button(`Token ${i + 1} · ${p === -1 ? 'Yard' : p === finish ? 'Home' : p >= lane ? `Home lane ${p - lane + 1}/5` : `Track ${p + 1}/${lane}`}${movableTokens.includes(i) ? ' · Move' : ''}`, () => moveToken(i), !movableTokens.includes(i))}
         </View>)}
-      </View>}
+      </View></ResultDetails>}
       {!!error && <><Text style={s.copy}>{error}</Text>{button('Retry computer turn',()=>setError(''))}</>}
-      <Text style={s.copy}>★ Safe squares · Tokens show colour initials and numbers. Stacked tokens show +count.</Text>
-      {game.winner === undefined ? standings : <ResultDetails label="Final token positions">{standings}</ResultDetails>}
+      <ResultDetails label={game.winner === undefined ? 'Token positions' : 'Final token positions'}>
+        <Text style={s.copy}>★ Safe squares · Stacked tokens show +count.</Text>
+        {standings}
+      </ResultDetails>
       {game.winner!==undefined ? button('Play again',()=>setGame(undefined)) : confirmExit ? <>{button('Confirm end game',()=>{setGame(undefined);setConfirmExit(false);})}{button('Keep playing',()=>setConfirmExit(false))}</> : button('End game',()=>setConfirmExit(true),playing)}
     </>}
   </ScrollView></SafeAreaView>;
 }
-const s=StyleSheet.create({page:{flex:1,backgroundColor:'#F4ECDD'},content:{padding:16,gap:12,alignItems:'stretch'},title:{fontSize:25,fontWeight:'800',color:'#17261F'},copy:{fontSize:14,lineHeight:21,color:'#33443A'},input:{minHeight:48,padding:12,borderWidth:1,borderColor:'#88765C',borderRadius:10},button:{minHeight:48,justifyContent:'center',alignItems:'center',padding:12,borderRadius:12,backgroundColor:'#D5A94E'},buttonText:{fontWeight:'800',color:'#17261F'},disabled:{backgroundColor:'#DDD5C4'},actions:{flexDirection:'row',gap:8},grow:{flex:1},diceRow:{flexDirection:'row',gap:12,alignItems:'center'},turnInfo:{flex:1,gap:6,alignItems:'flex-start'},notice:{fontSize:15,lineHeight:21,fontWeight:'700',color:'#17261F'},tokens:{flexDirection:'row',flexWrap:'wrap',gap:8},tokenOption:{flexBasis:'46%',flexGrow:1},score:{padding:12,gap:4,backgroundColor:'#FFF8EA',borderRadius:10}});
+const s=StyleSheet.create({page:{flex:1,backgroundColor:'#F4ECDD'},content:{padding:16,gap:12,alignItems:'stretch'},matchContent:{width:'100%',maxWidth:614,alignSelf:'center',padding:8},title:{fontSize:25,fontWeight:'800',color:'#17261F'},copy:{fontSize:14,lineHeight:21,color:'#33443A'},input:{minHeight:48,padding:12,borderWidth:1,borderColor:'#88765C',borderRadius:10},button:{minHeight:48,justifyContent:'center',alignItems:'center',padding:12,borderRadius:12,backgroundColor:'#D5A94E'},buttonText:{fontWeight:'800',color:'#17261F'},disabled:{backgroundColor:'#DDD5C4'},actions:{flexDirection:'row',gap:8},grow:{flex:1},tokens:{flexDirection:'row',flexWrap:'wrap',gap:8},tokenOption:{flexBasis:'46%',flexGrow:1},score:{padding:12,gap:4,backgroundColor:'#FFF8EA',borderRadius:10}});
