@@ -1,0 +1,28 @@
+import { handCardAnchor, type CardMotion } from '../cardMotion';
+import type { Action } from './computer';
+import type { Table } from './engine';
+
+export function describeDhumbalTransfer(before: Table, after: Table, action: Action, player: string, privateHand: boolean): CardMotion | undefined {
+  if (action.type === 'draw') {
+    const fromStock = action.source === 'stock';
+    const drawn = after.hands[before.current].at(-1)!;
+    return {
+      label: fromStock ? `${player} · drawing from stock` : `${player} · taking the top discard`,
+      flights: [{
+        from: fromStock ? 'stock' : 'discard',
+        to: privateHand ? handCardAnchor(drawn.id) : 'hand',
+        card: fromStock ? undefined : drawn,
+      }],
+    };
+  }
+  if (action.type === 'discard') {
+    const cards = after.pile.slice(before.pile.length);
+    return {
+      label: `${player} · discarding ${cards.length === 1 ? 'a card' : `${cards.length} cards`}`,
+      flights: cards.map((card, index) => ({
+        from: privateHand ? handCardAnchor(card.id) : 'hand', to: 'discard', card,
+        spreadX: (index - (cards.length - 1) / 2) * 6,
+      })),
+    };
+  }
+}

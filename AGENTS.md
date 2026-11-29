@@ -58,6 +58,7 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Joker solo: `src/games/joker/table.ts` owns setup/preparation/draw/pair/loser transitions; `computer.ts` chooses positions using only a card count and executes shuffles; `computer.test.ts` verifies complete games, draw traces, and safe-seat handling; `app/play/joker.tsx` sequences the shared deal and card transfers before committing each turn. `src/components/JokerMotion.tsx` renders the discard pile and final flip. Read `docs/JOKER_RULESET.md` for random-only behavior.
 - Call Break solo: `src/games/callbreak/table.ts` owns bid/play/history/scoring transitions; `computer.ts` owns restricted observations and strategies; `computer.test.ts` verifies full five-deal matches; `app/play/call-break.tsx` owns scheduling and private/public presentation. The shared card transfer animates plays and collection with targets from `src/games/callbreak/presentation.ts`. See `docs/CALL_BREAK_RULESET.md`.
 - Kitti solo: `src/games/kitti/computer.ts` owns private-hand split strategies; `computer.test.ts` verifies all difficulties and settlements; `app/play/kitti.tsx` schedules bots and commits accepted deals and settlements once, even if playback is interrupted. `CardDealMotion.tsx` animates the hidden deal, and `src/components/kitti/KittiShowdown.tsx` handles the three flips and chip payout or carry. See `docs/KITTI_RULESET.md` for the 280-partition Hard search and remaining variants.
+- Dhumbal uses `src/components/DrawPairsTable.tsx` to queue deals, draws, discards, and round settlement. `src/games/drawpairs/presentation.ts` projects public or private card flights, and `src/components/DhumbalShowdown.tsx` flips each hand before the scores. Dhumbal and Jutpatti share the table and engine. See `docs/DRAW_PAIR_RULESETS.md`.
 - `src/components/CardTable.tsx` renders the public wood-rimmed tabletop and avatar seats for all eight card games. `TableScenery.tsx` loads the device's background preference. Add artwork in `assets/backgrounds/` and icons in `assets/icons/`. The seat avatar is the future opt-in video display slot. Current play is local.
 - `src/games/cardOrder.ts` and `src/hooks/useHandOrder.ts` provide suit order and private, per-seat hand arrangement. Joker's explicit Shuffle and Switch also change its draw order as before. In Between deals table posts in their play order.
 - Marriage stores the latest throw and normalized landing spots in the screen. `DiscardFelt.tsx` stacks nearby cards and only offers the current top card for drawing. `DiscardGesture.tsx` handles drag release and the action dock offers button-based throws. Public Seen badges carry no score information. The viewer's private live maal total uses the same calculation as settlement.
@@ -69,6 +70,12 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Older handoff entries are in `docs/AGENT_HISTORY.md`. Preserve the owner’s Git identity above and inspect diffs before committing.
 
 ## Handoff log
+
+### 2026-11-29T11:30:54-05:00 — Codex
+
+- Animated the face-down five-card Dhumbal deal for each seat. Stock draws travel face down, public discard draws show the lifted card, and same-rank groups fly into the pile in engine order.
+- A human or computer Dhumbal call flips every hand and shows its points before the score table. The throw-limit settlement uses the same reveal. Accepted moves and score changes commit once after playback or on navigation blur. Jutpatti retains its separate turn and declaration flow.
+- Verified 194 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser play covered both draw piles, set discards, a caught caller, a computer declaration, dealer rotation, a six-seat reveal at 320px, exactly-once settlement after visiting Settings, and a Jutpatti declaration. Next: check touch and animation pacing on physical phones.
 
 ### 2026-11-29T11:08:58-05:00 — Codex
 
@@ -193,10 +200,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Simplified Joker to one random opponent mode as requested. Removed difficulty controls/types/branches and updated current docs; retained 60 seeded full-game tests and local shuffle/switch controls.
 - Verification: 160 tests pass, TypeScript and web export pass. New tests cover legal wagers, privacy, both penalties, 2/17-seat five-round completion and zero-sum closing. Mobile-width browser checked In Between setup, forced human pass and automatic bot turn. Physical-phone pacing remains outstanding.
 - Next: owner playtest odds/pacing and random Joker. More advanced public-card counting is optional future work; no accounts, networking or real money added. See the updated file map for the next Codex account.
-
-### 2026-11-28T11:07:19-05:00 — Codex
-
-- Added Joker solo against three computers, Easy/Medium/Hard style selection, private automatic draws, public counts/pair totals, retry/exit, rematches and return to setup. Safe humans can spectate remaining bots; local four-player shuffle/switch controls remain available.
-- Extracted shared pure draw transitions and corrected skipping a starting player already safe after initial pair removal. Computer choices take only target count. Difficulty styles change edge/random selection and shuffling, not mathematical strength: all target hands are shuffled and Joker remains luck-based. This caveat is explicit in setup and rules docs.
-- Verification: 152 tests pass, TypeScript and production web export pass. New tests finish 60 seeded games across levels with 53-card accounting, 26 discarded pairs and one final Joker, and cover initial safe seats, invalid draws and human-safe continuation. Mobile-width browser checked Hard setup, private human hand/random draw and automatic hidden bot turns.
-- Next: owner test phone pacing and spectating. Keep difficulty claims honest; do not give bots hidden-card knowledge. No new stakes, scoring, online play or account persistence added. File map above supports the next Codex account.
