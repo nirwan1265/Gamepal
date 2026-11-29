@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-28T13:00:40-05:00 — Codex
+
+- Added random Easy, Medium, and Hard boards for each of 100, 250, 500, and 1,000 squares. Easy favors ladders, Medium has an exact split, and Hard favors snakes. Tapping a level generates its preview, including when the level is already selected.
+- Hard patrols step once per roll, alternating from home to the previous square, back to home, to the next square, then home again. Any token on the current or incoming head gets bitten before dice movement. The active player rolls from the tail if bitten. Landing on the relocated head also bites. Patrol spacing leaves safe squares between snakes.
+- Verification: 181 tests, TypeScript, and web export passed. Phone-width browser checks covered all 12 board setups, rerolling a level, one-square animation, a computer turn, and a local bite before the active player rolled from the tail. Physical-device animation and game pacing remain open.
+
 ### 2026-11-28T12:52:23-05:00 — Codex
 
 - Added Solo as the default setup for Snakes & Ladders. You roll first against one to three computers. Each computer rolls after 650 ms and uses the same die and move rules as the human player. Both modes support all four board sizes and either finish rule.

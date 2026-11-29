@@ -5,7 +5,7 @@ import type { MarriageCard } from '@/src/games/marriage/deck';
 import type { DiscardSpot as Point } from '@/src/games/marriage/discardLayout';
 import { contains, edgeScroll, type Bounds } from '@/src/games/marriage/dragLayout';
 
-export type CardDragSource = { card: MarriageCard; groupIndex?: number };
+export type CardDragSource = { card: MarriageCard; cards?: MarriageCard[]; groupIndex?: number };
 type Drag = { source: CardDragSource; point: Point; root?: Bounds; viewport?: Bounds; strip?: Bounds; initialY: number };
 
 export function useMarriageDrag(anchors: Map<string, CardAnchor>) {
