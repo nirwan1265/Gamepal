@@ -2,7 +2,8 @@ import { handCardAnchor, type CardMotion } from '../cardMotion';
 import type { Action } from './computer';
 import type { JutPair, Table } from './engine';
 
-export function describeDrawPairsTransfer(before: Table, after: Table, action: Action, player: string, privateHand: boolean): CardMotion | undefined {
+export function describeDrawPairsTransfer(before: Table, after: Table, action: Action, player: string, privateHand: boolean,
+  fromPoint?: { x: number; y: number }): CardMotion | undefined {
   if (action.type === 'draw') {
     const fromStock = action.source === 'stock';
     const drawn = after.hands[before.current].at(-1)!;
@@ -21,6 +22,7 @@ export function describeDrawPairsTransfer(before: Table, after: Table, action: A
       label: `${player} · discarding ${cards.length === 1 ? 'a card' : `${cards.length} cards`}`,
       flights: cards.map((card, index) => ({
         from: privateHand ? handCardAnchor(card.id) : 'hand', to: 'discard', card,
+        ...(fromPoint && { fromPoint }),
         spreadX: (index - (cards.length - 1) / 2) * 6,
       })),
     };

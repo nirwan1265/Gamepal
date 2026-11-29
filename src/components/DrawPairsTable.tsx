@@ -5,8 +5,9 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CardDealMotion } from './CardDealMotion';
+import type { CardDragPoint } from './CardDragGesture';
 import { CardTable } from './CardTable';
-import { CardTransfer, type CardAnchor } from './CardTransfer';
+import { CardTransfer, measureAnchor, type CardAnchor } from './CardTransfer';
 import { DrawPairsReveal } from './DrawPairsReveal';
 import { useGameFeedback } from './GameFeedback';
 import { ResultDetails, ResultPanel, TurnPanel } from './GamePanels';
@@ -20,6 +21,7 @@ import { chooseAction, observe, type Action, type Difficulty } from '../games/dr
 import { deal, declare, discard, draw, total, type Mode, type Table } from '../games/drawpairs/engine';
 import { turnInstruction } from '../games/drawpairs/instructions';
 import { describeDrawPairsTransfer, jutPairDetail } from '../games/drawpairs/presentation';
+import { contains } from '../games/handLayout';
 import { useHandOrder } from '@/src/hooks/useHandOrder';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 
@@ -39,6 +41,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
   const [game, setGame] = useState<Table>();
   const [visible, setVisible] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const [draggingDiscard, setDraggingDiscard] = useState(false);
   const [error, setError] = useState('');
   const [scores, setScores] = useState<number[]>([]);
   const [round, setRound] = useState(1);
@@ -108,14 +111,14 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
     finishMove();
   }, [finishDeal, finishMove]));
 
-  const accept = useCallback((before: Table, action: Action, privateHand: boolean) => {
+  const accept = useCallback((before: Table, action: Action, privateHand: boolean, fromPoint?: CardDragPoint) => {
     if (pendingDeal.current || pendingMove.current || lastAccepted.current === before) return;
     const after = action.type === 'declare' ? declare(before)
       : action.type === 'draw' ? draw(before, action.source) : discard(before, action.ids);
     lastAccepted.current = before;
     cue('card');
     setError('');
-    const transfer = describeDrawPairsTransfer(before, after, action, playerName(before.current), privateHand);
+    const transfer = describeDrawPairsTransfer(before, after, action, playerName(before.current), privateHand, fromPoint);
     const accepted: Playback = { before, after, action, transfer, phase: transfer ? 'transfer' : 'reveal' };
     pendingMove.current = accepted;
     setPlayback(accepted);
@@ -136,10 +139,18 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
     </Pressable>
   );
 
-  function act(action: Action) {
+  function act(action: Action, fromPoint?: CardDragPoint) {
     if (!game || botTurn || !visible) return;
-    try { accept(game, action, true); }
+    try { accept(game, action, true, fromPoint); }
     catch (failure) { setError((failure as Error).message); }
+  }
+
+  async function onDiscardPile(point: CardDragPoint) {
+    const [pile, scene] = await Promise.all([
+      measureAnchor(anchors.current.get('discard-target')),
+      measureAnchor(anchors.current.get('table')),
+    ]);
+    return contains(pile, point) && contains(scene, point);
   }
 
   function toggleCard(id: string) {
@@ -197,6 +208,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
 
   const winner = game?.winner;
   const showBoard = game && winner === undefined && (visible || botTurn);
+  const canDiscard = winner === undefined && game?.drawn === true && visible && !botTurn && !moving;
   const topDiscard = game?.pile.at(moving?.action.type === 'draw' && moving.action.source === 'pile' ? -2 : -1);
   const viewer = game && (solo ? 0 : game.current);
   const board = showBoard && <CardTable fill viewer={viewer!} current={game.current} currentCardsRef={botTurn ? anchor('hand') : undefined}
@@ -208,7 +220,8 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
         </View>
         <Text style={s.feltText}>Stock {game.stock.length}</Text>
       </View>
-      <View style={s.pileColumn}>
+      <View ref={anchor('discard-target')} collapsable={false} style={[s.pileColumn, s.discardTarget]} testID="draw-pairs-discard-pile">
+        {canDiscard && draggingDiscard && <View pointerEvents="none" style={s.dropOutline} testID="draw-pairs-drop-highlight" />}
         <View ref={anchor('discard')} collapsable={false} style={s.cardSlot}>
           {topDiscard && <PlayingCard card={topDiscard} compact />}
         </View>
@@ -271,7 +284,13 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
       <PlayColumns board={board} contentStyle={s.page} locked={!!moving} hand={showBoard && (
         <TableHand seat={viewer!} name={playerName(viewer!)} active={!botTurn} empty="Hand hidden"
           reorder={!botTurn && visible && !moving
-            ? { ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder, onTap: toggleCard } : undefined}>
+            ? {
+              ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder, onTap: toggleCard,
+              dropTarget: canDiscard ? {
+                accepts: () => true, contains: onDiscardPile, onDragActive: setDraggingDiscard,
+                onDrop: (id, point) => act({ type: 'discard', ids: [id] }, point),
+              } : undefined,
+            } : undefined}>
           {!botTurn && visible && handOrder.ordered.map(card => {
             const flying = drawn?.id === card.id || discarded?.has(card.id);
             return <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false}
@@ -342,6 +361,8 @@ const s = StyleSheet.create({
   revealPage: { padding: 12, paddingBottom: 22 },
   piles: { flexDirection: 'row', gap: 16, alignItems: 'center', marginTop: 3, marginBottom: 7 },
   pileColumn: { alignItems: 'center', gap: 3 },
+  discardTarget: { padding: 4, margin: -4 },
+  dropOutline: { ...StyleSheet.absoluteFill, borderWidth: 2, borderRadius: 12, borderColor: '#FFD886' },
   cardSlot: { width: 50, height: 70 },
   inFlight: { opacity: 0 },
   feltText: { color: '#FFF8EA', fontWeight: '800', fontSize: 12 },

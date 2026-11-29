@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T09:10:21-05:00 — Codex
+
+- Restored the always-visible Marriage settlement table below the winning hand, with per-seat maal, signed round change, closing balance, and itemized maal. Corrected the solo win heading.
+- Verified 191 tests, TypeScript, and the web export. A browser round through declaration showed matching +$20 and −$20 changes and an itemized 10-maal hand. The balance column fit at 320px.
+
 ### 2026-11-29T08:41:14-05:00 — Codex
 
 - Applied the scenic tabletop to all eight card games. Added a wood rim, round seat icons and selectable Mountains or Ocean in Settings. Placeholders are ready for a later owner-approved video project.

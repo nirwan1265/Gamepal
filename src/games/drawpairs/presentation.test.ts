@@ -13,6 +13,15 @@ it.each(['dhumbal', 'jutpatti'] as const)('keeps %s stock draws face down and sh
   expect(publicDraw?.flights).toEqual([{ from: 'discard', to: 'hand', card: game.pile.at(-1) }]);
 });
 
+it.each(['dhumbal', 'jutpatti'] as const)('animates a %s drag from its release point into the discard pile', mode => {
+  const game = draw(deal(mode, 2, 1, () => 0.4), 'stock');
+  const card = game.hands[game.current][0];
+  const ids = [card.id];
+  const fromPoint = { x: 128, y: 160 };
+  const motion = describeDrawPairsTransfer(game, discard(game, ids), { type: 'discard', ids }, 'You', true, fromPoint);
+  expect(motion?.flights).toEqual([{ from: handCardAnchor(card.id), to: 'discard', card, fromPoint, spreadX: 0 }]);
+});
+
 it('uses the engine pile order for every card in a same-rank discard', () => {
   const [first, second] = createMarriageDeck().filter(card => card.deck === 1 && card.rank === 'K');
   const game = deal('dhumbal', 2, 1, () => 0.4);
