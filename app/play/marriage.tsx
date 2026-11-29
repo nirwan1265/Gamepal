@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PlayingCard } from '@/src/components/PlayingCard';
-import { DealMotion } from '@/src/components/marriage/DealMotion';
+import { CardDealMotion } from '@/src/components/CardDealMotion';
 import { CardTransfer, type CardAnchor } from '@/src/components/marriage/CardTransfer';
 import { sortMarriageHand } from '@/src/games/marriage/deck';
 import { describeTransfer, GROUP_CARD_GAP, GROUP_GAP, GROUP_INSET, GROUP_WIDTH, handCardAnchor, type MarriageTransfer } from '@/src/games/marriage/presentation';
@@ -143,7 +143,7 @@ export default function MarriagePlayScreen() {
   if (dealing) {
     return <SafeAreaView style={styles.handoff} edges={['bottom']}>
       <Stack.Screen options={{ title: 'Marriage table' }}/>
-      <DealMotion names={dealing.players.map(player => player.name)} onComplete={finishDeal}/>
+      <CardDealMotion names={dealing.players.map(player => player.name)} cardsPerSeat={21} packetSize={3} onComplete={finishDeal}/>
     </SafeAreaView>;
   }
 
