@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CardDealMotion } from '@/src/components/CardDealMotion';
 import { CardDragGesture, type CardDragPoint } from '@/src/components/CardDragGesture';
 import { CardTable } from '@/src/components/CardTable';
-import { CardTransfer, measureAnchor, type CardAnchor } from '@/src/components/CardTransfer';
+import { CardTransfer, type CardAnchor } from '@/src/components/CardTransfer';
 import { useGameFeedback } from '@/src/components/GameFeedback';
 import { ResultPanel, TurnPanel } from '@/src/components/GamePanels';
 import { FinalJokerReveal, JokerDiscardPile, JokerFace } from '@/src/components/JokerMotion';
@@ -15,9 +15,9 @@ import { DENSE_CARD, PlayingCard } from '@/src/components/PlayingCard';
 import { ScoreTable } from '@/src/components/ScoreTable';
 import { TableScenery } from '@/src/components/TableScenery';
 import { TableHand } from '@/src/components/TableHand';
+import { useTableDrag } from '@/src/components/useTableDrag';
 import type { CardMotion } from '@/src/games/cardMotion';
 import { sortCardsBySuit } from '@/src/games/cardOrder';
-import { contains, type Bounds } from '@/src/games/handLayout';
 import { chooseJokerIndex, playJokerComputer } from '@/src/games/joker/computer';
 import { nextJokerPlayer, shuffleJokerCards, type JokerCard } from '@/src/games/joker/engine';
 import { createJokerGame, drawJokerCard, prepareJokerTurn, type Game, type JokerDraw } from '@/src/games/joker/table';
@@ -35,7 +35,6 @@ type DrawPlayback = {
 type Playback = DrawPlayback
   | { phase: 'deal' | 'opening'; after: Game; sweep: CardMotion }
   | { phase: 'reveal'; after: Game };
-type DrawDrag = { index: number; game: Game; point: CardDragPoint; root?: Bounds; ending?: boolean };
 
 const drawSlot = (index: number) => `target:${index}`;
 const receiptSlot = (index: number) => `receipt:${index}`;
@@ -51,14 +50,11 @@ export default function JokerScreen() {
   const [message, setMessage] = useState<string>();
   const [botError, setBotError] = useState('');
   const [playback, setPlayback] = useState<Playback>();
-  const [draggedIndex, setDraggedIndex] = useState<number>();
-  const [dragPosition] = useState(() => new Animated.ValueXY());
-  const drag = useRef<DrawDrag | undefined>(undefined);
   const handTarget = useRef<CardAnchor>(null);
-  const liveGame = useRef(game);
-  liveGame.current = game;
   const pending = useRef<Playback | undefined>(undefined);
   const anchors = useRef(new Map<string, CardAnchor>());
+  const { source: draggedIndex, position: dragPosition, move: moveDraw, drop, cancel: cancelDrawDrag } =
+    useTableDrag<number>(game, () => anchors.current.get('table'), handTarget, DENSE_CARD);
   const { cue } = useGameFeedback();
   const botTurn = !!game && game.loserId === undefined && solo && game.current !== 0;
   const active = game?.players[game.current];
@@ -119,12 +115,6 @@ export default function JokerScreen() {
     }, playback.discard ? 430 : 540);
     return () => clearTimeout(timer);
   }, [cue, finishTurn, play, playback]);
-
-  const cancelDrawDrag = useCallback(() => {
-    if (!drag.current) return;
-    drag.current = undefined;
-    setDraggedIndex(undefined);
-  }, []);
 
   useFocusEffect(useCallback(() => () => {
     cancelDrawDrag();
@@ -197,42 +187,9 @@ export default function JokerScreen() {
     }
   }
 
-  function moveDrawGhost(current: DrawDrag) {
-    if (!current.root) return;
-    dragPosition.setValue({
-      x: current.point.x - current.root.x - DENSE_CARD.width / 2,
-      y: current.point.y - current.root.y - DENSE_CARD.height / 2,
-    });
-  }
-
-  function moveDraw(index: number, point: CardDragPoint) {
-    if (!game?.privateReady || botTurn || pending.current) return;
-    const current = drag.current;
-    if (current && !current.ending) {
-      if (current.index !== index) return;
-      current.point = point;
-      moveDrawGhost(current);
-      return;
-    }
-    const started: DrawDrag = { game, index, point };
-    drag.current = started;
-    void measureAnchor(anchors.current.get('table')).then(root => {
-      if (drag.current !== started || started.ending || !root) return;
-      started.root = root;
-      moveDrawGhost(started);
-      setDraggedIndex(index);
-    });
-  }
-
   async function dropDraw(index: number, point?: CardDragPoint) {
-    const current = drag.current;
-    if (!current || current.index !== index || current.ending) return;
-    if (!point) { cancelDrawDrag(); return; }
-    current.ending = true;
-    const bounds = await measureAnchor(handTarget.current ?? undefined);
-    if (drag.current !== current) return;
-    cancelDrawDrag();
-    if (liveGame.current === current.game && contains(bounds, point)) drawAt(index, point);
+    const release = await drop(index, point);
+    if (release) drawAt(index, release.point);
   }
 
   function arrangeOwn(hand: JokerCard[]) {
@@ -385,7 +342,7 @@ export default function JokerScreen() {
                   return <View key={index} ref={anchor(drawSlot(index))} collapsable={false} style={lifted && s.lifted} testID={`joker-draw-card-${index}`}
                     accessibilityElementsHidden={lifted} importantForAccessibility={lifted ? 'no-hide-descendants' : 'auto'}>
                     <CardDragGesture enabled={canDraw} vertical onTap={() => drawAt(index)}
-                      onDrag={point => moveDraw(index, point)} onEnd={point => void dropDraw(index, point)}>
+                      onDrag={point => { if (!pending.current) moveDraw(index, point); }} onEnd={point => void dropDraw(index, point)}>
                       <PlayingCard faceDown dense onPress={canDraw ? () => drawAt(index) : undefined} />
                     </CardDragGesture>
                   </View>;

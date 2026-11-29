@@ -1,24 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type Ref } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import type { CardAnchor } from '@/src/components/CardTransfer';
 import { PlayingCard } from '@/src/components/PlayingCard';
 import type { ResultRow } from '@/src/games/flash/table';
 
-export type Wager = { name: string; amount: number; showFee: boolean };
+export type Wager = { name: string; amount: number; showFee: boolean; release?: { xFraction: number; y: number } };
+export const FLASH_CHIP_SIZE = { width: 26, height: 26 };
 
 const CHIP_TRAVEL_MS = 510;
 const CHIP_OFFSETS = [0, 4, 8];
 const FLIP_MS = 340;
 const BETWEEN_CARDS_MS = 116;
 
-function Chip() {
+export function FlashChip() {
   return <View style={s.chip}><View style={s.chipCenter}/></View>;
 }
 
-export function FlashPot({ amount, stake, wager, onPaid }: {
+export function FlashPot({ amount, stake, wager, onPaid, potRef, dropActive }: {
   amount: number;
   stake: number;
   wager?: Wager;
   onPaid: (wager: Wager) => void;
+  potRef: Ref<CardAnchor>;
+  dropActive: boolean;
 }) {
   const [progress] = useState(() => new Animated.Value(0));
 
@@ -38,7 +42,10 @@ export function FlashPot({ amount, stake, wager, onPaid }: {
     return () => { cancelled = true; animation.stop(); };
   }, [wager, progress, onPaid]);
 
-  return <View style={s.pot}>
+  const startX = wager?.release ? wager.release.xFraction * 100 : 16;
+  const startY = wager?.release ? Math.max(0, wager.release.y - FLASH_CHIP_SIZE.height / 2) : 55;
+  return <View ref={potRef} collapsable={false} style={s.pot} testID="flash-pot">
+    {dropActive && <View pointerEvents="none" style={s.dropOutline} testID="flash-pot-highlight" />}
     <View accessibilityLiveRegion="polite" style={s.wager}>
       <Text numberOfLines={1} style={s.label}>{wager ? `${wager.name} · ${wager.showFee ? 'Show fee' : 'Bet'}` : 'Stake'}</Text>
       <Text style={s.chips}>{wager ? `+${wager.amount.toLocaleString()}` : stake.toLocaleString()} chips</Text>
@@ -48,7 +55,7 @@ export function FlashPot({ amount, stake, wager, onPaid }: {
       <Text style={s.chips}>{amount.toLocaleString()} chips</Text>
     </View>
     <View pointerEvents="none" style={s.stack}>{CHIP_OFFSETS.map(offset => (
-      <View key={offset} style={{ position: 'absolute', top: -offset, left: 0 }}><Chip/></View>
+      <View key={offset} style={{ position: 'absolute', top: -offset, left: 0 }}><FlashChip /></View>
     ))}</View>
     {wager && <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityLabel="Chips moving into the pot">
       {CHIP_OFFSETS.map((offset, index) => {
@@ -56,12 +63,12 @@ export function FlashPot({ amount, stake, wager, onPaid }: {
         const end = start + .8;
         const path = [start, (start + end) / 2, end];
         return <Animated.View key={offset} style={[s.flight, {
-          left: progress.interpolate({ inputRange: path, outputRange: ['16%', '49%', '80%'], extrapolate: 'clamp' }),
-          top: progress.interpolate({ inputRange: path, outputRange: [55 - offset, 40 - offset, 55 - offset], extrapolate: 'clamp' }),
+          left: progress.interpolate({ inputRange: path, outputRange: [`${startX}%`, `${(startX + 80) / 2 + 1}%`, '80%'], extrapolate: 'clamp' }),
+          top: progress.interpolate({ inputRange: path, outputRange: [startY - offset, (startY + 55) / 2 - 15 - offset, 55 - offset], extrapolate: 'clamp' }),
           transform: [{
             rotate: progress.interpolate({ inputRange: path, outputRange: ['0deg', '25deg', '0deg'], extrapolate: 'clamp' }),
           }],
-        }]}><Chip/></Animated.View>;
+        }]}><FlashChip /></Animated.View>;
       })}
     </View>}
   </View>;
@@ -126,13 +133,14 @@ export function FlashShowdown({ hands, onComplete }: {
 
 const s = StyleSheet.create({
   pot: { width: '100%', maxWidth: 350, minHeight: 84, borderRadius: 14, backgroundColor: '#1C5546' },
+  dropOutline: { ...StyleSheet.absoluteFill, borderRadius: 14, borderWidth: 2, borderColor: '#FFD886' },
   wager: { position: 'absolute', top: 9, left: 12, maxWidth: '58%', gap: 2 },
   total: { position: 'absolute', top: 9, right: 12, alignItems: 'flex-end', gap: 2 },
   label: { fontSize: 11, fontWeight: '800', color: '#E3F2EB' },
   chips: { fontSize: 14, fontWeight: '900', color: '#FFF4D4' },
   stack: { position: 'absolute', top: 55, left: '80%', marginLeft: -13 },
   flight: { position: 'absolute', marginLeft: -13 },
-  chip: { width: 26, height: 26, borderRadius: 13, borderWidth: 3, borderColor: '#F8D683', backgroundColor: '#AC352E', alignItems: 'center', justifyContent: 'center' },
+  chip: { ...FLASH_CHIP_SIZE, borderRadius: 13, borderWidth: 3, borderColor: '#F8D683', backgroundColor: '#AC352E', alignItems: 'center', justifyContent: 'center' },
   chipCenter: { width: 12, height: 12, borderRadius: 6, borderWidth: 1, borderColor: '#F8D683', backgroundColor: '#D25845' },
   showdown: { width: '100%', maxWidth: 430, gap: 16, alignItems: 'center' },
   heading: { fontSize: 30, fontWeight: '900', color: '#FFF8EA' },

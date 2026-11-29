@@ -4,18 +4,21 @@ import { HandOrderControls } from '@/src/components/HandOrderControls';
 import { useHandOrder } from '@/src/hooks/useHandOrder';
 import { TableScenery } from '@/src/components/TableScenery';
 import { TableHand } from '@/src/components/TableHand';
+import { useTableDrag } from '@/src/components/useTableDrag';
 import { CardTable } from '@/src/components/CardTable';
 import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
 import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PlayingCard } from '@/src/components/PlayingCard';
 import { CardDealMotion } from '@/src/components/CardDealMotion';
-import { FlashPot, FlashShowdown, type Wager } from '@/src/components/flash/FlashMotion';
+import { CardDragGesture, type CardDragPoint } from '@/src/components/CardDragGesture';
+import type { CardAnchor } from '@/src/components/CardTransfer';
+import { FLASH_CHIP_SIZE, FlashChip, FlashPot, FlashShowdown, type Wager } from '@/src/components/flash/FlashMotion';
 import { flashHandLabels, legalBetRange, rankFlashHand, type FlashSequenceRule } from '@/src/games/flash/engine';
 
 import {createFlashRound, playFlash, findSeat, type FlashRound, type FlashAction} from '@/src/games/flash/table';
@@ -43,6 +46,10 @@ export default function FlashPlayScreen() {
   const [showing, setShowing] = useState(false);
   const activePlayback = useRef<Playback | null>(null);
   const lastAccepted = useRef<FlashRound | null>(null);
+  const tableRef = useRef<CardAnchor>(null);
+  const potRef = useRef<CardAnchor>(null);
+  const { source: draggedAmount, position: dragPosition, move: moveChip, drop: dropChip, cancel: cancelChipDrag } =
+    useTableDrag<number>(round, () => tableRef.current ?? undefined, potRef, FLASH_CHIP_SIZE);
   const moving = !!playback;
   const botTurn=!!round&&!round.result&&solo&&round.currentPlayer!==0;
 
@@ -57,7 +64,7 @@ export default function FlashPlayScreen() {
     const returningToSoloPlayer = solo && before.currentPlayer !== 0 && after.currentPlayer === 0 && !after.result;
     if (returningToSoloPlayer) {
       const range = legalBetRange(after.currentStake, after.players[0].status === 'seen', Number.POSITIVE_INFINITY);
-      setBetInput(String(range?.min ?? 0));
+      setBetInput(String(Math.ceil(range?.min ?? 0)));
     }
     setRound(current => current === before ? returningToSoloPlayer ? { ...after, turnReady: true } : after : current);
     setBotError('');
@@ -79,19 +86,21 @@ export default function FlashPlayScreen() {
 
   // Preserve an accepted action if the screen stays mounted when it loses focus.
   useFocusEffect(useCallback(() => () => {
+    cancelChipDrag();
     finishDeal();
     finishPlayback();
-  }, [finishDeal, finishPlayback]));
+  }, [cancelChipDrag, finishDeal, finishPlayback]));
 
-  const accept = useCallback((before: FlashRound, action: FlashAction) => {
+  const accept = useCallback((before: FlashRound, action: FlashAction, release?: Wager['release']) => {
     if (dealRef.current || activePlayback.current || lastAccepted.current === before) return;
     const after = playFlash(before, action, sequenceRule);
     lastAccepted.current = before;
+    cancelChipDrag();
     setMessage(undefined);
     if (action.type === 'bet' || action.type === 'show') {
       Keyboard.dismiss();
       cue('chip');
-      const wager = { name: before.players[before.currentPlayer].name, amount: after.pot - before.pot, showFee: action.type === 'show' };
+      const wager = { name: before.players[before.currentPlayer].name, amount: after.pot - before.pot, showFee: action.type === 'show', release };
       const pending = { before, after, wager };
       activePlayback.current = pending;
       setPlayback(pending);
@@ -100,7 +109,7 @@ export default function FlashPlayScreen() {
       commit(before, after);
       if (action.type === 'see' && (!solo || before.currentPlayer === 0)) setBetInput(String(after.currentStake * 2));
     }
-  }, [commit, sequenceRule, cue, solo]);
+  }, [cancelChipDrag, commit, sequenceRule, cue, solo]);
 
   useFocusEffect(useCallback(()=>{
     if(!round||!botTurn||dealing||moving||botError)return;
@@ -115,6 +124,13 @@ export default function FlashPlayScreen() {
   const handOrder = useHandOrder(viewer?.id, viewer?.hand);
   const activePlayers = useMemo(() => round?.players.filter((player) => player.status === 'blind' || player.status === 'seen') ?? [], [round]);
   const betRange = round && activePlayer ? legalBetRange(round.currentStake, activePlayer.status === 'seen', Number.POSITIVE_INFINITY) : undefined;
+  const betAmount = Math.floor(Number(betInput));
+  const validBetAmount = !!betRange && Number.isFinite(betAmount) && betAmount >= betRange.min && betAmount <= betRange.max;
+
+  function changeBetInput(value: string) {
+    cancelChipDrag();
+    setBetInput(value);
+  }
 
   function changePlayerCount(next: number) {
     setPlayerCount(Math.min(17, Math.max(2, next)));
@@ -142,20 +158,26 @@ export default function FlashPlayScreen() {
   function beginTurn() {
     if (!round || !activePlayer) return;
     const range = legalBetRange(round.currentStake, activePlayer.status === 'seen', Number.POSITIVE_INFINITY);
-    setBetInput((range?.min ?? 0).toString());
+    setBetInput(String(Math.ceil(range?.min ?? 0)));
     setRound({ ...round, turnReady: true });
     setMessage(undefined);
   }
 
-  function act(action:FlashAction){
+  function act(action:FlashAction, release?: Wager['release']){
     if (!round?.turnReady || botTurn || moving) return;
     try {
-      accept(round, action);
+      accept(round, action, release);
     }
     catch(e) { setMessage((e as Error).message); }
   }
   function seeCards(){act({type:'see'});}
-  function placeBet(){act({type:'bet',amount:Math.floor(Number(betInput))});}
+  function placeBet(){act({type:'bet',amount:betAmount});}
+  async function releaseChip(point?: CardDragPoint) {
+    const dropped = await dropChip(betAmount, point);
+    if (!dropped) return;
+    const { point: release, bounds } = dropped;
+    act({ type: 'bet', amount: betAmount }, { xFraction: (release.x - bounds.x) / bounds.w, y: release.y - bounds.y });
+  }
   function fold(){act({type:'fold'});}
   function requestShow(){act({type:'show'});}
 
@@ -257,6 +279,8 @@ export default function FlashPlayScreen() {
   const turnReady = round.turnReady && !botTurn;
   const handVisible = (turnReady || botTurn) && seat.status === 'seen';
   const seated = seat.status !== 'folded' && seat.status !== 'out';
+  const showChip = turnReady && seated && !!betRange;
+  const canDragChip = showChip && validBetAmount && !moving;
   const turnName = botTurn ? `${activePlayer?.name} · ${botError ? 'Paused' : moving ? 'Playing…' : 'Thinking…'}`
     : !turnReady && !solo ? `Pass the phone to ${seat.name}` : solo ? 'Your turn' : `${seat.name}’s turn`;
 
@@ -264,12 +288,22 @@ export default function FlashPlayScreen() {
   const showCost = activePlayer ? round.currentStake * (activePlayer.status === 'seen' ? 2 : 1) : 0;
   const canRequestShow = !!activePlayer && activePlayers.length === 2 && !(activePlayer.status === 'seen' && opponent?.status === 'blind');
 
-  return (
-    <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: 'Flash table' }} />
-      <TableScenery />
+  return <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+    <Stack.Screen options={{ title: 'Flash table' }} />
+    <TableScenery />
+    <View ref={tableRef} collapsable={false} style={styles.live}>
       <PlayColumns contentStyle={styles.tablePage} locked={moving} hand={
         <TableHand seat={seat.id} name={seat.name} active={turnReady} empty="Packed"
+          trailing={showChip && <CardDragGesture enabled={canDragChip} onTap={placeBet}
+            onDrag={point => { if (!activePlayback.current) moveChip(betAmount, point); }} onEnd={point => void releaseChip(point)}>
+            <Pressable accessibilityRole="button" accessibilityLabel={validBetAmount ? `Bet ${formatChips(betAmount)}` : 'Set a valid bet'}
+              disabled={!canDragChip} onPress={placeBet} testID="flash-bet-chip"
+              style={[styles.betChip, !canDragChip && styles.disabled]}>
+              <View pointerEvents="none" style={draggedAmount !== undefined && styles.chipLifted}><FlashChip /></View>
+              <Text style={styles.betChipText}>{validBetAmount ? formatChips(betAmount) : 'Set a valid bet'}</Text>
+              {validBetAmount && <Text style={styles.betChipHint}>Drag to pot</Text>}
+            </Pressable>
+          </CardDragGesture>}
           reorder={handVisible && turnReady && !moving ? { ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder } : undefined}>
           {seated && handOrder.ordered.map(card => (
             <PlayingCard key={card.id} dense card={handVisible ? card : undefined} faceDown={!handVisible} />
@@ -283,7 +317,8 @@ export default function FlashPlayScreen() {
             status: player.status === 'folded' ? 'Packed' : player.status === 'out' ? 'Sitting out' : player.status,
             cards: player.status === 'folded' || player.status === 'out' ? 0 : player.hand.length,
           }))}>
-          <FlashPot amount={round.pot} stake={round.currentStake} wager={playback?.wager} onPaid={onPaid} />
+          <FlashPot amount={round.pot} stake={round.currentStake} wager={playback?.wager} onPaid={onPaid}
+            potRef={potRef} dropActive={draggedAmount !== undefined && canDragChip} />
         </CardTable>
       }>
         <TurnPanel player={turnName}>
@@ -298,12 +333,12 @@ export default function FlashPlayScreen() {
           {turnReady ? <>
             <Text style={styles.betTitle}>{seat.status === 'blind' ? 'Blind bet · 1× to 2× stake' : 'Seen bet · 2× to 4× stake'}</Text>
             {betRange ? <>
-              <Text style={styles.betRange}>Bet {betRange.min.toLocaleString()}–{formatChips(betRange.max)}.</Text>
+              <Text style={styles.betRange}>Bet {Math.ceil(betRange.min).toLocaleString()}–{formatChips(betRange.max)}.</Text>
               <View style={styles.betInputRow}>
-                <TextInput accessibilityLabel="Bet amount" editable={!moving} value={betInput} onChangeText={setBetInput}
+                <TextInput accessibilityLabel="Bet amount" editable={!moving} value={betInput} onChangeText={changeBetInput}
                   keyboardType="number-pad" style={[styles.input, styles.betInput]} />
-                <Pressable disabled={moving} style={styles.quickButton} onPress={() => setBetInput(betRange.min.toString())}><Text style={styles.quickText}>Min</Text></Pressable>
-                <Pressable disabled={moving} style={styles.quickButton} onPress={() => setBetInput(betRange.max.toString())}><Text style={styles.quickText}>Max</Text></Pressable>
+                <Pressable disabled={moving} style={styles.quickButton} onPress={() => changeBetInput(String(Math.ceil(betRange.min)))}><Text style={styles.quickText}>Min</Text></Pressable>
+                <Pressable disabled={moving} style={styles.quickButton} onPress={() => changeBetInput(betRange.max.toString())}><Text style={styles.quickText}>Max</Text></Pressable>
               </View>
               <Pressable accessibilityRole="button" disabled={moving} style={[styles.goldButton, styles.betButton, moving && styles.disabled]}
                 onPress={placeBet}><Text style={styles.goldButtonText}>Put chips in</Text></Pressable>
@@ -330,8 +365,13 @@ export default function FlashPlayScreen() {
           <Stat label="Deal wager" value={formatChips(seat.contribution)} />
         </View>
       </PlayColumns>
-    </SafeAreaView>
-  );
+      {canDragChip && draggedAmount !== undefined && <Animated.View pointerEvents="none" accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants" testID="flash-chip-preview"
+        style={[styles.chipPreview, { transform: dragPosition.getTranslateTransform() }]}>
+        <FlashChip />
+      </Animated.View>}
+    </View>
+  </SafeAreaView>;
 }
 
 function Choice({ selected, label, onPress }: { selected: boolean; label: string; onPress: () => void }) {
@@ -352,6 +392,7 @@ function formatSigned(amount: number): string {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#F4ECDD' },
+  live: { flex: 1 },
   motionPage: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   setupPage: { padding: 20, paddingBottom: 48 },
   eyebrow: { color: '#D5A94E', fontSize: 11, fontWeight: '900', letterSpacing: 1.4, textAlign: 'center' },
@@ -380,6 +421,11 @@ const styles = StyleSheet.create({
   seeButton: { minHeight: 45, backgroundColor: '#FFF8EA', borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, marginTop: 8 }, seeButtonText: { color: '#17261F', fontWeight: '900' },
   betTitle: { color: '#17261F', fontSize: 17, fontWeight: '900' }, betRange: { color: '#603B16', fontSize: 12, marginTop: 5 },
   betButton: { marginTop: 0 },
+  betChip: { minHeight: 52, minWidth: 74, paddingHorizontal: 6, paddingVertical: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1C5546', borderRadius: 9 },
+  betChipText: { color: '#FFF4D4', fontSize: 12, fontWeight: '900' },
+  betChipHint: { color: '#E3F2EB', fontSize: 10, fontWeight: '700' },
+  chipLifted: { opacity: 0 },
+  chipPreview: { position: 'absolute', top: 0, left: 0, zIndex: 21 },
   betInputRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, alignItems: 'center', marginTop: 2 }, betInput: { flex: 1, minWidth: 48, marginBottom: 0 }, quickButton: { minHeight: 48, minWidth: 44, backgroundColor: '#E7DDC9', borderRadius: 11, alignItems: 'center', justifyContent: 'center' }, quickText: { color: '#603B16', fontWeight: '900', fontSize: 12 },
   message: { color: '#603B16', fontSize: 11, lineHeight: 17, textAlign: 'center', marginTop: 9 },
   showButton: { minHeight: 48, backgroundColor: '#246B57', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 10 }, showButtonText: { color: '#FFF8EA', fontWeight: '900' },

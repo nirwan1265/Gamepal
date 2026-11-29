@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T10:34:12-05:00 — Codex
+
+- Animated Joker’s shuffle and 53-card deal, followed by the face-down opening-pair sweep. The selected card leaves the next player’s hand face down and matched pairs slide into the shared discard pile.
+- The active human sees the received card after landing. Computer draws and pairs stay face down. The last Joker flips publicly before the full pair-count table. The existing random draw and private hand controls still work.
+- Verified 192 tests, strict TypeScript, and web, iOS, and Android exports. Mobile-width browser checks covered complete local and solo rounds, opening and matched-pair discards, manual and random pulls, computer privacy, final results, and returning from Settings mid-animation. Also checked Kitti’s shared deal. Next: check animation pacing and touch targets on physical phones.
+
 ### 2026-11-29T10:24:34-05:00 — Codex
 
 - Animated the shuffle and all nine face-down cards per seat in Kitti. Local and solo play reveal one group at a time after all splits are committed and identify the winner of each comparison.
