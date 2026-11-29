@@ -2,9 +2,9 @@ import { Image, StyleSheet, View } from 'react-native';
 
 const seatColors = ['#224C43', '#683C31', '#34526D', '#584266', '#66622D'];
 
-export function TableSeatAvatar({ seat, active, seen = false }: { seat: number; active?: boolean; seen?: boolean }) {
-  return <View style={[styles.avatar, { backgroundColor: seatColors[seat % seatColors.length] }, active && styles.active]}>
-    <Image source={require('../../assets/icons/player.png')} style={styles.player} />
+export function TableSeatAvatar({ seat, active, seen = false, compact = false }: { seat: number; active?: boolean; seen?: boolean; compact?: boolean }) {
+  return <View style={[styles.avatar, compact && styles.compact, { backgroundColor: seatColors[seat % seatColors.length] }, active && styles.active]}>
+    <Image source={require('../../assets/icons/player.png')} style={compact ? styles.smallPlayer : styles.player} />
     {seen && <View accessible accessibilityLabel="Maal seen" style={styles.seen}>
       <Image source={require('../../assets/icons/seen.png')} style={styles.eye} />
     </View>}
@@ -13,8 +13,10 @@ export function TableSeatAvatar({ seat, active, seen = false }: { seat: number; 
 
 const styles = StyleSheet.create({
   avatar: { width: 37, height: 37, borderRadius: 19, borderColor: '#A5BB9F', borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 7 },
+  compact: { width: 31, height: 31, marginTop: 0 },
   active: { borderColor: '#F3CB7B', borderWidth: 3 },
   player: { width: 26, height: 26 },
+  smallPlayer: { width: 20, height: 20 },
   seen: { position: 'absolute', right: -9, top: -9, borderRadius: 12, padding: 3, backgroundColor: '#805427', borderColor: '#FFF0B6', borderWidth: 1 },
   eye: { width: 12, height: 12 },
 });

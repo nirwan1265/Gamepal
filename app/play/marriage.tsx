@@ -9,6 +9,7 @@ import { discardSpotAt, middleDiscardSpot, seatDiscardSpot, type DiscardSpot } f
 import { contains, handPlacementAt, placeInHand } from '@/src/games/marriage/dragLayout';
 import { scorePlayerMaal } from '@/src/games/marriage/scoring';
 import { CardTable } from '@/src/components/CardTable';
+import { useWidePlay } from '@/src/components/PlayColumns';
 import { ResultPanel } from '@/src/components/GamePanels';
 import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
@@ -18,11 +19,11 @@ import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { PlayingCard } from '@/src/components/PlayingCard';
+import { DENSE_CARD, PlayingCard } from '@/src/components/PlayingCard';
 import { CardDealMotion } from '@/src/components/CardDealMotion';
 import { CardTransfer, measureAnchor, type CardAnchor } from '@/src/components/CardTransfer';
 import type { MarriageCard } from '@/src/games/marriage/deck';
-import { describeTransfer, finalCardAnchor, GROUP_CARD_GAP, GROUP_GAP, GROUP_INSET, GROUP_WIDTH, handCardAnchor, type MarriageTransfer } from '@/src/games/marriage/presentation';
+import { describeTransfer, finalCardAnchor, groupCardAdvance, GROUP_CARD_GAP, GROUP_GAP, GROUP_INSET, GROUP_WIDTH, handCardAnchor, type MarriageTransfer } from '@/src/games/marriage/presentation';
 import { finalGroupLabel, getMaalRole, maalRoleLabel, validateFinalGroup } from '@/src/games/marriage/rules';
 import {createRound, playMarriage, type Round, type MarriageAction} from '@/src/games/marriage/engine';
 import {chooseMarriageAction, observeMarriage, type Difficulty} from '@/src/games/marriage/computer';
@@ -41,6 +42,8 @@ export default function MarriagePlayScreen() {
   const [discardPositions, setDiscardPositions] = useState<Record<string, DiscardSpot>>({});
   const [choosingDiscard, setChoosingDiscard] = useState(false);
   const [showOpeningGroups, setShowOpeningGroups] = useState(false);
+  const [groupsOpen, setGroupsOpen] = useState(false);
+  const [handWidth, setHandWidth] = useState(0);
   const [lastDiscard, setLastDiscard] = useState<{ card: MarriageCard; name: string }>();
 
   const initialSolo = useInitialSolo();
@@ -61,6 +64,7 @@ export default function MarriagePlayScreen() {
   const drag = useMarriageDrag(anchors.current);
   const stopDrag = drag.stop;
   const openingStrip = useRef<ComponentRef<typeof ScrollView>>(null);
+  const { wide, short } = useWidePlay();
   const botTurn=!!round&&round.winnerId===undefined&&solo&&round.currentPlayer!==0;
   const moving = !!playback;
 
@@ -87,7 +91,10 @@ export default function MarriagePlayScreen() {
     setSelectedCardIds([]);
     setGroupMessage(undefined);
     setBotError('');
-    if (after.currentPlayer !== before.currentPlayer) setShowOpeningGroups(false);
+    if (after.currentPlayer !== before.currentPlayer) {
+      setGroupsOpen(false);
+      setShowOpeningGroups(false);
+    }
   }, [solo]);
   const finishMove = useCallback((finished?: MarriageTransfer) => {
     const accepted = moveRef.current;
@@ -167,6 +174,7 @@ export default function MarriagePlayScreen() {
     setBotError('');
     setSelectedCardIds([]);
     setGroupMessage(undefined);
+    setGroupsOpen(false);
     setShowOpeningGroups(false);
   }
 
@@ -198,28 +206,37 @@ export default function MarriagePlayScreen() {
     const fromHand = dragged.groupIndex === undefined;
     const ids = activeHand.map(card => card.id);
     const groups = activePlayer?.finalGroups ?? [];
-    const keys = ['discard-felt', 'scroll-area', 'hand', 'final-panel', 'final-strip',
+    const keys = ['discard-felt', 'scroll-area', 'hand', 'final-strip', 'groups-tray', 'groups-tray-body', 'groups-tab', 'table-viewport',
       ...groups.map((_, index) => `final-group:${index}`), ...ids.map(handCardAnchor)];
     const bounds = new Map(await Promise.all(keys.map(async key => [key, await measureAnchor(anchors.current.get(key))] as const)));
     if (currentRound.current !== round || moveRef.current || drag.version.current !== version) return;
 
     const viewport = bounds.get('scroll-area');
+    const inTray = contains(bounds.get('groups-tray'), point);
+    const inTrayBody = contains(bounds.get('groups-tray-body'), point);
     if (dragged.cards) {
-      if (activePlayer?.hasSeenMaal && contains(viewport, point) && contains(bounds.get('final-panel'), point)) {
-        act({ type: 'group', ids: dragged.cards.map(card => card.id) }, undefined, true);
+      if (activePlayer?.hasSeenMaal && (contains(bounds.get('groups-tab'), point) ||
+        (inTrayBody && !showOpeningGroups))) {
+        if (act({ type: 'group', ids: dragged.cards.map(card => card.id) }, undefined, true)) {
+          setGroupsOpen(true);
+          setShowOpeningGroups(false);
+        }
+      }
+      return;
+    }
+    if (inTray) {
+      if (inTrayBody && fromHand && contains(bounds.get('final-strip'), point)) {
+        const groupIndex = groups.findIndex((_, index) => contains(bounds.get(`final-group:${index}`), point));
+        if (groupIndex >= 0) act({ type: 'extend-final', groupIndex, cardId: id }, undefined, true);
       }
       return;
     }
     const felt = bounds.get('discard-felt');
-    if (felt && fromHand && canDiscard) {
+    if (felt && fromHand && canDiscard && contains(bounds.get('table-viewport'), point)) {
       const spot = discardSpotAt({ x: felt.x, y: felt.y, width: felt.w, height: felt.h }, point);
       if (spot) { act({ type: 'discard', id }, spot); return; }
     }
     if (!viewport || !contains(viewport, point)) return;
-    if (fromHand && contains(bounds.get('final-strip'), point)) {
-      const groupIndex = groups.findIndex((_, index) => contains(bounds.get(`final-group:${index}`), point));
-      if (groupIndex >= 0) { act({ type: 'extend-final', groupIndex, cardId: id }, undefined, true); return; }
-    }
     if (!contains(bounds.get('hand'), point)) return;
     const slots = ids.flatMap(id => {
       const box = bounds.get(handCardAnchor(id));
@@ -237,7 +254,7 @@ export default function MarriagePlayScreen() {
   const discardLifted = playback?.transfer.liftDiscard;
 
   if (dealing) {
-    return <SafeAreaView style={styles.handoff} edges={['bottom']}>
+    return <SafeAreaView style={styles.handoff} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: 'Marriage table' }}/>
       <CardDealMotion names={dealing.players.map(player => player.name)} cardsPerSeat={21} packetSize={3} onComplete={finishDeal}/>
     </SafeAreaView>;
@@ -245,7 +262,7 @@ export default function MarriagePlayScreen() {
 
   if (!round) {
     return (
-      <SafeAreaView style={styles.safeArea} edges={['bottom']}>
+      <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
         <Stack.Screen options={{ title: 'Marriage table' }} />
         <ScrollView contentContainerStyle={styles.setup}>
           <Text style={styles.eyebrow}>{solo?'SOLO PRACTICE':'LOCAL PASS & PLAY'}</Text>
@@ -289,7 +306,7 @@ export default function MarriagePlayScreen() {
     const score = round.result?.find(row => row.id === winner.id);
     const winningGroups = [...winner.openingGroups, ...winner.finalGroups];
     return (
-      <SafeAreaView style={styles.resultPage} edges={['bottom']}>
+      <SafeAreaView style={styles.resultPage} edges={['left', 'right', 'bottom']}>
         <Stack.Screen options={{ title: 'Round complete' }} />
         <ScrollView contentContainerStyle={styles.resultContent}>
           <ResultPanel title={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`} detail={`Valid declaration · ${winningGroups.length} groups`}
@@ -343,6 +360,8 @@ export default function MarriagePlayScreen() {
 
   const topDiscard = round.discardPile.at(-1);
   const notedDiscard = lastDiscard?.card ?? topDiscard;
+  const discardCaption = notedDiscard && `${notedDiscard.rank}${resultSuits[notedDiscard.suit]} · ${!lastDiscard ? 'Top discard'
+    : lastDiscard.name === 'You' && solo ? 'You discarded' : `Discarded by ${lastDiscard.name}`}`;
   const handReady = !botTurn && round.handVisible;
   const handShown = handReady || botTurn;
   const canDraw = handReady && !moving && !drag.source && !round.hasDrawn;
@@ -352,6 +371,9 @@ export default function MarriagePlayScreen() {
   const canEditHand = handReady && !moving;
   const canGroup = canEditHand && !drag.source && (!round.hasDrawn || activePlayer?.hasSeenMaal);
   const showGroupDrop = activePlayer?.hasSeenMaal && (selectedCards.length > 1 || !!bundle);
+  const cardWidth = short ? DENSE_CARD.width : 50;
+  const handSpacing = wide && handWidth && activeHand.length > 1
+    ? Math.min(cardWidth + 5, (handWidth - cardWidth - 20) / (activeHand.length - 1)) - cardWidth : 0;
   const previewCards = drag.source && [
     ...(bundle?.filter(card => card.id !== drag.source?.card.id).slice(0, 2) ?? []),
     drag.source.card,
@@ -371,162 +393,173 @@ export default function MarriagePlayScreen() {
     : activePlayer?.hasSeenMaal ? 'Build final groups or draw one card.' : 'Build three opening groups to see maal, or draw one card.';
 
   return (
-    <SafeAreaView style={styles.table} edges={['bottom']}>
+    <SafeAreaView style={styles.table} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: 'Marriage table' }} />
       <TableScenery />
-      <View ref={anchor('table')} collapsable={false} style={styles.motionRoot}>
-        <View style={styles.tabletop}>
-          <CardTable
-            seats={round.players.map(player => ({ id: player.id, name: player.name, cards: player.hand.length, status: `${player.hand.length} cards`, seenMaal: player.hasSeenMaal }))}
-            viewer={viewer!.id} current={round.currentPlayer} currentCardsRef={botTurn ? anchor('hand') : undefined}>
-            <View style={styles.drawArea}>
-              <Pressable accessibilityRole="button" accessibilityLabel={`Draw from stock, ${round.stock.length} cards`}
-                disabled={!canDraw || round.stock.length === 0} onPress={() => act({ type: 'draw', source: 'stock' })} style={styles.pileButton}>
-                <View ref={anchor('stock')} collapsable={false} style={styles.cardWell}>
-                  {!!round.stock.length && <PlayingCard faceDown compact />}
-                </View>
-                <Text style={styles.pileLabel}>Stock · {round.stock.length}</Text>
-              </Pressable>
-              <DiscardFelt cards={round.discardPile} positions={discardPositions} pending={playback?.discardSpot} lifted={discardLifted}
-                drawEnabled={canDraw} choosing={choosingDiscard}
-                onDraw={() => act({ type: 'draw', source: 'discard' })}
-                onPlace={spot => readyToWin ? act({ type: 'win' }, spot) : act({ type: 'discard', id: selectedCardIds[0] }, spot)}
-                feltRef={anchor('discard-felt')} cardRef={anchor('discard')} />
-              {botTurn && <View ref={anchor('groups')} collapsable={false} style={styles.groupLanding} />}
-            </View>
-            <View style={styles.discardNote} accessibilityLiveRegion="polite">
-              {notedDiscard && <Text numberOfLines={1} style={styles.discardNoteText}>
-                {notedDiscard.rank}{resultSuits[notedDiscard.suit]} · {!lastDiscard ? 'Top discard'
-                  : lastDiscard.name === 'You' && solo ? 'You discarded' : `Discarded by ${lastDiscard.name}`}
-              </Text>}
-            </View>
-          </CardTable>
-          <View style={styles.turn}>
+      <View ref={anchor('table')} collapsable={false} style={[styles.motionRoot, wide && styles.wideMotionRoot]}>
+        <View ref={anchor('table-viewport')} collapsable={false} style={[styles.tabletop, wide && styles.wideTabletop]}>
+          <ScrollView scrollEnabled={wide && !moving && !drag.source} style={wide && styles.feltScroll}
+            contentContainerStyle={wide && styles.feltContent}>
+            <CardTable fill={wide}
+              seats={round.players.map(player => ({ id: player.id, name: player.name, cards: player.hand.length, status: `${player.hand.length} cards`, seenMaal: player.hasSeenMaal }))}
+              viewer={viewer!.id} current={round.currentPlayer} currentCardsRef={botTurn ? anchor('hand') : undefined}>
+              <View style={styles.drawArea}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Draw from stock, ${round.stock.length} cards`}
+                  disabled={!canDraw || round.stock.length === 0} onPress={() => act({ type: 'draw', source: 'stock' })} style={styles.pileButton}>
+                  <View ref={anchor('stock')} collapsable={false} style={short ? DENSE_CARD : styles.cardWell}>
+                    {!!round.stock.length && <PlayingCard faceDown compact dense={short} />}
+                  </View>
+                  <Text style={styles.pileLabel}>Stock · {round.stock.length}</Text>
+                </Pressable>
+                <DiscardFelt compact={wide} dense={short} note={short ? discardCaption : undefined}
+                  cards={round.discardPile} positions={discardPositions} pending={playback?.discardSpot} lifted={discardLifted}
+                  drawEnabled={canDraw} choosing={choosingDiscard}
+                  onDraw={() => act({ type: 'draw', source: 'discard' })}
+                  onPlace={spot => readyToWin ? act({ type: 'win' }, spot) : act({ type: 'discard', id: selectedCardIds[0] }, spot)}
+                  feltRef={anchor('discard-felt')} cardRef={anchor('discard')} />
+                {botTurn && <View ref={anchor('groups')} collapsable={false} style={styles.groupLanding} />}
+              </View>
+              {!short && <View style={[styles.discardNote, wide && styles.wideDiscardNote]} accessibilityLiveRegion="polite">
+                {discardCaption && <Text numberOfLines={1} style={styles.discardNoteText}>{discardCaption}</Text>}
+              </View>}
+            </CardTable>
+          </ScrollView>
+          {!wide && <View style={styles.turn}>
             <Text accessibilityRole="header" style={styles.turnName}>{turnName}</Text>
             <Text accessibilityLiveRegion="polite" style={styles.turnHelp}>{instruction}</Text>
-          </View>
+          </View>}
+          {handReady && groupsOpen && <View ref={anchor('groups-tray')} collapsable={false} style={styles.groupTray} testID="marriage-groups-tray">
+            <View style={styles.trayToolbar}>
+              {activePlayer?.hasSeenMaal && round.maalCard && <>
+                <Text accessibilityLabel={`Tiplu is ${round.maalCard.rank} of ${round.maalCard.suit}`} style={styles.tiplu}>
+                  Tiplu {round.maalCard.rank}{resultSuits[round.maalCard.suit]}
+                </Text>
+                <Pressable accessibilityRole="button" accessibilityState={{ selected: showOpeningGroups }}
+                  disabled={moving || !!drag.source} style={styles.trayButton} onPress={() => setShowOpeningGroups(visible => !visible)}>
+                  <Text style={styles.trayButtonText}>{showOpeningGroups ? 'Show final groups' : 'Show opening groups'}</Text>
+                </Pressable>
+              </>}
+              <Pressable accessibilityRole="button" accessibilityLabel="Close groups" disabled={moving || !!drag.source}
+                style={[styles.trayButton, styles.closeTray]} onPress={() => setGroupsOpen(false)}>
+                <Text style={styles.trayButtonText}>Close</Text>
+              </Pressable>
+            </View>
+            <View ref={anchor('groups-tray-body')} collapsable={false} style={styles.trayScroll}>
+              <ScrollView nestedScrollEnabled scrollEnabled={!moving && !drag.source} contentContainerStyle={styles.trayContent}>
+                {!activePlayer?.hasSeenMaal || showOpeningGroups ? (
+                  <View style={styles.groupPanel}>
+                    <View ref={activePlayer?.hasSeenMaal ? undefined : anchor('groups')} collapsable={false} style={styles.openingHeader}>
+                      <Text style={styles.openingTitle}>Opening groups {activePlayer?.openingGroups.length ?? 0}/3</Text>
+                      <Text style={styles.openingHelp}>Pure sequence or tunnella</Text>
+                    </View>
+                    {!!activePlayer?.openingGroups.length && <ScrollView ref={openingStrip} horizontal scrollEnabled={!moving} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groupsStrip} onContentSizeChange={() => openingStrip.current?.scrollToEnd({ animated: true })}>
+                      {activePlayer.openingGroups.map((group, groupIndex) => (
+                        <View key={`group-${groupIndex}`} style={styles.openingGroup}>
+                          <View style={styles.groupCards}>{group.cards.map((card, index) =>
+                            <View key={card.id} style={index > 0 && { marginLeft: groupCardAdvance(group.cards.length) - 50 - GROUP_CARD_GAP }}>
+                              <PlayingCard card={card} compact highlighted={card.id === round.drawnCardId} />
+                            </View>)}</View>
+                          <View style={styles.groupMeta}><Text style={styles.groupKind}>{group.kind === 'tunnella' ? `Tunnella${group.isInitialTunnella ? ' · bonus' : ''}` : 'Pure sequence'}</Text><Text style={styles.committedText}>Committed</Text></View>
+                        </View>
+                      ))}
+                    </ScrollView>}
+                  </View>
+                ) : round.maalCard ? (
+                  <View style={styles.groupPanel}>
+                    <View ref={anchor('groups')} collapsable={false} style={styles.openingHeader}><Text style={styles.openingTitle}>Final groups · {activePlayer.finalGroups.length}</Text><Text style={styles.openingHelp}>{activePlayer.hand.length} loose cards</Text></View>
+                    {showGroupDrop ? <View style={[styles.groupDrop, bundle && styles.groupDropActive]}>
+                      <Text style={styles.groupDropLabel}>Drop selected cards to make a new group</Text>
+                    </View> : <Text style={styles.groupEditHint}>{activePlayer.finalGroups.length
+                      ? 'Drag cards between your hand and final groups.'
+                      : 'Select cards and drag them here to make a group.'}</Text>}
+                    {!!activePlayer.finalGroups.length && <View ref={anchor('final-strip')} collapsable={false}>
+                      <ScrollView ref={drag.horizontal} horizontal scrollEnabled={!moving && !drag.source} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groupsStrip}
+                        scrollEventThrottle={16} onScroll={event => { drag.scroll.current.x = event.nativeEvent.contentOffset.x; }}
+                        onContentSizeChange={width => {
+                          if (width > drag.scroll.current.contentWidth && !drag.source) drag.horizontal.current?.scrollToEnd({ animated: true });
+                          drag.scroll.current.contentWidth = width;
+                        }}>
+                        {activePlayer.finalGroups.map((group, groupIndex) => (
+                          <View key={group.cards[0].id} ref={anchor(`final-group:${groupIndex}`)} collapsable={false} style={styles.openingGroup}>
+                            {drag.source && !bundle && drag.source.groupIndex === undefined && (!round.hasDrawn || activeHand.length > 1) &&
+                              validateFinalGroup([...group.cards, drag.source.card], round.maalCard!).valid &&
+                              <View pointerEvents="none" style={styles.dropOutline} />}
+                            <View style={styles.groupCards}>{group.cards.map((card, index) => {
+                              const returning = drag.source?.card.id === card.id || playback?.transfer.movingIds?.includes(card.id);
+                              return <View key={card.id} ref={anchor(finalCardAnchor(card.id))} collapsable={false}
+                                style={[styles.groupCardSlot, index > 0 && { marginLeft: groupCardAdvance(group.cards.length) - 50 - GROUP_CARD_GAP }, returning && styles.cardLifted]} accessibilityElementsHidden={returning}
+                                importantForAccessibility={returning ? 'no-hide-descendants' : 'auto'}>
+                                <CardDragGesture enabled={Boolean(canEditHand)} onTap={() => act({ type: 'return-final', groupIndex, cardId: card.id })}
+                                  onDrag={point => drag.move({ card, groupIndex }, point)} onEnd={dropCard}>
+                                  <PlayingCard card={card} compact disabled={!canEditHand} highlighted={card.id === round.drawnCardId}
+                                    onPress={() => act({ type: 'return-final', groupIndex, cardId: card.id })} />
+                                </CardDragGesture>
+                              </View>;
+                            })}</View>
+                            <View style={styles.finalGroupMeta}>
+                              <Text style={[styles.groupKind, styles.finalGroupKind]}>{finalGroupLabel(group.kind)}</Text>
+                              <Pressable accessibilityRole="button" accessibilityLabel={`Return group ${groupIndex + 1} to hand`}
+                                disabled={!canEditHand || !!drag.source} style={styles.returnGroup} onPress={() => act({ type: 'return-final', groupIndex })}>
+                                <Text style={styles.returnGroupText}>Return group</Text>
+                              </Pressable>
+                            </View>
+                          </View>
+                        ))}
+                      </ScrollView>
+                    </View>}
+                  </View>
+                ) : null}
+              </ScrollView>
+            </View>
+          </View>}
         </View>
-        <View ref={anchor('scroll-area')} collapsable={false} style={styles.scrollArea}>
-        <ScrollView ref={drag.vertical} scrollEnabled={!moving && !drag.source} contentContainerStyle={styles.tableContent}
+        <View ref={anchor('scroll-area')} collapsable={false} onLayout={event => setHandWidth(event.nativeEvent.layout.width)}
+          style={[styles.scrollArea, wide && styles.wideHandArea, short && styles.shortHandArea]}>
+        <ScrollView ref={drag.vertical} scrollEnabled={!moving && !drag.source} contentContainerStyle={[styles.tableContent, wide && styles.wideHandContent]}
           scrollEventThrottle={16} onScroll={event => { drag.scroll.current.y = event.nativeEvent.contentOffset.y; }}
           onContentSizeChange={(_, height) => { drag.scroll.current.contentHeight = height; }}>
           {!handShown ? (
             <Pressable accessibilityRole="button" style={[styles.goldButton, styles.revealButton]}
               onPress={() => setRound({ ...round, handVisible: true })}><Text style={styles.goldButtonText}>Reveal my hand</Text></Pressable>
           ) : <>
-        <View ref={!botTurn ? anchor('hand') : undefined} collapsable={false} style={styles.handArea}>
-          {drag.source?.groupIndex !== undefined && <View pointerEvents="none" style={styles.dropOutline} />}
-          <View style={styles.handHeader}>
-            <TableSeatAvatar seat={viewer!.id} active={handReady} seen={totalMaal !== undefined} />
-            <Text style={styles.handTitle}>Your hand <Text style={styles.handCount}>{activeHand.length}</Text></Text>
-            <View style={styles.maalTotal}>
-              <Image source={require('../../assets/icons/maal-chip.png')} style={styles.maalChip} />
-              <Text style={styles.selectedCount}>{totalMaal === undefined ? 'Maal hidden' : `${totalMaal} maal`}</Text>
-            </View>
-          </View>
-          {handReady && <Text style={styles.handDragHint}>Drag to reorder · Tap to select</Text>}
-          <View style={styles.handGrid}>
-            {activeHand.map(card => {
-              const maalRole = viewer?.hasSeenMaal && round.maalCard ? getMaalRole(card, round.maalCard) : undefined;
-              const isNew = card.id === round.drawnCardId;
-              const lifted = drag.source?.card.id === card.id || bundle?.some(item => item.id === card.id) ||
-                playback?.transfer.movingIds?.includes(card.id);
-              return <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false} style={[styles.cardSlot, lifted && styles.cardLifted]}>
-                <CardDragGesture enabled={Boolean(canEditHand)} onTap={() => toggleCard(card.id)}
-                  onDrag={point => drag.move({
-                    card,
-                    cards: activePlayer?.hasSeenMaal && selectedCards.length > 1 && selectedCardIds.includes(card.id)
-                      ? selectedCards : undefined,
-                  }, point)} onEnd={dropCard} onNudge={direction => nudgeCard(card.id, direction)}>
-                  <PlayingCard card={card} compact disabled={moving && !botTurn}
-                    selected={selectedCardIds.includes(card.id)}
-                    highlighted={isNew} onPress={botTurn ? undefined : () => toggleCard(card.id)}
-                    onReorder={canEditHand && !drag.source ? direction => nudgeCard(card.id, direction) : undefined} />
-                </CardDragGesture>
-                {isNew && <Text style={styles.newTag}>New</Text>}
-                {maalRole && <Text style={styles.maalTag}>{maalRoleLabel(maalRole)}</Text>}
-              </View>;
-            })}
-          </View>
-        </View>
-        </>}
-        {handReady && <>
-        {!activePlayer?.hasSeenMaal ? (
-          <View style={styles.openingPanel}>
-            <View ref={anchor('groups')} collapsable={false} style={styles.openingHeader}>
-              <View><Text style={styles.openingEyebrow}>BEFORE MAAL</Text><Text style={styles.openingTitle}>Opening groups {activePlayer?.openingGroups.length ?? 0}/3</Text></View>
-              <Text style={styles.openingHelp}>Pure sequence or tunnella</Text>
-            </View>
-            {!!activePlayer?.openingGroups.length && <ScrollView ref={openingStrip} horizontal scrollEnabled={!moving} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groupsStrip} onContentSizeChange={() => openingStrip.current?.scrollToEnd({ animated: true })}>
-              {activePlayer.openingGroups.map((group, groupIndex) => (
-                <View key={`group-${groupIndex}`} style={styles.openingGroup}>
-                  <View style={styles.groupCards}>{group.cards.map((card) => <PlayingCard key={card.id} card={card} compact highlighted={card.id === round.drawnCardId} />)}</View>
-                  <View style={styles.groupMeta}><Text style={styles.groupKind}>{group.kind === 'tunnella' ? `Tunnella${group.isInitialTunnella ? ' · bonus' : ''}` : 'Pure sequence'}</Text><Text style={styles.committedText}>Committed</Text></View>
+            <View ref={!botTurn ? anchor('hand') : undefined} collapsable={false} style={[styles.handArea, wide && styles.wideHand]} testID="marriage-hand">
+              {drag.source?.groupIndex !== undefined && <View pointerEvents="none" style={styles.dropOutline} />}
+              {!wide && <View style={styles.handHeader}>
+                <TableSeatAvatar seat={viewer!.id} active={handReady} seen={totalMaal !== undefined} />
+                <Text style={styles.handTitle}>Your hand <Text style={styles.handCount}>{activeHand.length}</Text></Text>
+                <View style={styles.maalTotal}>
+                  <Image source={require('../../assets/icons/maal-chip.png')} style={styles.maalChip} />
+                  <Text style={styles.selectedCount}>{totalMaal === undefined ? 'Maal hidden' : `${totalMaal} maal`}</Text>
                 </View>
-              ))}
-            </ScrollView>}
-            {!!groupMessage && <Text style={styles.groupMessage}>{groupMessage}</Text>}
-          </View>
-        ) : round.maalCard ? (
-          <>
-            <View ref={anchor('final-panel')} collapsable={false} style={styles.finalPanel}>
-              <View ref={anchor('groups')} collapsable={false} style={styles.openingHeader}><View><Text style={styles.openingEyebrow}>FINISH THE HAND</Text><Text style={styles.openingTitle}>Final groups · {activePlayer.finalGroups.length}</Text></View><Text style={styles.openingHelp}>{activePlayer.hand.length} loose cards</Text></View>
-              {showGroupDrop ? <View style={[styles.groupDrop, bundle && styles.groupDropActive]}>
-                <Text style={styles.groupDropLabel}>Drop selected cards to make a new group</Text>
-              </View> : !!activePlayer.finalGroups.length && <Text style={styles.groupEditHint}>Drag cards between your hand and final groups. A broken group returns to your hand.</Text>}
-              {!!activePlayer.finalGroups.length && <View ref={anchor('final-strip')} collapsable={false}>
-              <ScrollView ref={drag.horizontal} horizontal scrollEnabled={!moving && !drag.source} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groupsStrip}
-                scrollEventThrottle={16} onScroll={event => { drag.scroll.current.x = event.nativeEvent.contentOffset.x; }}
-                onContentSizeChange={width => {
-                  if (width > drag.scroll.current.contentWidth && !drag.source) drag.horizontal.current?.scrollToEnd({ animated: true });
-                  drag.scroll.current.contentWidth = width;
-                }}>
-                {activePlayer.finalGroups.map((group, groupIndex) => (
-                  <View key={group.cards[0].id} ref={anchor(`final-group:${groupIndex}`)} collapsable={false} style={styles.openingGroup}>
-                    {drag.source && !bundle && drag.source.groupIndex === undefined && (!round.hasDrawn || activeHand.length > 1) &&
-                      validateFinalGroup([...group.cards, drag.source.card], round.maalCard!).valid &&
-                      <View pointerEvents="none" style={styles.dropOutline} />}
-                    <View style={styles.groupCards}>{group.cards.map(card => {
-                      const returning = drag.source?.card.id === card.id || playback?.transfer.movingIds?.includes(card.id);
-                      return <View key={card.id} ref={anchor(finalCardAnchor(card.id))} collapsable={false}
-                        style={[styles.groupCardSlot, returning && styles.cardLifted]} accessibilityElementsHidden={returning}
-                        importantForAccessibility={returning ? 'no-hide-descendants' : 'auto'}>
-                        <CardDragGesture enabled={Boolean(canEditHand)} onTap={() => act({ type: 'return-final', groupIndex, cardId: card.id })}
-                          onDrag={point => drag.move({ card, groupIndex }, point)} onEnd={dropCard}>
-                          <PlayingCard card={card} compact disabled={!canEditHand} highlighted={card.id === round.drawnCardId}
-                            onPress={() => act({ type: 'return-final', groupIndex, cardId: card.id })} />
-                        </CardDragGesture>
-                      </View>;
-                    })}</View>
-                    <View style={styles.finalGroupMeta}>
-                      <Text style={[styles.groupKind, styles.finalGroupKind]}>{finalGroupLabel(group.kind)}</Text>
-                      <Pressable accessibilityRole="button" accessibilityLabel={`Return group ${groupIndex + 1} to hand`}
-                        disabled={!canEditHand || !!drag.source} style={styles.returnGroup} onPress={() => act({ type: 'return-final', groupIndex })}>
-                        <Text style={styles.returnGroupText}>Return group</Text>
-                      </Pressable>
-                    </View>
-                  </View>
-                ))}
-              </ScrollView>
               </View>}
-              {!!groupMessage && <Text style={styles.groupMessage}>{groupMessage}</Text>}
+              {!wide && handReady && <Text style={styles.handDragHint}>Drag to reorder · Tap to select</Text>}
+              <View style={[styles.handGrid, wide && styles.wideHandGrid]}>
+                {activeHand.map((card, index) => {
+                  const maalRole = viewer?.hasSeenMaal && round.maalCard ? getMaalRole(card, round.maalCard) : undefined;
+                  const isNew = card.id === round.drawnCardId;
+                  const lifted = drag.source?.card.id === card.id || bundle?.some(item => item.id === card.id) ||
+                    playback?.transfer.movingIds?.includes(card.id);
+                  return <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false}
+                    style={[styles.cardSlot, wide && index > 0 && { marginLeft: handSpacing }, lifted && styles.cardLifted]}>
+                    <CardDragGesture enabled={Boolean(canEditHand)} onTap={() => toggleCard(card.id)}
+                      onDrag={point => drag.move({
+                        card,
+                        cards: activePlayer?.hasSeenMaal && selectedCards.length > 1 && selectedCardIds.includes(card.id)
+                          ? selectedCards : undefined,
+                      }, point)} onEnd={dropCard} onNudge={direction => nudgeCard(card.id, direction)}>
+                      <PlayingCard card={card} compact dense={short} disabled={moving && !botTurn}
+                        selected={selectedCardIds.includes(card.id)}
+                        highlighted={isNew} onPress={botTurn ? undefined : () => toggleCard(card.id)}
+                        onReorder={canEditHand && !drag.source ? direction => nudgeCard(card.id, direction) : undefined} />
+                    </CardDragGesture>
+                    {!!(isNew || maalRole) && <View style={wide && styles.wideTags}>
+                      {isNew && <Text style={styles.newTag}>New</Text>}
+                      {maalRole && <Text style={styles.maalTag}>{maalRoleLabel(maalRole)}</Text>}
+                    </View>}
+                  </View>;
+                })}
+              </View>
             </View>
-            <View style={styles.maalPanel}>
-              <PlayingCard card={round.maalCard} />
-              <View style={styles.maalCopy}><Text style={styles.openingEyebrow}>MAAL SEEN</Text><Text style={styles.maalTitle}>{round.maalCard.rank} of {round.maalCard.suit} is Tiplu</Text><Text style={styles.maalText}>Jhiplu, Poplu, Alter, and ordinary jokers can complete your final sequences and trials.</Text></View>
-            </View>
-            <Pressable disabled={moving} style={styles.openingToggle} onPress={() => setShowOpeningGroups((visible) => !visible)}><Text style={styles.openingToggleText}>{showOpeningGroups ? 'Hide opening groups' : 'Show opening groups'}</Text></Pressable>
-            {showOpeningGroups && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groupsStrip}>
-              {activePlayer.openingGroups.map((group, groupIndex) => (
-                <View key={`shown-opening-${groupIndex}`} style={styles.openingGroup}>
-                  <View style={styles.groupCards}>{group.cards.map((card) => <PlayingCard key={card.id} card={card} compact />)}</View>
-                  <Text style={styles.groupKind}>{group.kind === 'tunnella' ? `Tunnella${group.isInitialTunnella ? ' · scoring bonus' : ''}` : 'Pure sequence'}</Text>
-                </View>
-              ))}
-            </ScrollView>}
-          </>
-        ) : null}
-
         </>}
         {!!botError && botTurn && <>
           <Text style={styles.groupMessage}>{botError}</Text>
@@ -534,23 +567,44 @@ export default function MarriagePlayScreen() {
             <Text style={styles.goldButtonText}>Retry computer turn</Text>
           </Pressable>
         </>}
-        <Pressable disabled={moving || !!drag.source} onPress={() => setRound(undefined)} style={styles.resetButton}>
+        {!wide && <Pressable disabled={moving || !!drag.source} onPress={() => setRound(undefined)} style={styles.resetButton}>
           <Text style={styles.resetButtonText}>End prototype round</Text>
-        </Pressable>
+        </Pressable>}
       </ScrollView>
       </View>
-      {handReady && <View style={styles.actionDock}>
-        <Text accessibilityLiveRegion="polite" style={styles.dockNote}>{selectedCards.length} selected</Text>
-        <View style={styles.actions}>
-          {readyToSee ? <TableAction icon="◉" label="See maal" hint="Show 3 groups & see maal"
-            disabled={!canGroup} onPress={() => act({ type: 'see-maal' })} />
-            : <TableAction icon="▤" label="Group" hint={activePlayer?.hasSeenMaal ? 'Add selected final group' : 'Add selected opening group'}
-              disabled={!canGroup || selectedCards.length < 3} onPress={() => act({ type: 'group', ids: selectedCards.map(card => card.id) })} />}
-          <TableAction icon="↗" label={choosingDiscard ? 'Cancel' : readyToWin ? 'Declare' : 'Discard'}
+      {(handReady || wide) && <View style={[styles.actionDock, short && styles.shortDock]}>
+        {wide && <View style={styles.dockTurn}>
+          <Text accessibilityRole="header" style={styles.dockNote}>{turnName}</Text>
+          <Text accessibilityLiveRegion="polite" numberOfLines={short && !groupMessage ? 2 : undefined}
+            style={styles.dockHelp}>{groupMessage ?? instruction}</Text>
+        </View>}
+        {!wide && <Text accessibilityLiveRegion="polite" style={styles.dockNote}>{groupMessage ?? `${selectedCards.length} selected`}</Text>}
+        {wide && handShown && <View style={styles.maalBadge}>
+          <Image source={require('../../assets/icons/maal-chip.png')} style={styles.maalChip} />
+          <Text style={styles.selectedCount}>{totalMaal === undefined ? 'Maal hidden' : `${totalMaal} maal`}</Text>
+        </View>}
+        {handReady && <View style={[styles.actions, wide && styles.wideActions]}>
+          <View ref={anchor('groups-tab')} collapsable={false} style={bundle && styles.tabDrop}>
+            <TableAction compact={wide} icon="▤" label={`Groups ${activePlayer?.hasSeenMaal ? activePlayer.finalGroups.length : `${activePlayer?.openingGroups.length ?? 0}/3`}`}
+              hint={groupsOpen ? 'Hide groups' : 'Open groups'} active={groupsOpen} expanded={groupsOpen}
+              disabled={moving || !!drag.source} onPress={() => { setChoosingDiscard(false); setGroupsOpen(open => !open); }} />
+          </View>
+          {readyToSee ? <TableAction compact={wide} icon="◉" label="See maal" hint="Show 3 groups & see maal"
+            disabled={!canGroup} onPress={() => { if (act({ type: 'see-maal' })) setGroupsOpen(true); }} />
+            : <TableAction compact={wide} icon="+" label="Group" hint={activePlayer?.hasSeenMaal ? 'Add selected final group' : 'Add selected opening group'}
+              disabled={!canGroup || selectedCards.length < 3} onPress={() => {
+                if (!canGroup) return;
+                setGroupsOpen(true);
+                setShowOpeningGroups(false);
+                act({ type: 'group', ids: selectedCards.map(card => card.id) });
+              }} />}
+          <TableAction compact={wide} icon="↗" label={choosingDiscard ? 'Cancel' : readyToWin ? 'Declare' : 'Discard'}
             hint={choosingDiscard ? 'Cancel throw' : readyToWin ? 'Declare game and discard' : 'Discard selected card'}
             active={choosingDiscard} disabled={moving || !!drag.source || (!readyToWin && (!canDiscard || selectedCards.length !== 1))}
-            onPress={() => setChoosingDiscard(current => !current)} />
-        </View>
+            onPress={() => { setGroupsOpen(false); setChoosingDiscard(current => !current); }} />
+        </View>}
+        {wide && <TableAction compact icon="×" label="End" hint="End prototype round" disabled={moving || !!drag.source}
+          onPress={() => setRound(undefined)} />}
       </View>}
       {transferLayer}
       {previewCards && <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
@@ -618,8 +672,15 @@ const styles = StyleSheet.create({
   goldButtonText: { color: '#17261F', fontSize: 16, fontWeight: '900' },
   table: { flex: 1, backgroundColor: '#E9E0CD' },
   motionRoot: { flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  tabletop: { paddingHorizontal: 12, paddingTop: 8 },
+  wideMotionRoot: { maxWidth: 1200, paddingHorizontal: 7 },
+  tabletop: { paddingHorizontal: 12, paddingTop: 8, position: 'relative' },
+  wideTabletop: { flex: 1, minHeight: 0, paddingHorizontal: 0, paddingTop: 4 },
+  feltScroll: { flex: 1 },
+  feltContent: { flexGrow: 1 },
   tableContent: { paddingHorizontal: 12, paddingBottom: 26 },
+  wideHandArea: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', height: 93 },
+  shortHandArea: { height: 78 },
+  wideHandContent: { paddingHorizontal: 5, paddingBottom: 1 },
   drawArea: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 5 },
   pileButton: { alignItems: 'center', minWidth: 61 },
   pileLabel: { color: '#FFF8EA', fontSize: 11, fontWeight: '800', marginTop: 3 },
@@ -633,6 +694,7 @@ const styles = StyleSheet.create({
   handDragHint: { color: '#645640', fontSize: 11, fontWeight: '700', marginBottom: 6 },
   groupLanding: { position: 'absolute', right: 0, top: 0, width: 40, height: 45 },
   discardNote: { minHeight: 19, justifyContent: 'center', paddingHorizontal: 6 },
+  wideDiscardNote: { minHeight: 14 },
   discardNoteText: { color: '#F6E1AA', fontSize: 11, fontWeight: '700' },
   turn: { paddingVertical: 6, paddingHorizontal: 9, gap: 2, borderRadius: 10, backgroundColor: '#FFF5E6', marginTop: 5, marginBottom: 5 },
   turnName: { color: '#17261F', fontSize: 18, fontWeight: '900' },
@@ -642,18 +704,34 @@ const styles = StyleSheet.create({
   maalChip: { width: 21, height: 21 },
   actionDock: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 4,
     backgroundColor: '#F5E5C8', borderTopWidth: 1, borderColor: '#BB9566', gap: 8 },
+  shortDock: { paddingHorizontal: 7, paddingVertical: 2, gap: 6 },
   actions: { flexDirection: 'row', gap: 9 },
-  dockNote: { color: '#17382E', fontWeight: '800', fontSize: 13 },
+  wideActions: { gap: 3, flexShrink: 0 },
+  dockNote: { color: '#17382E', fontWeight: '800', fontSize: 13, flexShrink: 1 },
+  dockTurn: { flex: 1, minWidth: 0 },
+  dockHelp: { fontSize: 11, color: '#43594D', fontWeight: '600' },
+  maalBadge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  tabDrop: { backgroundColor: '#EED08D', borderRadius: 8 },
   handArea: { backgroundColor: '#F8F0E1', borderWidth: 1, borderColor: '#D6CAB5', borderRadius: 14, padding: 8 },
+  wideHand: { backgroundColor: 'transparent', borderWidth: 0, paddingHorizontal: 4, paddingTop: 7, paddingBottom: 0 },
   handHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, gap: 4 },
-  openingPanel: { backgroundColor: '#FFF8EA', borderRadius: 18, borderWidth: 1, borderColor: '#DCCFB9', padding: 15, marginTop: 14 },
+  groupTray: { position: 'absolute', top: 5, bottom: 4, left: 8, right: 8, zIndex: 6, elevation: 7,
+    maxWidth: 760, backgroundColor: '#FFF8EA', borderWidth: 2, borderColor: '#BE9653',
+    borderRadius: 16, overflow: 'hidden' },
+  trayToolbar: { flexDirection: 'row', flexShrink: 0, gap: 6, paddingHorizontal: 8, alignItems: 'center', backgroundColor: '#F2E3C6' },
+  trayScroll: { flex: 1, minHeight: 0 },
+  trayContent: { paddingHorizontal: 9, paddingVertical: 4 },
+  trayButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
+  trayButtonText: { fontSize: 12, fontWeight: '900', color: '#234C3F' },
+  closeTray: { marginLeft: 'auto', minWidth: 44, alignItems: 'center' },
+  tiplu: { color: '#603B16', fontWeight: '900', fontSize: 12 },
+  groupPanel: { minHeight: 60 },
   openingHeader: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
-  openingEyebrow: { color: '#A93831', fontSize: 9, fontWeight: '900', letterSpacing: 1.2 },
   openingTitle: { color: '#17261F', fontSize: 19, fontWeight: '900', marginTop: 2 },
   openingHelp: { color: '#786C5E', fontSize: 10, fontWeight: '700', textAlign: 'right' },
   groupsStrip: { flexDirection: 'row', gap: GROUP_GAP, paddingTop: GROUP_INSET, paddingRight: 5 },
   openingGroup: { width: GROUP_WIDTH, backgroundColor: '#E9E0CD', borderRadius: 13, padding: GROUP_INSET },
-  groupCards: { flexDirection: 'row', flexWrap: 'wrap', gap: GROUP_CARD_GAP },
+  groupCards: { flexDirection: 'row', gap: GROUP_CARD_GAP },
   groupMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   groupCardSlot: { width: 50, height: 70 },
   groupEditHint: { color: '#786140', fontSize: 12, lineHeight: 17, marginTop: 3 },
@@ -671,17 +749,12 @@ const styles = StyleSheet.create({
   maalButton: { minHeight: 50, backgroundColor: '#D5A94E', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
   maalButtonText: { color: '#17261F', fontSize: 14, fontWeight: '900' },
   groupMessage: { color: '#603B16', fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 9 },
-  maalPanel: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F4DCA6', borderRadius: 18, borderWidth: 1, borderColor: '#D5A94E', padding: 14, marginTop: 14 },
-  finalPanel: { backgroundColor: '#FFF8EA', borderRadius: 18, borderWidth: 1, borderColor: '#DCCFB9', padding: 15, marginTop: 10 },
-  openingToggle: { minHeight: 44, backgroundColor: '#E7DDC9', borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 9 },
-  openingToggleText: { color: '#603B16', fontSize: 12, fontWeight: '900' },
-  maalCopy: { flex: 1, marginLeft: 15 },
-  maalTitle: { color: '#17261F', fontSize: 17, fontWeight: '900', marginTop: 3, textTransform: 'capitalize' },
-  maalText: { color: '#603B16', fontSize: 12, lineHeight: 17, marginTop: 4 },
   handTitle: { color: '#17261F', fontSize: 18, fontWeight: '900' },
   handCount: { color: '#A93831' },
   selectedCount: { color: '#786C5E', fontSize: 12 },
   handGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 8 },
+  wideHandGrid: { flexWrap: 'nowrap', justifyContent: 'center', gap: 0, marginTop: 1 },
+  wideTags: { flexDirection: 'row', gap: 2 },
   cardSlot: { alignItems: 'center', marginBottom: 5 },
   maalTag: { color: '#FFF', backgroundColor: '#A93831', borderRadius: 5, overflow: 'hidden', fontSize: 7, fontWeight: '900', paddingHorizontal: 4, paddingVertical: 2, marginTop: 2 },
   newTag: { color: '#FFF', backgroundColor: '#2B7BBB', borderRadius: 5, overflow: 'hidden', fontSize: 7, fontWeight: '900', paddingHorizontal: 5, paddingVertical: 2, marginTop: 2 },

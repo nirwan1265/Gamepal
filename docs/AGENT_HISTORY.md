@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-28T17:30:10-05:00 — Codex
+
+- Animated goat placement with a short drop, ordinary tiger and goat steps along their board lines, and tiger captures with a jump arc. The captured goat fades as the tiger passes, and the count updates at settlement.
+- Human and computer turns use the same playback. Board actions wait until the motion finishes. Navigation stops playback and computer work. A route kept mounted settles the accepted move once.
+- Verification: all 183 tests passed, along with TypeScript and Expo web export. Phone-width browser checks covered placement, tiger steps, the capture arc and fade, goat movement after the twentieth placement, computer handoff, and leaving during a move. Native phone pacing remains open.
+
 ### 2026-11-28T15:00:08-05:00 — Codex
 
 - Added tumbling dice, movement through each intermediate square, and capture returns in Ludo. Human and computer actions share playback on classic and six-arm boards. The board measures its rendered width so tokens and track stay aligned across viewport sizes.

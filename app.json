@@ -3,12 +3,13 @@
     "name": "Gamepal",
     "slug": "gamepal",
     "version": "0.1.0",
-    "orientation": "portrait",
+    "orientation": "landscape",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "scheme": "gamepal",
     "ios": {
       "supportsTablet": true,
+      "requireFullScreen": true,
       "bundleIdentifier": "com.nirwantandukar.gamepal"
     },
     "android": {

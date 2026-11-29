@@ -1,3 +1,4 @@
+import { PlayColumns } from '@/src/components/PlayColumns';
 import { ScoreTable } from '@/src/components/ScoreTable';
 import { HandOrderControls } from '@/src/components/HandOrderControls';
 import { useHandOrder } from '@/src/hooks/useHandOrder';
@@ -167,7 +168,7 @@ export default function FlashPlayScreen() {
   }
 
   if (dealing) {
-    return <SafeAreaView style={styles.resultSafeArea} edges={['bottom']}>
+    return <SafeAreaView style={styles.resultSafeArea} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: 'Flash table' }}/>
       <ScrollView contentContainerStyle={styles.motionPage}>
         <CardDealMotion names={dealing.players.map(player => player.name)} cardsPerSeat={3}
@@ -178,7 +179,7 @@ export default function FlashPlayScreen() {
 
   if (showing && playback?.after.result) {
     const hands = playback.after.result.filter(row => row.status === 'blind' || row.status === 'seen');
-    return <SafeAreaView style={styles.resultSafeArea} edges={['bottom']}>
+    return <SafeAreaView style={styles.resultSafeArea} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: 'Flash showdown' }}/>
       <ScrollView contentContainerStyle={styles.motionPage}>
         <FlashShowdown hands={hands} onComplete={finishPlayback}/>
@@ -189,7 +190,7 @@ export default function FlashPlayScreen() {
 
   if (!round) {
     return (
-      <SafeAreaView style={styles.safeArea} edges={['bottom']}>
+      <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
         <Stack.Screen options={{ title: 'Flash table' }} />
         <ScrollView contentContainerStyle={styles.setupPage}>
           <Text style={styles.eyebrow}>FLASH · THREE PATTI</Text>
@@ -221,7 +222,7 @@ export default function FlashPlayScreen() {
     const winner = round.result.find(row => row.id === round.winnerId)!;
     const showdown = round.result.filter(row => row.status === 'blind' || row.status === 'seen').length === 2;
     return (
-      <SafeAreaView style={styles.resultSafeArea} edges={['bottom']}>
+      <SafeAreaView style={styles.resultSafeArea} edges={['left', 'right', 'bottom']}>
         <Stack.Screen options={{ title: 'Flash result' }} />
         <ScrollView contentContainerStyle={styles.resultPage}>
           <ResultPanel title={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`}
@@ -265,11 +266,11 @@ export default function FlashPlayScreen() {
   const canRequestShow = !!activePlayer && activePlayers.length === 2 && !(activePlayer.status === 'seen' && opponent?.status === 'blind');
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['bottom']}>
+    <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: 'Flash table' }} />
       <TableScenery />
-      <View style={styles.tableFrame}>
-        <CardTable viewer={seat.id} current={round.currentPlayer}
+      <PlayColumns contentStyle={styles.tablePage} locked={moving} board={
+        <CardTable fill viewer={seat.id} current={round.currentPlayer}
           seats={round.players.map(player => ({
             id: player.id,
             name: player.name,
@@ -278,8 +279,7 @@ export default function FlashPlayScreen() {
           }))}>
           <FlashPot amount={round.pot} stake={round.currentStake} wager={playback?.wager} onPaid={onPaid} />
         </CardTable>
-      </View>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.tablePage}>
+      }>
         <TurnPanel player={turnName}>
           <View style={styles.handArea}>
             <TableSeatAvatar seat={seat.id} active={turnReady} />
@@ -331,7 +331,7 @@ export default function FlashPlayScreen() {
           <Stat label="Your ledger" value={formatSigned(seat.balance)} />
           <Stat label="Deal wager" value={formatChips(seat.contribution)} />
         </View>
-      </ScrollView>
+      </PlayColumns>
     </SafeAreaView>
   );
 }
@@ -375,8 +375,7 @@ const styles = StyleSheet.create({
   playMoney: { color: '#786C5E', fontSize: 10, textAlign: 'center', marginTop: 10 },
   error: { color: '#A93831', fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 10, fontWeight: '700' },
   handoffText: { color: '#C8D3CC', fontSize: 15, lineHeight: 23, maxWidth: 360, textAlign: 'center', marginTop: 10 },
-  tableFrame: { paddingHorizontal: 12, paddingTop: 8, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  tablePage: { padding: 12, paddingBottom: 45, gap: 10, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  tablePage: { padding: 4, paddingBottom: 16, gap: 10, width: '100%', maxWidth: 720, alignSelf: 'center' },
   tableHeader: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   stat: { flexGrow: 1, minWidth: '23%', backgroundColor: '#17261F', borderRadius: 12, padding: 10 }, statLabel: { color: '#C8D3CC', fontSize: 8, fontWeight: '800', textTransform: 'uppercase' }, statValue: { color: '#FFF8EA', fontSize: 13, fontWeight: '900', marginTop: 3 },
   handArea: { backgroundColor: '#1C5546', borderRadius: 14, padding: 10, alignItems: 'center' }, handLabel: { color: '#FFF8EA', fontSize: 12, fontWeight: '900', marginBottom: 9 }, cards: { flexDirection: 'row', gap: 9 },

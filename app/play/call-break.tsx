@@ -1,3 +1,4 @@
+import { PlayColumns } from '@/src/components/PlayColumns';
 import { ScoreTable } from '@/src/components/ScoreTable';
 import { CardTransfer, type CardAnchor } from '@/src/components/CardTransfer';
 import { TrickFelt, TrickPile } from '@/src/components/CallBreakTricks';
@@ -197,12 +198,12 @@ export default function CallBreakScreen() {
     : turnReady ? bidding ? 'Call 1 to 8 tricks.' : 'Tap a legal card to play it.'
     : !showHand && !botTurn ? 'Reveal the hand when you’re ready.' : undefined;
 
-  return <SafeAreaView style={s.safe} edges={['bottom']}>
+  return <SafeAreaView style={s.safe} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title: 'Call Break table' }} />
     <TableScenery />
     <View ref={anchor('table')} collapsable={false} style={s.live}>
-      <View style={s.tabletop}>
-        <CardTable viewer={viewer!.id} current={round.current}
+      <PlayColumns contentStyle={s.play} locked={!!playback} board={
+        <CardTable fill viewer={viewer!.id} current={round.current}
           seats={round.players.map(player => ({
             id: player.id,
             name: player.name,
@@ -221,9 +222,7 @@ export default function CallBreakScreen() {
             <TrickPile count={viewer!.tricks} anchor={anchor(trickPileAnchor(viewer!.id))} receiving={receiver === viewer!.id} />
           </View>
         </CardTable>
-      </View>
-
-      <ScrollView scrollEnabled={!playback} contentContainerStyle={s.play}>
+      }>
         <TurnPanel player={turnName} instruction={instruction}>
           {!showHand && !botTurn && <Pressable accessibilityRole="button" style={s.gold} onPress={beginTurn}>
             <Text style={s.goldText}>{bidding ? 'See hand & make call' : 'Play my card'}</Text>
@@ -255,7 +254,7 @@ export default function CallBreakScreen() {
             <Text style={s.goldText}>End practice · back to setup</Text>
           </Pressable>}
         </TurnPanel>
-      </ScrollView>
+      </PlayColumns>
       {transfer && <CardTransfer key={stage} transfer={transfer} anchors={anchors.current} onComplete={onTransferComplete} />}
     </View>
   </SafeAreaView>;
@@ -265,8 +264,7 @@ const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#F4ECDD' },
   dark: { flex: 1, backgroundColor: '#17261F' },
   setup: { padding: 20, paddingBottom: 45 },
-  live: { flex: 1, width: '100%', maxWidth: 1060, alignSelf: 'center' },
-  tabletop: { paddingHorizontal: 9, paddingTop: 8 },
+  live: { flex: 1 },
   play: { paddingHorizontal: 9, paddingTop: 8, paddingBottom: 30 },
   result: { padding: 18, paddingBottom: 45 },
   eyebrow: { color: '#876027', fontSize: 10, fontWeight: '900', letterSpacing: 1.4, textAlign: 'center' },

@@ -3,11 +3,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { MarriageCard } from '@/src/games/marriage/deck';
 
 const suitSymbols = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' } as const;
+export const DENSE_CARD = { width: 44, height: 58 };
 
 type Props = {
   card?: MarriageCard;
   faceDown?: boolean;
   compact?: boolean;
+  dense?: boolean;
   selected?: boolean;
   highlighted?: boolean;
   disabled?: boolean;
@@ -17,7 +19,7 @@ type Props = {
 
 const reorderActions = [{ name: 'earlier', label: 'Move earlier' }, { name: 'later', label: 'Move later' }];
 
-export function PlayingCard({ card, faceDown, compact, selected, highlighted, disabled, onPress, onReorder }: Props) {
+export function PlayingCard({ card, faceDown, compact, dense, selected, highlighted, disabled, onPress, onReorder }: Props) {
   const isRed = card?.suit === 'diamonds' || card?.suit === 'hearts';
   const width = compact ? 50 : 68;
   const height = compact ? 70 : 96;
@@ -35,8 +37,9 @@ export function PlayingCard({ card, faceDown, compact, selected, highlighted, di
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,
-        { width, height },
+        dense ? DENSE_CARD : { width, height },
         faceDown && styles.cardBack,
+        dense && styles.dense,
         highlighted && styles.highlighted,
         selected && styles.selected,
         disabled && styles.disabled,
@@ -47,8 +50,8 @@ export function PlayingCard({ card, faceDown, compact, selected, highlighted, di
         <View style={styles.backInner}><Text style={styles.backMark}>G</Text></View>
       ) : (
         <>
-          <Text style={[styles.rank, compact && styles.compactRank, isRed && styles.red]}>{card.rank}</Text>
-          <Text style={[styles.suit, compact && styles.compactSuit, isRed && styles.red]}>{suitSymbols[card.suit]}</Text>
+          <Text style={[styles.rank, (compact || dense) && styles.compactRank, dense && styles.denseRank, isRed && styles.red]}>{card.rank}</Text>
+          <Text style={[styles.suit, (compact || dense) && styles.compactSuit, dense && styles.denseSuit, isRed && styles.red]}>{suitSymbols[card.suit]}</Text>
           <Text style={[styles.copy, isRed && styles.red]}>{card.deck}</Text>
         </>
       )}
@@ -65,6 +68,9 @@ const styles = StyleSheet.create({
   compactRank: { fontSize: 15, lineHeight: 16 },
   suit: { color: '#17261F', fontSize: 29, alignSelf: 'center' },
   compactSuit: { fontSize: 22 },
+  dense: { padding: 4, borderRadius: 7 },
+  denseRank: { fontSize: 13, lineHeight: 14 },
+  denseSuit: { fontSize: 17 },
   copy: { color: '#786C5E', fontSize: 8, fontWeight: '700', alignSelf: 'flex-end' },
   red: { color: '#B4312D' },
   selected: { borderColor: '#D5A94E', borderWidth: 3, transform: [{ translateY: -8 }] },

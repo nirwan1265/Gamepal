@@ -1,3 +1,4 @@
+import { PlayColumns } from '@/src/components/PlayColumns';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -201,7 +202,7 @@ export default function JokerScreen() {
   const opening = playback?.phase === 'opening' ? playback : undefined;
 
   if (playback?.phase === 'deal') {
-    return <SafeAreaView style={s.dark} edges={['bottom']}>
+    return <SafeAreaView style={s.dark} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: 'Joker · deal' }} />
       <ScrollView contentContainerStyle={s.deal}>
         <CardDealMotion names={playback.after.players.map(player => player.name)} totalCards={DEAL_SIZE} onComplete={finishDeal} />
@@ -211,7 +212,7 @@ export default function JokerScreen() {
 
   if (playback?.phase === 'reveal') {
     const loser = playback.after.players[playback.after.loserId!];
-    return <SafeAreaView style={s.dark} edges={['bottom']}>
+    return <SafeAreaView style={s.dark} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: 'Joker · final reveal' }} />
       <FinalJokerReveal holder={solo && loser.id === 0 ? 'You have the final Joker.' : `${loser.name} has the final Joker.`}
         onComplete={finishPlayback} />
@@ -219,7 +220,7 @@ export default function JokerScreen() {
   }
 
   if (!game && !opening) {
-    return <SafeAreaView style={s.safe} edges={['bottom']}>
+    return <SafeAreaView style={s.safe} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: 'Joker' }} />
       <ScrollView contentContainerStyle={s.setup}>
         <Text style={s.eyebrow}>JOKER · गुलाम चोर</Text>
@@ -242,7 +243,7 @@ export default function JokerScreen() {
   if (game?.loserId !== undefined && !opening) {
     const loser = game.players[game.loserId];
     const safe = game.players.filter(player => player.id !== loser.id).map(player => player.name);
-    return <SafeAreaView style={s.dark} edges={['bottom']}>
+    return <SafeAreaView style={s.dark} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: 'Joker result' }} />
       <ScrollView contentContainerStyle={s.result}>
         <ResultPanel title={solo && game.loserId !== 0 ? 'You’re safe!' : `${safe.join(' · ')} are safe`}
@@ -263,7 +264,7 @@ export default function JokerScreen() {
   }
 
   if (!playback && !botTurn && !game?.privateReady) {
-    return <SafeAreaView style={s.dark} edges={['bottom']}>
+    return <SafeAreaView style={s.dark} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: solo ? 'Your turn' : `${active?.name}'s turn` }} />
       <View style={s.handoff}>
         <Text style={s.joker}>🃏</Text>
@@ -282,12 +283,12 @@ export default function JokerScreen() {
   const transfer = opening?.sweep ?? (drawMotion?.phase === 'draw' ? drawMotion.pull : drawMotion?.phase === 'pair' ? drawMotion.discard : undefined);
   const pileCount = opening ? 0 : table.players.reduce((total, player) => total + player.pairs, 0);
 
-  return <SafeAreaView style={s.safe} edges={['bottom']}>
+  return <SafeAreaView style={s.safe} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title: 'Joker table' }} />
     <TableScenery />
     <View ref={anchor('table')} collapsable={false} style={s.live}>
-      <ScrollView scrollEnabled={!playback} contentContainerStyle={s.play}>
-        <CardTable viewer={opening || solo ? 0 : table.current} current={opening ? -1 : table.current}
+      <PlayColumns contentStyle={s.play} locked={!!playback} board={
+        <CardTable fill viewer={opening || solo ? 0 : table.current} current={opening ? -1 : table.current}
           seats={table.players.map(player => {
             const count = player.hand.length + (opening ? player.pairs * 2 : 0);
             return { id: player.id, name: player.name, cards: count, status: count ? cardCount(count) : 'Safe' };
@@ -327,6 +328,7 @@ export default function JokerScreen() {
             </View>
           </View>
         </CardTable>
+      }>
         {showHand && <TurnPanel player={solo ? 'Your turn' : `${active?.name}’s turn`}
           instruction={canDraw ? 'Pick a face-down card or draw at random.' : undefined}>
           <View style={s.selfSeat}>
@@ -368,7 +370,7 @@ export default function JokerScreen() {
             <Text style={s.goldText}>End practice · back to setup</Text>
           </Pressable>}
         </TurnPanel>}
-      </ScrollView>
+      </PlayColumns>
       {transfer && <CardTransfer key={playback?.phase} transfer={transfer} anchors={anchors.current} onComplete={finishTransfer} />}
     </View>
   </SafeAreaView>;
@@ -385,7 +387,7 @@ const s = StyleSheet.create({
   dark: { flex: 1, backgroundColor: '#17261F' },
   live: { flex: 1 },
   setup: { padding: 20, paddingBottom: 45 },
-  play: { padding: 12, paddingBottom: 45, width: '100%', maxWidth: 650, alignSelf: 'center' },
+  play: { padding: 4, paddingBottom: 16, width: '100%', maxWidth: 650, alignSelf: 'center' },
   deal: { flexGrow: 1, padding: 12, alignItems: 'center', justifyContent: 'center' },
   result: { padding: 20, paddingBottom: 45 },
   eyebrow: { color: '#D5A94E', fontSize: 10, fontWeight: '900', letterSpacing: 1.4, textAlign: 'center' },

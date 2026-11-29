@@ -1,6 +1,7 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AnimatedDie } from '../AnimatedDie';
 import { LudoBoard, LUDO_COLORS } from '../LudoBoard';
+import { useWidePlay } from '../PlayColumns';
 import { boardRules, COLORS, type BoardSize, type Ludo } from '@/src/games/ludo/engine';
 import type { LudoFrame } from './useLudoPlayback';
 
@@ -21,6 +22,7 @@ type Props = {
 };
 
 export function LudoArena({ game, frame, lastFace, canRoll, movableTokens, onRoll, onMove }: Props) {
+  const { wide, boardSize } = useWidePlay();
   const { finish } = boardRules(game.boardSize);
   const current = game.players[game.current];
   const [top, bottom] = SEAT_ROWS[game.boardSize];
@@ -49,13 +51,10 @@ export function LudoArena({ game, frame, lastFace, canRoll, movableTokens, onRol
   }
 
   const die = <AnimatedDie face={frame?.face ?? lastFace} rolling={frame?.rolling ?? false} />;
-  return <View style={s.arena}>
-    {seatRow(top)}
-    <View style={s.rim}>
-      <LudoBoard game={game} frame={frame} movableTokens={movableTokens} onMove={onMove} />
-    </View>
-    {seatRow(bottom)}
-    {game.winner === undefined && <View style={s.dock}>
+  const board = <View style={[s.rim, wide && { flex: 1, maxWidth: boardSize - 4 }]}>
+    <LudoBoard game={game} frame={frame} movableTokens={movableTokens} onMove={onMove} />
+  </View>;
+  const dock = game.winner === undefined && <View style={s.dock}>
       <View style={s.turnText}>
         <Text accessibilityRole="header" style={s.dockTitle}>{current.name} · {COLORS[current.color]}</Text>
         <Text accessibilityLiveRegion="polite" style={s.instruction}>
@@ -67,7 +66,22 @@ export function LudoArena({ game, frame, lastFace, canRoll, movableTokens, onRol
         {die}
         <Text style={s.rollLabel}>Roll dice</Text>
       </Pressable> : <View style={s.dieRest}>{die}</View>}
-    </View>}
+  </View>;
+
+  return <View style={[s.arena, wide && s.wideArena]}>
+    {wide ? <>
+      {board}
+      <View style={s.side}>
+        {seatRow(top)}
+        {seatRow(bottom)}
+        {dock}
+      </View>
+    </> : <>
+      {seatRow(top)}
+      {board}
+      {seatRow(bottom)}
+      {dock}
+    </>}
   </View>;
 }
 
@@ -76,6 +90,8 @@ const s = StyleSheet.create({
     backgroundColor: '#19382F', borderColor: '#315147', borderWidth: 1,
     borderRadius: 22, padding: 8, gap: 8,
   },
+  wideArena: { flexDirection: 'row', alignItems: 'center' },
+  side: { flex: 1, minWidth: 0, gap: 6 },
   seats: { flexDirection: 'row', gap: 6 },
   seatSlot: { flex: 1, minWidth: 0 },
   seat: {

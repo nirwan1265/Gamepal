@@ -1,3 +1,4 @@
+import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
 import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 import { Stack, useFocusEffect } from 'expo-router';
@@ -130,10 +131,11 @@ export default function SnakesScreen() {
   const boardRef=useRef<ComponentRef<typeof ScrollView>>(null);
   const horizontalRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const { width, height } = useWindowDimensions();
-  const boardHeight = Math.min(440, Math.max(220, height - 350));
+  const { wide, boardSize } = useWidePlay();
+  const boardHeight = wide ? Math.min(460, boardSize - 4) : Math.min(440, Math.max(220, height - 350));
   const visibleWidth = useRef(BOARD_WIDTH);
   const visibleHeight = useRef(boardHeight);
-  visibleWidth.current = Math.min(BOARD_WIDTH, Math.max(1, width - 36));
+  if (!wide) visibleWidth.current = Math.min(BOARD_WIDTH, Math.max(1, width - 36));
   visibleHeight.current = boardHeight;
   const board=game?.board ?? preview;
   const boardFinish = board.finish;
@@ -194,7 +196,20 @@ export default function SnakesScreen() {
     </View>
   ));
 
-  return <SafeAreaView style={s.page}><Stack.Screen options={{title:'Snakes & Ladders'}}/><ScrollView contentContainerStyle={s.content}>
+  const boardViewport = <ScrollView ref={horizontalRef} horizontal onLayout={event => {
+      visibleWidth.current = Math.min(BOARD_WIDTH, event.nativeEvent.layout.width);
+      follow(squareCenter(positions?.[game?.current ?? 0] ?? 0, boardFinish), false);
+    }} style={[s.viewport, { height: boardHeight + 4 }]} nestedScrollEnabled><ScrollView ref={boardRef} style={{height:boardHeight,width:BOARD_WIDTH}} nestedScrollEnabled onContentSizeChange={()=>follow(squareCenter(0, boardFinish), false)}>
+      <View style={{width:BOARD_WIDTH,height:board.finish/10*CELL+START_HEIGHT,backgroundColor:'#FFE900'}}>
+        <BoardArt board={board}/>
+        {hard && snakes.map(jump => <MovingHead key={jump.from} origin={jump.from} square={snakeHead(jump, headStep)} finish={board.finish} animate={game !== undefined}/>)}
+        <BoardLabels size={board.finish} links={activeLinks} incomingHeads={incomingHeads}/>
+        <View style={[s.startStrip, { top: board.finish / 10 * CELL }]}><Text style={s.startLabel}>Start</Text></View>
+        {game && positions && <Pieces names={game.names} positions={positions} finish={boardFinish} motion={frame?.motion}/>}
+      </View>
+    </ScrollView></ScrollView>;
+  return <SafeAreaView style={s.page} edges={['left', 'right', 'bottom']}><Stack.Screen options={{title:'Snakes & Ladders'}}/>
+    <PlayColumns key={game ? 'match' : 'setup'} board={wide ? boardViewport : undefined} contentStyle={s.content}>
     {!game ? <>
       <Text style={s.title}>साँप र सिँढी</Text><Text style={s.title}>Snakes & Ladders</Text>
       <Text style={s.copy}>Choose the board length and level. Tap a level again for a fresh layout.</Text>
@@ -241,15 +256,7 @@ export default function SnakesScreen() {
       <Text style={s.ladderText}>◆ Ladder top</Text>
     </View>
     <View style={s.options}>{button('Start ↓',()=>jumpTo(0),playing)}{button('Finish ↑',()=>jumpTo(board.finish),playing)}{game && positions && button('Current player',()=>jumpTo(positions[game.current]),playing)}</View>
-    <ScrollView ref={horizontalRef} horizontal style={[s.viewport, { height: boardHeight + 4 }]} nestedScrollEnabled><ScrollView ref={boardRef} style={{height:boardHeight,width:BOARD_WIDTH}} nestedScrollEnabled onContentSizeChange={()=>follow(squareCenter(0, boardFinish), false)}>
-      <View style={{width:BOARD_WIDTH,height:board.finish/10*CELL+START_HEIGHT,backgroundColor:'#FFE900'}}>
-        <BoardArt board={board}/>
-        {hard && snakes.map(jump => <MovingHead key={jump.from} origin={jump.from} square={snakeHead(jump, headStep)} finish={board.finish} animate={game !== undefined}/>)}
-        <BoardLabels size={board.finish} links={activeLinks} incomingHeads={incomingHeads}/>
-        <View style={[s.startStrip, { top: board.finish / 10 * CELL }]}><Text style={s.startLabel}>Start</Text></View>
-        {game && positions && <Pieces names={game.names} positions={positions} finish={boardFinish} motion={frame?.motion}/>}
-      </View>
-    </ScrollView></ScrollView>
+    {!wide && boardViewport}
     {hard && <Text style={s.copy}>Before each roll, snake heads move one square. Tokens on a head or its next square (⚠) get bitten. If it’s your turn, roll from the tail.</Text>}
     {game?.winner === undefined ? standings : <ResultDetails label="Final player positions">{standings}</ResultDetails>}
     {button(showLinks?'Hide snakes & ladders list':'Show snakes & ladders list',()=>setShowLinks(!showLinks))}
@@ -259,7 +266,7 @@ export default function SnakesScreen() {
       return `Snake ${from} → ${jump.to}${next}`;
     }).join('\n')}</Text>}
     {game && (game.winner!==undefined ? button('New random game', returnToSetup) : confirm ? <>{button('Confirm end game', returnToSetup)}{button('Keep playing',()=>setConfirm(false))}</> : button('End game',()=>setConfirm(true),playing))}
-  </ScrollView></SafeAreaView>;
+  </PlayColumns></SafeAreaView>;
 }
 const s=StyleSheet.create({page:{flex:1,backgroundColor:'#FFF8DE'},content:{padding:16,gap:12},title:{fontSize:25,fontWeight:'900',color:'#173B29'},copy:{fontSize:14,lineHeight:21,color:'#304437'},button:{minHeight:48,padding:12,alignItems:'center',justifyContent:'center',backgroundColor:'#E9BB42',borderRadius:12},buttonText:{fontWeight:'800',color:'#173B29'},selected:{backgroundColor:'#F7D56D',borderWidth:2,borderColor:'#173B29'},input:{minHeight:48,borderWidth:1,borderColor:'#8B7950',padding:12,borderRadius:10},options:{flexDirection:'row',flexWrap:'wrap',gap:8},viewport:{flexGrow:0,borderWidth:2,borderColor:'#9B7D2B',borderRadius:8},cell:{position:'absolute',width:CELL,height:CELL,padding:2},printedCell:{borderRightWidth:1,borderBottomWidth:1,borderColor:'#BD943B66'},number:{fontSize:11,fontWeight:'800',color:'#202719',alignSelf:'flex-start',backgroundColor:'#FFF8C9'},link:{fontSize:10,fontWeight:'800',color:'#173B29',alignSelf:'flex-end',backgroundColor:'#FFF8C9'},head:{position:'absolute',left:-11,top:-9},
 neck:{position:'absolute',borderRadius:6,backgroundColor:'#458654'},

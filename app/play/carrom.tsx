@@ -1,8 +1,9 @@
+import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
 import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { POCKETS, canPlace, createCarrom, directShotBlock, launch, ownKind, settle, strikerPosition, team, type Disc, type Match } from '@/src/games/carrom/engine';
 import { chooseShot, type Difficulty, type Shot } from '@/src/games/carrom/computer';
@@ -15,6 +16,7 @@ import { CarromPieces, type CarromShot } from '@/src/components/CarromPieces';
 type AcceptedShot = { before: Match; motion: CarromShot };
 
 export default function CarromScreen() {
+  const { wide, boardSize } = useWidePlay();
   const [count,setCount]=useState(2),[names,setNames]=useState(['Player 1','Player 2','Player 3','Player 4']);
   const [game,setGame]=useState<Match>();
   const [playing,setPlaying]=useState<AcceptedShot>();
@@ -98,33 +100,8 @@ export default function CarromScreen() {
     <Text style={s.copy}>White: {game.discs.filter(d=>d.kind==='white'&&d.pocketed).length}/9 · Black: {game.discs.filter(d=>d.kind==='black'&&d.pocketed).length}/9 · Queen: {game.queen}{'\n'}Due — white {game.due[0]}, black {game.due[1]}</Text>
   );
 
-  return <SafeAreaView style={s.page}><Stack.Screen options={{title:'Carrom'}}/><ScrollView scrollEnabled={!dragging} contentContainerStyle={s.content}>
-    {!game ? <>
-      <Text style={s.title}>क्यारम · Carrom</Text>
-      <Text style={s.copy}>One board: pocket your nine pieces and cover the queen. White breaks. Four players form two teams with partners opposite. Pocketing your own piece keeps the turn; the opponent’s piece ends it.</Text>
-      <Text style={s.copy}>House rules · Protected baseline: pieces on or behind your baseline, or touching either of your corner arrows, need a cushion or another piece first. Blocked direct aims must be changed before shooting.</Text>
-      <View style={s.row}>{button(`Solo practice${solo?' ✓':''}`,()=>setSolo(true))}{button(`Local players${!solo?' ✓':''}`,()=>setSolo(false))}</View>
-      {solo && <>
-        <View style={s.row}>{(['easy','medium','hard'] as const).map(level=><View key={level} style={s.grow}>{button(`${level}${difficulty===level?' ✓':''}`,()=>setDifficulty(level))}</View>)}</View>
-        <Text style={s.copy}>Easy: rough aim. Medium: lines up pocket shots. Hard: tests shots and rebounds with the same physics. Four-player solo gives you a computer partner.</Text>
-        <View style={s.row}>{button(`Play White${humanSeat===0?' ✓':''}`,()=>setHumanSeat(0))}{button(`Play Black${humanSeat===1?' ✓':''}`,()=>setHumanSeat(1))}</View>
-      </>}
-      <View style={s.row}>{[2,4].map(n=><View key={n} style={s.grow}>{button(`${n} players${count===n?' ✓':''}`,()=>setCount(n))}</View>)}</View>
-      {!solo && names.slice(0,count).map((n,i)=><TextInput key={i} style={s.input} accessibilityLabel={`Player ${i+1} name`} value={n} onChangeText={text=>setNames(old=>old.map((v,j)=>i===j?text:v))}/>)}
-      <Text style={s.copy}>White: {setupNames.filter((_,i)=>i%2===0).join(' + ')}{'\n'}Black: {setupNames.filter((_,i)=>i%2===1).join(' + ')}{'\n'}White starts; partners sit opposite. Striker foul returns your pocketed pieces plus one due and ends the turn. Queen requires an own piece from an earlier shot. Last own piece before queen cover loses the board.</Text>
-      {button('Start board',start)}
-    </> : <>
-      {game.winner !== undefined ? <ResultPanel
-        title={`${ownKind(game.winner) === 'white' ? 'White' : 'Black'} wins!`}
-        detail={`${game.names.filter((_, seat) => seat % 2 === game.winner).join(' + ')} · ${game.message}`}
-        score={`+${game.points} points`} />
-      : <TurnPanel player={`${game.names[game.current]} · ${ownKind(team(game))}`}
-        instruction={busy ? 'Pieces moving…' : confirm ? 'Board paused.' : bot
-          ? `${game.names[game.current]} is lining up a ${difficulty} shot.`
-          : 'Slide to place the striker, aim, then pull back and release.'}>
-        {!busy && <Text style={s.copy}>{game.message}</Text>}
-      </TurnPanel>}
-      <View testID="carrom-board" style={s.board}>
+  return <SafeAreaView style={s.page} edges={['left', 'right', 'bottom']}><Stack.Screen options={{title:'Carrom'}}/><PlayColumns key={game ? 'match' : 'setup'} square locked={dragging} contentStyle={s.content} board={game && (
+      <View testID="carrom-board" style={[s.board, wide && { maxWidth: boardSize }]}>
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <Image source={require('../../assets/boards/polished-maple.jpg')} style={s.surface} />
           <View style={s.boardInset} />
@@ -152,6 +129,32 @@ export default function CarromScreen() {
         </>}
         <CarromBoardControls side={side} position={[pos[0],pos[1]]} angle={angle} disabled={busy||bot||confirm||game.winner!==undefined} onPlace={setOffset} onAim={setAngle} onPower={adjustPower} onShoot={shoot} onDragging={setDragging}/>
       </View>
+    )}>
+    {!game ? <>
+      <Text style={s.title}>क्यारम · Carrom</Text>
+      <Text style={s.copy}>One board: pocket your nine pieces and cover the queen. White breaks. Four players form two teams with partners opposite. Pocketing your own piece keeps the turn; the opponent’s piece ends it.</Text>
+      <Text style={s.copy}>House rules · Protected baseline: pieces on or behind your baseline, or touching either of your corner arrows, need a cushion or another piece first. Blocked direct aims must be changed before shooting.</Text>
+      <View style={s.row}>{button(`Solo practice${solo?' ✓':''}`,()=>setSolo(true))}{button(`Local players${!solo?' ✓':''}`,()=>setSolo(false))}</View>
+      {solo && <>
+        <View style={s.row}>{(['easy','medium','hard'] as const).map(level=><View key={level} style={s.grow}>{button(`${level}${difficulty===level?' ✓':''}`,()=>setDifficulty(level))}</View>)}</View>
+        <Text style={s.copy}>Easy: rough aim. Medium: lines up pocket shots. Hard: tests shots and rebounds with the same physics. Four-player solo gives you a computer partner.</Text>
+        <View style={s.row}>{button(`Play White${humanSeat===0?' ✓':''}`,()=>setHumanSeat(0))}{button(`Play Black${humanSeat===1?' ✓':''}`,()=>setHumanSeat(1))}</View>
+      </>}
+      <View style={s.row}>{[2,4].map(n=><View key={n} style={s.grow}>{button(`${n} players${count===n?' ✓':''}`,()=>setCount(n))}</View>)}</View>
+      {!solo && names.slice(0,count).map((n,i)=><TextInput key={i} style={s.input} accessibilityLabel={`Player ${i+1} name`} value={n} onChangeText={text=>setNames(old=>old.map((v,j)=>i===j?text:v))}/>)}
+      <Text style={s.copy}>White: {setupNames.filter((_,i)=>i%2===0).join(' + ')}{'\n'}Black: {setupNames.filter((_,i)=>i%2===1).join(' + ')}{'\n'}White starts; partners sit opposite. Striker foul returns your pocketed pieces plus one due and ends the turn. Queen requires an own piece from an earlier shot. Last own piece before queen cover loses the board.</Text>
+      {button('Start board',start)}
+    </> : <>
+      {game.winner !== undefined ? <ResultPanel
+        title={`${ownKind(game.winner) === 'white' ? 'White' : 'Black'} wins!`}
+        detail={`${game.names.filter((_, seat) => seat % 2 === game.winner).join(' + ')} · ${game.message}`}
+        score={`+${game.points} points`} />
+      : <TurnPanel player={`${game.names[game.current]} · ${ownKind(team(game))}`}
+        instruction={busy ? 'Pieces moving…' : confirm ? 'Board paused.' : bot
+          ? `${game.names[game.current]} is lining up a ${difficulty} shot.`
+          : 'Slide to place the striker, aim, then pull back and release.'}>
+        {!busy && <Text style={s.copy}>{game.message}</Text>}
+      </TurnPanel>}
       {!busy && game.winner===undefined && blocked && <Text accessibilityLiveRegion="polite" style={s.error}>Protected piece in this aim. Hit a cushion or another piece first.</Text>}
       {game.winner !== undefined ? <ResultDetails label="Board scores and queen status">{boardScore}</ResultDetails> : boardScore}
       {game.winner===undefined && !bot && !confirm && <>
@@ -166,6 +169,6 @@ export default function CarromScreen() {
       {!!error && <><Text style={s.error}>{error}</Text>{bot && button('Retry computer shot',()=>setError(''))}</>}
       {game.winner!==undefined?<>{button('Play another board',start)}{button('Back to setup',()=>setGame(undefined))}</>:confirm?<>{button('Confirm end board',()=>{setGame(undefined);setConfirm(false);},busy)}{button('Keep playing',()=>setConfirm(false))}</>:button('End board',()=>setConfirm(true),busy)}
     </>}
-  </ScrollView></SafeAreaView>;
+  </PlayColumns></SafeAreaView>;
 }
 const s=StyleSheet.create({page:{flex:1,backgroundColor:'#F4E9D8'},content:{padding:16,gap:12},title:{fontSize:24,fontWeight:'900',color:'#302019'},copy:{fontSize:14,lineHeight:21,color:'#49372C'},row:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,flexWrap:'wrap'},grow:{flex:1},input:{minHeight:48,padding:12,borderWidth:1,borderColor:'#89715A',borderRadius:10},button:{minHeight:48,padding:12,justifyContent:'center',alignItems:'center',backgroundColor:'#DAB05B',borderRadius:12},buttonText:{fontWeight:'800',color:'#302019'},disabled:{opacity:.45},board:{width:'100%',maxWidth:520,alignSelf:'center',aspectRatio:1,backgroundColor:'#DFB383',borderWidth:8,borderColor:'#663A26',borderRadius:22,overflow:'hidden'},surface:{width:'100%',height:'100%'},boardInset:{...StyleSheet.absoluteFill,borderWidth:2,borderColor:'#A3693D',borderRadius:13},pocket:{position:'absolute',width:'7.2%',height:'7.2%',borderRadius:999,backgroundColor:'#201D1A',borderWidth:2,borderColor:'#6F4B38'},pocketWell:{...StyleSheet.absoluteFill,margin:1,borderRadius:999,backgroundColor:'#100D0C',borderTopWidth:2,borderTopColor:'#36271F'},pullRing:{position:'absolute',borderRadius:99,borderWidth:2},powerLabel:{position:'absolute',width:44,marginLeft:-22,textAlign:'center',backgroundColor:'#FFF8E9',color:'#302019',fontWeight:'900',paddingVertical:4,borderRadius:6},error:{color:'#9C2020',fontSize:14}});

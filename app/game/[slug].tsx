@@ -1,5 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { games } from '@/src/data/games';
 
@@ -19,6 +20,7 @@ const playModes = {
 } as const;
 
 export default function GameScreen() {
+  const { left, right, bottom } = useSafeAreaInsets();
   const router = useRouter();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const game = games.find((candidate) => candidate.slug === slug);
@@ -29,7 +31,9 @@ export default function GameScreen() {
   const playMode = playModes[game.slug as keyof typeof playModes];
 
   return (
-    <ScrollView contentContainerStyle={styles.page}>
+    <ScrollView contentContainerStyle={[styles.page, {
+      paddingLeft: 22 + left, paddingRight: 22 + right, paddingBottom: 50 + bottom,
+    }]}>
       <Stack.Screen options={{ title: game.name }} />
       <Text style={styles.nepaliName}>{game.nepaliName}</Text>
       <Text style={styles.title}>{game.name}</Text>

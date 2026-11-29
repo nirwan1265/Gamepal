@@ -1,13 +1,17 @@
 import { Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tableBackgrounds, useTableScenery } from '@/src/components/TableScenery';
 import { useGameFeedback } from '@/src/components/GameFeedback';
 
 export default function SettingsScreen() {
+  const { left, right, bottom } = useSafeAreaInsets();
   const { sound, vibration, ready, setPreference, cue } = useGameFeedback();
 
   const { theme, loading, selectTheme } = useTableScenery();
 
-  return <ScrollView contentContainerStyle={styles.page}>
+  return <ScrollView contentContainerStyle={[styles.page, {
+    paddingLeft: 20 + left, paddingRight: 20 + right, paddingBottom: 40 + bottom,
+  }]}>
     <Text accessibilityRole="header" style={styles.title}>Card table background</Text>
     <View style={styles.choices}>
       {(Object.keys(tableBackgrounds) as (keyof typeof tableBackgrounds)[]).map(key => (

@@ -16,6 +16,9 @@ export const GROUP_GAP = 9;
 export const GROUP_INSET = 10;
 export const GROUP_CARD_GAP = 5;
 export const finalCardAnchor = (id: string) => `final:${id}`;
+export function groupCardAdvance(count: number) {
+  return Math.min(50 + GROUP_CARD_GAP, (GROUP_WIDTH - 2 * GROUP_INSET - 50) / Math.max(1, count - 1));
+}
 
 export function describeTransfer(before: Round, after: Round, action: MarriageAction, showHand: boolean, lastCustomCard?: string): MarriageTransfer | undefined {
   const visible = showHand && before.handVisible;
@@ -65,9 +68,8 @@ export function describeTransfer(before: Round, after: Round, action: MarriageAc
         from: visible ? handCardAnchor(card.id) : 'hand',
         to: 'groups',
         card: visible ? card : undefined,
-        spreadX: visible ? (index % 3) * (50 + GROUP_CARD_GAP)
+        spreadX: visible ? index * groupCardAdvance(cards.length)
           : (index - (cards.length - 1) / 2) * Math.min(7, 25 / Math.max(1, cards.length - 1)),
-        spreadY: visible ? Math.floor(index / 3) * (70 + GROUP_CARD_GAP) : 0,
       })),
     };
   }

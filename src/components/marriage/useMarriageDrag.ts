@@ -3,10 +3,10 @@ import { Animated, ScrollView } from 'react-native';
 import { measureAnchor, type CardAnchor } from '../CardTransfer';
 import type { MarriageCard } from '@/src/games/marriage/deck';
 import type { DiscardSpot as Point } from '@/src/games/marriage/discardLayout';
-import { contains, edgeScroll, type Bounds } from '@/src/games/marriage/dragLayout';
+import { edgeScroll, type Bounds } from '@/src/games/marriage/dragLayout';
 
 export type CardDragSource = { card: MarriageCard; cards?: MarriageCard[]; groupIndex?: number };
-type Drag = { source: CardDragSource; point: Point; root?: Bounds; viewport?: Bounds; strip?: Bounds; initialY: number };
+type Drag = { source: CardDragSource; point: Point; root?: Bounds };
 
 export function useMarriageDrag(anchors: Map<string, CardAnchor>) {
   const [source, setSource] = useState<CardDragSource>();
@@ -45,12 +45,12 @@ export function useMarriageDrag(anchors: Map<string, CardAnchor>) {
       moveGhost(existing);
       return;
     }
-    const drag: Drag = { source: card, point, initialY: scroll.current.y };
+    const drag: Drag = { source: card, point };
     version.current += 1;
     active.current = drag;
-    void Promise.all(['table', 'scroll-area', 'final-strip'].map(key => measureAnchor(anchors.get(key)))).then(([root, viewport, strip]) => {
+    void Promise.all(['table', 'scroll-area', 'final-strip', 'groups-tray-body'].map(key => measureAnchor(anchors.get(key)))).then(([root, viewport, strip, tray]) => {
       if (active.current !== drag) return;
-      Object.assign(drag, { root, viewport, strip });
+      drag.root = root;
       moveGhost(drag);
       setSource(card);
 
@@ -64,14 +64,11 @@ export function useMarriageDrag(anchors: Map<string, CardAnchor>) {
             vertical.current?.scrollTo({ y: nextY, animated: false });
           }
         }
-        if (strip && contains(viewport, drag.point)) {
-          const currentStripY = strip.y - (offsets.y - drag.initialY);
-          if (drag.point.y >= currentStripY && drag.point.y <= currentStripY + strip.h) {
-            const nextX = Math.max(0, Math.min(offsets.contentWidth - strip.w, offsets.x + edgeScroll(drag.point.x, strip.x, strip.w)));
-            if (Math.abs(nextX - offsets.x) > 0.5) {
-              offsets.x = nextX;
-              horizontal.current?.scrollTo({ x: nextX, animated: false });
-            }
+        if (strip && tray && drag.point.y >= Math.max(strip.y, tray.y) && drag.point.y <= Math.min(strip.y + strip.h, tray.y + tray.h)) {
+          const nextX = Math.max(0, Math.min(offsets.contentWidth - strip.w, offsets.x + edgeScroll(drag.point.x, strip.x, strip.w)));
+          if (Math.abs(nextX - offsets.x) > 0.5) {
+            offsets.x = nextX;
+            horizontal.current?.scrollTo({ x: nextX, animated: false });
           }
         }
         frame.current = requestAnimationFrame(scrollNearEdge);

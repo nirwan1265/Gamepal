@@ -1,3 +1,4 @@
+import { PlayColumns } from '@/src/components/PlayColumns';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -160,7 +161,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
   }
 
   if (dealing) {
-    return <SafeAreaView style={s.dark} edges={['bottom']}>
+    return <SafeAreaView style={s.dark} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title }} />
       <ScrollView contentContainerStyle={s.dealPage}>
         <CardDealMotion names={dealing.hands.map((_, id) => playerName(id))} cardsPerSeat={dealing.hands[0].length}
@@ -181,7 +182,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
     const groups = pairs
       ? pairs.map((cards, index) => ({ cards, label: `Pair ${index + 1}`, detail: jutPairDetail(cards, table.wild) }))
       : table.hands.map((cards, id) => ({ cards, label: playerName(id), detail: `${total(cards)} points` }));
-    return <SafeAreaView style={s.dark} edges={['bottom']}>
+    return <SafeAreaView style={s.dark} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: pairs ? 'Jut reveal' : 'Dhumbal reveal' }} />
       <ScrollView contentContainerStyle={s.revealPage}>
         <DrawPairsReveal groups={groups} wild={table.wild} announcement={announcement} onComplete={finishMove} />
@@ -192,7 +193,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
   const winner = game?.winner;
   const showBoard = game && winner === undefined && (visible || botTurn);
   const topDiscard = game?.pile.at(moving?.action.type === 'draw' && moving.action.source === 'pile' ? -2 : -1);
-  const board = showBoard && <CardTable viewer={game.current} current={game.current}
+  const board = showBoard && <CardTable fill viewer={game.current} current={game.current}
     seats={game.hands.map((cards, id) => ({ id, name: playerName(id), status: `${cards.length} cards`, cards: cards.length }))}>
     <View style={s.piles}>
       <View style={s.pileColumn}>
@@ -261,12 +262,11 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
   }
 
   const discarded = moving?.action.type === 'discard' ? new Set(moving.action.ids) : undefined;
-  return <SafeAreaView style={s.shell} edges={['bottom']}>
+  return <SafeAreaView style={s.shell} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title }} />
     {showBoard && <TableScenery />}
     <View ref={anchor('table')} collapsable={false} style={s.live}>
-      {showBoard && <View style={s.tabletop}>{board}</View>}
-      <ScrollView scrollEnabled={!moving} contentContainerStyle={s.page}>
+      <PlayColumns board={board} contentStyle={s.page} locked={!!moving}>
         {!game ? <>
           <Text style={s.title}>{title}</Text>
           <Text>{dhumbal
@@ -324,7 +324,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
           {button('Confirm end table', () => { if (!pendingMove.current) { setGame(undefined); setExit(false); } })}
           {button('Keep playing', () => setExit(false))}
         </> : button('End table', () => setExit(true)))}
-      </ScrollView>
+      </PlayColumns>
       {moving?.transfer && <CardTransfer transfer={moving.transfer} anchors={anchors.current} onComplete={finishTransfer} />}
     </View>
   </SafeAreaView>;
@@ -337,7 +337,6 @@ const s = StyleSheet.create({
   page: { padding: 20, gap: 14, flexGrow: 1 },
   dealPage: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 12 },
   revealPage: { padding: 12, paddingBottom: 22 },
-  tabletop: { width: '100%', maxWidth: 690, alignSelf: 'center', paddingHorizontal: 14, paddingTop: 10 },
   piles: { flexDirection: 'row', gap: 16, alignItems: 'center', marginTop: 3, marginBottom: 7 },
   pileColumn: { alignItems: 'center', gap: 3 },
   cardSlot: { width: 50, height: 70 },

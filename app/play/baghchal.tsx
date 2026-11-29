@@ -1,3 +1,4 @@
+import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
 import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
 import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
@@ -51,6 +52,7 @@ function PieceMotion({ move, progress }: { move: NonNullable<Baghchal['lastMove'
 
 export default function BaghchalScreen() {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const { wide, boardSize } = useWidePlay();
   const [names, setNames] = useState({ goats: 'Player 1', tigers: 'Player 2' });
   const [game, setGame] = useState<Baghchal>();
   const initialSolo = useInitialSolo();
@@ -167,8 +169,36 @@ export default function BaghchalScreen() {
         </View>
   );
 
-  return <SafeAreaView edges={['bottom']} style={s.page}><Stack.Screen options={{ title: 'Baghchal' }}/>
-    <ScrollView ref={scroll} contentContainerStyle={s.content}>
+  return <SafeAreaView edges={['left', 'right', 'bottom']} style={s.page}><Stack.Screen options={{ title: 'Baghchal' }}/>
+    <PlayColumns controlsRef={scroll} square contentStyle={s.content} board={game && (
+        <View style={[s.board, wide && { maxWidth: boardSize }]}>
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Image source={require('../../assets/boards/painted-wood.jpg')} style={s.surface} />
+            <View style={s.boardInset} />
+          </View>
+          {EDGES.map(([a, b]) => {
+            const p = coordinates(a), q = coordinates(b);
+            const ax = .1 + p.col * .2, ay = .1 + p.row * .2, bx = .1 + q.col * .2, by = .1 + q.row * .2;
+            const length = Math.hypot(bx - ax, by - ay);
+            return <View key={a + '-' + b} pointerEvents="none" style={{ position: 'absolute', left: ((ax + bx - length) * 50) + '%' as `${number}%`, top: ((ay + by) * 50) + '%' as `${number}%`, marginTop: -1, width: (length * 100) + '%' as `${number}%`, height: 2, backgroundColor: '#385247', transform: [{ rotate: Math.atan2(by - ay, bx - ax) + 'rad' }] }}/>;
+          })}
+          {game.board.map((piece, point) => {
+            const destination = destinations.find(m => m.to === point);
+            const capture = destination?.from != null && jumpMiddle(destination.from, point) !== undefined;
+            const chosen = selected === point;
+            const last = game.lastMove?.to === point;
+            const label = pointName(point) + ', ' + (piece === 'tigers' ? 'Tiger' : piece === 'goats' ? 'Goat' : 'empty') + (chosen ? ', selected' : '') + (destination ? capture ? ', capture here' : placing ? ', place goat here' : ', move here' : '');
+            const moving = animating?.from === point || animating?.capturedAt === point;
+            return <Pressable key={point} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: chosen, disabled: boardLocked }} disabled={boardLocked} onPress={() => tap(point)} style={[s.point, pointPosition(point), chosen && s.selected]}>
+              <View style={[s.piece, piece === 'tigers' ? s.tiger : piece === 'goats' ? s.goat : destination ? s.destination : s.empty, last && s.last, moving && s.hidden]}>
+                <Text style={[s.symbol, (!piece && destination || piece === 'tigers') && s.light]}>{piece === 'tigers' ? 'T' : piece === 'goats' ? 'G' : destination ? capture ? '×' : '+' : '·'}</Text>
+              </View>
+              <Text style={s.coordinate}>{pointName(point)}</Text>
+            </Pressable>;
+          })}
+          {playback && animating && <PieceMotion move={animating} progress={playback.progress}/>}
+        </View>
+    )}>
       {!game ? <>
         <Text style={s.eyebrow}>बाघचाल · TIGERS & GOATS</Text>
         <Text style={s.title}>Four hunters. One herd.</Text>
@@ -203,33 +233,6 @@ export default function BaghchalScreen() {
             : `${pointName(selected)} selected. + is a step and × is a capture.`}>
           <Text style={s.phase}>Turn {game.ply + 1} · {20 - game.placed} goats to place · {game.captured}/5 captured · {trappedTigers(game)}/4 tigers trapped</Text>
         </TurnPanel>}
-        <View style={s.board}>
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Image source={require('../../assets/boards/painted-wood.jpg')} style={s.surface} />
-            <View style={s.boardInset} />
-          </View>
-          {EDGES.map(([a, b]) => {
-            const p = coordinates(a), q = coordinates(b);
-            const ax = .1 + p.col * .2, ay = .1 + p.row * .2, bx = .1 + q.col * .2, by = .1 + q.row * .2;
-            const length = Math.hypot(bx - ax, by - ay);
-            return <View key={a + '-' + b} pointerEvents="none" style={{ position: 'absolute', left: ((ax + bx - length) * 50) + '%' as `${number}%`, top: ((ay + by) * 50) + '%' as `${number}%`, marginTop: -1, width: (length * 100) + '%' as `${number}%`, height: 2, backgroundColor: '#385247', transform: [{ rotate: Math.atan2(by - ay, bx - ax) + 'rad' }] }}/>;
-          })}
-          {game.board.map((piece, point) => {
-            const destination = destinations.find(m => m.to === point);
-            const capture = destination?.from != null && jumpMiddle(destination.from, point) !== undefined;
-            const chosen = selected === point;
-            const last = game.lastMove?.to === point;
-            const label = pointName(point) + ', ' + (piece === 'tigers' ? 'Tiger' : piece === 'goats' ? 'Goat' : 'empty') + (chosen ? ', selected' : '') + (destination ? capture ? ', capture here' : placing ? ', place goat here' : ', move here' : '');
-            const moving = animating?.from === point || animating?.capturedAt === point;
-            return <Pressable key={point} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: chosen, disabled: boardLocked }} disabled={boardLocked} onPress={() => tap(point)} style={[s.point, pointPosition(point), chosen && s.selected]}>
-              <View style={[s.piece, piece === 'tigers' ? s.tiger : piece === 'goats' ? s.goat : destination ? s.destination : s.empty, last && s.last, moving && s.hidden]}>
-                <Text style={[s.symbol, (!piece && destination || piece === 'tigers') && s.light]}>{piece === 'tigers' ? 'T' : piece === 'goats' ? 'G' : destination ? capture ? '×' : '+' : '·'}</Text>
-              </View>
-              <Text style={s.coordinate}>{pointName(point)}</Text>
-            </Pressable>;
-          })}
-          {playback && animating && <PieceMotion move={animating} progress={playback.progress}/>}
-        </View>
         <Text style={s.copy}>T Tigers · G Goats · + Legal step/place · × Capture{'\n'}Outlined point = last move. Pieces sit on the intersections.</Text>
         <Text accessibilityLiveRegion="polite" style={s.message}>{mode === 'computer' && game.lastMove && game.lastMove.side !== humanSide ? 'Computer: ' : ''}{game.message}</Text>
         {game.result && <ResultDetails label="Board statistics">{stats}</ResultDetails>}
@@ -241,7 +244,7 @@ export default function BaghchalScreen() {
       </>}
       {button(help ? 'Hide how to play' : 'How to play · beginner guide', () => setHelp(h => !h))}
       {help && <View style={s.card}>{BAGHCHAL_HELP.map((text, i) => <Text key={text} style={s.copy}>{i + 1}. {text}</Text>)}</View>}
-    </ScrollView>
+    </PlayColumns>
   </SafeAreaView>;
 }
 
