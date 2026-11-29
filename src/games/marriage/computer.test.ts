@@ -30,7 +30,7 @@ describe('Marriage computers and shared turn engine',()=>{
     expect(g.result!.reduce((sum,row)=>sum+row.closingBalance,0)).toBe(2000);
     expect(()=>playMarriage(g,{type:'draw',source:'stock'})).toThrow('finished');
   });
-  it('tracks opening tunnella bonuses and rejects duplicate card IDs and after-draw groups',()=>{
+  it('tracks opening tunnella bonuses and rejects duplicate IDs and after-draw opening groups',()=>{
     let g=fixture([card('7','clubs',1),card('7','clubs',2),card('7','clubs',3),...readyHand().filter(c=>c.rank!=='7'||c.suit!=='clubs').slice(0,18)]);
     expect(()=>playMarriage(g,{type:'group',ids:[card('7').id,card('7').id,card('7').id]})).toThrow('distinct');
     const ids=g.players[0].hand.slice(0,3).map(c=>c.id);
@@ -49,6 +49,20 @@ describe('Marriage computers and shared turn engine',()=>{
     const g=fixture([card('4'),card('6'),card('A','spades')]);g.maalCard=card('A','hearts');g.players[0].hasSeenMaal=true;
     const action=chooseMarriageAction(observeMarriage(g),'hard');expect(action.type).toBe('group');
     expect(playMarriage(g,action).players[0].finalGroups[0].kind).toBe('dirty-sequence');
+  });
+  it('groups the completing draw and declares on the same turn', () => {
+    const group = [card('4'), card('5'), card('6')];
+    const discard = card('K', 'spades');
+    const before = fixture([...group.slice(0, 2), discard]);
+    before.players[0].hasSeenMaal = true;
+    before.maalCard = card('A', 'hearts');
+    const drawn = playMarriage({ ...before, stock: [group[2]] }, { type: 'draw', source: 'stock' });
+    for (const level of levels) {
+      const action = chooseMarriageAction(observeMarriage(drawn), level, () => 0);
+      expect(action).toEqual({ type: 'group', ids: group.map(item => item.id) });
+      const ready = playMarriage(drawn, action);
+      expect(chooseMarriageAction(observeMarriage(ready), level)).toEqual({ type: 'win' });
+    }
   });
   it('Hard finds more non-overlapping groups than greedy selection',()=>{
     // Greedy takes 2-3-4, preventing both A-2-3 and 4-5-6.

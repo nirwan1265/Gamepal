@@ -8,15 +8,15 @@ Implemented:
 
 - 2–5 players, three 52-card decks, and 21 cards per player.
 - Draw one and discard one.
-- Build groups before drawing. After drawing, discard to finish the turn. The drawn card itself may be discarded from either source.
+- Build opening groups and reveal maal before drawing. Discard once to finish the turn. The drawn card itself may be discarded from either source.
 - Before seeing maal, an opening group is either a pure same-suit sequence of at least three cards or a tunnella of three cards with the same rank and suit.
 - Ace may be low in A-2-3 or high in Q-K-A, but not in the middle as K-A-2.
 - Three valid opening groups allow a player to see the shared maal card.
 - The first qualified player selects the shared maal from the shuffled stock using native secure randomness.
 - The maal card defines Tiplu, same-suit Jhiplu and Poplu, same-colour Alter, and other-suit ordinary jokers.
-- After seeing maal, players can arrange clean or joker-assisted sequences and trials as private final groups. Until declaration, tap a card to return it to the loose hand or use **Return group**. If the remaining cards fail validation, the whole group returns. Returning cards is available after drawing, and new groups can be built before a draw.
+- After seeing maal, players can build and edit private final groups before or after drawing. Until declaration, tap a card to return it to the loose hand or use **Return group**. If the remaining cards fail validation, the whole group returns.
 - A player may reopen a read-only view of their three committed opening groups after seeing maal.
-- A player groups all remaining cards before drawing, then draws and declares by discarding the final loose card.
+- After drawing, leave at least one card loose to discard. Once exactly one remains, declare by discarding it. A completing draw can be grouped and used to declare on the same turn.
 - Local play-money settlement uses configurable dollars per point. The default awards Tiplu 3 (pair 7), Jhiplu/Poplu 2 (pair 5, triple 10), Alter 5 (pair 15, triple 25), Marriage 10 (double 30), and opening-tunnella bonuses of 5 (two 15, three 25). Unseen maal is murdered and scores zero. Each opponent then settles the total-maal formula plus 3 points if they saw maal or 10 if they did not.
 
 Not yet implemented:

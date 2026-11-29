@@ -61,7 +61,7 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Dhumbal and Jutpatti share `src/components/DrawPairsTable.tsx` for deal, draw, discard, and settlement playback. `src/games/drawpairs/presentation.ts` projects private and public card flights. `src/components/DrawPairsReveal.tsx` flips all Dhumbal hands or the three Jutpatti pairs validated by `src/games/drawpairs/engine.ts`. See `docs/DRAW_PAIR_RULESETS.md`.
 - `src/components/CardTable.tsx` renders the public wood-rimmed tabletop and avatar seats for all eight card games. `TableScenery.tsx` loads the device's background preference. Add artwork in `assets/backgrounds/` and icons in `assets/icons/`. The seat avatar is the future opt-in video display slot. Current play is local.
 - `src/games/cardOrder.ts` and `src/hooks/useHandOrder.ts` provide suit order and private, per-seat hand arrangement. Joker's explicit Shuffle and Switch also change its draw order as before. In Between deals table posts in their play order.
-- Marriage stores the latest throw and normalized landing spots in the screen. `DiscardFelt.tsx` stacks nearby cards and only offers the current top card for drawing. `DiscardGesture.tsx` handles drag release and the action dock offers button-based throws. Final groups are private arrangements until declaration. `return-final` releases one card if the remaining group is valid, or returns the whole group. Public Seen badges carry no score information. The viewer's private live maal total uses the same calculation as settlement.
+- Marriage stores the latest throw and normalized landing spots in the screen. `DiscardFelt.tsx` stacks nearby cards and only offers the current top card for drawing. `DiscardGesture.tsx` handles drag release and the action dock offers button-based throws. After seeing maal, final groups can be created or edited before or after drawing. Keep at least one loose card after the draw so the last card can be discarded to declare. `return-final` releases one card if the remaining group is valid, or returns the whole group. Public Seen badges carry no score information. The viewer's private live maal total uses the same calculation as settlement.
 - Flash uses `src/games/flash/table.ts` for rules and settlement and `computer.ts` for privacy-filtered strategy. `app/play/flash.tsx` waits for wager and reveal playback before settling accepted actions. `src/components/flash/FlashMotion.tsx` renders chips and card flips. Flash and Marriage share `src/components/CardDealMotion.tsx`. See `docs/FLASH_RULESET.md`.
 - Marriage uses `src/games/marriage/engine.ts` for validated actions and settlement and `computer.ts` for restricted bot observations and strategy. `presentation.ts` projects private or public card flights. `src/components/CardDealMotion.tsx` renders the shared deal and `src/components/CardTransfer.tsx` renders transfers. `app/play/marriage.tsx` coordinates playback, private hands, bot turns, and settlement.
 - Marriage practice is complete for the current prototype, not a full tournament rules implementation. Remaining: dublees, foul rules, selectable regional variants, stock-exhaustion policy, stronger bot search and physical-phone playtesting. Never silently invent these rules; see `docs/MARRIAGE_RULESET.md`.
@@ -70,6 +70,12 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Older handoff entries are in `docs/AGENT_HISTORY.md`. Preserve the owner’s Git identity above and inspect diffs before committing.
 
 ## Handoff log
+
+### 2026-11-29T12:35:12-05:00 — Codex
+
+- Enabled final grouping after a draw in Marriage. A completing stock or discard draw can enter a valid group and lead to a declaration on that turn. Final group edits remain private.
+- Kept opening qualification before the draw and reserved one loose card for the last discard. Computers use the same timing to group a completing draw.
+- Verified 209 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser rounds at 390px and 320px covered both draw sources, editing after drawing, reserving one loose card, and declaring on the same turn. Next: check the post-draw grouping controls on physical phones.
 
 ### 2026-11-29T12:31:59-05:00 — Codex
 
@@ -187,9 +193,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Added Solo as the default setup for Snakes & Ladders. You roll first against one to three computers. Each computer rolls after 650 ms and uses the same die and move rules as the human player. Both modes support all four board sizes and either finish rule.
 - Computer turns pause on exit confirmation or when leaving the screen and stop as soon as anyone wins. Local mode uses named seats with manual rolls.
 - Verification: TypeScript, all 178 tests and web export passed. At phone width, the browser covered three automatic opponents, manual local turns, exit pause/resume and a full controlled race through computer victory and restart. The remaining check is pacing on a physical phone.
-
-### 2026-11-28T12:42:17-05:00 — Codex
-
-- Fixed Carrom markings and aim graphics that drifted off the playing surface at desktop widths. Markings and the short goti arrow use board percentages, while web gestures read the responder's current rendered width. Native gestures read its layout width.
-- Removed both fine aim controls. Tap or drag to aim and pull back to shoot. The optional Button controls panel still offers placement and power. The short direction arrow starts at the struck goti's edge, and protected aims get a red warning.
-- Verification: TypeScript, all 178 tests and web export passed. Browser checks confirmed aligned baselines and arrows across a desktop-to-phone resize, target changes on tap, and pull-and-release with mouse and emulated touch. On-device feel still needs a physical phone check.

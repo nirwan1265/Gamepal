@@ -52,7 +52,7 @@ export function chooseMarriageAction(o:Observation,level:Difficulty,random=Math.
   if(o.hasDrawn&&o.hasSeenMaal&&o.hand.length===1)return {type:'win'};
   if(!o.hasDrawn&&!o.hasSeenMaal&&o.openingCount===3&& o.canRevealMaal)return {type:'see-maal'};
   const groups=planGroups(o,level);
-  if(!o.hasDrawn&&groups.length){const group=level==='easy'?groups[Math.floor(random()*groups.length)]:groups[0];return {type:'group',ids:group.cards.map(c=>c.id)};}
+  if(groups.length&&(!o.hasDrawn||(o.hasSeenMaal&&o.hand.length>3))){const group=level==='easy'?groups[Math.floor(random()*groups.length)]:groups[0];return {type:'group',ids:group.cards.map(c=>c.id)};}
   if(!o.hasDrawn){
     if(!o.stockCount&&o.topDiscard)return {type:'draw',source:'discard'};
     if(!o.topDiscard)return {type:'draw',source:'stock'};

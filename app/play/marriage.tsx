@@ -312,8 +312,8 @@ export default function MarriagePlayScreen() {
   const readyToWin = handReady && round.hasDrawn && activePlayer?.hasSeenMaal && activeHand.length === 1;
   const canDiscard = handReady && round.hasDrawn && !readyToWin && !moving && !handOrder.arranging;
   const readyToSee = !activePlayer?.hasSeenMaal && activePlayer?.openingGroups.length === 3;
-  const canGroup = handReady && !round.hasDrawn && !moving && !handOrder.arranging;
-  const canReturnGroup = handReady && !moving && !handOrder.arranging;
+  const canEditHand = handReady && !moving && !handOrder.arranging;
+  const canGroup = canEditHand && (!round.hasDrawn || activePlayer?.hasSeenMaal);
   const totalMaal = viewer?.hasSeenMaal && round.maalCard ? scorePlayerMaal(viewer, round.maalCard).total : undefined;
   const botStatus = botError ? 'Paused' : moving ? 'Playing…' : 'Thinking…';
   const turnName = botTurn ? `${activePlayer?.name} · ${botStatus}`
@@ -323,7 +323,9 @@ export default function MarriagePlayScreen() {
     : !handReady ? 'Reveal the hand when you’re ready.'
     : readyToWin ? 'Declare your completed hand and discard the last card.'
     : choosingDiscard ? 'Tap where you want the card to land.'
-    : round.hasDrawn ? 'Drag a card onto the felt, or select one and tap Discard.'
+    : round.hasDrawn ? activePlayer?.hasSeenMaal
+      ? 'Build or edit final groups, then discard a card.'
+      : 'Drag a card onto the felt, or select one and tap Discard.'
     : activePlayer?.hasSeenMaal ? 'Build final groups or draw one card.' : 'Build three opening groups to see maal, or draw one card.';
 
   return (
@@ -425,14 +427,14 @@ export default function MarriagePlayScreen() {
                       return <View key={card.id} ref={anchor(finalCardAnchor(card.id))} collapsable={false}
                         style={[styles.groupCardSlot, returning && styles.cardLifted]} accessibilityElementsHidden={returning}
                         importantForAccessibility={returning ? 'no-hide-descendants' : 'auto'}>
-                        <PlayingCard card={card} compact disabled={!canReturnGroup} highlighted={card.id === round.drawnCardId}
+                        <PlayingCard card={card} compact disabled={!canEditHand} highlighted={card.id === round.drawnCardId}
                           onPress={() => act({ type: 'return-final', groupIndex, cardId: card.id })} />
                       </View>;
                     })}</View>
                     <View style={styles.finalGroupMeta}>
                       <Text style={[styles.groupKind, styles.finalGroupKind]}>{finalGroupLabel(group.kind)}</Text>
                       <Pressable accessibilityRole="button" accessibilityLabel={`Return group ${groupIndex + 1} to hand`}
-                        disabled={!canReturnGroup} style={styles.returnGroup} onPress={() => act({ type: 'return-final', groupIndex })}>
+                        disabled={!canEditHand} style={styles.returnGroup} onPress={() => act({ type: 'return-final', groupIndex })}>
                         <Text style={styles.returnGroupText}>Return group</Text>
                       </Pressable>
                     </View>

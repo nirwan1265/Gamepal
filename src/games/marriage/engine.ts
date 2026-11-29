@@ -34,7 +34,7 @@ export function playMarriage(g:Round,a:MarriageAction,options:{randomIndex?:(len
     return { ...g, players: replace({ ...p, hand: [...p.hand, ...returned], finalGroups }) };
   }
   if(a.type==='group'){
-    if(g.hasDrawn)throw Error('Commit groups before drawing.');
+    if(g.hasDrawn&&!p.hasSeenMaal)throw Error('Build opening groups before drawing.');
     const cards=a.ids.map(id=>p.hand.find(c=>c.id===id));
     if(new Set(a.ids).size!==a.ids.length||cards.some(c=>!c))throw Error('Choose distinct cards from your hand.');
     const selected=cards as Card[];
@@ -45,6 +45,7 @@ export function playMarriage(g:Round,a:MarriageAction,options:{randomIndex?:(len
     }
     if(!g.maalCard)throw Error('See maal first.');
     const v=validateFinalGroup(selected,g.maalCard);if(!v.valid)throw Error(v.reason);
+    if(g.hasDrawn&&selected.length===p.hand.length)throw Error('Leave one card loose to discard.');
     return {...g,players:replace({...p,hand:p.hand.filter(c=>!a.ids.includes(c.id)),finalGroups:[...p.finalGroups,{cards:selected,kind:v.kind}]})};
   }
   if(a.type==='see-maal'){

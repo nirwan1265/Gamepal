@@ -74,8 +74,49 @@ describe('editable Marriage final groups', () => {
     expect(after.currentPlayer).toBe(0);
     expect(after.hasDrawn).toBe(true);
     expect(after.drawnCardId).toBe(drawn.drawnCardId);
-    expect(() => playMarriage(after, { type: 'group', ids: [] })).toThrow('before drawing');
     expect(() => playMarriage(after, { type: 'win' })).toThrow('Group all cards');
-    expect(playMarriage(after, { type: 'discard', id: drawn.drawnCardId! }).currentPlayer).toBe(1);
+    const regrouped = playMarriage(after, { type: 'group', ids: before.players[0].finalGroups[0].cards.map(card => card.id) });
+    expect(regrouped.players[0].finalGroups).toEqual(before.players[0].finalGroups);
+    expect(regrouped.drawnCardId).toBe(drawn.drawnCardId);
+    expect(playMarriage(regrouped, { type: 'discard', id: drawn.drawnCardId! }).currentPlayer).toBe(1);
+  });
+
+  function readyToDraw() {
+    let round = withFinalGroup();
+    for (const cards of [round.players[0].hand.slice(0, 3), round.players[0].hand.slice(3, 6)]) {
+      round = playMarriage(round, { type: 'group', ids: cards.map(card => card.id) });
+    }
+    return round;
+  }
+
+  it.each(['stock', 'discard'] as const)('uses a %s draw to complete a group and declare that turn', source => {
+    const drawnCard = card('6', 'spades');
+    const lastCard = card('9', 'diamonds');
+    let round = readyToDraw();
+    round = playMarriage(round, { type: 'return-final', groupIndex: 0, cardId: lastCard.id });
+    const stock = round.stock.filter(card => card.id !== drawnCard.id);
+    round = source === 'stock'
+      ? { ...round, stock: [drawnCard, ...stock] }
+      : { ...round, stock, discardPile: [...round.discardPile, drawnCard] };
+    const drawn = playMarriage(round, { type: 'draw', source });
+    const group = [card('4', 'spades'), card('5', 'spades'), drawnCard];
+    const grouped = playMarriage(drawn, { type: 'group', ids: group.map(card => card.id) });
+    expect(grouped.currentPlayer).toBe(round.currentPlayer);
+    expect(grouped.hasDrawn).toBe(true);
+    expect(grouped.drawnCardId).toBe(drawnCard.id);
+    expect(grouped.players[0].hand).toEqual([lastCard]);
+    expect(grouped.players[0].finalGroups.at(-1)?.cards).toEqual(group);
+    const won = playMarriage(grouped, { type: 'win' }, { balances: [100, 100], stake: 2 });
+    expect(won.winnerId).toBe(0);
+    expect(won.discardPile.at(-1)).toEqual(lastCard);
+    expect(won.result?.reduce((sum, row) => sum + row.change, 0)).toBe(0);
+  });
+
+  it('reserves one loose card for the discard after drawing', () => {
+    const round = readyToDraw();
+    const drawnCard = card('6', 'spades');
+    const drawn = playMarriage({ ...round, stock: [drawnCard, ...round.stock.filter(card => card.id !== drawnCard.id)] }, { type: 'draw', source: 'stock' });
+    expect(() => playMarriage(drawn, { type: 'group', ids: drawn.players[0].hand.map(card => card.id) })).toThrow('Leave one card loose to discard');
+    expect(drawn.players[0].hand).toHaveLength(3);
   });
 });
