@@ -19,7 +19,7 @@ import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } fr
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { cardReorderActions, PlayingCard, suitSymbols } from '@/src/components/PlayingCard';
-import { flashHandLabels, rankFlashHand, type FlashCard, type FlashSequenceRule } from '@/src/games/flash/engine';
+import { compareFlashHands, flashHandLabels, rankFlashHand, type FlashCard, type FlashSequenceRule } from '@/src/games/flash/engine';
 import { dealKitti, resolveKitti, splitCarriedPot, validateKittiGroups, type KittiGroups, type KittiResolution } from '@/src/games/kitti/engine';
 import { contains } from '@/src/games/handLayout';
 
@@ -209,7 +209,9 @@ export default function KittiPlayScreen() {
 
   function commitSplit() {
     if (!canArrange || !round || !activePlayer || settlementRef.current) return;
-    const groups = [...draft].sort((a, b) => a.slot - b.slot).map(group => group.cards);
+    const groups = [...draft]
+      .sort((a, b) => compareFlashHands(b.cards, a.cards, sequenceRule) || a.slot - b.slot)
+      .map(group => group.cards);
     const validation = validateKittiGroups(groups, sequenceRule);
     if (!validation.valid) {
       setMessage(validation.reason);
@@ -316,7 +318,7 @@ export default function KittiPlayScreen() {
   }
 
   if (!round) {
-    return <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}><Stack.Screen options={{ title: 'Kitti table' }} /><ScrollView contentContainerStyle={styles.setupPage}><Text style={styles.eyebrow}>KITTI · NAU PATTI</Text><Text style={styles.setupTitle}>Nine cards, three hands</Text><View style={styles.choiceRow}><Choice selected={solo} label="Solo" onPress={()=>setSolo(true)}/><Choice selected={!solo} label="Local friends" onPress={()=>setSolo(false)}/></View>{solo&&<><Text style={styles.label}>Computer difficulty</Text><View style={styles.choiceRow}>{(['easy','medium','hard'] as Difficulty[]).map(level=><Choice key={level} selected={difficulty===level} label={level} onPress={()=>setDifficulty(level)}/>)}</View><Text style={styles.hint}>You and 1–4 computers. Easy splits randomly, Medium builds strong hands, Hard searches for two consecutive wins. Computers cannot see your cards.</Text></>}<Text style={styles.setupCopy}>Arrange strongest to weakest. Win rounds 1–2 or 2–3 to take the pot.</Text><Text style={styles.label}>Players</Text><View style={styles.stepper}><Pressable style={styles.stepButton} onPress={() => setPlayerCount(Math.max(2, playerCount - 1))}><Text style={styles.stepText}>−</Text></Pressable><Text style={styles.stepValue}>{playerCount}</Text><Pressable style={styles.stepButton} onPress={() => setPlayerCount(Math.min(5, playerCount + 1))}><Text style={styles.stepText}>+</Text></Pressable></View><Text style={styles.hint}>Two to five players. Five hands use 45 of the 52 cards.</Text><Text style={styles.label}>Boot / ante</Text><TextInput value={bootInput} onChangeText={setBootInput} keyboardType="number-pad" style={styles.input} /><Text style={styles.label}>Best run</Text><View style={styles.choiceRow}><Choice selected={sequenceRule === 'akq-high'} label="A-K-Q" onPress={() => setSequenceRule('akq-high')} /><Choice selected={sequenceRule === 'a23-high'} label="A-2-3" onPress={() => setSequenceRule('a23-high')} /></View>{!solo&&<Text style={styles.label}>Player names</Text>}{!solo&&names.slice(0, playerCount).map((name, index) => <TextInput key={index} value={name} onChangeText={(value) => setNames((current) => current.map((item, itemIndex) => itemIndex === index ? value : item))} style={styles.input} />)}<Pressable style={styles.goldButton} onPress={() => startDeal()}><Text style={styles.goldText}>Pay boot & deal nine cards</Text></Pressable><Text style={styles.hintCenter}>Play chips are only a score and have no real-money value.</Text></ScrollView></SafeAreaView>;
+    return <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}><Stack.Screen options={{ title: 'Kitti table' }} /><ScrollView contentContainerStyle={styles.setupPage}><Text style={styles.eyebrow}>KITTI · NAU PATTI</Text><Text style={styles.setupTitle}>Nine cards, three hands</Text><View style={styles.choiceRow}><Choice selected={solo} label="Solo" onPress={()=>setSolo(true)}/><Choice selected={!solo} label="Local friends" onPress={()=>setSolo(false)}/></View>{solo&&<><Text style={styles.label}>Computer difficulty</Text><View style={styles.choiceRow}>{(['easy','medium','hard'] as Difficulty[]).map(level=><Choice key={level} selected={difficulty===level} label={level} onPress={()=>setDifficulty(level)}/>)}</View><Text style={styles.hint}>You and 1–4 computers. Easy splits randomly, Medium builds strong hands, Hard searches for two consecutive wins. Computers cannot see your cards.</Text></>}<Text style={styles.setupCopy}>Make three groups of three. Win rounds 1–2 or 2–3 to take the pot.</Text><Text style={styles.label}>Players</Text><View style={styles.stepper}><Pressable style={styles.stepButton} onPress={() => setPlayerCount(Math.max(2, playerCount - 1))}><Text style={styles.stepText}>−</Text></Pressable><Text style={styles.stepValue}>{playerCount}</Text><Pressable style={styles.stepButton} onPress={() => setPlayerCount(Math.min(5, playerCount + 1))}><Text style={styles.stepText}>+</Text></Pressable></View><Text style={styles.hint}>Two to five players. Five hands use 45 of the 52 cards.</Text><Text style={styles.label}>Boot / ante</Text><TextInput value={bootInput} onChangeText={setBootInput} keyboardType="number-pad" style={styles.input} /><Text style={styles.label}>Best run</Text><View style={styles.choiceRow}><Choice selected={sequenceRule === 'akq-high'} label="A-K-Q" onPress={() => setSequenceRule('akq-high')} /><Choice selected={sequenceRule === 'a23-high'} label="A-2-3" onPress={() => setSequenceRule('a23-high')} /></View>{!solo&&<Text style={styles.label}>Player names</Text>}{!solo&&names.slice(0, playerCount).map((name, index) => <TextInput key={index} value={name} onChangeText={(value) => setNames((current) => current.map((item, itemIndex) => itemIndex === index ? value : item))} style={styles.input} />)}<Pressable style={styles.goldButton} onPress={() => startDeal()}><Text style={styles.goldText}>Pay boot & deal nine cards</Text></Pressable><Text style={styles.hintCenter}>Play chips are only a score and have no real-money value.</Text></ScrollView></SafeAreaView>;
   }
 
   if (round.result) {
@@ -381,7 +383,7 @@ export default function KittiPlayScreen() {
   }
 
   if (!round.turnReady && !botTurn) {
-    return <SafeAreaView style={styles.darkSafe} edges={['left', 'right', 'bottom']}><Stack.Screen options={{ title: solo?'Your split':`${activePlayer?.name}'s split` }} /><View style={styles.handoff}><Text style={styles.nepali}>किट्टी</Text><Text style={styles.eyebrow}>{solo?'YOUR TURN':'PASS THE PHONE'}</Text><Text style={styles.handoffName}>{activePlayer?.name}</Text><Text style={styles.handoffCopy}>Arrange your nine cards privately. Your strongest group must go first.</Text><Pressable style={styles.goldButton} onPress={beginTurn}><Text style={styles.goldText}>See my nine cards</Text></Pressable></View></SafeAreaView>;
+    return <SafeAreaView style={styles.darkSafe} edges={['left', 'right', 'bottom']}><Stack.Screen options={{ title: solo?'Your split':`${activePlayer?.name}'s split` }} /><View style={styles.handoff}><Text style={styles.nepali}>किट्टी</Text><Text style={styles.eyebrow}>{solo?'YOUR TURN':'PASS THE PHONE'}</Text><Text style={styles.handoffName}>{activePlayer?.name}</Text><Text style={styles.handoffCopy}>Make three groups privately. Your groups are sorted strongest to weakest when you commit.</Text><Pressable style={styles.goldButton} onPress={beginTurn}><Text style={styles.goldText}>See my nine cards</Text></Pressable></View></SafeAreaView>;
   }
 
   const viewer = solo ? round.players[0] : activePlayer!;
@@ -431,9 +433,10 @@ export default function KittiPlayScreen() {
           </Pressable>
         </>}
       </TurnPanel> : <TurnPanel player={splitTitle}
-        instruction={draft.length > 1 ? 'Drag groups to swap or return them to your hand.' : draft.length
+        instruction={nextSlot === undefined ? 'Commit to sort your groups strongest to weakest.' : draft.length > 1
+          ? 'Drag groups to swap or return them to your hand.' : draft.length
           ? 'Drag the group back to your hand to edit it.'
-          : 'Select three cards, strongest group first. Drag any selected card to the drop area, or tap Add as group.'}>
+          : 'Select three cards. Drag them to the drop area, or tap Add as group.'}>
         {draft.length > 0 && <View style={styles.groupStrip}>
           {orderedDraft.map(({ slot, cards }, index) => {
             const rank = flashHandLabels[rankFlashHand(cards, sequenceRule).category];
@@ -473,7 +476,7 @@ export default function KittiPlayScreen() {
         {draft.length > 0 && <Pressable accessibilityRole="button" style={styles.undoButton}
           onPress={() => restoreGroup(draft[draft.length - 1].slot)}><Text style={styles.undoText}>Undo last group</Text></Pressable>}
         {nextSlot === undefined && <Pressable accessibilityRole="button" disabled={!!draggedGroup}
-          style={[styles.goldButton, draggedGroup && styles.disabled]} onPress={commitSplit}><Text style={styles.goldText}>Commit strongest-to-weakest split</Text></Pressable>}
+          style={[styles.goldButton, draggedGroup && styles.disabled]} onPress={commitSplit}><Text style={styles.goldText}>Commit split</Text></Pressable>}
         {draft.length === 0 && <Pressable accessibilityRole="button" style={styles.packButton} onPress={pack}><Text style={styles.packText}>Pack this deal</Text></Pressable>}
         {!!message && <Text style={styles.error}>{message}</Text>}
       </TurnPanel>}

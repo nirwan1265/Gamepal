@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T17:24:11-05:00 — Codex
+
+- Reframed Ludo for portrait play. The classic board pairs each player avatar with its yard. The six-arm layout fits up to six seats in two rows. Seats show home counts and highlight the current turn.
+- Moved the tappable animated die and move prompt below the board. Kept direct token taps and put numbered moves and standings in expandable sections. Starting a match resets the setup scroll position.
+- Verification covered 214 tests, TypeScript and Expo exports for web, iOS and Android. Portrait browser checks covered every player count, a five-player solo table at 320 pixels, direct and numbered moves, computer rolls, turn updates and exit locks. Native phone layout remains open.
+
 ### 2026-11-29T17:18:54-05:00 — Codex
 
 - Updated both Ludo boards with square 2×2 yard grids and centered team-colour pieces with white labels.

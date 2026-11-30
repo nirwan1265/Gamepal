@@ -6,7 +6,7 @@ Implemented:
 
 - Configurable boot and a running zero-sum play-chip ledger.
 - Private pass-and-play arrangement of nine cards into three groups of three.
-- Groups must be committed strongest first, then middle, then weakest.
+- The app sorts the submitted groups strongest to weakest. Tied groups keep their relative draft order.
 - Players may pack before arranging and forfeit that deal’s boot.
 - Flash hand order: Trial, Pure Sequence, Sequence, Colour, Pair, High Card.
 - Configurable A-K-Q or A-2-3 as the highest run. Suits never break ties.

@@ -54,7 +54,7 @@ export const games: Game[] = [
     goal: 'Arrange nine cards into three hands and win two consecutive comparisons.',
     rules: [
       'Deal nine cards to each player.',
-      'Each player privately divides the cards into three groups of three, ordered strongest to weakest.',
+      'Each player privately divides the cards into three groups of three. The app orders the groups strongest to weakest when the player commits.',
       'Everyone reveals the first group. Compare it using the Flash ranking: Trial, Pure Sequence, Sequence, Colour, Pair, High Card.',
       'Reveal and compare the second groups, then the third if needed.',
       'A player wins the pot by winning comparisons 1–2 or 2–3. Winning only 1 and 3 is not enough.',
