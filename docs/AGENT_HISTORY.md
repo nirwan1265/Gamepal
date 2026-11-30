@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T18:00:02-05:00 — Codex
+
+- Extended Marriage's landscape seating to Flash, Call Break, Kitti, Joker, In Between, Dhumbal, and Jutpatti. The viewer's avatar sits beside the scrollable bottom hand. Large tables keep the side seats fixed and scroll the opposite row.
+- Kept private handoffs and solo seat orientation. Call Break's captured tricks fly to its player piles, and In Between deals the viewer's two posts beside their avatar while the third card flips on the felt.
+- Verified 214 tests, TypeScript, and Expo exports for web, iOS, and Android. Browser play covered all seven updated games, 568×320 and 780×390 landscape, Call Break on portrait web, Kitti solo, both 17-player rails, and the Marriage Groups tray. Next: verify scrolling and spacing on physical phones.
+
 ### 2026-11-29T17:50:02-05:00 — Codex
 
 - Seated Marriage opponents on both sides of the landscape felt, with one or two additional opponents across. Two-player matches seat the sole opponent across. The current viewer’s avatar sits beside their cards.

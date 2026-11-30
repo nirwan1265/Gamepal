@@ -27,15 +27,21 @@ import {chooseCallBreakAction,observeCallBreak,type Difficulty} from '@/src/game
 
 type Playback = { before: Round; after: Round; motion: TrickMotion };
 type Stage = 'play' | 'hold' | 'collect';
+const DEALS_PER_MATCH = 5;
 const amount = new Intl.NumberFormat(undefined, { maximumFractionDigits: 5 });
 const signedAmount = new Intl.NumberFormat(undefined, { maximumFractionDigits: 5, signDisplay: 'exceptZero' });
+
+function dealPointsCell(points: number) {
+  return { value: `${points > 0 ? '+' : ''}${points.toFixed(1)}`, change: points };
+}
 
 export default function CallBreakScreen() {
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
   const [rateInput, setRateInput] = useState('0');
   const [chipsPerPoint, setChipsPerPoint] = useState(0);
-  const [totals, setTotals] = useState([0, 0, 0, 0]);
-  const [dealNumber, setDealNumber] = useState(1);
+  const [previousDeals, setPreviousDeals] = useState<NonNullable<Round['result']>[]>([]);
+  const dealNumber = previousDeals.length + 1;
+  const totals = previousDeals.at(-1)?.totals;
   const [round, setRound] = useState<Round>();
   const [message, setMessage] = useState<string>();
   const [draggingLegal, setDraggingLegal] = useState(false);
@@ -66,7 +72,6 @@ export default function CallBreakScreen() {
   }
 
   const commit = useCallback((before: Round, after: Round) => {
-    if (after.result) setTotals(after.result.totals);
     setRound(current => current === before ? after : current);
     setBotError('');
     setMessage(undefined);
@@ -131,8 +136,7 @@ export default function CallBreakScreen() {
         return;
       }
       setChipsPerPoint(Number(rate));
-      setTotals([0, 0, 0, 0]);
-      setDealNumber(1);
+      setPreviousDeals([]);
     }
     setBotError('');
     setSoloHandShown(false);
@@ -156,9 +160,10 @@ export default function CallBreakScreen() {
   }
 
   function nextDeal() {
-    if (!round) return;
-    if (dealNumber >= 5) { setRound(undefined); return; }
-    setDealNumber((value) => value + 1); startDeal((round.dealer + 1) % 4, false);
+    if (!round?.result) return;
+    if (dealNumber === DEALS_PER_MATCH) { setRound(undefined); return; }
+    setPreviousDeals([...previousDeals, round.result]);
+    startDeal((round.dealer + 1) % 4, false);
   }
 
   if (!round) return <SafeAreaView style={s.safe}>
@@ -196,8 +201,9 @@ export default function CallBreakScreen() {
   </SafeAreaView>;
 
   if (round.result) {
-    const matchDone = dealNumber === 5;
+    const matchDone = dealNumber === DEALS_PER_MATCH;
     const { totals: resultTotals, points } = round.result;
+    const matchDeals = matchDone ? [...previousDeals, round.result] : undefined;
     const settlement = matchDone && chipsPerPoint > 0 ? settleCallBreakMatch(resultTotals, chipsPerPoint) : undefined;
     const rate = amount.format(chipsPerPoint);
     const ranking = matchDone ? resultTotals : points;
@@ -231,13 +237,24 @@ export default function CallBreakScreen() {
               cells: [
                 { value: player.bid ?? '–' },
                 { value: player.tricks },
-                { value: `${points[player.id] > 0 ? '+' : ''}${points[player.id].toFixed(1)}`, change: points[player.id] },
+                dealPointsCell(points[player.id]),
                 { value: resultTotals[player.id].toFixed(1) },
                 ...(payout ? [{ value: signedAmount.format(payout.chips), change: payout.chips }] : []),
               ],
               detail: payout ? `${signedAmount.format(payout.pointDifference)} pts vs average × ${rate} chips per point` : undefined,
             };
           })} />
+        {matchDeals && <ScoreTable title="Points by deal"
+          columns={[...matchDeals.map((_, index) => `Deal ${index + 1}`), 'Total']}
+          rows={round.players.map(player => ({
+            id: player.id,
+            name: player.name,
+            highlighted: resultTotals[player.id] === highest,
+            cells: [
+              ...matchDeals.map(deal => dealPointsCell(deal.points[player.id])),
+              { value: resultTotals[player.id].toFixed(1) },
+            ],
+          }))} />}
         <Pressable style={s.gold} onPress={nextDeal}><Text style={s.goldText}>{matchDone ? 'New match' : 'Rotate dealer & deal again'}</Text></Pressable>
       </ScrollView>
     </SafeAreaView>;
@@ -306,7 +323,7 @@ export default function CallBreakScreen() {
           currentCardsRef={botTurn ? anchor('hand') : undefined}
           renderSeatExtra={seat => <TrickPile compact count={round.players[seat.id].tricks} anchor={anchor(trickPileAnchor(seat.id))}
             receiving={receiver === seat.id} />}>
-          {bidding ? <View style={s.callStatus}><Text style={s.feltText}>Deal {dealNumber}/5 · Bidding · ♠ Trump</Text></View>
+          {bidding ? <View style={s.callStatus}><Text style={s.feltText}>Deal {dealNumber}/{DEALS_PER_MATCH} · Bidding · ♠ Trump</Text></View>
             : <TrickFelt trickNumber={round.trickNumber} cards={trickCards} names={round.players.map(player => player.name)}
               collecting={stage === 'collect' && Boolean(playback)} anchor={anchor} lastWinner={lastWinner}
               playArea={anchor('play-felt')} dropActive={turnReady && draggingLegal} />}

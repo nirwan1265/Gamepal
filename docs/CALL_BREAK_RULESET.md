@@ -26,6 +26,7 @@ The highest spade wins a trick. Without a spade, the highest card of the led sui
 - A player who makes the call scores the call plus `0.1` per overtrick.
 - A player who misses the call scores the negative value of the call.
 - Dealer rotates after each deal. A match lasts five deals and the highest total wins; tied totals share the win.
+- The final screen shows each player’s points for deals 1–5 and their match total in the Points by deal table.
 
 ## Optional play-chip stake
 
