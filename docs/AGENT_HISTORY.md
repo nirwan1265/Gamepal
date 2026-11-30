@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T19:20:26-05:00 — Codex
+
+- Added press glow to Ludo pieces and drag-to-move after a roll. Touching a movable piece highlights its one legal landing square. A drop elsewhere cancels the drag. Tap-to-move and the numbered picker still work, and accepted drag moves use the engine’s existing step and capture playback.
+- Verified 220 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser checks covered the classic and six-arm boards, mouse and touch-emulated drops, press glow, drag preview, neighboring-square and rotated-corner cancellation, tap movement, a drag capture with return to base and bonus roll, and solo computer turns. Physical-phone testing remains open.
+
 ### 2026-11-29T19:13:26-05:00 — Codex
 
 - Added an In Between wager chip beside the active posts. Dropping it onto the highlighted pot submits the entered whole-chip amount through the existing wager action and starts the third-card reveal. Off-pot drops cancel. The chip is disabled for invalid amounts and absent on forced passes. Bet & reveal, Bet the pot, Pass, and post reordering remain available.
