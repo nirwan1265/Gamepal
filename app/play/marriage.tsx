@@ -228,7 +228,7 @@ export default function MarriagePlayScreen() {
     const fromHand = dragged.groupIndex === undefined;
     const ids = activeHand.map(card => card.id);
     const groups = activePlayer?.finalGroups ?? [];
-    const targetCards = fromHand || dragged.cards ? [] : groups.flatMap(group => group.cards);
+    const targetCards = groupsOpen && !showOpeningGroups && !dragged.cards ? groups.flatMap(group => group.cards) : [];
     const keys = ['discard-felt', 'scroll-area', 'hand', 'final-strip', 'groups-tray', 'groups-tray-body', 'groups-tab', 'table-viewport', 'table-felt',
       ...groups.map((_, index) => `final-group:${index}`), ...ids.map(handCardAnchor), ...targetCards.map(card => finalCardAnchor(card.id))];
     const bounds = new Map(await Promise.all(keys.map(async key => [key, await measureAnchor(anchors.current.get(key))] as const)));
@@ -252,11 +252,15 @@ export default function MarriagePlayScreen() {
       if (inTrayBody && !dragged.cards && contains(bounds.get('final-strip'), point)) {
         const groupIndex = groups.findIndex((_, index) => contains(bounds.get(`final-group:${index}`), point));
         if (groupIndex >= 0 && groupIndex !== dragged.groupIndex) {
+          // The last rendered card is on top when card faces overlap.
+          const targetCard = [...groups[groupIndex].cards].reverse().find(card => contains(bounds.get(finalCardAnchor(card.id)), point));
           if (dragged.groupIndex === undefined) {
-            act({ type: 'extend-final', groupIndex, cardId: id }, undefined, true);
+            if (!targetCard) {
+              act({ type: 'extend-final', groupIndex, cardId: id }, undefined, true);
+            } else if (act({ type: 'swap-hand-final', groupIndex, cardId: id, targetCardId: targetCard.id }, undefined, true)) {
+              handOrder.setOrder(ids.map(cardId => cardId === id ? targetCard.id : cardId));
+            }
           } else {
-            // The last rendered card is on top when card faces overlap.
-            const targetCard = [...groups[groupIndex].cards].reverse().find(card => contains(bounds.get(finalCardAnchor(card.id)), point));
             const move = { fromGroupIndex: dragged.groupIndex, toGroupIndex: groupIndex, cardId: id };
             act(targetCard ? { ...move, type: 'swap-final', targetCardId: targetCard.id }
               : { ...move, type: 'move-final' }, undefined, true);
@@ -437,7 +441,7 @@ export default function MarriagePlayScreen() {
     : pileDrag ? 'Drop the card into your hand to draw it.'
     : grouping ? 'Drop on the felt to add a group.'
     : bundle ? 'Drop the group into your hand.'
-    : heldGroup ? 'Drop on a card to swap or on open group space to move.'
+    : heldCard && groupsOpen && !showOpeningGroups ? 'Drop on a group card to swap or on open group space to move.'
     : choosingDiscard ? 'Tap where you want the card to land.'
     : draggingWinningCard ? 'Drop on the discard felt to declare.'
     : readyToWin ? 'Drag or double-tap your last card, or tap Declare.'
@@ -558,8 +562,8 @@ export default function MarriagePlayScreen() {
                             <View style={styles.groupCards}>{group.cards.map((card, index) => {
                               const returning = heldCard?.card.id === card.id || bundle?.some(item => item.id === card.id) ||
                                 playback?.transfer.movingIds?.includes(card.id);
-                              const canSwap = heldCard && heldGroup && !bundle && groupIndex !== heldGroupIndex && round.maalCard &&
-                                validateFinalGroup(replaceFinalGroupCard(heldGroup.cards, heldCard.card.id, card), round.maalCard).valid &&
+                              const canSwap = heldCard && !bundle && groupIndex !== heldGroupIndex && round.maalCard &&
+                                (!heldGroup || validateFinalGroup(replaceFinalGroupCard(heldGroup.cards, heldCard.card.id, card), round.maalCard).valid) &&
                                 validateFinalGroup(replaceFinalGroupCard(group.cards, card.id, heldCard.card), round.maalCard).valid;
                               return <View key={card.id} ref={anchor(finalCardAnchor(card.id))} collapsable={false}
                                 style={[styles.groupCardSlot, index > 0 && { marginLeft: groupCardAdvance(group.cards.length) - 50 - GROUP_CARD_GAP }, returning && styles.cardLifted]} accessibilityElementsHidden={returning}

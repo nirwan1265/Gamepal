@@ -8,6 +8,7 @@ export type Round={players:Player[];stock:Card[];discardPile:Card[];currentPlaye
 export type MarriageAction =
   | { type: 'group'; ids: string[] }
   | { type: 'extend-final'; groupIndex: number; cardId: string }
+  | { type: 'swap-hand-final'; groupIndex: number; cardId: string; targetCardId: string }
   | { type: 'move-final'; fromGroupIndex: number; toGroupIndex: number; cardId: string }
   | { type: 'swap-final'; fromGroupIndex: number; toGroupIndex: number; cardId: string; targetCardId: string }
   | { type: 'return-final'; groupIndex: number; cardId?: string }
@@ -23,18 +24,22 @@ export function playMarriage(g:Round,a:MarriageAction,options:{randomIndex?:(len
   if(g.winnerId!==undefined)throw Error('Round finished.');
   const p=g.players[g.currentPlayer];
   const replace=(player:Player)=>g.players.map((v,i)=>i===g.currentPlayer?player:v);
-  if (a.type === 'extend-final') {
+  if (a.type === 'extend-final' || a.type === 'swap-hand-final') {
     if (!p.hasSeenMaal || !g.maalCard) throw Error('See maal before editing final groups.');
     const group = p.finalGroups[a.groupIndex];
     if (!Number.isInteger(a.groupIndex) || !group) throw Error('Choose a final group.');
     const card = p.hand.find(item => item.id === a.cardId);
     if (!card) throw Error('Choose a card from your hand.');
-    const cards = [...group.cards, card];
+    const replacement = a.type === 'swap-hand-final' ? group.cards.find(item => item.id === a.targetCardId) : undefined;
+    if (a.type === 'swap-hand-final' && !replacement) throw Error('Choose a card from the target group.');
+    const cards = replacement ? replaceFinalGroupCard(group.cards, replacement.id, card) : [...group.cards, card];
     const validation = validateFinalGroup(cards, g.maalCard);
-    if (!validation.valid) throw Error('That card does not fit this group.');
-    if (g.hasDrawn && p.hand.length === 1) throw Error('Leave one card loose to discard.');
+    if (!validation.valid) throw Error(replacement
+      ? 'The target group must stay valid after the swap.' : 'That card does not fit this group.');
+    if (!replacement && g.hasDrawn && p.hand.length === 1) throw Error('Leave one card loose to discard.');
+    const hand = replacement ? replaceFinalGroupCard(p.hand, card.id, replacement) : p.hand.filter(item => item.id !== card.id);
     const finalGroups = p.finalGroups.map((item, index) => index === a.groupIndex ? { cards, kind: validation.kind } : item);
-    return { ...g, players: replace({ ...p, hand: p.hand.filter(item => item.id !== card.id), finalGroups }) };
+    return { ...g, players: replace({ ...p, hand, finalGroups }) };
   }
   if (a.type === 'move-final' || a.type === 'swap-final') {
     if (!p.hasSeenMaal || !g.maalCard) throw Error('See maal before editing final groups.');

@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T18:52:19-05:00 — Codex
+
+- Added a Flash chip beside the active hand carrying the current bet amount. The pot highlights during a drag. A drop on it uses the existing validated bet action and animates chips from the release point. Off-pot drops cancel, and invalid amounts disable the chip. Put chips in, Min, Max, and the other tap controls remain available. When the minimum falls between whole chips, the default amount and Min select the next whole chip.
+- Verified 219 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser checks at 568×320 and 390×760 covered blind and seen wagers, whole-chip minimums, custom and invalid amounts, mouse and touch-emulated drops, off-pot cancellation, tap bets, private handoffs, paid showdown, and a solo computer wager. Reran Joker drag, scroll, tap, and random-draw checks after extracting the shared preview. Physical phones remain to be tested.
+
 ### 2026-11-29T18:39:12-05:00 — Codex
 
 - Added Joker drag-to-draw from the next player’s face-down row onto the highlighted private hand. The preview stays face-down, and dropping on the hand selects the exact position and uses the existing draw and pair animation. A canceled drop leaves the turn active. Taps, Random shuffle & draw, and private hand reordering are still available.

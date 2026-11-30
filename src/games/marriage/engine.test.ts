@@ -209,4 +209,48 @@ describe('editable Marriage final groups', () => {
     expect(() => playMarriage({ ...drawn, players: [{ ...drawn.players[0], hand: [drawnCard] }, drawn.players[1]] }, action))
       .toThrow('Leave one card loose to discard');
   });
+
+  it('exchanges a loose card and a final-group card in place', () => {
+    const joker = card('K', 'clubs', 2);
+    const before = withFinalGroup(undefined, [card('J', 'hearts'), joker, card('Q', 'hearts')]);
+    const player = before.players[0];
+    const group = player.finalGroups[0];
+    const returned = group.cards[3];
+    const action = { type: 'swap-hand-final', groupIndex: 0, cardId: joker.id, targetCardId: returned.id } as const;
+    const after = playMarriage(before, action);
+    const expectedHand = player.hand.map(card => card.id === joker.id ? returned : card);
+    expect(after.players[0]).toEqual({
+      ...player, hand: expectedHand, finalGroups: [{ cards: [...group.cards.slice(0, 3), joker], kind: 'dirty-sequence' }],
+    });
+    expect(after.players[1]).toBe(before.players[1]);
+    expect(after.stock).toBe(before.stock);
+    expect(after.discardPile).toBe(before.discardPile);
+    expect(() => playMarriage(before, { ...action, cardId: player.hand[0].id })).toThrow('target group must stay valid');
+    expect(() => playMarriage(before, { ...action, targetCardId: player.hand[0].id })).toThrow('Choose a card from the target group');
+    expect(before.players[0].hand[1]).toBe(joker);
+    expect(before.players[0].finalGroups[0]).toBe(group);
+  });
+
+  it('can swap the last loose card after drawing and declare with the returned card', () => {
+    const initial = readyToDraw();
+    const last = card('9', 'diamonds');
+    const returned = card('6', 'diamonds');
+    const drawnCard = card('6', 'spades');
+    const round = playMarriage(initial, { type: 'return-final', groupIndex: 0, cardId: last.id });
+    const drawn = playMarriage({ ...round, stock: [drawnCard, ...round.stock.filter(item => item.id !== drawnCard.id)] },
+      { type: 'draw', source: 'stock' });
+    const ready = playMarriage(drawn, {
+      type: 'group', ids: [card('4', 'spades').id, card('5', 'spades').id, drawnCard.id],
+    });
+    expect(ready.players[0].hand).toEqual([last]);
+    const swapped = playMarriage(ready, {
+      type: 'swap-hand-final', groupIndex: 0, cardId: last.id, targetCardId: returned.id,
+    });
+    expect(swapped.players[0].hand).toEqual([returned]);
+    expect(swapped.hasDrawn).toBe(true);
+    expect(swapped.drawnCardId).toBe(drawnCard.id);
+    const won = playMarriage(swapped, { type: 'win' });
+    expect(won.winnerId).toBe(0);
+    expect(won.discardPile.at(-1)).toBe(returned);
+  });
 });
