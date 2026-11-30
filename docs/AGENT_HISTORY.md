@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T18:30:30-05:00 — Codex
+
+- Added drag-to-discard after drawing in Dhumbal and Jutpatti. The discard pile highlights during the gesture, including when empty, and the card animates from the release point through the existing discard flow. In-hand drops reorder the fan. Tap selection, Dhumbal's same-rank sets, and both declaration controls remain available.
+- Verified 219 tests, strict TypeScript, and Expo exports for web, iOS and Android. Browser checks at 568×320 and 390×760 covered mouse and touch-emulated drops, hand reordering, canceled stock and pre-draw drops, an empty discard pile, tap discards, private handoffs, and solo turns in both games. Physical-phone testing remains open.
+
 ### 2026-11-29T18:20:54-05:00 — Codex
 
 - Enabled drag-to-play in Call Break. During a legal drag the trick felt highlights, and a successful drop plays through the same validated action as a tap. The card flies from the release point into the next trick slot. Drops inside the hand still rearrange the fan, including cards that cannot be played.

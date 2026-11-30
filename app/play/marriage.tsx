@@ -156,6 +156,7 @@ export default function MarriagePlayScreen() {
   const heldCard = drag.source?.pile === undefined ? drag.source : undefined;
   const pileDrag = drag.source?.pile;
   const bundle = heldCard?.cards;
+  const grouping = !!bundle && heldCard?.groupIndex === undefined;
 
   function updateName(index: number, value: string) {
     setNames((current) => current.map((name, nameIndex) => nameIndex === index ? value : name));
@@ -235,7 +236,7 @@ export default function MarriagePlayScreen() {
     const viewport = bounds.get('scroll-area');
     const inTray = contains(bounds.get('groups-tray'), point);
     const inTrayBody = contains(bounds.get('groups-tray-body'), point);
-    if (dragged.cards) {
+    if (dragged.cards && fromHand) {
       const action = { type: 'group', ids: dragged.cards.map(card => card.id) } as const;
       if (!inTray && contains(bounds.get('table-viewport'), point) && contains(bounds.get('table-felt'), point)) {
         act(action, undefined, false, point);
@@ -264,12 +265,20 @@ export default function MarriagePlayScreen() {
       const box = bounds.get(handCardAnchor(id));
       return box ? [{ id, bounds: box }] : [];
     });
-    const ordered = placeInHand(ids, id, handPlacementAt(slots, viewport, point));
-    if (dragged.groupIndex === undefined || act({ type: 'return-final', groupIndex: dragged.groupIndex, cardId: id }, undefined, true)) {
-      handOrder.setOrder(ordered);
-      setChoosingDiscard(false);
-      setGroupMessage(undefined);
+    const placement = handPlacementAt(slots, viewport, point);
+    if (dragged.groupIndex !== undefined && !act({
+      type: 'return-final', groupIndex: dragged.groupIndex, cardId: dragged.cards ? undefined : id,
+    }, undefined, true)) return;
+
+    if (dragged.cards) {
+      const index = placement ? ids.indexOf(placement.target) + Number(placement.after) : ids.length;
+      ids.splice(index, 0, ...dragged.cards.map(card => card.id));
+      handOrder.setOrder(ids);
+    } else {
+      handOrder.setOrder(placeInHand(ids, id, placement));
     }
+    setChoosingDiscard(false);
+    setGroupMessage(undefined);
   }
 
   const transferLayer = playback && <CardTransfer transfer={playback.transfer} anchors={anchors.current} onComplete={finishMove}/>;
@@ -396,7 +405,7 @@ export default function MarriagePlayScreen() {
   const canEditHand = handReady && !moving && !pileDrag;
   const canBuildGroup = canEditHand && (!round.hasDrawn || activePlayer?.hasSeenMaal);
   const canGroup = canBuildGroup && !drag.source;
-  const showGroupDrop = activePlayer?.hasSeenMaal && (selectedCards.length > 1 || !!bundle);
+  const showGroupDrop = activePlayer?.hasSeenMaal && (selectedCards.length > 1 || grouping);
   const cardWidth = short ? DENSE_CARD.width : 50;
   const handSpacing = cardAdvance(handWidth, cardWidth, activeHand.length, 5) - cardWidth;
   const previewCards = heldCard
@@ -410,7 +419,8 @@ export default function MarriagePlayScreen() {
   const instruction = botTurn ? `${activePlayer?.openingGroups.length}/3 opening groups · ${activePlayer?.finalGroups.length} final groups`
     : !handReady ? 'Reveal the hand when you’re ready.'
     : pileDrag ? 'Drop the card into your hand to draw it.'
-    : bundle ? 'Drop on the felt to add a group.'
+    : grouping ? 'Drop on the felt to add a group.'
+    : bundle ? 'Drop the group into your hand.'
     : choosingDiscard ? 'Tap where you want the card to land.'
     : draggingWinningCard ? 'Drop on the discard felt to declare.'
     : readyToWin ? 'Drag or double-tap your last card, or tap Declare.'
@@ -445,7 +455,7 @@ export default function MarriagePlayScreen() {
                 </CardDragGesture>
                 <DiscardFelt compact={wide} dense={short} note={short ? discardCaption : undefined}
                   cards={round.discardPile} positions={discardPositions} pending={playback?.discardSpot} lifted={discardLifted || pileDrag === 'discard'}
-                  drawEnabled={canDraw} choosing={choosingDiscard} grouping={!!bundle} declaring={draggingWinningCard}
+                  drawEnabled={canDraw} choosing={choosingDiscard} grouping={grouping} declaring={draggingWinningCard}
                   onDraw={() => act({ type: 'draw', source: 'discard' })}
                   onDrag={(card, point) => drag.move({ pile: 'discard', card }, point)} onDrop={dropDraw}
                   onPlace={spot => throwCard(selectedCardIds[0], spot)}
@@ -500,10 +510,10 @@ export default function MarriagePlayScreen() {
                 ) : round.maalCard ? (
                   <View style={styles.groupPanel}>
                     <View ref={anchor('groups')} collapsable={false} style={styles.openingHeader}><Text style={styles.openingTitle}>Final groups · {activePlayer.finalGroups.length}</Text><Text style={styles.openingHelp}>{activePlayer.hand.length} loose cards</Text></View>
-                    {showGroupDrop ? <View style={[styles.groupDrop, bundle && styles.groupDropActive]}>
+                    {showGroupDrop ? <View style={[styles.groupDrop, grouping && styles.groupDropActive]}>
                       <Text style={styles.groupDropLabel}>Drop selected cards to make a new group</Text>
                     </View> : <Text style={styles.groupEditHint}>{activePlayer.finalGroups.length
-                      ? 'Drag cards between your hand and final groups.'
+                      ? 'Drag Return group to your hand, or drag cards one at a time.'
                       : 'Select cards and drag them here to make a group.'}</Text>}
                     {!!activePlayer.finalGroups.length && <View ref={anchor('final-strip')} collapsable={false}>
                       <ScrollView ref={drag.horizontal} horizontal scrollEnabled={!moving && !drag.source} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groupsStrip}
@@ -517,8 +527,20 @@ export default function MarriagePlayScreen() {
                             {heldCard && !bundle && heldCard.groupIndex === undefined && (!round.hasDrawn || activeHand.length > 1) &&
                               validateFinalGroup([...group.cards, heldCard.card], round.maalCard!).valid &&
                               <View pointerEvents="none" style={styles.dropOutline} />}
+                            <View style={styles.finalGroupMeta}>
+                              <Text style={[styles.groupKind, styles.finalGroupKind]}>{finalGroupLabel(group.kind)}</Text>
+                              <CardDragGesture enabled={Boolean(canEditHand)} vertical
+                                onTap={() => act({ type: 'return-final', groupIndex })}
+                                onDrag={point => drag.move({ card: group.cards[0], cards: group.cards, groupIndex }, point)} onEnd={dropCard}>
+                                <Pressable accessibilityRole="button" accessibilityLabel={`Return group ${groupIndex + 1} to hand`}
+                                  disabled={!canEditHand || !!drag.source} style={styles.returnGroup} onPress={() => act({ type: 'return-final', groupIndex })}>
+                                  <Text style={styles.returnGroupText}>↓ Return group</Text>
+                                </Pressable>
+                              </CardDragGesture>
+                            </View>
                             <View style={styles.groupCards}>{group.cards.map((card, index) => {
-                              const returning = heldCard?.card.id === card.id || playback?.transfer.movingIds?.includes(card.id);
+                              const returning = heldCard?.card.id === card.id || bundle?.some(item => item.id === card.id) ||
+                                playback?.transfer.movingIds?.includes(card.id);
                               return <View key={card.id} ref={anchor(finalCardAnchor(card.id))} collapsable={false}
                                 style={[styles.groupCardSlot, index > 0 && { marginLeft: groupCardAdvance(group.cards.length) - 50 - GROUP_CARD_GAP }, returning && styles.cardLifted]} accessibilityElementsHidden={returning}
                                 importantForAccessibility={returning ? 'no-hide-descendants' : 'auto'}>
@@ -529,13 +551,6 @@ export default function MarriagePlayScreen() {
                                 </CardDragGesture>
                               </View>;
                             })}</View>
-                            <View style={styles.finalGroupMeta}>
-                              <Text style={[styles.groupKind, styles.finalGroupKind]}>{finalGroupLabel(group.kind)}</Text>
-                              <Pressable accessibilityRole="button" accessibilityLabel={`Return group ${groupIndex + 1} to hand`}
-                                disabled={!canEditHand || !!drag.source} style={styles.returnGroup} onPress={() => act({ type: 'return-final', groupIndex })}>
-                                <Text style={styles.returnGroupText}>Return group</Text>
-                              </Pressable>
-                            </View>
                           </View>
                         ))}
                       </ScrollView>
@@ -628,7 +643,7 @@ export default function MarriagePlayScreen() {
           <Text style={styles.selectedCount}>{totalMaal === undefined ? 'Maal hidden' : `${totalMaal} maal`}</Text>
         </View>}
         {handReady && <View style={[styles.actions, wide && styles.wideActions]}>
-          <View ref={anchor('groups-tab')} collapsable={false} style={bundle && styles.tabDrop}>
+          <View ref={anchor('groups-tab')} collapsable={false} style={grouping && styles.tabDrop}>
             <TableAction compact={wide} icon="▤" label={`Groups ${activePlayer?.hasSeenMaal ? activePlayer.finalGroups.length : `${activePlayer?.openingGroups.length ?? 0}/3`}`}
               hint={groupsOpen ? 'Hide groups' : 'Open groups'} active={groupsOpen} expanded={groupsOpen}
               disabled={moving || !!drag.source} onPress={() => { setChoosingDiscard(false); setGroupsOpen(open => !open); }} />
@@ -784,7 +799,7 @@ const styles = StyleSheet.create({
   groupDrop: { marginTop: 7, padding: 8, minHeight: 38, justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: '#82947E', borderRadius: 8 },
   groupDropActive: { backgroundColor: '#DDECE0', borderColor: '#326C53' },
   groupDropLabel: { color: '#294E3C', fontSize: 12, fontWeight: '800', textAlign: 'center' },
-  finalGroupMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  finalGroupMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 },
   finalGroupKind: { flex: 1 },
   returnGroup: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7, borderRadius: 8, backgroundColor: '#FAF2DF' },
   returnGroupText: { color: '#603B16', fontSize: 11, fontWeight: '800' },
