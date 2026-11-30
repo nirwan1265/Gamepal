@@ -5,7 +5,7 @@ export type OpeningGroup={cards:Card[];kind:OpeningGroupKind;isInitialTunnella:b
 export type FinalGroup={cards:Card[];kind:FinalGroupKind};
 export type Player={id:number;name:string;hand:Card[];dealtCardIds:string[];openingGroups:OpeningGroup[];finalGroups:FinalGroup[];hasSeenMaal:boolean;hasDrawnOnce:boolean};
 export type Round={players:Player[];stock:Card[];discardPile:Card[];currentPlayer:number;handVisible:boolean;hasDrawn:boolean;drawnCardId?:string;maalCard?:Card;winnerId?:number;result?:SettlementRow[]};
-export type MarriageAction={type:'group';ids:string[]}|{type:'extend-final';groupIndex:number;cardId:string}|{type:'return-final';groupIndex:number;cardId?:string}|{type:'see-maal'}|{type:'draw';source:'stock'|'discard'}|{type:'discard';id:string}|{type:'win'};
+export type MarriageAction={type:'group';ids:string[]}|{type:'extend-final';groupIndex:number;cardId:string}|{type:'move-final';fromGroupIndex:number;toGroupIndex:number;cardId:string}|{type:'return-final';groupIndex:number;cardId?:string}|{type:'see-maal'}|{type:'draw';source:'stock'|'discard'}|{type:'discard';id:string}|{type:'win'};
 export function createRound(names:string[],random=Math.random):Round{
   const deal=dealMarriage(names.length,random);
   return {players:deal.hands.map((hand,id)=>({id,name:names[id],hand,dealtCardIds:hand.map(c=>c.id),openingGroups:[],finalGroups:[],hasSeenMaal:false,hasDrawnOnce:false})),stock:deal.stock,discardPile:[deal.firstDiscard],currentPlayer:0,handVisible:false,hasDrawn:false};
@@ -26,6 +26,27 @@ export function playMarriage(g:Round,a:MarriageAction,options:{randomIndex?:(len
     if (g.hasDrawn && p.hand.length === 1) throw Error('Leave one card loose to discard.');
     const finalGroups = p.finalGroups.map((item, index) => index === a.groupIndex ? { cards, kind: validation.kind } : item);
     return { ...g, players: replace({ ...p, hand: p.hand.filter(item => item.id !== card.id), finalGroups }) };
+  }
+  if (a.type === 'move-final') {
+    if (!p.hasSeenMaal || !g.maalCard) throw Error('See maal before editing final groups.');
+    const source = p.finalGroups[a.fromGroupIndex];
+    const target = p.finalGroups[a.toGroupIndex];
+    if (!Number.isInteger(a.fromGroupIndex) || !Number.isInteger(a.toGroupIndex) || !source || !target ||
+      a.fromGroupIndex === a.toGroupIndex) throw Error('Choose two different final groups.');
+    const card = source.cards.find(item => item.id === a.cardId);
+    if (!card) throw Error('Choose a card from the original group.');
+
+    const remaining = source.cards.filter(item => item.id !== card.id);
+    const sourceValidation = validateFinalGroup(remaining, g.maalCard);
+    if (!sourceValidation.valid) throw Error('The original group must stay valid after the move.');
+    const expanded = [...target.cards, card];
+    const targetValidation = validateFinalGroup(expanded, g.maalCard);
+    if (!targetValidation.valid) throw Error('That card does not fit the target group.');
+
+    const finalGroups = [...p.finalGroups];
+    finalGroups[a.fromGroupIndex] = { cards: remaining, kind: sourceValidation.kind };
+    finalGroups[a.toGroupIndex] = { cards: expanded, kind: targetValidation.kind };
+    return { ...g, players: replace({ ...p, finalGroups }) };
   }
   if (a.type === 'return-final') {
     if (!p.hasSeenMaal || !g.maalCard) throw Error('See maal before editing final groups.');

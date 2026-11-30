@@ -248,9 +248,12 @@ export default function MarriagePlayScreen() {
       return;
     }
     if (inTray) {
-      if (inTrayBody && fromHand && contains(bounds.get('final-strip'), point)) {
+      if (inTrayBody && !dragged.cards && contains(bounds.get('final-strip'), point)) {
         const groupIndex = groups.findIndex((_, index) => contains(bounds.get(`final-group:${index}`), point));
-        if (groupIndex >= 0) act({ type: 'extend-final', groupIndex, cardId: id }, undefined, true);
+        if (groupIndex >= 0 && groupIndex !== dragged.groupIndex) {
+          if (dragged.groupIndex === undefined) act({ type: 'extend-final', groupIndex, cardId: id }, undefined, true);
+          else act({ type: 'move-final', fromGroupIndex: dragged.groupIndex, toGroupIndex: groupIndex, cardId: id }, undefined, true);
+        }
       }
       return;
     }
@@ -406,6 +409,11 @@ export default function MarriagePlayScreen() {
   const canBuildGroup = canEditHand && (!round.hasDrawn || activePlayer?.hasSeenMaal);
   const canGroup = canBuildGroup && !drag.source;
   const showGroupDrop = activePlayer?.hasSeenMaal && (selectedCards.length > 1 || grouping);
+  const heldGroupIndex = heldCard?.groupIndex;
+  const heldGroup = heldGroupIndex === undefined ? undefined : activePlayer?.finalGroups[heldGroupIndex];
+  const canMoveHeldCard = heldCard && !bundle && round.maalCard && (heldGroup
+    ? validateFinalGroup(heldGroup.cards.filter(card => card.id !== heldCard.card.id), round.maalCard).valid
+    : !round.hasDrawn || activeHand.length > 1);
   const cardWidth = short ? DENSE_CARD.width : 50;
   const handSpacing = cardAdvance(handWidth, cardWidth, activeHand.length, 5) - cardWidth;
   const previewCards = heldCard
@@ -421,6 +429,7 @@ export default function MarriagePlayScreen() {
     : pileDrag ? 'Drop the card into your hand to draw it.'
     : grouping ? 'Drop on the felt to add a group.'
     : bundle ? 'Drop the group into your hand.'
+    : heldGroup ? 'Drop on a highlighted group or back into your hand.'
     : choosingDiscard ? 'Tap where you want the card to land.'
     : draggingWinningCard ? 'Drop on the discard felt to declare.'
     : readyToWin ? 'Drag or double-tap your last card, or tap Declare.'
@@ -513,7 +522,7 @@ export default function MarriagePlayScreen() {
                     {showGroupDrop ? <View style={[styles.groupDrop, grouping && styles.groupDropActive]}>
                       <Text style={styles.groupDropLabel}>Drop selected cards to make a new group</Text>
                     </View> : <Text style={styles.groupEditHint}>{activePlayer.finalGroups.length
-                      ? 'Drag Return group to your hand, or drag cards one at a time.'
+                      ? 'Drag cards between groups or your hand. Drag Return group to move the whole group.'
                       : 'Select cards and drag them here to make a group.'}</Text>}
                     {!!activePlayer.finalGroups.length && <View ref={anchor('final-strip')} collapsable={false}>
                       <ScrollView ref={drag.horizontal} horizontal scrollEnabled={!moving && !drag.source} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groupsStrip}
@@ -524,9 +533,9 @@ export default function MarriagePlayScreen() {
                         }}>
                         {activePlayer.finalGroups.map((group, groupIndex) => (
                           <View key={group.cards[0].id} ref={anchor(`final-group:${groupIndex}`)} collapsable={false} style={styles.openingGroup}>
-                            {heldCard && !bundle && heldCard.groupIndex === undefined && (!round.hasDrawn || activeHand.length > 1) &&
+                            {canMoveHeldCard && groupIndex !== heldGroupIndex &&
                               validateFinalGroup([...group.cards, heldCard.card], round.maalCard!).valid &&
-                              <View pointerEvents="none" style={styles.dropOutline} />}
+                              <View pointerEvents="none" style={styles.dropOutline} testID="marriage-final-group-drop-highlight" />}
                             <View style={styles.finalGroupMeta}>
                               <Text style={[styles.groupKind, styles.finalGroupKind]}>{finalGroupLabel(group.kind)}</Text>
                               <CardDragGesture enabled={Boolean(canEditHand)} vertical

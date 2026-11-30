@@ -7,7 +7,9 @@ const deck = createMarriageDeck();
 const card = (rank: MarriageRank, suit: MarriageSuit, copy = 1) => deck.find(item =>
   item.rank === rank && item.suit === suit && item.deck === copy)!;
 
-function withFinalGroup(maalCard = card('K', 'clubs')): Round {
+function withFinalGroup(maalCard = card('K', 'clubs'), firstLooseCards = [
+  card('J', 'hearts'), card('Q', 'hearts'), card('K', 'hearts'),
+]): Round {
   const openingGroups = (['hearts', 'clubs', 'spades'] as const).map(suit => ({
     cards: (['A', '2', '3'] as const).map(rank => card(rank, suit)),
     kind: 'pure-sequence' as const,
@@ -15,7 +17,7 @@ function withFinalGroup(maalCard = card('K', 'clubs')): Round {
   }));
   const group = { cards: (['6', '7', '8', '9'] as const).map(rank => card(rank, 'diamonds')), kind: 'pure-sequence' as const };
   const loose = [
-    card('J', 'hearts'), card('Q', 'hearts'), card('K', 'hearts'), card('4', 'clubs'),
+    ...firstLooseCards, card('4', 'clubs'),
     card('5', 'clubs'), card('6', 'clubs'), card('4', 'spades'), card('5', 'spades'),
   ];
   const dealt = [...openingGroups.flatMap(item => item.cards), ...group.cards, ...loose];
@@ -36,6 +38,41 @@ function withFinalGroup(maalCard = card('K', 'clubs')): Round {
 }
 
 describe('editable Marriage final groups', () => {
+  function withAdjacentFinalGroups() {
+    const target = [card('10', 'diamonds'), card('J', 'diamonds'), card('Q', 'diamonds')];
+    return playMarriage(withFinalGroup(undefined, target), { type: 'group', ids: target.map(card => card.id) });
+  }
+
+  it.each([false, true])('moves a card atomically between final groups (after draw: %s)', afterDraw => {
+    const grouped = withAdjacentFinalGroups();
+    const before = afterDraw ? playMarriage(grouped, { type: 'draw', source: 'stock' }) : grouped;
+    const player = before.players[0];
+    const [source, target] = player.finalGroups;
+    const moved = source.cards[3];
+    const after = playMarriage(before, { type: 'move-final', fromGroupIndex: 0, toGroupIndex: 1, cardId: moved.id });
+    expect(after.players[0].finalGroups).toEqual([
+      { cards: source.cards.slice(0, 3), kind: 'pure-sequence' },
+      { cards: [...target.cards, moved], kind: 'pure-sequence' },
+    ]);
+    expect(after.players[0].hand).toBe(player.hand);
+    expect(after.players[0].openingGroups).toBe(player.openingGroups);
+    expect(after.players[1]).toBe(before.players[1]);
+    expect(after.hasDrawn).toBe(before.hasDrawn);
+    expect(after.drawnCardId).toBe(before.drawnCardId);
+    expect(after.currentPlayer).toBe(before.currentPlayer);
+    expect(before.players[0].finalGroups).toEqual([source, target]);
+  });
+
+  it('rejects transfers that would break either group or use the same group', () => {
+    const before = withAdjacentFinalGroups();
+    const [source, target] = before.players[0].finalGroups;
+    const action = { type: 'move-final', fromGroupIndex: 0, toGroupIndex: 1 } as const;
+    expect(() => playMarriage(before, { ...action, cardId: source.cards[1].id })).toThrow('original group must stay valid');
+    expect(() => playMarriage(before, { ...action, cardId: source.cards[0].id })).toThrow('does not fit the target group');
+    expect(() => playMarriage(before, { ...action, toGroupIndex: 0, cardId: source.cards[3].id })).toThrow('two different final groups');
+    expect(before.players[0].finalGroups).toEqual([source, target]);
+  });
+
   it('returns one card and preserves a valid remainder and the maal score', () => {
     const maalCard = card('9', 'diamonds', 2);
     const before = withFinalGroup(maalCard);

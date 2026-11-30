@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T18:34:46-05:00 — Codex
+
+- Added a numbered drop area on the Kitti felt. Select exactly three cards and drag any one of them to lift all three together and stage the next group. In-hand drops rearrange only the grabbed card and preserve the selection. Add as group, Undo, and strongest-first split validation still use the existing flow.
+- Verified 219 tests, strict TypeScript, and Expo exports for web, iOS and Android. Browser checks covered the three-card preview, mouse and touch-emulated drops, incomplete and unselected drops, in-hand reordering, tap grouping, and Undo. Also checked 390×760 local handoffs and a five-seat solo deal through showdown at 568×320. Physical-phone testing remains open.
+
 ### 2026-11-29T18:30:30-05:00 — Codex
 
 - Added drag-to-discard after drawing in Dhumbal and Jutpatti. The discard pile highlights during the gesture, including when empty, and the card animates from the release point through the existing discard flow. In-hand drops reorder the fan. Tap selection, Dhumbal's same-rank sets, and both declaration controls remain available.
