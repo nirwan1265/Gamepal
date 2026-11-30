@@ -28,6 +28,23 @@ describe('Carrom rules and physics',()=>{
     expect(settle(g,g.discs).current).toBe(1);expect(settle({...g,current:3},g.discs).current).toBe(0);
     expect(settle(g,pot(g.discs,['man-1'])).current).toBe(1);
   });
+  it('attributes retained gotis to the shooter and clears attribution when a due is paid', () => {
+    const first = createCarrom(['A', 'B', 'C', 'D']);
+    const mixed = settle(first, pot(first.discs, ['man-0', 'man-1']));
+    expect(mixed.current).toBe(1);
+    expect(mixed.discs.filter(d => d.pocketed).map(d => d.pocketedBy)).toEqual([0, 0]);
+
+    const partnerTurn = settle(mixed, mixed.discs);
+    const own = settle(partnerTurn, pot(partnerTurn.discs, ['man-2']));
+    expect(own.discs.find(d => d.id === 'man-2')?.pocketedBy).toBe(2);
+    const striker: Disc = { id: 'striker', kind: 'striker', x: 40, y: 40, vx: 0, vy: 0, pocketed: true };
+    const foul = settle(own, [...pot(own.discs, ['man-4']), striker]);
+    expect(foul.discs.find(d => d.id === 'man-0')).toMatchObject({ pocketed: false });
+    expect(foul.discs.find(d => d.id === 'man-0')?.pocketedBy).toBeUndefined();
+    expect(foul.discs.find(d => d.id === 'man-4')?.pocketedBy).toBeUndefined();
+    expect(foul.discs.filter(d => d.pocketed).map(d => d.pocketedBy)).toEqual([0, 2]);
+    expect(own.discs.find(d => d.id === 'man-0')?.pocketedBy).toBe(0);
+  });
   it('requires prior own piece, then covers queen same or next shot',()=>{
     const g=createCarrom(['A','B']);const early=settle(g,pot(g.discs,['queen']));
     expect(early.queen).toBe('board');expect(early.discs.find(d=>d.id==='queen')!.pocketed).toBe(false);

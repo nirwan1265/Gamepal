@@ -20,7 +20,7 @@ const materials: Record<Kind, { surface: string; rim: string; ring: string }> = 
 
 export function CarromPieces({ discs, striker, angle, power, shot, onSettled, onFailure }: {
   discs: Disc[];
-  striker?: { x: number; y: number; blocked: boolean };
+  striker?: { x: number; y: number; blocked: boolean; held: boolean };
   angle: number;
   power: number;
   shot?: CarromShot;
@@ -98,6 +98,7 @@ export function CarromPieces({ discs, striker, angle, power, shot, onSettled, on
   const surfaceDiscs = active?.discs ?? shot?.discs ?? discs;
   const strikerOrigin = shot?.discs.find(disc => disc.kind === 'striker');
   const readyStriker = shot ? undefined : striker;
+  const readyPosition = readyStriker && drawnBackStriker(readyStriker.x, readyStriker.y, angle, power);
   const releaseAge = time - RELEASE_MS;
 
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -129,12 +130,27 @@ export function CarromPieces({ discs, striker, angle, power, shot, onSettled, on
       const position = releasing ? drawnBackStriker(disc.x, disc.y, releasing.angle, releasing.power, time) : disc;
       return <CarromDisc key={disc.id} disc={disc} x={position.x} y={position.y} releasing={!!releasing} />;
     })}
-    {readyStriker && <CarromDisc disc={{ id: 'striker', kind: 'striker', x: readyStriker.x, y: readyStriker.y, vx: 0, vy: 0, pocketed: false }}
-      {...drawnBackStriker(readyStriker.x, readyStriker.y, angle, power)} blocked={readyStriker.blocked} />}
+    {readyStriker && readyPosition && <>
+      {readyStriker.held && <View testID="carrom-striker-glow" style={[s.heldHalo, circle(readyPosition.x, readyPosition.y, 35)]} />}
+      <CarromDisc disc={{ id: 'striker', kind: 'striker', x: readyStriker.x, y: readyStriker.y, vx: 0, vy: 0, pocketed: false }}
+        {...readyPosition} blocked={readyStriker.blocked} />
+      {readyStriker.held && <StrikerHand {...readyPosition} />}
+    </>}
     {active?.drops.map(({ disc, at }) => {
       const drop = pocketFall(disc, time - at);
       return <CarromDisc key={disc.id} disc={disc} {...drop} dropping />;
     })}
+  </View>;
+}
+
+function StrikerHand({ x, y }: { x: number; y: number }) {
+  return <View testID="carrom-striker-hand" style={[s.hand, {
+    left: `${x / 10}%`, top: `${y / 10}%`, marginLeft: x > 760 ? -35 : 8, marginTop: y < 240 ? 5 : -23,
+  }]}>
+    <View style={s.wrist} />
+    <View style={s.palm} />
+    {[0, 1, 2, 3].map(finger => <View key={finger} style={[s.finger, { left: 4 + finger * 4, top: finger === 3 ? 6 : 3 }]} />)}
+    <View style={s.thumb} />
   </View>;
 }
 
@@ -165,6 +181,13 @@ function CarromDisc({ disc, x, y, scale = 1, opacity = 1, blocked, releasing, dr
 
 const s = StyleSheet.create({
   pulse: { position: 'absolute', borderRadius: 999, borderWidth: 1.5 },
+  heldHalo: { position: 'absolute', borderRadius: 999, borderWidth: 2, borderColor: '#FFF5BA', backgroundColor: '#FFD65D70',
+    shadowColor: '#FFDC65', shadowRadius: 7, shadowOpacity: 1, shadowOffset: { width: 0, height: 0 } },
+  hand: { position: 'absolute', width: 29, height: 27, transform: [{ rotate: '-23deg' }] },
+  wrist: { position: 'absolute', left: 16, top: 16, width: 11, height: 8, borderRadius: 3, borderWidth: 1, borderColor: '#514139', backgroundColor: '#E5DFD5' },
+  palm: { position: 'absolute', left: 7, top: 8, width: 17, height: 14, borderRadius: 6, borderWidth: 1, borderColor: '#514139', backgroundColor: '#FFFCF0' },
+  finger: { position: 'absolute', width: 7, height: 11, borderRadius: 4, borderWidth: 1, borderColor: '#514139', backgroundColor: '#FFFCF0' },
+  thumb: { position: 'absolute', left: 3, top: 12, width: 13, height: 7, borderRadius: 4, borderWidth: 1, borderColor: '#514139', backgroundColor: '#FFFCF0', transform: [{ rotate: '-18deg' }] },
   wake: { position: 'absolute', height: 3, borderRadius: 3, marginTop: -1.5 },
   disc: { position: 'absolute', borderRadius: 999, borderWidth: 1, justifyContent: 'center', alignItems: 'center',
     shadowColor: '#331B13', shadowRadius: 1.5, shadowOffset: { width: 0, height: 1 } },

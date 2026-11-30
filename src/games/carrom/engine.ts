@@ -1,6 +1,6 @@
 import { CARROM_RULES, firstDirectPiece, protectedPiece } from './board';
 export type Kind = 'white' | 'black' | 'queen' | 'striker';
-export type Disc = { id: string; kind: Kind; x: number; y: number; vx: number; vy: number; pocketed: boolean };
+export type Disc = { id: string; kind: Kind; x: number; y: number; vx: number; vy: number; pocketed: boolean; pocketedBy?: number };
 export type Match = { names: string[]; current: number; discs: Disc[]; queen: 'board' | 'pending' | 'covered'; queenTeam?: number; due: number[]; winner?: number; points?: number; message: string };
 export const POCKETS = [[40,40],[960,40],[40,960],[960,960]];
 export const radius = (d: Disc) => d.kind === 'striker' ? 24 : 18;
@@ -37,7 +37,11 @@ function respot(ds:Disc[],id:string) {
   const d=ds.find(p=>p.id===id)!;
   for(let ring=0;ring<22;ring++) for(let i=0;i<Math.max(1,ring*8);i++) {
     const a=i*Math.PI*2/Math.max(1,ring*8),x=500+ring*20*Math.cos(a),y=500+ring*20*Math.sin(a);
-    if(ds.every(p=>p.id===id || p.pocketed || Math.hypot(p.x-x,p.y-y)>=radius(p)+radius(d)+1)){Object.assign(d,{x,y,vx:0,vy:0,pocketed:false});return;}
+    if(ds.every(p=>p.id===id || p.pocketed || Math.hypot(p.x-x,p.y-y)>=radius(p)+radius(d)+1)){
+      Object.assign(d,{x,y,vx:0,vy:0,pocketed:false});
+      delete d.pocketedBy;
+      return;
+    }
   }
   throw new Error('No free return position.');
 }
@@ -74,5 +78,8 @@ export function settle(before:Match,after:Disc[]):Match {
     else {g.winner=side;g.points=remaining(opponent)+(g.queenTeam===side?3:0);note='All own pieces cleared — board won!';}
   }
   g.current=repeat ? before.current : (before.current+1)%before.names.length;
+  for (const disc of fresh) {
+    if (disc.pocketed && (disc.kind === 'white' || disc.kind === 'black')) disc.pocketedBy = before.current;
+  }
   g.message=note;return g;
 }

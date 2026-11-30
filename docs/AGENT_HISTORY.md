@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T12:19:35-05:00 — Codex
+
+- Polished Carrom’s striker pull and snap release. Live gotis interpolate between fixed Planck positions, with short trails at speed and brief marks at significant piece and cushion contacts.
+- Captured gotis and strikers shrink and fade into the pocket. Scoring and turn changes wait for the last drop and use the exact settled physics state. The shot continues while visiting Settings.
+- Verified 201 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Mobile-width browser checks covered direct pull, rack and cushion rebounds, two gotis dropping before scoring, a striker foul, and four-seat solo playback through Settings. Next: check touch and animation pacing on physical phones.
+
 ### 2026-11-29T12:12:33-05:00 — Codex
 
 - Animated Jutpatti’s five-card deal, stock and public discard draws, and single-card discards in solo and local play. Both draw-and-discard games share the same motion and commit accepted actions once.

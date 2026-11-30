@@ -26,10 +26,12 @@ export default function CarromScreen() {
   const [solo,setSolo]=useState(initialSolo),[difficulty,setDifficulty]=useState<Difficulty>('medium'),[humanSeat,setHumanSeat]=useState(0);
   const bot=Boolean(game && solo && game.current!==humanSeat && game.winner===undefined);
   const [extraControls,setExtraControls]=useState(false);
+  const [strikerHeld, setStrikerHeld] = useState(false);
   const [offset,setOffset]=useState(.5),[angle,setAngle]=useState(-Math.PI/2),[power,setPower]=useState(0),[dragging,setDragging]=useState(false),[error,setError]=useState(''),[confirm,setConfirm]=useState(false);
   // Settings can clear a pull while the board continues any accepted shot.
   useFocusEffect(useCallback(() => () => {
     setDragging(false);
+    setStrikerHeld(false);
     setPower(0);
   }, []));
   useEffect(()=>setError(''),[angle,offset]);
@@ -111,10 +113,10 @@ export default function CarromScreen() {
           <View style={s.pocketWell} />
         </View>)}
 
-        {!busy && available && game.winner===undefined && <CarromAimGuide discs={game.discs} origin={[pos[0],pos[1]]} angle={angle} blocked={Boolean(blocked)}/>}
         <CarromPieces discs={game.discs} shot={playing?.motion} angle={angle} power={power}
-          striker={!busy && game.winner===undefined ? { x: pos[0], y: pos[1], blocked: !available } : undefined}
+          striker={!busy && game.winner===undefined ? { x: pos[0], y: pos[1], blocked: !available, held: strikerHeld } : undefined}
           onSettled={finishShot} onFailure={failShot} />
+        {!busy && available && game.winner===undefined && <CarromAimGuide discs={game.discs} origin={[pos[0],pos[1]]} angle={angle} blocked={Boolean(blocked)}/>}
         {!busy && blocked && <View pointerEvents="none" style={{position:'absolute',left:`${(blocked.x-26)/10}%`,top:`${(blocked.y-26)/10}%`,width:'5.2%',height:'5.2%',borderRadius:99,borderWidth:3,borderColor:'#A52828'}}/>}
         {power>0 && !busy && game.winner===undefined && <>
           <View pointerEvents="none" style={[s.pullRing,{
@@ -127,7 +129,8 @@ export default function CarromScreen() {
             top:`${pos[1]/10}%`,marginTop:pos[1]<300?20:-45,
           }]}>{Math.round(power*100)}%</Text>
         </>}
-        <CarromBoardControls side={side} position={[pos[0],pos[1]]} angle={angle} disabled={busy||bot||confirm||game.winner!==undefined} onPlace={setOffset} onAim={setAngle} onPower={adjustPower} onShoot={shoot} onDragging={setDragging}/>
+        <CarromBoardControls side={side} position={[pos[0],pos[1]]} angle={angle} disabled={busy||bot||confirm||game.winner!==undefined}
+          onPlace={setOffset} onAim={setAngle} onPower={adjustPower} onShoot={shoot} onDragging={setDragging} onStrikerHeld={setStrikerHeld}/>
       </View>
     )}>
     {!game ? <>
@@ -145,6 +148,7 @@ export default function CarromScreen() {
       <Text style={s.copy}>White: {setupNames.filter((_,i)=>i%2===0).join(' + ')}{'\n'}Black: {setupNames.filter((_,i)=>i%2===1).join(' + ')}{'\n'}White starts; partners sit opposite. Striker foul returns your pocketed pieces plus one due and ends the turn. Queen requires an own piece from an earlier shot. Last own piece before queen cover loses the board.</Text>
       {button('Start board',start)}
     </> : <>
+      <CarromSeats game={game} />
       {game.winner !== undefined ? <ResultPanel
         title={`${ownKind(game.winner) === 'white' ? 'White' : 'Black'} wins!`}
         detail={`${game.names.filter((_, seat) => seat % 2 === game.winner).join(' + ')} · ${game.message}`}
@@ -152,7 +156,7 @@ export default function CarromScreen() {
       : <TurnPanel player={`${game.names[game.current]} · ${ownKind(team(game))}`}
         instruction={busy ? 'Pieces moving…' : confirm ? 'Board paused.' : bot
           ? `${game.names[game.current]} is lining up a ${difficulty} shot.`
-          : 'Slide to place the striker, aim, then pull back and release.'}>
+          : 'Drag the striker along the baseline. Tap the board to aim, then pull back and release.'}>
         {!busy && <Text style={s.copy}>{game.message}</Text>}
       </TurnPanel>}
       {!busy && game.winner===undefined && blocked && <Text accessibilityLiveRegion="polite" style={s.error}>Protected piece in this aim. Hit a cushion or another piece first.</Text>}
@@ -171,4 +175,35 @@ export default function CarromScreen() {
     </>}
   </PlayColumns></SafeAreaView>;
 }
+
+function CarromSeats({ game }: { game: Match }) {
+  const counts = game.names.map(() => 0);
+  for (const disc of game.discs) {
+    if (disc.pocketed && disc.pocketedBy !== undefined) counts[disc.pocketedBy]++;
+  }
+  return <View style={seatStyles.list}>{game.names.map((name, seat) => {
+    const white = ownKind(seat % 2) === 'white';
+    const current = game.winner === undefined && game.current === seat;
+    return <View key={seat} accessible accessibilityLabel={`${name}, ${white ? 'white' : 'black'}, ${counts[seat]} gotis pocketed${current ? ', current turn' : ''}`}
+      style={[seatStyles.seat, current && seatStyles.active]} testID={`carrom-seat-${seat}`}>
+      <View style={[seatStyles.goti, !white && seatStyles.black]} />
+      <Text style={seatStyles.name} numberOfLines={1}>{name}</Text>
+      <View style={seatStyles.pocket}><Text style={seatStyles.count}>{counts[seat]}</Text></View>
+    </View>;
+  })}</View>;
+}
+
+const seatStyles = StyleSheet.create({
+  list: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  seat: { flexBasis: '46%', flexGrow: 1, minWidth: 90, minHeight: 34, flexDirection: 'row', alignItems: 'center',
+    gap: 5, paddingHorizontal: 5, borderWidth: 1, borderRadius: 9, borderColor: '#CAB499', backgroundColor: '#FFF8E9' },
+  active: { borderColor: '#AD7938', backgroundColor: '#FFEAC0' },
+  goti: { width: 11, height: 11, borderRadius: 6, borderWidth: 1, borderColor: '#987149', backgroundColor: '#FFFDF5' },
+  black: { borderColor: '#191B18', backgroundColor: '#313633' },
+  name: { flex: 1, minWidth: 0, fontSize: 12, fontWeight: '800', color: '#432B1E' },
+  pocket: { minWidth: 22, minHeight: 22, paddingHorizontal: 3, borderRadius: 12, borderWidth: 2,
+    borderColor: '#9A6E4D', backgroundColor: '#231C18', alignItems: 'center', justifyContent: 'center' },
+  count: { color: '#FFF4D6', fontSize: 12, fontWeight: '900' },
+});
+
 const s=StyleSheet.create({page:{flex:1,backgroundColor:'#F4E9D8'},content:{padding:16,gap:12},title:{fontSize:24,fontWeight:'900',color:'#302019'},copy:{fontSize:14,lineHeight:21,color:'#49372C'},row:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,flexWrap:'wrap'},grow:{flex:1},input:{minHeight:48,padding:12,borderWidth:1,borderColor:'#89715A',borderRadius:10},button:{minHeight:48,padding:12,justifyContent:'center',alignItems:'center',backgroundColor:'#DAB05B',borderRadius:12},buttonText:{fontWeight:'800',color:'#302019'},disabled:{opacity:.45},board:{width:'100%',maxWidth:520,alignSelf:'center',aspectRatio:1,backgroundColor:'#DFB383',borderWidth:8,borderColor:'#663A26',borderRadius:22,overflow:'hidden'},surface:{width:'100%',height:'100%'},boardInset:{...StyleSheet.absoluteFill,borderWidth:2,borderColor:'#A3693D',borderRadius:13},pocket:{position:'absolute',width:'7.2%',height:'7.2%',borderRadius:999,backgroundColor:'#201D1A',borderWidth:2,borderColor:'#6F4B38'},pocketWell:{...StyleSheet.absoluteFill,margin:1,borderRadius:999,backgroundColor:'#100D0C',borderTopWidth:2,borderTopColor:'#36271F'},pullRing:{position:'absolute',borderRadius:99,borderWidth:2},powerLabel:{position:'absolute',width:44,marginLeft:-22,textAlign:'center',backgroundColor:'#FFF8E9',color:'#302019',fontWeight:'900',paddingVertical:4,borderRadius:6},error:{color:'#9C2020',fontSize:14}});
