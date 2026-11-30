@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T15:34:16-05:00 — Codex
+
+- After seeing maal in Marriage, select cards and drag any of them into the final group panel to make a new group. The preview shows a stack and card count, and the panel accepts drops even before its first group. Dropping a stack over an existing group creates a separate group.
+- Reused group validation and the final discard requirement. If a drop fails validation, the cards stay selected so the player can adjust them.
+- Verified 213 tests, TypeScript, and Expo exports for web, iOS, and Android. Browser checks covered invalid selections, empty and occupied final group panels, same-turn declaration, and bundle edge scrolling with emulated touch at 320px. Next: check drag feel on physical phones.
+
 ### 2026-11-29T12:54:01-05:00 — Codex
 
 - Replaced the Marriage arrange toggle and two-card swaps with drag insertion, keyboard nudges, and screen-reader move actions. Dragging near the edge scrolls the hand or the final-group strip.
