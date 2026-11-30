@@ -27,6 +27,8 @@ The first playable Kitti preset is defined in [`KITTI_RULESET.md`](./KITTI_RULES
 
 The first playable Call Break preset is defined in [`CALL_BREAK_RULESET.md`](./CALL_BREAK_RULESET.md). It follows Nepali Games’ clockwise forced-play rules and five-deal decimal scoring.
 
+The optional play-chip stake settles final totals relative to the table average, as in the [Nepal Tools Call Break calculator](https://jameskulu.com.np/tools/games/call-break-calculator/).
+
 The first playable Joker preset is defined in [`JOKER_RULESET.md`](./JOKER_RULESET.md). It is the owner’s four-player Old Maid-style game, not a generic game sharing the same name.
 
 ## Product rule

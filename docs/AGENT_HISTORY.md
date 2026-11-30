@@ -2,6 +2,13 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T17:37:01-05:00 — Codex
+
+- Set native Gamepal to landscape, with full-screen orientation support on iPad and safe-area spacing around the game content. Web retains a portrait layout for narrow viewports.
+- Expanded the green tables in all eight card games, using a full-width table and a bottom card fan in Marriage. Ludo, Baghchal, Carrom and Snakes & Ladders place the board beside turn controls.
+- Added a collapsible Marriage Groups tray that keeps the hand reachable. It shows the player's Tiplu and opening or final groups. Drag single cards between the tray and hand, or drop a selected stack onto the Groups tab or final tray to group it. The tray closes at private handoff.
+- Verified the generated native orientation settings, 214 tests, TypeScript and Expo exports for web, iOS and Android. Landscape browser checks covered all twelve games, the 568×320 Marriage layout, touch-emulated grouping through declaration, five Marriage seats and the 17-seat Flash rail. Next: verify orientation and gesture feel on physical phones.
+
 ### 2026-11-29T17:24:11-05:00 — Codex
 
 - Reframed Ludo for portrait play. The classic board pairs each player avatar with its yard. The six-arm layout fits up to six seats in two rows. Seats show home counts and highlight the current turn.

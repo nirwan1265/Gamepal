@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { FlashCard } from '../flash/engine';
 import type { MarriageRank, MarriageSuit } from '../marriage/deck';
-import { callBreakTrickWinner, dealCallBreak, legalCallBreakCards, scoreCallBreakDeal } from './engine';
+import { callBreakTrickWinner, dealCallBreak, legalCallBreakCards, scoreCallBreakDeal, settleCallBreakMatch } from './engine';
 
 let id = 0;
 function card(rank: MarriageRank, suit: MarriageSuit): FlashCard { id += 1; return { id: `${id}`, rank, suit, deck: 1 }; }
@@ -41,5 +41,15 @@ describe('Call Break engine', () => {
     expect(scoreCallBreakDeal(3, 3)).toBe(3);
     expect(scoreCallBreakDeal(3, 5)).toBe(3.2);
     expect(scoreCallBreakDeal(3, 2)).toBe(-3);
+  });
+
+  it('settles all four players against the final table average', () => {
+    expect(settleCallBreakMatch([9.7, -6.3, 9.5, 9.4], 10)).toEqual([41.25, -118.75, 39.25, 38.25]);
+    expect(settleCallBreakMatch([10.1, 10.1, 9.8, 10.1], 0.25)).toEqual([0.01875, 0.01875, -0.05625, 0.01875]);
+  });
+
+  it('pays zero for equal totals or a points-only match', () => {
+    expect(settleCallBreakMatch([5, 5, 5, 5], 10)).toEqual([0, 0, 0, 0]);
+    expect(settleCallBreakMatch([9.7, -6.3, 9.5, 9.4], 0)).toEqual([0, 0, 0, 0]);
   });
 });

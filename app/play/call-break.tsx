@@ -20,16 +20,20 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PlayingCard } from '@/src/components/PlayingCard';
-import { callBreakTrickWinner, legalCallBreakCards } from '@/src/games/callbreak/engine';
+import { callBreakTrickWinner, legalCallBreakCards, settleCallBreakMatch } from '@/src/games/callbreak/engine';
 
 import {createCallBreakRound,playCallBreak,type Round,type Action} from '@/src/games/callbreak/table';
 import {chooseCallBreakAction,observeCallBreak,type Difficulty} from '@/src/games/callbreak/computer';
 
 type Playback = { before: Round; after: Round; motion: TrickMotion };
 type Stage = 'play' | 'hold' | 'collect';
+const chipAmount = new Intl.NumberFormat(undefined, { maximumFractionDigits: 5 });
+const signedChipAmount = new Intl.NumberFormat(undefined, { maximumFractionDigits: 5, signDisplay: 'exceptZero' });
 
 export default function CallBreakScreen() {
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
+  const [rateInput, setRateInput] = useState('0');
+  const [chipsPerPoint, setChipsPerPoint] = useState(0);
   const [totals, setTotals] = useState([0, 0, 0, 0]);
   const [dealNumber, setDealNumber] = useState(1);
   const [round, setRound] = useState<Round>();
@@ -120,9 +124,18 @@ export default function CallBreakScreen() {
   }, [round, botTurn, playback, botError, difficulty, retry, accept]));
 
   function startDeal(dealer = Math.floor(Math.random() * 4), reset = true) {
+    if (reset) {
+      const rate = rateInput.trim().replace(',', '.') || '0';
+      if (!/^(?:\d{1,6}(?:\.\d{0,2})?|\.\d{1,2})$/.test(rate)) {
+        setMessage('Enter 0 to 999,999.99 chips per point, with up to two decimal places.');
+        return;
+      }
+      setChipsPerPoint(Number(rate));
+      setTotals([0, 0, 0, 0]);
+      setDealNumber(1);
+    }
     setBotError('');
     setSoloHandShown(false);
-    if (reset) { setTotals([0, 0, 0, 0]); setDealNumber(1); }
     cue('card');
     setRound(createCallBreakRound(names.map((name,id)=>solo?(id===0?'You':`Computer ${id}`):(name.trim()||`Player ${id+1}`)),dealer));
     handOrder.resetDeal();
@@ -148,11 +161,44 @@ export default function CallBreakScreen() {
     setDealNumber((value) => value + 1); startDeal((round.dealer + 1) % 4, false);
   }
 
-  if (!round) return <SafeAreaView style={s.safe}><Stack.Screen options={{ title: 'Call Break' }} /><ScrollView contentContainerStyle={s.setup}><Text style={s.eyebrow}>CALL BREAK · कल ब्रेक</Text><Text style={s.title}>Four players, five deals</Text><Pressable accessibilityRole="button" style={s.gold} onPress={()=>setSolo(v=>!v)}><Text style={s.goldText}>{solo?'Solo · switch to local friends':'Local friends · switch to solo'}</Text></Pressable>{solo&&<><View style={s.actions}>{(['easy','medium','hard'] as Difficulty[]).map(level=><Pressable accessibilityRole="button" accessibilityState={{selected:level===difficulty}} key={level} style={s.small} onPress={()=>setDifficulty(level)}><Text style={s.smallText}>{level===difficulty?'✓ ':''}{level}</Text></Pressable>)}</View><Text style={s.copy}>You against three computers. Easy plays casually; Medium values high cards; Hard tracks played cards and revealed suit shortages. No opponent can see your hand.</Text></>}<Text style={s.copy}>Call your tricks, follow and beat the led suit when required, and remember that spades always trump.</Text>{!solo&&<Text style={s.label}>Player names</Text>}{!solo&&names.map((name, id) => <TextInput key={id} style={s.input} value={name} onChangeText={(value) => setNames((current) => current.map((item, index) => index === id ? value : item))} />)}<Pressable style={s.gold} onPress={() => startDeal()}><Text style={s.goldText}>Random dealer, shuffle & deal</Text></Pressable></ScrollView></SafeAreaView>;
+  if (!round) return <SafeAreaView style={s.safe}>
+    <Stack.Screen options={{ title: 'Call Break' }} />
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.setup}>
+      <Text style={s.eyebrow}>CALL BREAK · कल ब्रेक</Text>
+      <Text style={s.title}>Four players, five deals</Text>
+      <Pressable accessibilityRole="button" style={s.gold} onPress={() => setSolo(value => !value)}>
+        <Text style={s.goldText}>{solo ? 'Solo · switch to local friends' : 'Local friends · switch to solo'}</Text>
+      </Pressable>
+      {solo && <>
+        <View style={s.actions}>{(['easy', 'medium', 'hard'] as Difficulty[]).map(level => (
+          <Pressable accessibilityRole="button" accessibilityState={{ selected: level === difficulty }}
+            key={level} style={s.small} onPress={() => setDifficulty(level)}>
+            <Text style={s.smallText}>{level === difficulty ? '✓ ' : ''}{level}</Text>
+          </Pressable>
+        ))}</View>
+        <Text style={s.copy}>You against three computers. Easy plays casually. Medium values high cards. Hard tracks played cards and revealed suit shortages. No opponent can see your hand.</Text>
+      </>}
+      <Text style={s.copy}>Call your tricks, follow and beat the led suit when required, and remember that spades always trump.</Text>
+      <Text style={s.label}>Play chips per point</Text>
+      <TextInput accessibilityLabel="Play chips per point" style={s.input} keyboardType="decimal-pad"
+        value={rateInput} onChangeText={value => { setRateInput(value); setMessage(undefined); }} />
+      <Text style={s.stakeHint}>Scores above the table average gain chips after deal five. Scores below it lose chips. Use 0 for points only.</Text>
+      {!solo && <>
+        <Text style={s.label}>Player names</Text>
+        {names.map((name, id) => <TextInput key={id} style={s.input} value={name}
+          onChangeText={value => setNames(current => current.map((item, index) => index === id ? value : item))} />)}
+      </>}
+      {!!message && <Text accessibilityLiveRegion="polite" style={s.message}>{message}</Text>}
+      <Pressable accessibilityRole="button" style={s.gold} onPress={() => startDeal()}>
+        <Text style={s.goldText}>Random dealer, shuffle &amp; deal</Text>
+      </Pressable>
+    </ScrollView>
+  </SafeAreaView>;
 
   if (round.result) {
     const matchDone = dealNumber === 5;
     const { totals: resultTotals, points } = round.result;
+    const settlement = matchDone && chipsPerPoint > 0 ? settleCallBreakMatch(resultTotals, chipsPerPoint) : undefined;
     const ranking = matchDone ? resultTotals : points;
     const highest = Math.max(...ranking);
     const leaders = round.players.filter(player => ranking[player.id] === highest);
@@ -171,7 +217,7 @@ export default function CallBreakScreen() {
           {lastTrick && <View style={s.trickCards}>{lastTrick.map(entry => <PlayingCard key={entry.playerId}
             card={entry.card} compact highlighted={entry.playerId === lastWinner} />)}</View>}
         </ResultPanel>
-        <ScoreTable title="Calls, tricks and scores" columns={['Call', 'Tricks', 'Change', 'Total']}
+        <ScoreTable title="Calls, tricks and scores" columns={['Call', 'Tricks', 'Change', 'Total', ...(settlement ? ['Play chips'] : [])]}
           rows={round.players.map(player => ({
             id: player.id,
             name: player.name,
@@ -182,8 +228,12 @@ export default function CallBreakScreen() {
               { value: player.tricks },
               { value: `${points[player.id] > 0 ? '+' : ''}${points[player.id].toFixed(1)}`, change: points[player.id] },
               { value: resultTotals[player.id].toFixed(1) },
+              ...(settlement ? [{ value: signedChipAmount.format(settlement[player.id]), change: settlement[player.id] }] : []),
             ],
           }))} />
+        {settlement && <Text style={s.settlementNote}>
+          {chipAmount.format(chipsPerPoint)} play chips per point · Each final score is compared with the table average.
+        </Text>}
         <Pressable style={s.gold} onPress={nextDeal}><Text style={s.goldText}>{matchDone ? 'New match' : 'Rotate dealer & deal again'}</Text></Pressable>
       </ScrollView>
     </SafeAreaView>;
@@ -310,4 +360,6 @@ const s = StyleSheet.create({
   bid: { width: '23%', minHeight: 48, backgroundColor: '#A93831', borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   bidText: { color: '#FFF8EA', fontSize: 18, fontWeight: '900' },
   message: { color: '#8B3027', fontSize: 13, textAlign: 'center', marginTop: 8 },
+  stakeHint: { color: '#425047', fontSize: 13, marginBottom: 8 },
+  settlementNote: { color: '#E0E9E1', fontSize: 13, marginTop: 8 },
 });

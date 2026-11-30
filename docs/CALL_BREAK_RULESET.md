@@ -27,6 +27,12 @@ The highest spade wins a trick. Without a spade, the highest card of the led sui
 - A player who misses the call scores the negative value of the call.
 - Dealer rotates after each deal. A match lasts five deals and the highest total wins; tied totals share the win.
 
+## Optional play-chip stake
+
+Set the play chips per point before the first deal. A rate of zero leaves the match points-only. After deal five, the results table shows each player's net chips as `(final points − table average) × chips per point`. A score equal to the average settles at zero. Higher scores receive chips and lower scores pay chips, so the table's net is zero.
+
+This optional Gamepal house rule follows the table-average settlement in the [Nepal Tools Call Break calculator](https://jameskulu.com.np/tools/games/call-break-calculator/). The rate stays fixed through all five deals in solo and local play. The ledger uses virtual chips and retains the precision of fractional points and chip rates.
+
 ## Interface-only controls
 
 Before calling, a player may select two cards to switch their visible positions or sort the hand. These controls do not exchange cards with another player. The deal button randomizes the dealer, deck, and hands.
