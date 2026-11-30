@@ -25,3 +25,26 @@ export function fanDropIndex(source: number, distance: number, advance: number, 
   if (advance <= 0) return source;
   return Math.min(count - 1, Math.max(0, source + Math.round(distance / advance)));
 }
+
+export function cardGridLayout(width: number, count: number, card: { width: number; height: number }, gap: number) {
+  if (count === 0) return { height: 0, slots: [] };
+  const capacity = width > 0 ? Math.max(1, Math.floor((width + gap) / (card.width + gap))) : count;
+  const rows = Math.ceil(count / capacity);
+  const columns = Math.ceil(count / rows);
+  const slots = Array.from({ length: count }, (_, index) => {
+    const row = Math.floor(index / columns);
+    const inRow = Math.min(columns, count - row * columns);
+    const rowWidth = inRow * (card.width + gap) - gap;
+    return {
+      x: Math.max(0, (width - rowWidth) / 2) + (index % columns) * (card.width + gap),
+      y: row * (card.height + gap),
+    };
+  });
+  return { height: rows * (card.height + gap) - gap, slots };
+}
+
+export function cardGridDropIndex(slots: readonly { x: number; y: number }[], source: number, dx: number, dy: number) {
+  const start = slots[source];
+  const distance = (slot: { x: number; y: number }) => Math.hypot(slot.x - start.x - dx, slot.y - start.y - dy);
+  return slots.reduce((nearest, slot, index) => distance(slot) < distance(slots[nearest]) ? index : nearest, source);
+}

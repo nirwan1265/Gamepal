@@ -1,9 +1,9 @@
 import { Children, isValidElement, useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { cardAdvance, contains, fanDropIndex, placeInHand } from '@/src/games/handLayout';
+import { cardAdvance, cardGridDropIndex, cardGridLayout, contains, fanDropIndex, placeInHand } from '@/src/games/handLayout';
 import { CardDragGesture, type CardDragPoint } from './CardDragGesture';
 import { measureAnchor } from './CardTransfer';
-import { CardFanContext, DENSE_CARD } from './PlayingCard';
+import { CardFanContext, DENSE_CARD, SHORT_CARD } from './PlayingCard';
 import { TableSeatAvatar } from './TableSeatAvatar';
 
 type Reorder = {
@@ -35,7 +35,7 @@ function placeCard(order: Reorder, from: number, to: number) {
   order.onOrder(placeInHand([...order.ids], order.ids[from], { target: order.ids[to], after: to > from }));
 }
 
-export function TableHand({ seat, name, active, children, empty, trailing, reorder, handRef, dropActive }: {
+export function TableHand({ seat, name, active, children, empty, trailing, reorder, handRef, dropActive, fullTargets }: {
   seat: number;
   name: string;
   active?: boolean;
@@ -45,29 +45,37 @@ export function TableHand({ seat, name, active, children, empty, trailing, reord
   reorder?: Reorder;
   handRef?: Ref<ComponentRef<typeof View>>;
   dropActive?: boolean;
+  fullTargets?: boolean;
 }) {
   const [width, setWidth] = useState(0);
   const [preview, setPreview] = useState<Preview>();
+  const [held, setHeld] = useState<number>();
   const rail = useRef<ComponentRef<typeof View>>(null);
   const drag = useRef<Drag | undefined>(undefined);
   const version = useRef(0);
   const cards = Children.toArray(children);
   const gap = cards.length > 2 ? -4 : 5;
   const advance = cardAdvance(width, DENSE_CARD.width, cards.length, gap);
+  const grid = fullTargets ? cardGridLayout(width, cards.length, SHORT_CARD, 4) : undefined;
   const order = reorder && reorder.ids.length === cards.length && (cards.length > 1 || reorder.dropTarget)
     ? reorder : undefined;
-  const key = order ? JSON.stringify([seat, advance, order.ids, Boolean(order.dropTarget), order.dropTarget?.dragTogether]) : '';
+  const key = order ? JSON.stringify([seat, grid ? width : advance, order.ids, Boolean(order.dropTarget), order.dropTarget?.dragTogether]) : '';
   const live = useRef({ order, key });
   live.current = { order, key };
 
   useEffect(() => {
     setPreview(undefined);
+    setHeld(undefined);
     return () => {
       version.current++;
       drag.current?.target?.onDragActive(false);
       drag.current = undefined;
     };
   }, [key]);
+
+  function dropIndex(source: number, dx: number, dy: number) {
+    return grid ? cardGridDropIndex(grid.slots, source, dx, dy) : fanDropIndex(source, dx, advance, cards.length);
+  }
 
   function move(source: number, point: CardDragPoint, start: CardDragPoint) {
     if (!order) return;
@@ -82,8 +90,12 @@ export function TableHand({ seat, name, active, children, empty, trailing, reord
     if (drag.current.source !== source) return;
     const distance = point.x - drag.current.start.x;
     const lift = point.y - drag.current.start.y;
-    if (drag.current.target && lift < -16) {
+    if (drag.current.target && lift < -16 && !grid) {
       setPreview({ source, x: distance, y: lift - 8, companions: drag.current.companions });
+      return;
+    }
+    if (grid) {
+      setPreview({ source, x: distance, y: lift - 8, insertion: dropIndex(source, distance, lift) });
       return;
     }
     const offset = Math.max(-source * advance, Math.min((cards.length - source - 1) * advance, distance));
@@ -108,7 +120,7 @@ export function TableHand({ seat, name, active, children, empty, trailing, reord
     }
     if (point.x < bounds.x - 12 || point.x > bounds.x + bounds.w + 12 ||
         point.y < bounds.y - 24 || point.y > bounds.y + bounds.h + 12) return;
-    placeCard(currentOrder, source, fanDropIndex(source, point.x - accepted.start.x, advance, cards.length));
+    placeCard(currentOrder, source, dropIndex(source, point.x - accepted.start.x, point.y - accepted.start.y));
   }
 
   const companions = preview?.companions ?? [];
@@ -116,7 +128,7 @@ export function TableHand({ seat, name, active, children, empty, trailing, reord
     <View accessible accessibilityLabel={`Your seat, ${name}`} style={styles.avatar}>
       <TableSeatAvatar seat={seat} active={active} compact />
     </View>
-    {cards.length > 0 ? <View ref={rail} collapsable={false} style={styles.cards} testID="table-hand-fan"
+    {cards.length > 0 ? <View ref={rail} collapsable={false} style={[styles.cards, grid && { height: grid.height + 12 }]} testID="table-hand-fan"
       onLayout={event => setWidth(event.nativeEvent.layout.width)}>
       {cards.map((card, index) => {
         const companionIndex = order ? companions.indexOf(order.ids[index]) : -1;
@@ -125,22 +137,28 @@ export function TableHand({ seat, name, active, children, empty, trailing, reord
         const nudge = order && cards.length > 1 ? (direction: -1 | 1) => {
           if (!drag.current) placeCard(order, index, index + direction);
         } : undefined;
+        const slot = grid?.slots[index];
         return <View key={isValidElement(card) ? card.key : index}
-          style={[styles.cardSlot, index > 0 && { marginLeft: advance - DENSE_CARD.width, zIndex: index },
+          style={[styles.cardSlot, slot
+            ? { position: 'absolute', left: slot.x, top: slot.y + 8 }
+            : index > 0 && { marginLeft: advance - DENSE_CARD.width, zIndex: index },
             moving && { zIndex: cards.length + companions.length - offset, transform: [
               { translateX: moving.x + (moving.source - index) * advance - offset * 12 },
               { translateY: moving.y - offset * 4 },
             ] }]}>
-          <CardFanContext.Provider value={{ advance, nudge }}>
+          <CardFanContext.Provider value={slot ? { nudge } : { advance, nudge }}>
             {order ? <CardDragGesture enabled onTap={() => order.onTap?.(order.ids[index])}
-              onPointerTap={order.onPointerTap && (() => order.onPointerTap?.(order.ids[index]))}
+              onPointerTap={slot || order.onPointerTap ? () => (order.onPointerTap ?? order.onTap)?.(order.ids[index]) : undefined}
+              onContact={slot ? down => setHeld(down ? index : undefined) : undefined}
               onDrag={(point, start) => move(index, point, start)} onEnd={point => void drop(index, point)} onNudge={nudge}>
               {card}
             </CardDragGesture> : card}
+            {slot && (held === index || moving || preview?.insertion === index) &&
+              <View pointerEvents="none" style={styles.targetOutline} />}
           </CardFanContext.Provider>
         </View>;
       })}
-      {preview?.insertion !== undefined && order && <View pointerEvents="none"
+      {!grid && preview?.insertion !== undefined && order && <View pointerEvents="none"
         style={[styles.dropMark, { left: preview.insertion * advance, zIndex: cards.length + 1 }]} />}
     </View> : <Text style={styles.empty}>{empty}</Text>}
     {trailing}
@@ -156,6 +174,7 @@ const styles = StyleSheet.create({
   dropActive: { borderColor: '#FFD886', backgroundColor: '#295849' },
   cards: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', paddingTop: 8, paddingBottom: 4 },
   cardSlot: { width: DENSE_CARD.width, flexShrink: 0 },
+  targetOutline: { ...StyleSheet.absoluteFill, borderRadius: 7, borderWidth: 2, borderColor: '#FFD886' },
   dropMark: { position: 'absolute', top: 6, bottom: 3, width: 2, borderRadius: 1, backgroundColor: '#FFD886' },
   empty: { flex: 1, color: '#FFF8EA', fontSize: 12, fontWeight: '700' },
 });

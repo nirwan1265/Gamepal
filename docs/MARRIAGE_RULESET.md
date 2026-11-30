@@ -17,6 +17,7 @@ Implemented:
 - After seeing maal, players can build and edit private final groups before or after drawing. Until declaration, tap a card to return it to the loose hand or use **Return group**. If the remaining cards fail validation, the whole group returns.
 - Drag the **Return group** control onto the highlighted hand to move an entire final group. The cards stay together at the drop position. Tap the control to return the group without dragging.
 - Drag cards to reorder the loose hand or move individual cards between the hand and final groups. A card can join an existing final group if the expanded group validates.
+- In landscape, tap **Spread** to see and arrange the loose hand across rows. **Fold** brings the felt back with the same hand order and selection. **Groups** and **Declare** bring the felt back when opening the group tray or choosing a landing spot.
 - Drag a loose card onto a final-group card, or drag a final-group card onto a loose card, to exchange their positions. The swap requires a valid resulting group and can use the last loose card after drawing. Drop a final-group card on open hand space to return it without swapping.
 - Drag a card onto another card in a different final group to swap them. Drop on open group space to move just the dragged card. Both groups must be valid afterward.
 - **Undo** and **Redo** step back and forward through your latest final-group edit, including its hand order. A card drawn since that edit stays in your hand. A new edit replaces the redo step. Discarding or declaring clears the history.

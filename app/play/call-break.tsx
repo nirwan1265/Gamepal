@@ -295,7 +295,7 @@ export default function CallBreakScreen() {
     <TableScenery />
     <View ref={anchor('table')} collapsable={false} style={s.live}>
       <PlayColumns contentStyle={s.play} controlsRef={controls} locked={!!playback} hand={
-        <TableHand seat={viewer!.id} name={viewer!.name} active={turnReady}
+        <TableHand seat={viewer!.id} name={viewer!.name} active={turnReady} fullTargets
           reorder={showHand && turnReady ? {
             ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder, onTap: playCard,
             dropTarget: bidding ? undefined : {
@@ -307,7 +307,7 @@ export default function CallBreakScreen() {
           {showHand && handOrder.ordered.map(card => (
             <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false}
               style={playback?.motion.played.card.id === card.id && s.lifted}>
-              <PlayingCard card={card} dense disabled={turnReady && !bidding && !legalIds.has(card.id)}
+              <PlayingCard card={card} dense short showCopy={false} disabled={turnReady && !bidding && !legalIds.has(card.id)}
                 onPress={canPlayCard(card.id) ? () => playCard(card.id) : undefined} />
             </View>
           ))}

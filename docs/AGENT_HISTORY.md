@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T19:43:50-05:00 — Codex
+
+- Added a glow and hand icon when the Carrom striker is held. Sliding keeps the original grab offset on the active baseline, and aim, pull-to-shoot, and Button controls remain available.
+- Replaced the dotted guide with a white aim line and a first-contact ring. The first legal goti has a short initial-direction arrow. Added a pocket counter beside each seat for regular gotis the player sank and that are still pocketed. Team scoring remains by colour.
+- Verified 222 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser checks covered bottom-baseline mouse and left-baseline touch-emulated movement, held cues, tap aim, a cushion-only guide, pull release and cancellation, and a real four-player shot updating the shooter’s pocket counter. Physical-phone testing remains open.
+
 ### 2026-11-29T19:34:29-05:00 — Codex
 
 - Added Baghchal piece glow on contact. Drag a tiger or a movable goat onto a highlighted intersection, or drag a goat from the reserve while placing. Off-board and illegal drops leave the turn open. Tap placement, tap movement, and capture animation still run through the same validated move.

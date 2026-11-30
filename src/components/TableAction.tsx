@@ -1,19 +1,20 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-export function TableAction({ icon, label, hint, disabled, active, expanded, compact, onPress }: {
-  icon: string;
+export function TableAction({ icon, label, hint, disabled, active, emphasized, expanded, compact, onPress }: {
+  icon?: string;
   label: string;
   hint?: string;
   disabled?: boolean;
   active?: boolean;
+  emphasized?: boolean;
   expanded?: boolean;
   compact?: boolean;
   onPress: () => void;
 }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={hint ?? label}
     accessibilityState={{ disabled, selected: active, expanded }} disabled={disabled} onPress={onPress}
-    style={[styles.button, compact && styles.compactButton, active && compact && styles.compactActive, disabled && styles.disabled]}>
-    <Text style={compact ? styles.compactIcon : [styles.icon, active && styles.active]}>{icon}</Text>
+    style={[styles.button, compact && styles.compactButton, (active || emphasized) && compact && styles.compactActive, disabled && styles.disabled]}>
+    {!!icon && <Text style={compact ? styles.compactIcon : [styles.icon, (active || emphasized) && styles.active]}>{icon}</Text>}
     <Text style={styles.label}>{label}</Text>
   </Pressable>;
 }

@@ -5,8 +5,9 @@ import type { MarriageCard } from '@/src/games/marriage/deck';
 
 export const suitSymbols = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' } as const;
 export const DENSE_CARD = { width: 44, height: 58 };
+export const SHORT_CARD = { width: 44, height: 48 };
 type Nudge = (direction: -1 | 1) => void;
-export const CardFanContext = createContext<{ advance: number; nudge?: Nudge } | undefined>(undefined);
+export const CardFanContext = createContext<{ advance?: number; nudge?: Nudge } | undefined>(undefined);
 
 type Props = {
   card?: MarriageCard;
@@ -14,6 +15,8 @@ type Props = {
   faceDown?: boolean;
   compact?: boolean;
   dense?: boolean;
+  short?: boolean;
+  showCopy?: boolean;
   selected?: boolean;
   highlighted?: boolean;
   dropTarget?: boolean;
@@ -24,11 +27,11 @@ type Props = {
 
 export const cardReorderActions = [{ name: 'earlier', label: 'Move earlier' }, { name: 'later', label: 'Move later' }];
 
-export function PlayingCard({ card, cardRef, faceDown, compact, dense, selected, highlighted, dropTarget, disabled, onPress, onReorder }: Props) {
+export function PlayingCard({ card, cardRef, faceDown, compact, dense, short, showCopy = true, selected, highlighted, dropTarget, disabled, onPress, onReorder }: Props) {
   const fan = useContext(CardFanContext);
   const advance = fan?.advance;
   const nudge = onReorder ?? fan?.nudge;
-  const muted = advance !== undefined && disabled;
+  const muted = (advance !== undefined || short) && disabled;
   const isRed = card?.suit === 'diamonds' || card?.suit === 'hearts';
   const width = compact ? 50 : 68;
   const height = compact ? 70 : 96;
@@ -52,11 +55,13 @@ export function PlayingCard({ card, cardRef, faceDown, compact, dense, selected,
       onPress={disabled ? undefined : onPress}
       style={({ pressed }) => [
         styles.card,
-        dense ? DENSE_CARD : { width, height },
+        short ? SHORT_CARD : dense ? DENSE_CARD : { width, height },
         faceDown && styles.cardBack,
         dense && styles.dense,
+        short && styles.short,
         highlighted && styles.highlighted,
         selected && styles.selected,
+        short && selected && styles.shortSelected,
         advance !== undefined && styles.fanCard,
         advance !== undefined && selected && styles.fanSelected,
         dropTarget && styles.dropTarget,
@@ -66,13 +71,21 @@ export function PlayingCard({ card, cardRef, faceDown, compact, dense, selected,
     >
       {faceDown || !card ? (
         <View style={styles.backInner}><Text style={styles.backMark}>G</Text></View>
+      ) : short ? (
+        <>
+          <View style={styles.shortMarks}>
+            <Text style={[styles.rank, styles.shortRank, ink]}>{card.rank}</Text>
+            <Text style={[styles.suit, styles.shortSuit, ink]}>{suitSymbols[card.suit]}</Text>
+          </View>
+          {showCopy && <Text style={[styles.copy, ink]}>{card.deck}</Text>}
+        </>
       ) : (
         <>
           <Text style={[styles.rank, (compact || dense) && styles.compactRank, dense && styles.denseRank,
             advance !== undefined && cornerRank, ink]}>{card.rank}</Text>
           <Text style={[styles.suit, (compact || dense) && styles.compactSuit, dense && styles.denseSuit,
             advance !== undefined && [styles.fanSuit, cornerSuit], ink]}>{suitSymbols[card.suit]}</Text>
-          <Text style={[styles.copy, ink]}>{card.deck}</Text>
+          {showCopy && <Text style={[styles.copy, ink]}>{card.deck}</Text>}
         </>
       )}
     </Pressable>
@@ -89,8 +102,13 @@ const styles = StyleSheet.create({
   suit: { color: '#17261F', fontSize: 29, alignSelf: 'center' },
   compactSuit: { fontSize: 22 },
   dense: { padding: 4, borderRadius: 7 },
+  short: { paddingHorizontal: 5, paddingVertical: 2 },
   denseRank: { fontSize: 13, lineHeight: 14 },
   denseSuit: { fontSize: 17 },
+  shortMarks: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flex: 1 },
+  shortRank: { fontSize: 15 },
+  shortSuit: { fontSize: 15, lineHeight: 20 },
+  shortSelected: { borderWidth: 2, transform: [{ translateY: 0 }] },
   fanCard: { paddingLeft: 1 },
   fanSelected: { paddingLeft: 0 },
   fanSuit: { alignSelf: 'flex-start' },
