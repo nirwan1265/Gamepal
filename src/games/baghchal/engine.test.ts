@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { connected, EDGES, jumpMiddle } from './board';
+import { connected, EDGES, jumpMiddle, pointAt, pointPercent } from './board';
 import { createBaghchal, legalMoves, pieceMoves, play, positionKey, trappedTigers, type Baghchal, type Piece } from './engine';
 
 function movementFixture(): Baghchal {
@@ -13,6 +13,18 @@ function movementFixture(): Baghchal {
 }
 
 describe('Baghchal board and turns', () => {
+  it('maps drops to the rendered intersections across board sizes', () => {
+    for (const width of [200, 230, 520]) {
+      for (let index = 0; index < 25; index++) {
+        const { x, y } = pointPercent(index);
+        expect(pointAt(x * width / 100, y * width / 100, width, width, 22)).toBe(index);
+      }
+    }
+    expect(pointAt(23, 23, 230, 230, 22)).toBe(0);
+    expect(pointAt(46, 46, 230, 230, 22)).toBeUndefined();
+    expect(pointAt(0, 0, 230, 230, 22)).toBeUndefined();
+  });
+
   it('has exactly the drawn 56 undirected edges, without wrapping or extra diagonals', () => {
     expect(EDGES).toHaveLength(56);
     expect(connected(0, 6)).toBe(true);

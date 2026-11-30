@@ -51,7 +51,7 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - `src/components/GameFeedback.tsx` loads local WAV cues, uses Expo Audio and Haptics, and stores two independent device preferences with AsyncStorage. Both default off. Settings is available from the catalog and game headers.
 - Open/pull this repository and read this file, then the relevant `docs/*RULESET*.md`. The durable handoff is the Git repository; do not assume access to the previous account’s chat.
 - Snakes & Ladders uses `gamepal-random-v2`. `src/games/snakes/engine.ts` owns board generation and resolves each turn into bites, a landing, and an optional jump. `src/games/snakes/paths.ts` shares the board geometry with playback. `src/components/snakes/useTurnPlayback.ts` controls the animation sequence and `app/play/snakes-and-ladders.tsx` schedules computer turns. See `docs/SNAKES_AND_LADDERS_RULESET.md`.
-- Baghchal uses `src/games/baghchal/engine.ts` for legal moves and outcomes and `computer.ts` for solo choices. `app/play/baghchal.tsx` animates each accepted move using `lastMove.capturedAt` and hands off after it settles. See `docs/BAGHCHAL_RULESET.md`.
+- Baghchal uses `src/games/baghchal/engine.ts` for legal moves and outcomes and `computer.ts` for solo choices. `app/play/baghchal.tsx` glows on piece contact and accepts a drag onto a highlighted intersection. Goats can be dragged from the reserve during placement. Tap-to-place and tap-to-move use the same action, which animates captures using `lastMove.capturedAt` before the handoff. See `docs/BAGHCHAL_RULESET.md`.
 - Carrom: `src/games/carrom/computer.ts` owns legal shot search and `physics.ts` owns fixed Planck steps and live contact reports. `src/components/CarromAimGuide.tsx` renders the guide. `src/components/CarromPieces.tsx` runs the release, interpolates motion, and plays pocket drops. `app/play/carrom.tsx` validates shots and settles the exact simulation snapshot after the last drop. Read `docs/CARROM_RULESET.md` and `docs/CARROM_PHYSICS.md`.
 - Ludo uses `src/games/ludo/engine.ts` for rules and move traces, `board.ts` for both layouts, and `computer.ts` for solo strategies. `src/components/LudoBoard.tsx` draws the four-slot yards, glows on contact, and lets a legal token move by tap or by dropping it on its highlighted destination. Both gestures use the existing animated move path. `src/components/ludo/LudoArena.tsx` seats players and houses the turn prompt and tappable die beside the landscape board. `src/components/ludo/useLudoPlayback.ts` sequences actions, and `app/play/ludo.tsx` schedules computer turns after settlement. Both Ludo and Snakes & Ladders use `src/components/AnimatedDie.tsx`. Read `docs/LUDO_RULESET.md` for the six-arm house extension and strategy limits.
 - In Between solo: `src/games/inbetween/computer.ts` owns restricted observations/odds/wagers; `computer.test.ts` verifies privacy, penalties and full tables. `app/play/in-between.tsx` queues accepted wagers while `src/components/InBetweenFelt.tsx` deals the posts, flips the third card and transfers chips. Drag the wager chip beside the hand onto the highlighted pot, or use Bet & reveal, Bet the pot, or Pass. The chip uses `useTableDrag.ts` and appears when the turn allows a wager. The transfer uses the engine’s signed wager result before any boot refill. Read `docs/IN_BETWEEN_RULESET.md`.
@@ -70,6 +70,11 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Older handoff entries are in `docs/AGENT_HISTORY.md`. Preserve the owner’s Git identity above and inspect diffs before committing.
 
 ## Handoff log
+
+### 2026-11-29T19:34:29-05:00 — Codex
+
+- Added Baghchal piece glow on contact. Drag a tiger or a movable goat onto a highlighted intersection, or drag a goat from the reserve while placing. Off-board and illegal drops leave the turn open. Tap placement, tap movement, and capture animation still run through the same validated move.
+- Verified 221 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser checks covered reserve drag, illegal drops, tiger glow and jump captures, tap controls, a touch-emulated goat move after the twentieth placement, and a solo computer turn. Physical-phone testing remains open.
 
 ### 2026-11-29T19:20:26-05:00 — Codex
 
@@ -177,9 +182,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Polished Carrom’s striker pull and snap release. Live gotis interpolate between fixed Planck positions, with short trails at speed and brief marks at significant piece and cushion contacts.
 - Captured gotis and strikers shrink and fade into the pocket. Scoring and turn changes wait for the last drop and use the exact settled physics state. The shot continues while visiting Settings.
 - Verified 201 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Mobile-width browser checks covered direct pull, rack and cushion rebounds, two gotis dropping before scoring, a striker foul, and four-seat solo playback through Settings. Next: check touch and animation pacing on physical phones.
-
-### 2026-11-29T12:12:33-05:00 — Codex
-
-- Animated Jutpatti’s five-card deal, stock and public discard draws, and single-card discards in solo and local play. Both draw-and-discard games share the same motion and commit accepted actions once.
-- Jut declarations flip only the winning hand in three groups. The engine returns the exact pairs, including same-rank matches and wilds. The reveal identifies the wild rank and the score screen keeps the pairs grouped.
-- Verified 197 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Mobile-width browser play covered both draw piles, single-discard validation, a human wild-assisted win, a computer two-wild pair, exactly-once scoring when Settings interrupts a reveal, and Dhumbal’s shared reveal. Next: check animation pacing on physical phones.
