@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CardDealMotion } from './CardDealMotion';
 import { CardDragGesture, type CardDragPoint } from './CardDragGesture';
+import { useCardDoubleTap } from '@/src/hooks/useCardDoubleTap';
 import { CardTable } from './CardTable';
 import { CardTransfer, measureAnchor, type CardAnchor } from './CardTransfer';
 import { DrawPairsReveal } from './DrawPairsReveal';
@@ -59,6 +60,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
   const anchors = useRef(new Map<string, CardAnchor>());
   const handTarget = useRef<CardAnchor>(null);
   const { cue } = useGameFeedback();
+  const discardTap = useCardDoubleTap();
 
   const moving = playback?.phase === 'transfer' ? playback : undefined;
   const drawn = moving?.action.type === 'draw' ? moving.after.hands[moving.before.current].at(-1) : undefined;
@@ -311,8 +313,15 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
           reorder={!botTurn && visible && !moving && drawingSource === undefined
             ? {
               ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder, onTap: toggleCard,
+              onPointerTap: canDiscard && game ? id => {
+                if (discardTap.isDoubleTap(id, game)) act({ type: 'discard', ids: [id] });
+                else toggleCard(id);
+              } : undefined,
               dropTarget: canDiscard ? {
-                accepts: () => true, contains: onDiscardPile, onDragActive: setDraggingDiscard,
+                accepts: () => true, contains: onDiscardPile, onDragActive: active => {
+                  if (active) discardTap.reset();
+                  setDraggingDiscard(active);
+                },
                 onDrop: (id, point) => act({ type: 'discard', ids: [id] }, point),
               } : undefined,
             } : undefined}>
@@ -362,7 +371,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
               <HandOrderControls {...handOrder} disabled={!!moving} />
               {game.drawn && button('Discard selected', () => act({ type: 'discard', ids: selected }), !!moving)}
               {button(dhumbal ? 'Call Dhumbal' : 'Declare Jut', () => act({ type: 'declare' }), !!moving)}
-              {button('Hide hand', () => { cancelDraw(); setVisible(false); }, !!moving)}
+              {button('Hide hand', () => { cancelDraw(); discardTap.reset(); setVisible(false); }, !!moving)}
             </TurnPanel>
           </>}
         {!!error && <Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text>}

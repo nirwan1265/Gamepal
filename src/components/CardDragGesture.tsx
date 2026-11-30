@@ -4,10 +4,11 @@ export type CardDragPoint = { x: number; y: number };
 
 const DRAG_DISTANCE = 8;
 
-export function CardDragGesture({ enabled, vertical, onTap, onDrag, onEnd, onNudge, onContact, style, children }: {
+export function CardDragGesture({ enabled, vertical, onTap, onPointerTap, onDrag, onEnd, onNudge, onContact, style, children }: {
   enabled: boolean;
   vertical?: boolean;
   onTap: () => void;
+  onPointerTap?: () => void;
   onDrag: (point: CardDragPoint, start: CardDragPoint) => void;
   onEnd: (point?: CardDragPoint) => void;
   onNudge?: (direction: -1 | 1) => void;
@@ -16,8 +17,8 @@ export function CardDragGesture({ enabled, vertical, onTap, onDrag, onEnd, onNud
   children: ReactNode;
 }) {
   const host = useRef<ComponentRef<typeof View>>(null);
-  const live = useRef({ enabled, vertical, onTap, onDrag, onEnd, onNudge, onContact });
-  live.current = { enabled, vertical, onTap, onDrag, onEnd, onNudge, onContact };
+  const live = useRef({ enabled, vertical, onTap, onPointerTap, onDrag, onEnd, onNudge, onContact });
+  live.current = { enabled, vertical, onTap, onPointerTap, onDrag, onEnd, onNudge, onContact };
   const nativeDrag = useRef(false);
   const responder = useRef(PanResponder.create({
     onStartShouldSetPanResponderCapture: () => live.current.enabled && !live.current.vertical,
@@ -46,7 +47,7 @@ export function CardDragGesture({ enabled, vertical, onTap, onDrag, onEnd, onNud
       if (wasDragging) {
         const { pageX, pageY } = event.nativeEvent;
         live.current.onEnd(live.current.enabled ? { x: pageX, y: pageY } : undefined);
-      } else if (live.current.enabled) live.current.onTap();
+      } else if (live.current.enabled) (live.current.onPointerTap ?? live.current.onTap)();
     },
     onPanResponderTerminate: () => {
       live.current.onContact?.(false);
@@ -110,10 +111,14 @@ export function CardDragGesture({ enabled, vertical, onTap, onDrag, onEnd, onNud
     }
 
     function click(event: MouseEvent) {
-      if (!suppressClick || event.detail === 0) return;
+      // Leave keyboard and assistive activations to the child control.
+      if (event.detail === 0) return;
+      const tap = !suppressClick && live.current.enabled ? live.current.onPointerTap : undefined;
+      if (!suppressClick && !tap) return;
       suppressClick = false;
       event.preventDefault();
       event.stopPropagation();
+      tap?.();
     }
 
     function keydown(event: KeyboardEvent) {

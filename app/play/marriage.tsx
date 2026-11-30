@@ -2,6 +2,7 @@ import { TableAction } from '@/src/components/TableAction';
 import { TableScenery } from '@/src/components/TableScenery';
 import { TableSeatAvatar } from '@/src/components/TableSeatAvatar';
 import { useHandOrder } from '@/src/hooks/useHandOrder';
+import { useCardDoubleTap } from '@/src/hooks/useCardDoubleTap';
 import { CardDragGesture, type CardDragPoint } from '@/src/components/CardDragGesture';
 import { useMarriageDrag } from '@/src/components/marriage/useMarriageDrag';
 import { DiscardFelt } from '@/src/components/marriage/DiscardFelt';
@@ -63,6 +64,7 @@ export default function MarriagePlayScreen() {
   const lastAccepted = useRef<Round | null>(null);
   const anchors = useRef(new Map<string, CardAnchor>());
   const drag = useMarriageDrag(anchors.current);
+  const discardTap = useCardDoubleTap();
   const stopDrag = drag.stop;
   const openingStrip = useRef<ComponentRef<typeof ScrollView>>(null);
   const { wide, short } = useWidePlay();
@@ -403,8 +405,8 @@ export default function MarriagePlayScreen() {
     : readyToWin ? 'Declare your completed hand and discard the last card.'
     : choosingDiscard ? 'Tap where you want the card to land.'
     : round.hasDrawn ? activePlayer?.hasSeenMaal
-      ? 'Build or edit final groups, then discard a card.'
-      : 'Drag a card onto the felt, or select one and tap Discard.'
+      ? 'Build final groups or double-tap a card to discard it.'
+      : 'Double-tap a card to discard it, or drag it onto the felt.'
     : activePlayer?.hasSeenMaal ? 'Tap or drag from a pile to draw. You can build final groups now.'
       : 'Tap or drag from a pile to draw. Show three groups to see maal.';
 
@@ -566,11 +568,18 @@ export default function MarriagePlayScreen() {
                   return <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false}
                     style={[styles.cardSlot, wide && index > 0 && { marginLeft: handSpacing }, lifted && styles.cardLifted]}>
                     <CardDragGesture enabled={Boolean(canEditHand)} onTap={() => toggleCard(card.id)}
-                      onDrag={point => drag.move({
-                        card,
-                        cards: activePlayer?.hasSeenMaal && selectedCards.length > 1 && selectedCardIds.includes(card.id)
-                          ? selectedCards : undefined,
-                      }, point)} onEnd={dropCard} onNudge={direction => nudgeCard(card.id, direction)}>
+                      onPointerTap={canDiscard && !drag.source ? () => {
+                        if (discardTap.isDoubleTap(card.id, round)) act({ type: 'discard', id: card.id }, middleDiscardSpot);
+                        else toggleCard(card.id);
+                      } : undefined}
+                      onDrag={point => {
+                        discardTap.reset();
+                        drag.move({
+                          card,
+                          cards: activePlayer?.hasSeenMaal && selectedCards.length > 1 && selectedCardIds.includes(card.id)
+                            ? selectedCards : undefined,
+                        }, point);
+                      }} onEnd={dropCard} onNudge={direction => nudgeCard(card.id, direction)}>
                       <PlayingCard card={card} compact dense={short} disabled={moving && !botTurn}
                         selected={selectedCardIds.includes(card.id)}
                         highlighted={isNew} onPress={botTurn ? undefined : () => toggleCard(card.id)}
@@ -625,7 +634,7 @@ export default function MarriagePlayScreen() {
           <TableAction compact={wide} icon="↗" label={choosingDiscard ? 'Cancel' : readyToWin ? 'Declare' : 'Discard'}
             hint={choosingDiscard ? 'Cancel throw' : readyToWin ? 'Declare game and discard' : 'Discard selected card'}
             active={choosingDiscard} disabled={moving || !!drag.source || (!readyToWin && (!canDiscard || selectedCards.length !== 1))}
-            onPress={() => { setGroupsOpen(false); setChoosingDiscard(current => !current); }} />
+            onPress={() => { discardTap.reset(); setGroupsOpen(false); setChoosingDiscard(current => !current); }} />
         </View>}
         {wide && <TableAction compact icon="×" label="End" hint="End prototype round" disabled={moving || !!drag.source}
           onPress={() => setRound(undefined)} />}

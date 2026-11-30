@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T18:06:33-05:00 — Codex
+
+- Replaced the scrolling private hands in the seven other card games with adaptive card fans. In landscape the hand spans both columns, and the rank and suit sit on the exposed left edge. The avatar and Call Break trick pile stay beside the hand.
+- Verified all 13 Call Break ranks and suits at 568×320 and 667×375 landscape and 320px and 390px portrait. Browser checks covered touch-emulated swaps, playing a trick, the 12-card hand after play, and private handoff. Checked all seven updated games and verified 214 tests, TypeScript, and Expo exports for web, iOS, and Android. Physical phone touch remains open.
+
 ### 2026-11-29T18:00:02-05:00 — Codex
 
 - Extended Marriage's landscape seating to Flash, Call Break, Kitti, Joker, In Between, Dhumbal, and Jutpatti. The viewer's avatar sits beside the scrollable bottom hand. Large tables keep the side seats fixed and scroll the opposite row.

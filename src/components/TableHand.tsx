@@ -10,6 +10,7 @@ type Reorder = {
   ids: readonly string[];
   onOrder: (ids: string[]) => void;
   onTap?: (id: string) => void;
+  onPointerTap?: (id: string) => void;
   dropTarget?: {
     accepts: (id: string) => boolean;
     dragTogether?: readonly string[];
@@ -132,6 +133,7 @@ export function TableHand({ seat, name, active, children, empty, trailing, reord
             ] }]}>
           <CardFanContext.Provider value={{ advance, nudge }}>
             {order ? <CardDragGesture enabled onTap={() => order.onTap?.(order.ids[index])}
+              onPointerTap={order.onPointerTap && (() => order.onPointerTap?.(order.ids[index]))}
               onDrag={(point, start) => move(index, point, start)} onEnd={point => void drop(index, point)} onNudge={nudge}>
               {card}
             </CardDragGesture> : card}
