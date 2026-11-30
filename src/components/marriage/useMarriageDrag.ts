@@ -6,7 +6,10 @@ import type { DiscardSpot as Point } from '@/src/games/marriage/discardLayout';
 import { edgeScroll } from '@/src/games/marriage/dragLayout';
 import type { Bounds } from '@/src/games/handLayout';
 
-export type CardDragSource = { card: MarriageCard; cards?: MarriageCard[]; groupIndex?: number };
+export type CardDragSource =
+  | { pile?: undefined; card: MarriageCard; cards?: MarriageCard[]; groupIndex?: number }
+  | { pile: 'stock' }
+  | { pile: 'discard'; card: MarriageCard };
 type Drag = { source: CardDragSource; point: Point; root?: Bounds };
 
 export function useMarriageDrag(anchors: Map<string, CardAnchor>) {
@@ -41,7 +44,7 @@ export function useMarriageDrag(anchors: Map<string, CardAnchor>) {
   function move(card: CardDragSource, point: Point) {
     const existing = active.current;
     if (existing) {
-      if (existing.source.card.id !== card.card.id) return;
+      if (existing.source.pile !== card.pile || (!existing.source.pile && !card.pile && existing.source.card.id !== card.card.id)) return;
       existing.point = point;
       moveGhost(existing);
       return;

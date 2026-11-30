@@ -2,7 +2,7 @@ import { sortCardsBySuit } from '../cardOrder';
 import type { MarriageCard } from './deck';
 import type { MarriageAction, Round } from './engine';
 
-import { handCardAnchor, type CardMotion } from '../cardMotion';
+import { handCardAnchor, type CardFlight, type CardMotion } from '../cardMotion';
 
 export { handCardAnchor } from '../cardMotion';
 
@@ -20,7 +20,8 @@ export function groupCardAdvance(count: number) {
   return Math.min(50 + GROUP_CARD_GAP, (GROUP_WIDTH - 2 * GROUP_INSET - 50) / Math.max(1, count - 1));
 }
 
-export function describeTransfer(before: Round, after: Round, action: MarriageAction, showHand: boolean, lastCustomCard?: string): MarriageTransfer | undefined {
+export function describeTransfer(before: Round, after: Round, action: MarriageAction, showHand: boolean,
+  lastCustomCard?: string, drawFrom?: CardFlight['fromPoint']): MarriageTransfer | undefined {
   const visible = showHand && before.handVisible;
   const player = before.players[before.currentPlayer];
   const updated = after.players[before.currentPlayer];
@@ -53,7 +54,8 @@ export function describeTransfer(before: Round, after: Round, action: MarriageAc
     return {
       label: `Drawing from ${action.source}…`,
       liftDiscard: action.source === 'discard',
-      flights: [{ from: action.source, to, card: action.source === 'discard' ? before.discardPile.at(-1) : undefined }],
+      flights: [{ from: action.source, to, card: action.source === 'discard' ? before.discardPile.at(-1) : undefined,
+        ...(drawFrom && { fromPoint: drawFrom }) }],
     };
   }
 

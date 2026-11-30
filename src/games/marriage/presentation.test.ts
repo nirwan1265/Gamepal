@@ -19,6 +19,22 @@ describe('Marriage animation privacy', () => {
     }
   });
 
+  it('animates dropped draws from the hand release point while preserving card visibility', () => {
+    const before = { ...createRound(['A', 'B'], () => 0), handVisible: true };
+    const release = { x: 145, y: 260 };
+    for (const source of ['stock', 'discard'] as const) {
+      const action = { type: 'draw', source } as const;
+      const after = playMarriage(before, action);
+      const transfer = describeTransfer(before, after, action, true, before.players[0].hand[0].id, release);
+      expect(transfer?.flights).toEqual([{
+        from: source,
+        to: handCardAnchor(before.players[0].hand[0].id),
+        fromPoint: release,
+        card: source === 'discard' ? before.discardPile.at(-1) : undefined,
+      }]);
+    }
+  });
+
   it('uses the committed cards for visible groups while hiding computer and unrevealed groups', () => {
     const before = createRound(['A', 'B'], () => 0);
     const hand = createMarriageDeck().filter(card => card.rank === '7' && card.suit === 'clubs');

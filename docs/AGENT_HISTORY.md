@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T12:35:12-05:00 — Codex
+
+- Enabled final grouping after a draw in Marriage. A completing stock or discard draw can enter a valid group and lead to a declaration on that turn. Final group edits remain private.
+- Kept opening qualification before the draw and reserved one loose card for the last discard. Computers use the same timing to group a completing draw.
+- Verified 209 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser rounds at 390px and 320px covered both draw sources, editing after drawing, reserving one loose card, and declaring on the same turn. Next: check the post-draw grouping controls on physical phones.
+
 ### 2026-11-29T12:31:59-05:00 — Codex
 
 - Made Marriage final groups editable after seeing maal. Players can return a single card from a valid group or return the entire group to their hand. Removing a card that breaks the group returns every card in it. The return animates privately, including after a draw.

@@ -3,8 +3,9 @@ import { DENSE_CARD, PlayingCard } from '@/src/components/PlayingCard';
 import type { MarriageCard } from '@/src/games/marriage/deck';
 import { discardSpots, middleDiscardSpot, type DiscardSpot } from '@/src/games/marriage/discardLayout';
 import type { CardAnchor } from '../CardTransfer';
+import { CardDragGesture, type CardDragPoint } from '../CardDragGesture';
 
-export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, choosing, onDraw, onPlace, feltRef, cardRef, compact, dense, note }: {
+export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, choosing, onDraw, onDrag, onDrop, onPlace, feltRef, cardRef, compact, dense, note }: {
   cards: MarriageCard[];
   positions: Record<string, DiscardSpot>;
   pending?: DiscardSpot;
@@ -12,6 +13,8 @@ export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, ch
   drawEnabled: boolean;
   choosing: boolean;
   onDraw: () => void;
+  onDrag: (card: MarriageCard, point: CardDragPoint) => void;
+  onDrop: (point?: CardDragPoint) => void;
   onPlace: (spot: DiscardSpot) => void;
   feltRef: (node: CardAnchor | null) => void;
   cardRef: (node: CardAnchor | null) => void;
@@ -28,10 +31,12 @@ export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, ch
         const spot = positions[card.id] ?? middleDiscardSpot;
         const position = { left: `${spot.x * 100}%` as const, top: `${spot.y * 100}%` as const };
         if (top) return <View ref={pending ? undefined : cardRef} collapsable={false} key={card.id} style={[styles.slot, dense && styles.denseSlot, position, lifted && styles.hidden]}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Draw from discard, ${cards.length} cards, ${card.rank} of ${card.suit} on top`}
-            disabled={!drawEnabled || choosing} onPress={onDraw} style={dense ? DENSE_CARD : styles.top}>
-            <PlayingCard card={card} compact dense={dense} highlighted />
-          </Pressable>
+          <CardDragGesture enabled={drawEnabled && !choosing} onTap={onDraw} onDrag={point => onDrag(card, point)} onEnd={onDrop}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Draw from discard, ${cards.length} cards, ${card.rank} of ${card.suit} on top`}
+              disabled={!drawEnabled || choosing} onPress={onDraw} style={dense ? DENSE_CARD : styles.top}>
+              <PlayingCard card={card} compact dense={dense} highlighted />
+            </Pressable>
+          </CardDragGesture>
         </View>;
 
         return <View key={card.id} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
