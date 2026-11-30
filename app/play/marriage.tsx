@@ -31,6 +31,7 @@ import {createRound, playMarriage, type Round, type MarriageAction} from '@/src/
 import {chooseMarriageAction, observeMarriage, type Difficulty} from '@/src/games/marriage/computer';
 
 type Playback = { before: Round; after: Round; transfer: MarriageTransfer; discardSpot?: DiscardSpot };
+const handFaceAnchor = (id: string) => `hand-face:${id}`;
 
 export default function MarriagePlayScreen() {
   const [playerCount, setPlayerCount] = useState(2);
@@ -196,6 +197,12 @@ export default function MarriagePlayScreen() {
     else if (id) act({ type: 'discard', id }, spot);
   }
 
+  function swapWithHand(groupIndex: number, handId: string, groupCardId: string) {
+    if (act({ type: 'swap-hand-final', groupIndex, cardId: handId, targetCardId: groupCardId }, undefined, true)) {
+      handOrder.setOrder(activeHand.map(card => card.id === handId ? groupCardId : card.id));
+    }
+  }
+
   function toggleCard(cardId: string) {
     setChoosingDiscard(false);
     setSelectedCardIds(current => current.includes(cardId) ? current.filter(id => id !== cardId) : [...current, cardId]);
@@ -229,8 +236,10 @@ export default function MarriagePlayScreen() {
     const ids = activeHand.map(card => card.id);
     const groups = activePlayer?.finalGroups ?? [];
     const targetCards = groupsOpen && !showOpeningGroups && !dragged.cards ? groups.flatMap(group => group.cards) : [];
+    const handFaces = !fromHand && !dragged.cards ? ids.map(handFaceAnchor) : [];
     const keys = ['discard-felt', 'scroll-area', 'hand', 'final-strip', 'groups-tray', 'groups-tray-body', 'groups-tab', 'table-viewport', 'table-felt',
-      ...groups.map((_, index) => `final-group:${index}`), ...ids.map(handCardAnchor), ...targetCards.map(card => finalCardAnchor(card.id))];
+      ...groups.map((_, index) => `final-group:${index}`), ...ids.map(handCardAnchor),
+      ...targetCards.map(card => finalCardAnchor(card.id)), ...handFaces];
     const bounds = new Map(await Promise.all(keys.map(async key => [key, await measureAnchor(anchors.current.get(key))] as const)));
     if (currentRound.current !== round || moveRef.current || drag.version.current !== version) return;
 
@@ -255,11 +264,8 @@ export default function MarriagePlayScreen() {
           // The last rendered card is on top when card faces overlap.
           const targetCard = [...groups[groupIndex].cards].reverse().find(card => contains(bounds.get(finalCardAnchor(card.id)), point));
           if (dragged.groupIndex === undefined) {
-            if (!targetCard) {
-              act({ type: 'extend-final', groupIndex, cardId: id }, undefined, true);
-            } else if (act({ type: 'swap-hand-final', groupIndex, cardId: id, targetCardId: targetCard.id }, undefined, true)) {
-              handOrder.setOrder(ids.map(cardId => cardId === id ? targetCard.id : cardId));
-            }
+            if (targetCard) swapWithHand(groupIndex, id, targetCard.id);
+            else act({ type: 'extend-final', groupIndex, cardId: id }, undefined, true);
           } else {
             const move = { fromGroupIndex: dragged.groupIndex, toGroupIndex: groupIndex, cardId: id };
             act(targetCard ? { ...move, type: 'swap-final', targetCardId: targetCard.id }
@@ -276,6 +282,13 @@ export default function MarriagePlayScreen() {
     }
     if (!viewport || !contains(viewport, point)) return;
     if (!contains(bounds.get('hand'), point)) return;
+    if (dragged.groupIndex !== undefined && !dragged.cards) {
+      const handId = [...ids].reverse().find(cardId => contains(bounds.get(handFaceAnchor(cardId)), point));
+      if (handId) {
+        swapWithHand(dragged.groupIndex, handId, id);
+        return;
+      }
+    }
     const slots = ids.flatMap(id => {
       const box = bounds.get(handCardAnchor(id));
       return box ? [{ id, bounds: box }] : [];
@@ -441,6 +454,7 @@ export default function MarriagePlayScreen() {
     : pileDrag ? 'Drop the card into your hand to draw it.'
     : grouping ? 'Drop on the felt to add a group.'
     : bundle ? 'Drop the group into your hand.'
+    : heldGroup ? 'Drop on a card to swap or on open hand space to return it.'
     : heldCard && groupsOpen && !showOpeningGroups ? 'Drop on a group card to swap or on open group space to move.'
     : choosingDiscard ? 'Tap where you want the card to land.'
     : draggingWinningCard ? 'Drop on the discard felt to declare.'
@@ -616,6 +630,8 @@ export default function MarriagePlayScreen() {
                   const isNew = card.id === round.drawnCardId;
                   const lifted = heldCard?.card.id === card.id || bundle?.some(item => item.id === card.id) ||
                     playback?.transfer.movingIds?.includes(card.id);
+                  const canSwap = heldCard && heldGroup && !bundle && round.maalCard &&
+                    validateFinalGroup(replaceFinalGroupCard(heldGroup.cards, heldCard.card.id, card), round.maalCard).valid;
                   return <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false}
                     style={[styles.cardSlot, wide && index > 0 && { marginLeft: handSpacing }, lifted && styles.cardLifted]}>
                     <CardDragGesture enabled={Boolean(canEditHand)} onTap={() => toggleCard(card.id)}
@@ -631,7 +647,8 @@ export default function MarriagePlayScreen() {
                             ? selectedCards : undefined,
                         }, point);
                       }} onEnd={dropCard} onNudge={direction => nudgeCard(card.id, direction)}>
-                      <PlayingCard card={card} compact dense={short} disabled={moving && !botTurn}
+                      <PlayingCard card={card} cardRef={anchor(handFaceAnchor(card.id))} compact dense={short} disabled={moving && !botTurn}
+                        dropTarget={Boolean(canSwap)}
                         selected={selectedCardIds.includes(card.id)}
                         highlighted={isNew} onPress={botTurn ? undefined : () => toggleCard(card.id)}
                         onReorder={canEditHand && !drag.source ? direction => nudgeCard(card.id, direction) : undefined} />

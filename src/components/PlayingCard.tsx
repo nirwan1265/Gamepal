@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type ComponentRef, type Ref } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { MarriageCard } from '@/src/games/marriage/deck';
@@ -10,11 +10,13 @@ export const CardFanContext = createContext<{ advance: number; nudge?: Nudge } |
 
 type Props = {
   card?: MarriageCard;
+  cardRef?: Ref<ComponentRef<typeof View>>;
   faceDown?: boolean;
   compact?: boolean;
   dense?: boolean;
   selected?: boolean;
   highlighted?: boolean;
+  dropTarget?: boolean;
   disabled?: boolean;
   onPress?: () => void;
   onReorder?: (direction: -1 | 1) => void;
@@ -22,7 +24,7 @@ type Props = {
 
 export const cardReorderActions = [{ name: 'earlier', label: 'Move earlier' }, { name: 'later', label: 'Move later' }];
 
-export function PlayingCard({ card, faceDown, compact, dense, selected, highlighted, disabled, onPress, onReorder }: Props) {
+export function PlayingCard({ card, cardRef, faceDown, compact, dense, selected, highlighted, dropTarget, disabled, onPress, onReorder }: Props) {
   const fan = useContext(CardFanContext);
   const advance = fan?.advance;
   const nudge = onReorder ?? fan?.nudge;
@@ -37,6 +39,8 @@ export function PlayingCard({ card, faceDown, compact, dense, selected, highligh
 
   return (
     <Pressable
+      ref={cardRef}
+      collapsable={cardRef ? false : undefined}
       accessibilityRole={onPress || nudge ? 'button' : undefined}
       accessibilityLabel={card ? `${card.rank} of ${card.suit}` : 'Face-down card'}
       accessibilityActions={nudge ? cardReorderActions : undefined}
@@ -55,6 +59,7 @@ export function PlayingCard({ card, faceDown, compact, dense, selected, highligh
         selected && styles.selected,
         advance !== undefined && styles.fanCard,
         advance !== undefined && selected && styles.fanSelected,
+        dropTarget && styles.dropTarget,
         disabled && (muted ? styles.fanDisabled : styles.disabled),
         pressed && styles.pressed,
       ]}
@@ -96,6 +101,7 @@ const styles = StyleSheet.create({
   red: { color: '#B4312D' },
   selected: { borderColor: '#D5A94E', borderWidth: 3, transform: [{ translateY: -8 }] },
   highlighted: { borderColor: '#2B7BBB', borderWidth: 3, shadowColor: '#2B7BBB', shadowOpacity: 0.55, shadowRadius: 8, elevation: 7 },
+  dropTarget: { borderColor: '#276B54', borderWidth: 3 },
   disabled: { opacity: 0.42 },
   pressed: { opacity: 0.75 },
 });
