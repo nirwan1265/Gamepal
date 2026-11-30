@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T17:18:54-05:00 — Codex
+
+- Updated both Ludo boards with square 2×2 yard grids and centered team-colour pieces with white labels.
+- Enabled direct taps for legal pieces after a roll. A movable token appears at the front of a stack. Full-size buttons below the board let players choose any legal token.
+- Verification covered 214 tests, TypeScript, and Expo exports for web, iOS, and Android. Phone-width browser checks covered both layouts, a touch-emulated tap on the six-arm board, stacked pieces, and input locking during exit confirmation. Physical-device taps and readability remain open.
+
 ### 2026-11-29T15:34:16-05:00 — Codex
 
 - After seeing maal in Marriage, select cards and drag any of them into the final group panel to make a new group. The preview shows a stack and card count, and the panel accepts drops even before its first group. Dropping a stack over an existing group creates a separate group.

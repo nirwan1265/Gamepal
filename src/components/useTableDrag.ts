@@ -48,12 +48,13 @@ export function useTableDrag<Source>(turn: object | undefined, getRoot: () => Ca
     });
   }
 
-  async function drop(source: Source, point?: CardDragPoint) {
+  async function drop(source: Source, point?: CardDragPoint,
+    measureTarget = () => measureAnchor(target.current ?? undefined)) {
     const current = active.current;
     if (!current || current.source !== source || current.ending) return;
     if (!point) { cancel(); return; }
     current.ending = true;
-    const bounds = await measureAnchor(target.current ?? undefined);
+    const bounds = await measureTarget();
     if (active.current !== current) return;
     cancel();
     if (liveTurn.current === current.turn && bounds && contains(bounds, point)) return { point, bounds };

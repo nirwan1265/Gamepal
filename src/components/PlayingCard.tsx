@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { MarriageCard } from '@/src/games/marriage/deck';
 
-const suitSymbols = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' } as const;
+export const suitSymbols = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' } as const;
 export const DENSE_CARD = { width: 44, height: 58 };
 type Nudge = (direction: -1 | 1) => void;
 export const CardFanContext = createContext<{ advance: number; nudge?: Nudge } | undefined>(undefined);
