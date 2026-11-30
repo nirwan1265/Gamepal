@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T12:54:01-05:00 — Codex
+
+- Replaced the Marriage arrange toggle and two-card swaps with drag insertion, keyboard nudges, and screen-reader move actions. Dragging near the edge scrolls the hand or the final-group strip.
+- A card can drop directly into an existing final group or return to a chosen position in the loose hand. Adding a card revalidates the group and preserves a loose discard after drawing. Dragging to the felt still discards.
+- Verified 213 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser play covered drag and keyboard reordering, an invalid drop, extending and editing with the drawn card, same-turn declaration, drag-to-discard, horizontal edge scrolling, and touch-emulated vertical edge scrolling at 320px. Next: check drag feel on physical phones.
+
 ### 2026-11-29T12:35:12-05:00 — Codex
 
 - Enabled final grouping after a draw in Marriage. A completing stock or discard draw can enter a valid group and lead to a declaration on that turn. Final group edits remain private.

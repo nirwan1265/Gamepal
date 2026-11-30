@@ -13,6 +13,7 @@ export function describeDrawPairsTransfer(before: Table, after: Table, action: A
         from: fromStock ? 'stock' : 'discard',
         to: privateHand ? handCardAnchor(drawn.id) : 'hand',
         card: fromStock ? undefined : drawn,
+        ...(fromPoint && { fromPoint }),
       }],
     };
   }

@@ -1,11 +1,11 @@
 import { PlayColumns } from '@/src/components/PlayColumns';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CardDealMotion } from './CardDealMotion';
-import type { CardDragPoint } from './CardDragGesture';
+import { CardDragGesture, type CardDragPoint } from './CardDragGesture';
 import { CardTable } from './CardTable';
 import { CardTransfer, measureAnchor, type CardAnchor } from './CardTransfer';
 import { DrawPairsReveal } from './DrawPairsReveal';
@@ -16,6 +16,7 @@ import { DENSE_CARD, PlayingCard } from './PlayingCard';
 import { ScoreTable } from './ScoreTable';
 import { TableScenery } from './TableScenery';
 import { TableHand } from './TableHand';
+import { useTableDrag } from './useTableDrag';
 import { handCardAnchor, type CardMotion } from '../games/cardMotion';
 import { chooseAction, observe, type Action, type Difficulty } from '../games/drawpairs/computer';
 import { deal, declare, discard, draw, total, type Mode, type Table } from '../games/drawpairs/engine';
@@ -32,6 +33,8 @@ type Playback = {
   transfer?: CardMotion;
   phase: 'transfer' | 'reveal';
 };
+type DrawSource = Extract<Action, { type: 'draw' }>['source'];
+const DRAW_CARD_SIZE = { width: 50, height: 70 };
 
 export function DrawPairsTable({ mode }: { mode: Mode }) {
   const dhumbal = mode === 'dhumbal';
@@ -54,6 +57,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
   const pendingMove = useRef<Playback | undefined>(undefined);
   const lastAccepted = useRef<Table | undefined>(undefined);
   const anchors = useRef(new Map<string, CardAnchor>());
+  const handTarget = useRef<CardAnchor>(null);
   const { cue } = useGameFeedback();
 
   const moving = playback?.phase === 'transfer' ? playback : undefined;
@@ -61,6 +65,9 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
   const hand = game?.hands[game.current];
   const handOrder = useHandOrder(game?.current, drawn && moving ? moving.after.hands[moving.before.current] : hand);
   const botTurn = !!game && game.winner === undefined && solo && game.current !== 0;
+  const canDraw = !!game && game.winner === undefined && !game.drawn && visible && !botTurn && !playback;
+  const { source: drawingSource, position: drawPosition, move: liftDraw, drop: dropDraw, cancel: cancelDraw } =
+    useTableDrag<DrawSource>(canDraw ? game : undefined, () => anchors.current.get('table'), handTarget, DRAW_CARD_SIZE);
   const playerName = useCallback((id: number) => solo ? id === 0 ? 'You' : `Computer ${id}` : names[id], [names, solo]);
 
   function anchor(key: string) {
@@ -107,14 +114,16 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
   }, [finishMove]);
 
   useFocusEffect(useCallback(() => () => {
+    cancelDraw();
     finishDeal();
     finishMove();
-  }, [finishDeal, finishMove]));
+  }, [cancelDraw, finishDeal, finishMove]));
 
   const accept = useCallback((before: Table, action: Action, privateHand: boolean, fromPoint?: CardDragPoint) => {
     if (pendingDeal.current || pendingMove.current || lastAccepted.current === before) return;
     const after = action.type === 'declare' ? declare(before)
       : action.type === 'draw' ? draw(before, action.source) : discard(before, action.ids);
+    cancelDraw();
     lastAccepted.current = before;
     cue('card');
     setError('');
@@ -122,7 +131,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
     const accepted: Playback = { before, after, action, transfer, phase: transfer ? 'transfer' : 'reveal' };
     pendingMove.current = accepted;
     setPlayback(accepted);
-  }, [cue, playerName]);
+  }, [cancelDraw, cue, playerName]);
 
   useFocusEffect(useCallback(() => {
     if (!game || !botTurn || dealing || playback || exit || error) return;
@@ -143,6 +152,25 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
     if (!game || botTurn || !visible) return;
     try { accept(game, action, true, fromPoint); }
     catch (failure) { setError((failure as Error).message); }
+  }
+
+  async function releaseDraw(source: DrawSource, point?: CardDragPoint) {
+    const release = await dropDraw(source, point);
+    if (release) act({ type: 'draw', source }, release.point);
+  }
+
+  function drawPile(source: DrawSource, enabled: boolean, label: string, card?: Table['pile'][number]) {
+    const isStock = source === 'stock';
+    const tap = () => act({ type: 'draw', source });
+    return <View ref={anchor(isStock ? 'stock' : 'discard')} collapsable={false} style={s.cardSlot}>
+      <CardDragGesture enabled={enabled} onTap={tap}
+        onDrag={point => liftDraw(source, point)} onEnd={point => void releaseDraw(source, point)}>
+        <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={!enabled} onPress={tap}
+          style={[s.cardSlot, !isStock && drawingSource === source && s.inFlight]}>
+          {(isStock || card) && <PlayingCard card={card} faceDown={isStock} compact />}
+        </Pressable>
+      </CardDragGesture>
+    </View>;
   }
 
   async function onDiscardPile(point: CardDragPoint) {
@@ -215,16 +243,12 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
     seats={game.hands.map((cards, id) => ({ id, name: playerName(id), status: `${cards.length} cards`, cards: cards.length }))}>
     <View style={s.piles}>
       <View style={s.pileColumn}>
-        <View ref={anchor('stock')} collapsable={false} style={s.cardSlot}>
-          <PlayingCard faceDown compact />
-        </View>
+        {drawPile('stock', canDraw && (game.stock.length > 0 || game.pile.length > 1), 'Draw from stock')}
         <Text style={s.feltText}>Stock {game.stock.length}</Text>
       </View>
       <View ref={anchor('discard-target')} collapsable={false} style={[s.pileColumn, s.discardTarget]} testID="draw-pairs-discard-pile">
         {canDiscard && draggingDiscard && <View pointerEvents="none" style={s.dropOutline} testID="draw-pairs-drop-highlight" />}
-        <View ref={anchor('discard')} collapsable={false} style={s.cardSlot}>
-          {topDiscard && <PlayingCard card={topDiscard} compact />}
-        </View>
+        {drawPile('pile', canDraw && !!topDiscard, topDiscard ? `Draw top discard, ${topDiscard.rank} of ${topDiscard.suit}` : 'Discard pile empty', topDiscard)}
         <Text style={s.feltText}>Discard {game.pile.length}</Text>
       </View>
     </View>
@@ -283,7 +307,8 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
     <View ref={anchor('table')} collapsable={false} style={s.live}>
       <PlayColumns board={board} contentStyle={s.page} locked={!!moving} hand={showBoard && (
         <TableHand seat={viewer!} name={playerName(viewer!)} active={!botTurn} empty="Hand hidden"
-          reorder={!botTurn && visible && !moving
+          handRef={handTarget} dropActive={canDraw && drawingSource !== undefined}
+          reorder={!botTurn && visible && !moving && drawingSource === undefined
             ? {
               ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder, onTap: toggleCard,
               dropTarget: canDiscard ? {
@@ -298,7 +323,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
               importantForAccessibility={flying ? 'no-hide-descendants' : 'auto'}>
               {!flying && <PlayingCard dense card={card}
                 selected={!moving && selected.includes(card.id)}
-                onPress={moving ? undefined : () => toggleCard(card.id)} />}
+                onPress={moving || drawingSource !== undefined ? undefined : () => toggleCard(card.id)} />}
             </View>;
           })}
         </TableHand>
@@ -337,7 +362,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
               <HandOrderControls {...handOrder} disabled={!!moving} />
               {game.drawn && button('Discard selected', () => act({ type: 'discard', ids: selected }), !!moving)}
               {button(dhumbal ? 'Call Dhumbal' : 'Declare Jut', () => act({ type: 'declare' }), !!moving)}
-              {button('Hide hand', () => setVisible(false), !!moving)}
+              {button('Hide hand', () => { cancelDraw(); setVisible(false); }, !!moving)}
             </TurnPanel>
           </>}
         {!!error && <Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text>}
@@ -348,6 +373,11 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
         </> : button('End table', () => setExit(true)))}
       </PlayColumns>
       {moving?.transfer && <CardTransfer transfer={moving.transfer} anchors={anchors.current} onComplete={finishTransfer} />}
+      {canDraw && drawingSource !== undefined && <Animated.View pointerEvents="none" accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants" testID="draw-pairs-draw-preview"
+        style={[s.drawPreview, { transform: drawPosition.getTranslateTransform() }]}>
+        <PlayingCard card={drawingSource === 'pile' ? topDiscard : undefined} faceDown={drawingSource === 'stock'} compact />
+      </Animated.View>}
     </View>
   </SafeAreaView>;
 }
@@ -363,7 +393,8 @@ const s = StyleSheet.create({
   pileColumn: { alignItems: 'center', gap: 3 },
   discardTarget: { padding: 4, margin: -4 },
   dropOutline: { ...StyleSheet.absoluteFill, borderWidth: 2, borderRadius: 12, borderColor: '#FFD886' },
-  cardSlot: { width: 50, height: 70 },
+  cardSlot: DRAW_CARD_SIZE,
+  drawPreview: { position: 'absolute', top: 0, left: 0, zIndex: 21 },
   inFlight: { opacity: 0 },
   feltText: { color: '#FFF8EA', fontWeight: '800', fontSize: 12 },
   indicator: { color: '#FFE6A8', fontWeight: '700', fontSize: 12, marginBottom: 7, textAlign: 'center' },

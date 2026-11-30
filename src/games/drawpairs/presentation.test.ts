@@ -13,6 +13,20 @@ it.each(['dhumbal', 'jutpatti'] as const)('keeps %s stock draws face down and sh
   expect(publicDraw?.flights).toEqual([{ from: 'discard', to: 'hand', card: game.pile.at(-1) }]);
 });
 
+it.each(['dhumbal', 'jutpatti'] as const)('starts a %s draw at the release point without exposing stock', mode => {
+  const game = deal(mode, 2, 1, () => 0.4);
+  const fromPoint = { x: 128, y: 240 };
+  for (const source of ['stock', 'pile'] as const) {
+    const after = draw(game, source);
+    const card = after.hands[game.current].at(-1)!;
+    const motion = describeDrawPairsTransfer(game, after, { type: 'draw', source }, 'You', true, fromPoint);
+    expect(motion?.flights).toEqual([{
+      from: source === 'pile' ? 'discard' : source, to: handCardAnchor(card.id),
+      card: source === 'pile' ? card : undefined, fromPoint,
+    }]);
+  }
+});
+
 it.each(['dhumbal', 'jutpatti'] as const)('animates a %s drag from its release point into the discard pile', mode => {
   const game = draw(deal(mode, 2, 1, () => 0.4), 'stock');
   const card = game.hands[game.current][0];
