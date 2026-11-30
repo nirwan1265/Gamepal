@@ -58,7 +58,7 @@ export function LudoArena({ game, frame, lastFace, canRoll, movableTokens, onRol
       <View style={s.turnText}>
         <Text accessibilityRole="header" style={s.dockTitle}>{current.name} · {COLORS[current.color]}</Text>
         <Text accessibilityLiveRegion="polite" style={s.instruction}>
-          {movableTokens.length ? `Rolled ${game.die}. Tap a highlighted piece.` : frame?.note ?? game.message}
+          {movableTokens.length ? `Rolled ${game.die}. Tap a piece or drag it to its highlighted square.` : frame?.note ?? game.message}
         </Text>
       </View>
       {canRoll ? <Pressable accessibilityRole="button" accessibilityLabel="Roll dice" onPress={onRoll}

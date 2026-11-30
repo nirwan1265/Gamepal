@@ -1,6 +1,6 @@
 import { describe,it,expect } from 'vitest';
 import { boardRules, createLudo,roll,move,legalTokens,resolveMove,square } from './engine';
-import { TRACK, classicPoint, position, sixPosition, yardGrid, yardSlot } from './board';
+import { TRACK, classicPoint, insideTile, position, sixPosition, yardGrid, yardSlot } from './board';
 describe('Ludo',()=>{
   it('supports 2–4 seats, opposite two-player corners, and validates rolls',()=>{
     expect(createLudo(['A','B']).players.map(p=>p.color)).toEqual([0,2]);
@@ -54,6 +54,14 @@ describe('Ludo',()=>{
       expect(Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])).toBeLessThanOrEqual(2);
     }
     expect(square(2,3)).toBe(29);
+  });
+  it('accepts only the destination tile on both square and rotated tracks', () => {
+    expect(insideTile(0.49, 0.49, 0)).toBe(true);
+    expect(insideTile(0.51, 0, 0)).toBe(false);
+    expect(insideTile(0.6, 0, 60)).toBe(false);
+    expect(insideTile(0.5, 0.17, 60)).toBe(true);
+    expect(insideTile(-0.35, 0.35, 60)).toBe(true);
+    expect(insideTile(0.65, 0.65, 60)).toBe(false);
   });
   it('puts the four numbered yard tokens in the four grid-cell centres on both boards', () => {
     for (const size of [4, 6] as const) {

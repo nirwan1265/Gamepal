@@ -1,8 +1,11 @@
-import { memo, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { memo, useCallback, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { boardRules, COLORS, type BoardSize, type Ludo } from '../games/ludo/engine';
-import { TRACK, SIX_TRACK, classicPoint, position, sixPosition, yardGrid, type Point } from '../games/ludo/board';
+import { boardRules, COLORS, resolveMove, square, type BoardSize, type Ludo } from '../games/ludo/engine';
+import { TRACK, SIX_TRACK, classicPoint, insideTile, position, sixPosition, sixTrackAngle, yardGrid, type Point } from '../games/ludo/board';
+import { CardDragGesture, type CardDragPoint } from './CardDragGesture';
 import type { LudoFrame } from './ludo/useLudoPlayback';
+import { useTableDrag } from './useTableDrag';
 
 export const LUDO_COLORS = ['#BD2626', '#187332', '#8F6B00', '#1D61BA', '#73429B', '#AE4F09'];
 const fills = ['#ED4242', '#24AB42', '#FFD326', '#2686EE', '#A178D0', '#F29239'];
@@ -45,7 +48,7 @@ const BoardArt = memo(function BoardArt({ size, cell }: { size: BoardSize; cell:
       const length=Math.hypot(dx,dy);
       return <View key={`link${i}`} style={{position:'absolute',left:(point[1]+next[1])*cell/2-length/2,top:(point[0]+next[0])*cell/2-cell*0.18,width:length,height:cell*0.36,backgroundColor:'#FFFDF6',transform:[{rotate:`${Math.atan2(dy,dx)*180/Math.PI}deg`}]}}/>;
     })}
-    {track.map((point,i)=>tile(`track${i}`,point,i%13===0 ? fills[Math.floor(i/13)] : '#FFFDF6',safe.has(i) ? '★' : '',six ? Math.floor(((i+8)%78)/13)*60 : 0))}
+    {track.map((point,i)=>tile(`track${i}`,point,i%13===0 ? fills[Math.floor(i/13)] : '#FFFDF6',safe.has(i) ? '★' : '',six ? sixTrackAngle(i) : 0))}
     {Array.from({length:size},(_,color)=>Array.from({length:finish-lane},(_,j)=>tile(`lane${color}-${j}`,tokenPoint(size, color, 0, lane+j),fills[color],'',six ? color*60 : 0)))}
     {!six && <View style={{position:'absolute',left:6*cell,top:6*cell,width:3*cell,height:3*cell,borderTopWidth:1.5*cell,borderRightWidth:1.5*cell,borderBottomWidth:1.5*cell,borderLeftWidth:1.5*cell,borderTopColor:fills[2],borderRightColor:fills[3],borderBottomColor:fills[0],borderLeftColor:fills[1]}}/>}
     {six && <View style={{position:'absolute',left:8.3*cell,top:8.3*cell,width:3.4*cell,height:3.4*cell,borderRadius:2*cell,backgroundColor:'#FFF5CB',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:cell*0.6,fontWeight:'800'}}>HOME</Text></View>}
@@ -70,11 +73,42 @@ export function LudoBoard({ game, frame, movableTokens, onMove }: {
   const ref = useRef<ComponentRef<typeof View>>(null);
   const { width: windowWidth } = useWindowDimensions();
   const [width, setWidth] = useState(0);
+  const [pressed, setPressed] = useState<number>();
+  const landings = useRef(new Map<number, ComponentRef<typeof View>>());
+  const dropTarget = useRef<ComponentRef<typeof View>>(null);
   const size = game.boardSize;
   const cell = (width || Math.min(560, Math.max(1, windowWidth - 32))) / (size === 6 ? 20 : 15);
+  const diameter = cell * 0.96;
   const { lane, finish } = boardRules(size);
   const motion = frame?.motion;
   const placed = frame?.placed;
+  const { source: dragged, position: dragPosition, move, drop, cancel } = useTableDrag<number>(
+    movableTokens.length ? game : undefined, () => ref.current ?? undefined, dropTarget, { width: diameter, height: diameter },
+  );
+  const focusedToken = dragged ?? pressed;
+  const current = game.players[game.current];
+  const destinations = movableTokens.map(index => {
+    const progress = resolveMove(game, index).steps.at(-1)!.to;
+    const [row, col] = tokenPoint(size, current.color, index, progress);
+    const angle = size === 4 ? 0 : progress < lane ? sixTrackAngle(square(current.color, progress, size)) : current.color * 60;
+    return { index, row, col, angle };
+  });
+
+  useFocusEffect(useCallback(() => () => {
+    cancel();
+    setPressed(undefined);
+  }, [cancel]));
+
+  async function releaseToken(index: number, point?: CardDragPoint) {
+    dropTarget.current = landings.current.get(index) ?? null;
+    const release = await drop(index, point);
+    const landing = destinations.find(destination => destination.index === index);
+    if (!release || !landing) return;
+    const { bounds } = release;
+    const x = (release.point.x - bounds.x - bounds.w / 2) / cell;
+    const y = (release.point.y - bounds.y - bounds.h / 2) / cell;
+    if (insideTile(x, y, landing.angle)) onMove(index);
+  }
 
   useLayoutEffect(() => {
     if (Platform.OS !== 'web' || !ref.current) return;
@@ -104,8 +138,8 @@ export function LudoBoard({ game, frame, movableTokens, onMove }: {
 
   function tokenStyle(color: number, movable: boolean) {
     return {
-      width: cell * 0.96,
-      height: cell * 0.96,
+      width: diameter,
+      height: diameter,
       borderRadius: cell / 2,
       backgroundColor: LUDO_COLORS[color],
       borderWidth: movable ? 2 : 1,
@@ -119,23 +153,47 @@ export function LudoBoard({ game, frame, movableTokens, onMove }: {
     }]}>{label}</Text>;
   }
 
-  return <View ref={ref} onLayout={event => {
+  return <View ref={ref} collapsable={false} testID="ludo-board" onLayout={event => {
     if (Platform.OS !== 'web') setWidth(event.nativeEvent.layout.width);
   }} style={[s.board, { borderRadius: size === 6 ? 999 : 3 }]}
-    accessibilityLabel={`${size === 6 ? 'Six-arm' : 'Classic'} Ludo board. Tap a highlighted token to move it.`}>
+    accessibilityLabel={`${size === 6 ? 'Six-arm' : 'Classic'} Ludo board. Tap a highlighted token or drag it to its destination.`}>
     <BoardArt size={size} cell={cell}/>
     <View pointerEvents="none" style={[s.printBorder, { borderRadius: size === 6 ? 999 : 3 }]} />
+    {destinations.map(({ index, row, col, angle }) => {
+      const radians = angle * Math.PI / 180;
+      const side = cell * (Math.abs(Math.cos(radians)) + Math.abs(Math.sin(radians)));
+      const highlighted = focusedToken === index;
+      return <View key={index} ref={node => {
+        if (node) landings.current.set(index, node);
+        else landings.current.delete(index);
+      }} collapsable={false} pointerEvents="none" testID={highlighted ? 'ludo-drop-square' : undefined}
+        style={[s.token, { left: col * cell - side / 2, top: row * cell - side / 2, width: side, height: side }]}>
+        {highlighted && <View style={[s.destination, { width: cell, height: cell, transform: [{ rotate: `${angle}deg` }] }]} />}
+      </View>;
+    })}
     {[...stacks].map(([key, { point, tokens }]) => {
       const front = tokens.find(token => token.movable) ?? tokens[0];
       const style = [s.token, tokenStyle(front.color, front.movable), { left: (point[1] - 0.48) * cell, top: (point[0] - 0.48) * cell }];
       const label = tokenText(tokens.length > 1 ? `${front.label} +${tokens.length - 1}` : front.label);
       const description = tokens.map(token => token.description).join('. ');
-      const hitSlop = front.inYard ? (yardGrid(size, front.color).side / 2 - 0.96) * cell / 2 : 0;
-      return front.movable ? <Pressable key={key} accessibilityRole="button"
-        accessibilityLabel={`Move ${front.description}`}
-        accessibilityHint={tokens.length > 1 ? 'Choose another stacked token using the move buttons below.' : undefined}
-        hitSlop={hitSlop} onPress={() => onMove(front.index)} style={style}>{label}</Pressable>
-        : <View key={key} accessible accessibilityLabel={description} style={style}>{label}</View>;
+      if (!front.movable) return <Pressable key={key} accessible accessibilityLabel={description}
+        style={({ pressed }) => [style, pressed && s.tokenGlow]}>{label}</Pressable>;
+
+      const hitSize = front.inYard ? Math.max(diameter, yardGrid(size, front.color).side * cell / 2) : diameter;
+      const tap = () => onMove(front.index);
+      return <CardDragGesture key={key} enabled onTap={tap}
+        onContact={active => setPressed(previous => active ? front.index : previous === front.index ? undefined : previous)}
+        onDrag={point => move(front.index, point)} onEnd={point => void releaseToken(front.index, point)}
+        style={[s.token, { left: point[1] * cell - hitSize / 2, top: point[0] * cell - hitSize / 2, width: hitSize, height: hitSize }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Move ${front.description}`}
+          accessibilityHint={tokens.length > 1 ? 'Choose another stacked token using the move buttons below.' : undefined}
+          onPress={tap} style={s.tokenTouch}>
+          <View pointerEvents="none" testID={pressed === front.index ? 'ludo-token-glow' : undefined}
+            style={[s.face, tokenStyle(front.color, true), pressed === front.index && s.tokenGlow, dragged === front.index && s.hidden]}>
+            {label}
+          </View>
+        </Pressable>
+      </CardDragGesture>;
     })}
     {motion?.tokens.map(({ seat, token, from, to }) => {
       const { color } = game.players[seat];
@@ -154,6 +212,12 @@ export function LudoBoard({ game, frame, movableTokens, onMove }: {
         {tokenText(`${COLORS[color][0]}${token + 1}`)}
       </Animated.View>;
     })}
+    {dragged !== undefined && focusedToken === dragged && movableTokens.includes(dragged) &&
+      <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+        testID="ludo-token-preview" style={[s.token, s.tokenPreview, tokenStyle(current.color, true), s.tokenGlow,
+          { transform: dragPosition.getTranslateTransform() }]}>
+        {tokenText(`${COLORS[current.color][0]}${dragged + 1}`)}
+      </Animated.View>}
   </View>;
 }
 
@@ -166,5 +230,11 @@ const s = StyleSheet.create({
   printBorder: { ...StyleSheet.absoluteFill, borderWidth: 2, borderColor: '#24443C' },
   tile: { position: 'absolute', borderWidth: 0.75, borderColor: '#38443C', alignItems: 'center', justifyContent: 'center' },
   token: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  face: { alignItems: 'center', justifyContent: 'center' },
+  tokenTouch: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' },
+  tokenGlow: { borderColor: '#FFF9DA', shadowColor: '#FFE06B', shadowOpacity: 1, shadowRadius: 6, shadowOffset: { width: 0, height: 0 }, elevation: 6 },
+  tokenPreview: { left: 0, top: 0, zIndex: 3 },
+  hidden: { opacity: 0 },
+  destination: { borderWidth: 2, borderColor: '#FFDB69', borderRadius: 3, backgroundColor: '#FFE889A0' },
   tokenText: { color: '#FFF', fontWeight: '900', textAlign: 'center' },
 });

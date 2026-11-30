@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T11:30:54-05:00 — Codex
+
+- Animated the face-down five-card Dhumbal deal for each seat. Stock draws travel face down, public discard draws show the lifted card, and same-rank groups fly into the pile in engine order.
+- A human or computer Dhumbal call flips every hand and shows its points before the score table. The throw-limit settlement uses the same reveal. Accepted moves and score changes commit once after playback or on navigation blur. Jutpatti retains its separate turn and declaration flow.
+- Verified 194 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser play covered both draw piles, set discards, a caught caller, a computer declaration, dealer rotation, a six-seat reveal at 320px, exactly-once settlement after visiting Settings, and a Jutpatti declaration. Next: check touch and animation pacing on physical phones.
+
 ### 2026-11-29T11:08:58-05:00 — Codex
 
 - Animated both In Between posts in order, followed by the third-card flip after a wager. On a win chips move from the pot to the active seat. On a loss they move into the pot, including double-post penalties. Passes consume no card and move no chips.

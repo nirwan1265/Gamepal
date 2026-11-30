@@ -44,6 +44,14 @@ const sixArm: Point[] = [
 ];
 const sixRaw=Array.from({length:6},(_,i)=>sixArm.map(([x,y])=>radial(x,y,i))).flat();
 export const SIX_TRACK=[...sixRaw.slice(8),...sixRaw.slice(0,8)];
+export const sixTrackAngle = (index: number) => Math.floor(((index + 8) % SIX_TRACK.length) / 13) * 60;
+
+export function insideTile(x: number, y: number, angle: number): boolean {
+  const radians = angle * Math.PI / 180;
+  const cos = Math.cos(radians), sin = Math.sin(radians);
+  return Math.abs(x * cos + y * sin) <= 0.5 && Math.abs(y * cos - x * sin) <= 0.5;
+}
+
 export function sixPosition(color:number, token:number, progress:number): Point {
   if (progress === -1) return yardSlot(6, color, token);
   if(progress<77) return SIX_TRACK[(color*13+progress)%78];
