@@ -17,13 +17,14 @@ type Props = {
   current: number;
   renderSeatExtra?: (seat: TableSeat) => ReactNode;
   currentCardsRef?: (view: ComponentRef<typeof View> | null) => void;
+  feltRef?: (view: ComponentRef<typeof View> | null) => void;
   fill?: boolean;
   children: ReactNode;
 };
 
 const RAIL_SEAT_WIDTH = 82;
 
-export function CardTable({ seats, viewer, current, renderSeatExtra, currentCardsRef, fill, children }: Props) {
+export function CardTable({ seats, viewer, current, renderSeatExtra, currentCardsRef, feltRef, fill, children }: Props) {
   const { wide, short } = useWidePlay();
   const [width, setWidth] = useState(0);
   const rail = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -80,7 +81,7 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
   return <View style={[styles.rim, wide && styles.wideRim, short && styles.shortRim, wide && fill && styles.fill]}
     onLayout={wide ? event => setWidth(event.nativeEvent.layout.width) : undefined} testID="card-table">
     <Image pointerEvents="none" source={require('../../assets/boards/polished-maple.jpg')} resizeMode="cover" style={styles.grain} />
-    <View style={[styles.table, wide && styles.wideFelt, short && styles.shortFelt,
+    <View ref={feltRef} collapsable={feltRef ? false : undefined} style={[styles.table, wide && styles.wideFelt, short && styles.shortFelt,
       wide && narrow && styles.narrowFelt, wide && fill && styles.fill]}>
       <View pointerEvents="none" style={styles.feltLine} />
       {overflow ? (

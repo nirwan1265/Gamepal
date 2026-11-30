@@ -5,13 +5,14 @@ import { discardSpots, middleDiscardSpot, type DiscardSpot } from '@/src/games/m
 import type { CardAnchor } from '../CardTransfer';
 import { CardDragGesture, type CardDragPoint } from '../CardDragGesture';
 
-export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, choosing, onDraw, onDrag, onDrop, onPlace, feltRef, cardRef, compact, dense, note }: {
+export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, choosing, grouping, onDraw, onDrag, onDrop, onPlace, feltRef, cardRef, compact, dense, note }: {
   cards: MarriageCard[];
   positions: Record<string, DiscardSpot>;
   pending?: DiscardSpot;
   lifted?: boolean;
   drawEnabled: boolean;
   choosing: boolean;
+  grouping: boolean;
   onDraw: () => void;
   onDrag: (card: MarriageCard, point: CardDragPoint) => void;
   onDrop: (point?: CardDragPoint) => void;
@@ -25,7 +26,7 @@ export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, ch
   const topIndex = cards.length - 1;
 
   return <View style={styles.area}>
-    <View ref={feltRef} collapsable={false} style={[styles.felt, compact && styles.compact, dense && styles.dense, choosing && styles.choosing]}>
+    <View ref={feltRef} collapsable={false} style={[styles.felt, compact && styles.compact, dense && styles.dense, (choosing || grouping) && styles.choosing]}>
       {cards.map((card, index) => {
         const top = index === topIndex;
         const spot = positions[card.id] ?? middleDiscardSpot;
@@ -54,7 +55,7 @@ export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, ch
       ))}
     </View>
     <Text numberOfLines={1} accessibilityLiveRegion={note ? 'polite' : undefined} style={styles.label}>
-      {choosing ? 'Choose where to throw' : `Discard · ${cards.length}${note ? ` · ${note}` : ''}`}
+      {grouping ? 'Drop on felt to add group' : choosing ? 'Choose where to throw' : `Discard · ${cards.length}${note ? ` · ${note}` : ''}`}
     </Text>
   </View>;
 }

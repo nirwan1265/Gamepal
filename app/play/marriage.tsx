@@ -116,13 +116,13 @@ export default function MarriagePlayScreen() {
   }, [finishDeal, finishMove, stopDrag]));
 
   const accept = useCallback((before: Round, action: MarriageAction, showHand: boolean, target?: DiscardSpot,
-    direct = false, drawFrom?: CardDragPoint) => {
+    direct = false, fromPoint?: CardDragPoint) => {
     if (dealRef.current || moveRef.current || lastAccepted.current === before) return false;
     const after = playMarriage(before, action, {
       randomIndex: secureRandomIndex, balances: wallets, stake: Math.max(0.01, Number(stakeInput) || 1),
     });
     cue('card');
-    const transfer = direct ? undefined : describeTransfer(before, after, action, showHand, lastCustomCard.current, drawFrom);
+    const transfer = direct ? undefined : describeTransfer(before, after, action, showHand, lastCustomCard.current, fromPoint);
     lastAccepted.current = before;
     setChoosingDiscard(false);
     if (transfer) {
@@ -184,9 +184,9 @@ export default function MarriagePlayScreen() {
     setShowOpeningGroups(false);
   }
 
-  function act(action: MarriageAction, spot?: DiscardSpot, direct = false, drawFrom?: CardDragPoint) {
+  function act(action: MarriageAction, spot?: DiscardSpot, direct = false, fromPoint?: CardDragPoint) {
     if (!round?.handVisible || botTurn || moving) return false;
-    try { return accept(round, action, true, spot, direct, drawFrom); }
+    try { return accept(round, action, true, spot, direct, fromPoint); }
     catch (error) { setGroupMessage((error as Error).message); return false; }
   }
 
@@ -222,7 +222,7 @@ export default function MarriagePlayScreen() {
     const fromHand = dragged.groupIndex === undefined;
     const ids = activeHand.map(card => card.id);
     const groups = activePlayer?.finalGroups ?? [];
-    const keys = ['discard-felt', 'scroll-area', 'hand', 'final-strip', 'groups-tray', 'groups-tray-body', 'groups-tab', 'table-viewport',
+    const keys = ['discard-felt', 'scroll-area', 'hand', 'final-strip', 'groups-tray', 'groups-tray-body', 'groups-tab', 'table-viewport', 'table-felt',
       ...groups.map((_, index) => `final-group:${index}`), ...ids.map(handCardAnchor)];
     const bounds = new Map(await Promise.all(keys.map(async key => [key, await measureAnchor(anchors.current.get(key))] as const)));
     if (currentRound.current !== round || moveRef.current || drag.version.current !== version) return;
@@ -231,12 +231,13 @@ export default function MarriagePlayScreen() {
     const inTray = contains(bounds.get('groups-tray'), point);
     const inTrayBody = contains(bounds.get('groups-tray-body'), point);
     if (dragged.cards) {
-      if (activePlayer?.hasSeenMaal && (contains(bounds.get('groups-tab'), point) ||
-        (inTrayBody && !showOpeningGroups))) {
-        if (act({ type: 'group', ids: dragged.cards.map(card => card.id) }, undefined, true)) {
-          setGroupsOpen(true);
-          setShowOpeningGroups(false);
-        }
+      const action = { type: 'group', ids: dragged.cards.map(card => card.id) } as const;
+      if (!inTray && contains(bounds.get('table-viewport'), point) && contains(bounds.get('table-felt'), point)) {
+        act(action, undefined, false, point);
+      } else if ((contains(bounds.get('groups-tab'), point) || (inTrayBody && !showOpeningGroups)) &&
+        act(action, undefined, true)) {
+        setGroupsOpen(true);
+        setShowOpeningGroups(false);
       }
       return;
     }
@@ -387,7 +388,8 @@ export default function MarriagePlayScreen() {
   const canDiscard = handReady && round.hasDrawn && !readyToWin && !moving;
   const readyToSee = !activePlayer?.hasSeenMaal && activePlayer?.openingGroups.length === 3;
   const canEditHand = handReady && !moving && !pileDrag;
-  const canGroup = canEditHand && !drag.source && (!round.hasDrawn || activePlayer?.hasSeenMaal);
+  const canBuildGroup = canEditHand && (!round.hasDrawn || activePlayer?.hasSeenMaal);
+  const canGroup = canBuildGroup && !drag.source;
   const showGroupDrop = activePlayer?.hasSeenMaal && (selectedCards.length > 1 || !!bundle);
   const cardWidth = short ? DENSE_CARD.width : 50;
   const handSpacing = cardAdvance(handWidth, cardWidth, activeHand.length, 5) - cardWidth;
@@ -402,8 +404,10 @@ export default function MarriagePlayScreen() {
   const instruction = botTurn ? `${activePlayer?.openingGroups.length}/3 opening groups · ${activePlayer?.finalGroups.length} final groups`
     : !handReady ? 'Reveal the hand when you’re ready.'
     : pileDrag ? 'Drop the card into your hand to draw it.'
-    : readyToWin ? 'Declare your completed hand and discard the last card.'
+    : bundle ? 'Drop on the felt to add a group.'
+    : readyToWin ? 'Double-tap your last card or tap Declare.'
     : choosingDiscard ? 'Tap where you want the card to land.'
+    : canBuildGroup && selectedCards.length >= 3 ? 'Drag the selected cards onto the felt to group them.'
     : round.hasDrawn ? activePlayer?.hasSeenMaal
       ? 'Build final groups or double-tap a card to discard it.'
       : 'Double-tap a card to discard it, or drag it onto the felt.'
@@ -418,7 +422,7 @@ export default function MarriagePlayScreen() {
         <View ref={anchor('table-viewport')} collapsable={false} style={[styles.tabletop, wide && styles.wideTabletop]}>
           <ScrollView scrollEnabled={wide && !moving && !drag.source} style={wide && styles.feltScroll}
             contentContainerStyle={wide && styles.feltContent}>
-            <CardTable fill={wide}
+            <CardTable fill={wide} feltRef={anchor('table-felt')}
               seats={round.players.map(player => ({ id: player.id, name: player.name, cards: player.hand.length, status: `${player.hand.length} cards`, seenMaal: player.hasSeenMaal }))}
               viewer={viewer!.id} current={round.currentPlayer} currentCardsRef={botTurn ? anchor('hand') : undefined}>
               <View style={styles.drawArea}>
@@ -434,7 +438,7 @@ export default function MarriagePlayScreen() {
                 </CardDragGesture>
                 <DiscardFelt compact={wide} dense={short} note={short ? discardCaption : undefined}
                   cards={round.discardPile} positions={discardPositions} pending={playback?.discardSpot} lifted={discardLifted || pileDrag === 'discard'}
-                  drawEnabled={canDraw} choosing={choosingDiscard}
+                  drawEnabled={canDraw} choosing={choosingDiscard} grouping={!!bundle}
                   onDraw={() => act({ type: 'draw', source: 'discard' })}
                   onDrag={(card, point) => drag.move({ pile: 'discard', card }, point)} onDrop={dropDraw}
                   onPlace={spot => readyToWin ? act({ type: 'win' }, spot) : act({ type: 'discard', id: selectedCardIds[0] }, spot)}
@@ -568,15 +572,16 @@ export default function MarriagePlayScreen() {
                   return <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false}
                     style={[styles.cardSlot, wide && index > 0 && { marginLeft: handSpacing }, lifted && styles.cardLifted]}>
                     <CardDragGesture enabled={Boolean(canEditHand)} onTap={() => toggleCard(card.id)}
-                      onPointerTap={canDiscard && !drag.source ? () => {
-                        if (discardTap.isDoubleTap(card.id, round)) act({ type: 'discard', id: card.id }, middleDiscardSpot);
-                        else toggleCard(card.id);
+                      onPointerTap={(canDiscard || readyToWin) && !moving && !drag.source ? () => {
+                        if (discardTap.isDoubleTap(card.id, round)) {
+                          act(readyToWin ? { type: 'win' } : { type: 'discard', id: card.id }, middleDiscardSpot);
+                        } else toggleCard(card.id);
                       } : undefined}
                       onDrag={point => {
                         discardTap.reset();
                         drag.move({
                           card,
-                          cards: activePlayer?.hasSeenMaal && selectedCards.length > 1 && selectedCardIds.includes(card.id)
+                          cards: canBuildGroup && selectedCards.length > 1 && selectedCardIds.includes(card.id)
                             ? selectedCards : undefined,
                         }, point);
                       }} onEnd={dropCard} onNudge={direction => nudgeCard(card.id, direction)}>

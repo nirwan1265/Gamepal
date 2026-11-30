@@ -54,6 +54,19 @@ describe('Marriage animation privacy', () => {
     expect(visible?.movingIds).toEqual(action.ids);
   });
 
+  it('flies a dropped group from the felt to the Groups tab', () => {
+    const before = { ...createRound(['A', 'B'], () => 0), handVisible: true };
+    const cards = createMarriageDeck().filter(card => card.rank === '7' && card.suit === 'clubs');
+    before.players[0].hand = cards;
+    const action = { type: 'group', ids: cards.map(card => card.id) } as const;
+    const after = playMarriage(before, action);
+    const release = { x: 290, y: 145 };
+    const transfer = describeTransfer(before, after, action, true, undefined, release);
+    expect(transfer?.movingIds).toEqual(action.ids);
+    expect(transfer?.flights.map(({ card }) => card)).toEqual(cards);
+    expect(transfer?.flights.every(flight => flight.to === 'groups-tab' && flight.fromPoint === release)).toBe(true);
+  });
+
   it('makes a computer discard travel face down until it is public on the table', () => {
     const before = playMarriage(createRound(['A', 'B'], () => 0), { type: 'draw', source: 'stock' });
     const action: MarriageAction = { type: 'discard', id: before.drawnCardId! };

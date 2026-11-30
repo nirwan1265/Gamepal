@@ -21,7 +21,7 @@ export function groupCardAdvance(count: number) {
 }
 
 export function describeTransfer(before: Round, after: Round, action: MarriageAction, showHand: boolean,
-  lastCustomCard?: string, drawFrom?: CardFlight['fromPoint']): MarriageTransfer | undefined {
+  lastCustomCard?: string, fromPoint?: CardFlight['fromPoint']): MarriageTransfer | undefined {
   const visible = showHand && before.handVisible;
   const player = before.players[before.currentPlayer];
   const updated = after.players[before.currentPlayer];
@@ -55,22 +55,24 @@ export function describeTransfer(before: Round, after: Round, action: MarriageAc
       label: `Drawing from ${action.source}…`,
       liftDiscard: action.source === 'discard',
       flights: [{ from: action.source, to, card: action.source === 'discard' ? before.discardPile.at(-1) : undefined,
-        ...(drawFrom && { fromPoint: drawFrom }) }],
+        ...(fromPoint && { fromPoint }) }],
     };
   }
 
   if (action.type === 'group') {
     const groups = player.hasSeenMaal ? updated.finalGroups : updated.openingGroups;
     const cards = groups.at(-1)?.cards ?? [];
+    const release = visible ? fromPoint : undefined;
     return {
       label: player.hasSeenMaal ? 'Laying down a final group…' : 'Laying down an opening group…',
       movingIds: visible ? cards.map(card => card.id) : undefined,
-      groupIndex: visible ? groups.length - 1 : undefined,
+      groupIndex: visible && !release ? groups.length - 1 : undefined,
       flights: cards.map((card, index) => ({
         from: visible ? handCardAnchor(card.id) : 'hand',
-        to: 'groups',
+        to: release ? 'groups-tab' : 'groups',
         card: visible ? card : undefined,
-        spreadX: visible ? index * groupCardAdvance(cards.length)
+        ...(release && { fromPoint: release, endScale: 0.55 }),
+        spreadX: visible && !release ? index * groupCardAdvance(cards.length)
           : (index - (cards.length - 1) / 2) * Math.min(7, 25 / Math.max(1, cards.length - 1)),
       })),
     };

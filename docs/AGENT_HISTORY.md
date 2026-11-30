@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T18:14:25-05:00 — Codex
+
+- Added direct drag-to-reorder to all seven fanned card tables. The card lifts and follows the pointer within the fan, keeping its original slot until the drop. Dropping outside the hand cancels the move.
+- Call Break keeps all 13 cards visible and uses a tap to play a legal card. Unplayable cards can still be moved. Removed the two-tap arrange mode and kept suit sorting, Alt+arrow moves and screen-reader reorder actions. Existing taps still select cards in Kitti, Dhumbal, Jutpatti and Joker.
+- Verified 216 tests, TypeScript and Expo exports for web, iOS and Android. Browser play covered drag and normal actions in all seven updated games at 568×320, as well as Call Break touch emulation, keyboard moves, canceled drops, private handoff and the Marriage group workflow. Next: test the gesture on physical phones.
+
 ### 2026-11-29T18:06:33-05:00 — Codex
 
 - Replaced the scrolling private hands in the seven other card games with adaptive card fans. In landscape the hand spans both columns, and the rank and suit sit on the exposed left edge. The avatar and Call Break trick pile stay beside the hand.
