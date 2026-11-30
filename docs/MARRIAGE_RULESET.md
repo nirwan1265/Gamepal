@@ -18,7 +18,7 @@ Implemented:
 - Drag cards to reorder the loose hand or move individual cards between the hand and final groups. A card can join an existing final group if the expanded group validates.
 - Select cards and drag any one of them onto the felt to add the selection to the private Groups pile. Use this for opening groups before drawing and final groups after seeing maal.
 - The Groups button opens the private tray with the Tiplu, editable final groups, and read-only opening groups. The tray and Groups button also accept valid group drops.
-- After drawing, leave at least one card loose to discard. Once exactly one remains and the hand is complete, double-tap the card to declare with a center throw, or use **Declare** and choose a landing spot. A completing draw can be grouped and used to declare on the same turn.
+- After drawing, leave at least one card loose to discard. Once exactly one remains and the hand is complete, drag the card onto the highlighted discard felt, double-tap it for a center throw, or use **Declare** and choose a landing spot. A completing draw can be grouped and used to declare on the same turn.
 - Local play-money settlement uses configurable dollars per point. The default awards Tiplu 3 (pair 7), Jhiplu/Poplu 2 (pair 5, triple 10), Alter 5 (pair 15, triple 25), Marriage 10 (double 30), and opening-tunnella bonuses of 5 (two 15, three 25). Unseen maal is murdered and scores zero. Each opponent then settles the total-maal formula plus 3 points if they saw maal or 10 if they did not.
 
 Not yet implemented:

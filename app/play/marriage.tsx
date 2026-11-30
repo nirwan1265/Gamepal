@@ -190,6 +190,11 @@ export default function MarriagePlayScreen() {
     catch (error) { setGroupMessage((error as Error).message); return false; }
   }
 
+  function throwCard(id: string | undefined, spot: DiscardSpot) {
+    if (readyToWin) act({ type: 'win' }, spot);
+    else if (id) act({ type: 'discard', id }, spot);
+  }
+
   function toggleCard(cardId: string) {
     setChoosingDiscard(false);
     setSelectedCardIds(current => current.includes(cardId) ? current.filter(id => id !== cardId) : [...current, cardId]);
@@ -249,9 +254,9 @@ export default function MarriagePlayScreen() {
       return;
     }
     const felt = bounds.get('discard-felt');
-    if (felt && fromHand && canDiscard && contains(bounds.get('table-viewport'), point)) {
+    if (felt && fromHand && (canDiscard || readyToWin) && contains(bounds.get('table-viewport'), point)) {
       const spot = discardSpotAt({ x: felt.x, y: felt.y, width: felt.w, height: felt.h }, point);
-      if (spot) { act({ type: 'discard', id }, spot); return; }
+      if (spot) { throwCard(id, spot); return; }
     }
     if (!viewport || !contains(viewport, point)) return;
     if (!contains(bounds.get('hand'), point)) return;
@@ -386,6 +391,7 @@ export default function MarriagePlayScreen() {
   const tapStock = () => act({ type: 'draw', source: 'stock' });
   const readyToWin = handReady && round.hasDrawn && activePlayer?.hasSeenMaal && activeHand.length === 1;
   const canDiscard = handReady && round.hasDrawn && !readyToWin && !moving;
+  const draggingWinningCard = readyToWin && heldCard?.card.id === activeHand[0]?.id && heldCard?.groupIndex === undefined;
   const readyToSee = !activePlayer?.hasSeenMaal && activePlayer?.openingGroups.length === 3;
   const canEditHand = handReady && !moving && !pileDrag;
   const canBuildGroup = canEditHand && (!round.hasDrawn || activePlayer?.hasSeenMaal);
@@ -405,8 +411,9 @@ export default function MarriagePlayScreen() {
     : !handReady ? 'Reveal the hand when you’re ready.'
     : pileDrag ? 'Drop the card into your hand to draw it.'
     : bundle ? 'Drop on the felt to add a group.'
-    : readyToWin ? 'Double-tap your last card or tap Declare.'
     : choosingDiscard ? 'Tap where you want the card to land.'
+    : draggingWinningCard ? 'Drop on the discard felt to declare.'
+    : readyToWin ? 'Drag or double-tap your last card, or tap Declare.'
     : canBuildGroup && selectedCards.length >= 3 ? 'Drag the selected cards onto the felt to group them.'
     : round.hasDrawn ? activePlayer?.hasSeenMaal
       ? 'Build final groups or double-tap a card to discard it.'
@@ -438,10 +445,10 @@ export default function MarriagePlayScreen() {
                 </CardDragGesture>
                 <DiscardFelt compact={wide} dense={short} note={short ? discardCaption : undefined}
                   cards={round.discardPile} positions={discardPositions} pending={playback?.discardSpot} lifted={discardLifted || pileDrag === 'discard'}
-                  drawEnabled={canDraw} choosing={choosingDiscard} grouping={!!bundle}
+                  drawEnabled={canDraw} choosing={choosingDiscard} grouping={!!bundle} declaring={draggingWinningCard}
                   onDraw={() => act({ type: 'draw', source: 'discard' })}
                   onDrag={(card, point) => drag.move({ pile: 'discard', card }, point)} onDrop={dropDraw}
-                  onPlace={spot => readyToWin ? act({ type: 'win' }, spot) : act({ type: 'discard', id: selectedCardIds[0] }, spot)}
+                  onPlace={spot => throwCard(selectedCardIds[0], spot)}
                   feltRef={anchor('discard-felt')} cardRef={anchor('discard')} />
                 {botTurn && <View ref={anchor('groups')} collapsable={false} style={styles.groupLanding} />}
               </View>
@@ -573,9 +580,8 @@ export default function MarriagePlayScreen() {
                     style={[styles.cardSlot, wide && index > 0 && { marginLeft: handSpacing }, lifted && styles.cardLifted]}>
                     <CardDragGesture enabled={Boolean(canEditHand)} onTap={() => toggleCard(card.id)}
                       onPointerTap={(canDiscard || readyToWin) && !moving && !drag.source ? () => {
-                        if (discardTap.isDoubleTap(card.id, round)) {
-                          act(readyToWin ? { type: 'win' } : { type: 'discard', id: card.id }, middleDiscardSpot);
-                        } else toggleCard(card.id);
+                        if (discardTap.isDoubleTap(card.id, round)) throwCard(card.id, middleDiscardSpot);
+                        else toggleCard(card.id);
                       } : undefined}
                       onDrag={point => {
                         discardTap.reset();

@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T18:20:54-05:00 — Codex
+
+- Enabled drag-to-play in Call Break. During a legal drag the trick felt highlights, and a successful drop plays through the same validated action as a tap. The card flies from the release point into the next trick slot. Drops inside the hand still rearrange the fan, including cards that cannot be played.
+- Verified 217 tests, strict TypeScript, and Expo exports for web, iOS and Android. At 568×320, browser checks covered mouse and touch-emulated drops, tap-to-play, 13 visible cards, hand reordering, illegal and outside drops, and private handoffs. Played a full deal, dragged the last card from each hand, and confirmed the score table. Next, playtest drag and release on physical iOS and Android phones.
+
 ### 2026-11-29T18:14:25-05:00 — Codex
 
 - Added direct drag-to-reorder to all seven fanned card tables. The card lifts and follows the pointer within the fan, keeping its original slot until the drop. Dropping outside the hand cancels the move.
