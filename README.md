@@ -4,14 +4,39 @@ A cross-platform mobile home for Nepali card and board games, built with Expo an
 
 The app includes playable local drafts of Marriage, Flash/Faras, Kitti, Call Break, Joker, In Between, Ludo, Carrom, Snakes & Ladders, Baghchal, Dhumbal, and Jutpatti. Marriage, Flash, Kitti, Call Break, In Between, Ludo, Carrom, Dhumbal, and Jutpatti support solo computer opponents at Easy, Medium, and Hard. Ludo offers classic 2–4 and six-arm 2–6 player boards. Joker supports solo against random computers. Snakes & Ladders offers random Easy, Medium, and Hard boards for solo or local play. Baghchal includes a beginner guide, highlighted legal moves, and solo play as Tigers or Goats against an Easy, Medium, or Hard computer; two-player local play is also available. There is no online multiplayer or account system yet.
 
-## Run locally
+## Set up Gamepal locally
+
+Install Node.js 22.13 or newer from the Node 22 LTS series, or use a newer Node version supported by Expo SDK 58. Run these commands on your computer.
 
 ```bash
+git clone https://github.com/nirwan1265/Gamepal.git
+cd Gamepal
 npm install
-npm start
 ```
 
-From Expo, press `i` for the iOS simulator or `a` for an Android emulator. You can also scan the QR code with a compatible Expo Go app.
+If you already cloned Gamepal, run `npm install` from the project folder.
+
+## Play on an iPhone
+
+1. Install or update Expo Go to a version that supports Expo SDK 58. [Expo Go on the App Store](https://apps.apple.com/app/expo-go/id982107779)
+2. Put the iPhone and the computer running Gamepal on the same Wi-Fi network. Run `npx expo login` in Terminal and sign in to the same Expo account in Expo Go on the iPhone. [Expo sign-in guide](https://docs.expo.dev/troubleshooting/expo-go-sign-in-required/)
+3. From the Gamepal folder, run `npm start`. Leave Terminal open while you play.
+4. Use the iPhone Camera to scan the QR code shown in Terminal, then tap **Open in Expo Go**. Hold the phone sideways to play. [Expo device setup](https://docs.expo.dev/get-started/start-developing/)
+
+If the phone cannot reach the server over Wi-Fi, stop it with Ctrl+C, run `npm start -- --tunnel`, and scan the new QR code. [Expo connection troubleshooting](https://docs.expo.dev/get-started/start-developing/#having-problems)
+
+## Other ways to open Gamepal
+
+- **Android phone**. Install Expo Go with SDK 58 support, join the same Wi-Fi as your computer, and scan the Terminal QR code from Expo Go. [Expo Go downloads](https://expo.dev/go)
+- **Simulator or emulator**. With the Expo server running, press `i` for an iOS Simulator on a Mac or `a` for an Android emulator. Set up the simulator or emulator first. [Expo environment setup](https://docs.expo.dev/get-started/set-up-your-environment/)
+- **Browser**. Press `w` in the running Expo terminal or start the project with `npm run web`. For a quick touch and layout check in iPhone Safari on the same Wi-Fi, use your computer's local IP in the browser address instead of `localhost`. For example, if Expo shows `exp://192.168.1.10:8081`, enter `http://192.168.1.10:8081` in Safari.
+
+## Start playing
+
+Choose a game from the home screen. Select **Solo** to play against the computer or **Local** to share the device with friends. In card games, pass the phone at each handoff before revealing the next player's hand.
+
+- **Marriage**. Tap **Spread**, drag a card between rows, and tap **Fold** to return to the table. Tap **Groups** to open the group tray.
+- **Call Break**. All 13 cards fit on the landscape screen. Try tapping near the edge of a legal card to play it, then drag a legal card onto the felt on a later turn.
 
 ## Check the project
 
