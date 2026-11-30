@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createMarriageDeck, type MarriageRank, type MarriageSuit } from './deck';
-import { createRound, playMarriage, undoFinalGroupEdit, type Round } from './engine';
+import { createRound, playMarriage, restoreFinalGroupEdit, type Round } from './engine';
 import { scorePlayerMaal } from './scoring';
 
 const deck = createMarriageDeck();
@@ -43,17 +43,18 @@ describe('editable Marriage final groups', () => {
     return playMarriage(withFinalGroup(maalCard, target), { type: 'group', ids: target.map(card => card.id) });
   }
 
-  it('undoes a final-group swap while preserving the completed draw', () => {
+  it('undoes and redoes a final-group swap while preserving the completed draw', () => {
     const drawn = playMarriage(withAdjacentFinalGroups(card('9', 'diamonds', 2)), { type: 'draw', source: 'stock' });
     const [source, target] = drawn.players[0].finalGroups;
     const edited = playMarriage(drawn, {
       type: 'swap-final', fromGroupIndex: 0, toGroupIndex: 1, cardId: source.cards[3].id, targetCardId: target.cards[0].id,
     });
-    const restored = undoFinalGroupEdit(edited, drawn, edited);
+    const restored = restoreFinalGroupEdit(edited, drawn, edited);
     expect(restored).toEqual(drawn);
-    expect(undoFinalGroupEdit(restored!, drawn, edited)).toBeUndefined();
+    expect(restoreFinalGroupEdit(restored!, drawn, edited)).toBeUndefined();
+    expect(restoreFinalGroupEdit(restored!, edited, restored!)).toEqual(edited);
     const discarded = playMarriage(edited, { type: 'discard', id: drawn.drawnCardId! });
-    expect(undoFinalGroupEdit(discarded, drawn, edited)).toBeUndefined();
+    expect(restoreFinalGroupEdit(discarded, drawn, edited)).toBeUndefined();
   });
 
   it.each(['stock', 'discard'] as const)('undoes a final group edit across a later %s draw', source => {
@@ -62,7 +63,7 @@ describe('editable Marriage final groups', () => {
       type: 'return-final', groupIndex: 0, cardId: before.players[0].finalGroups[0].cards[3].id,
     });
     const drawn = playMarriage(edited, { type: 'draw', source });
-    const restored = undoFinalGroupEdit(drawn, before, edited);
+    const restored = restoreFinalGroupEdit(drawn, before, edited);
     expect(restored).toEqual({
       ...drawn,
       players: [
@@ -72,9 +73,20 @@ describe('editable Marriage final groups', () => {
     });
     expect(restored?.stock).toBe(drawn.stock);
     expect(restored?.discardPile).toBe(drawn.discardPile);
-    expect(undoFinalGroupEdit(drawn, edited, drawn)).toBeUndefined();
+    expect(restoreFinalGroupEdit(restored!, drawn, restored!)).toEqual(drawn);
+    expect(restoreFinalGroupEdit(drawn, edited, drawn)).toBeUndefined();
     const returned = playMarriage(drawn, { type: 'return-final', groupIndex: 0 });
-    expect(undoFinalGroupEdit(returned, before, edited)).toBeUndefined();
+    expect(restoreFinalGroupEdit(returned, before, edited)).toBeUndefined();
+  });
+
+  it.each(['stock', 'discard'] as const)('redoes a final group edit after drawing from %s since undo', source => {
+    const before = withAdjacentFinalGroups();
+    const edited = playMarriage(before, { type: 'return-final', groupIndex: 0 });
+    const undone = restoreFinalGroupEdit(edited, before, edited)!;
+    const drawn = playMarriage(undone, { type: 'draw', source });
+    const redone = restoreFinalGroupEdit(drawn, edited, undone);
+    expect(redone).toEqual(playMarriage(edited, { type: 'draw', source }));
+    expect(restoreFinalGroupEdit(redone!, drawn, redone!)).toEqual(drawn);
   });
 
   it.each([false, true])('swaps cards and reclassifies both final groups (after draw: %s)', afterDraw => {

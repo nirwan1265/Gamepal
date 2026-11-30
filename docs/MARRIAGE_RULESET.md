@@ -19,7 +19,7 @@ Implemented:
 - Drag cards to reorder the loose hand or move individual cards between the hand and final groups. A card can join an existing final group if the expanded group validates.
 - Drag a loose card onto a final-group card, or drag a final-group card onto a loose card, to exchange their positions. The swap requires a valid resulting group and can use the last loose card after drawing. Drop a final-group card on open hand space to return it without swapping.
 - Drag a card onto another card in a different final group to swap them. Drop on open group space to move just the dragged card. Both groups must be valid afterward.
-- **Undo** restores the hand order and groups from just before your latest final-group edit that turn. A card drawn since the edit stays in your hand. Discarding or declaring closes the edit.
+- **Undo** and **Redo** step back and forward through your latest final-group edit, including its hand order. A card drawn since that edit stays in your hand. A new edit replaces the redo step. Discarding or declaring clears the history.
 - Select cards and drag any one of them onto the felt to add the selection to the private Groups pile. Use this for opening groups before drawing and final groups after seeing maal.
 - The Groups button opens the private tray with the Tiplu, editable final groups, and read-only opening groups. The tray and Groups button also accept valid group drops.
 - After drawing, leave at least one card loose to discard. Once exactly one remains and the hand is complete, drag the card onto the highlighted discard felt, double-tap it for a center throw, or use **Declare** and choose a landing spot. A completing draw can be grouped and used to declare on the same turn.

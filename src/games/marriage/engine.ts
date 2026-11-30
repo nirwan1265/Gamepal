@@ -21,27 +21,27 @@ export function createRound(names:string[],random=Math.random):Round{
   return {players:deal.hands.map((hand,id)=>({id,name:names[id],hand,dealtCardIds:hand.map(c=>c.id),openingGroups:[],finalGroups:[],hasSeenMaal:false,hasDrawnOnce:false})),stock:deal.stock,discardPile:[deal.firstDiscard],currentPlayer:0,handVisible:false,hasDrawn:false};
 }
 
-// Keep a draw made after the edit while restoring the player's previous groups.
-export function undoFinalGroupEdit(round: Round, before: Round, edited: Round): Round | undefined {
-  const seat = before.currentPlayer;
+// Updating the arrangement preserves a draw made since the history snapshot.
+export function restoreFinalGroupEdit(round: Round, target: Round, source: Round): Round | undefined {
+  const seat = target.currentPlayer;
   if (round.winnerId !== undefined || round.currentPlayer !== seat) return;
   const player = round.players[seat];
-  const previous = before.players[seat];
-  const afterEdit = edited.players[seat];
-  if (edited.currentPlayer !== seat || previous.finalGroups === afterEdit.finalGroups ||
-    player.finalGroups !== afterEdit.finalGroups) return;
+  const targetPlayer = target.players[seat];
+  const sourcePlayer = source.players[seat];
+  if (source.currentPlayer !== seat || targetPlayer.finalGroups === sourcePlayer.finalGroups ||
+    player.finalGroups !== sourcePlayer.finalGroups) return;
 
-  let hand = previous.hand;
-  if (round !== edited) {
+  let hand = targetPlayer.hand;
+  if (round !== source) {
     const drawn = player.hand.at(-1);
-    if (edited.hasDrawn || !round.hasDrawn || !drawn || drawn.id !== round.drawnCardId ||
-      player.hand.length !== afterEdit.hand.length + 1 ||
-      afterEdit.hand.some((card, index) => player.hand[index] !== card) ||
-      round.players.some((other, index) => index !== seat && other !== edited.players[index])) return;
+    if (source.hasDrawn || !round.hasDrawn || !drawn || drawn.id !== round.drawnCardId ||
+      player.hand.length !== sourcePlayer.hand.length + 1 ||
+      sourcePlayer.hand.some((card, index) => player.hand[index] !== card) ||
+      round.players.some((other, index) => index !== seat && other !== source.players[index])) return;
     hand = [...hand, drawn];
   }
 
-  const restored = { ...player, hand, finalGroups: previous.finalGroups };
+  const restored = { ...player, hand, finalGroups: targetPlayer.finalGroups };
   return { ...round, players: round.players.map((other, index) => index === seat ? restored : other) };
 }
 

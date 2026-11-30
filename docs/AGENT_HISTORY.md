@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T19:34:29-05:00 — Codex
+
+- Added Baghchal piece glow on contact. Drag a tiger or a movable goat onto a highlighted intersection, or drag a goat from the reserve while placing. Off-board and illegal drops leave the turn open. Tap placement, tap movement, and capture animation still run through the same validated move.
+- Verified 221 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser checks covered reserve drag, illegal drops, tiger glow and jump captures, tap controls, a touch-emulated goat move after the twentieth placement, and a solo computer turn. Physical-phone testing remains open.
+
 ### 2026-11-29T19:20:26-05:00 — Codex
 
 - Added press glow to Ludo pieces and drag-to-move after a roll. Touching a movable piece highlights its one legal landing square. A drop elsewhere cancels the drag. Tap-to-move and the numbered picker still work, and accepted drag moves use the engine’s existing step and capture playback.

@@ -27,11 +27,11 @@ import { CardTransfer, measureAnchor, type CardAnchor } from '@/src/components/C
 import type { MarriageCard } from '@/src/games/marriage/deck';
 import { describeTransfer, finalCardAnchor, groupCardAdvance, GROUP_CARD_GAP, GROUP_GAP, GROUP_INSET, GROUP_WIDTH, handCardAnchor, type MarriageTransfer } from '@/src/games/marriage/presentation';
 import { finalGroupLabel, getMaalRole, maalRoleLabel, replaceFinalGroupCard, validateFinalGroup } from '@/src/games/marriage/rules';
-import {createRound, playMarriage, undoFinalGroupEdit, type Round, type MarriageAction} from '@/src/games/marriage/engine';
+import {createRound, playMarriage, restoreFinalGroupEdit, type Round, type MarriageAction} from '@/src/games/marriage/engine';
 import {chooseMarriageAction, observeMarriage, type Difficulty} from '@/src/games/marriage/computer';
 
 type Playback = { before: Round; after: Round; transfer: MarriageTransfer; discardSpot?: DiscardSpot };
-type GroupEdit = { before: Round; after: Round; order?: string[] };
+type GroupEdit = { source: Round; target: Round; order?: string[]; action: 'undo' | 'redo' };
 const handFaceAnchor = (id: string) => `hand-face:${id}`;
 
 export default function MarriagePlayScreen() {
@@ -196,21 +196,24 @@ export default function MarriagePlayScreen() {
       const after = accept(round, action, true, spot, direct, fromPoint);
       if (!after) return false;
       if (after.players[round.currentPlayer].finalGroups !== activePlayer?.finalGroups) {
-        setGroupEdit({ before: round, after, order: handOrder.isCustom ? activeHand.map(card => card.id) : undefined });
+        setGroupEdit({ source: after, target: round, order: handOrder.isCustom ? activeHand.map(card => card.id) : undefined, action: 'undo' });
       }
       return true;
     }
     catch (error) { setGroupMessage((error as Error).message); return false; }
   }
 
-  function undoGroupEdit() {
-    if (!round || !canUndoGroupEdit || !groupEdit || moveRef.current || lastAccepted.current === round) return;
-    const restored = undoFinalGroupEdit(round, groupEdit.before, groupEdit.after);
+  function applyGroupEdit(action: 'undo' | 'redo') {
+    if (!round || !canRestoreGroupEdit || groupEdit?.action !== action || moveRef.current || lastAccepted.current === round) return;
+    const restored = restoreFinalGroupEdit(round, groupEdit.target, groupEdit.source);
     if (!restored) return;
     stopDrag();
     discardTap.reset();
     lastAccepted.current = round;
-    setGroupEdit(undefined);
+    setGroupEdit({
+      source: restored, target: round, order: handOrder.isCustom ? activeHand.map(card => card.id) : undefined,
+      action: action === 'undo' ? 'redo' : 'undo',
+    });
     setChoosingDiscard(false);
     if (groupEdit.order) handOrder.setOrder(groupEdit.order);
     else handOrder.resetSuit();
@@ -457,7 +460,7 @@ export default function MarriagePlayScreen() {
   const draggingWinningCard = readyToWin && heldCard?.card.id === activeHand[0]?.id && heldCard?.groupIndex === undefined;
   const readyToSee = !activePlayer?.hasSeenMaal && activePlayer?.openingGroups.length === 3;
   const canEditHand = handReady && !moving && !pileDrag;
-  const canUndoGroupEdit = canEditHand && !drag.source && !!groupEdit;
+  const canRestoreGroupEdit = canEditHand && !drag.source;
   const canBuildGroup = canEditHand && (!round.hasDrawn || activePlayer?.hasSeenMaal);
   const canGroup = canBuildGroup && !drag.source;
   const showGroupDrop = activePlayer?.hasSeenMaal && (selectedCards.length > 1 || grouping);
@@ -700,7 +703,8 @@ export default function MarriagePlayScreen() {
         </Pressable>}
       </ScrollView>
       </View>
-      {(handReady || wide) && <View style={[styles.actionDock, short && styles.shortDock]}>
+      {(handReady || wide) && <View style={[styles.actionDock, short && styles.shortDock,
+        !wide && activePlayer?.hasSeenMaal && styles.portraitEditDock]}>
         {wide && <View style={styles.dockTurn}>
           <Text accessibilityRole="header" style={styles.dockNote}>{turnName}</Text>
           <Text accessibilityLiveRegion="polite" numberOfLines={short && !groupMessage ? 2 : undefined}
@@ -711,7 +715,8 @@ export default function MarriagePlayScreen() {
           <Image source={require('../../assets/icons/maal-chip.png')} style={styles.maalChip} />
           <Text style={styles.selectedCount}>{totalMaal === undefined ? 'Maal hidden' : `${totalMaal} maal`}</Text>
         </View>}
-        {handReady && <View style={[styles.actions, wide && styles.wideActions]}>
+        {handReady && <View style={[styles.actions, wide && styles.wideActions,
+          !wide && activePlayer?.hasSeenMaal && styles.portraitEditActions]}>
           <View ref={anchor('groups-tab')} collapsable={false} style={grouping && styles.tabDrop}>
             <TableAction compact={wide} icon="▤" label={`Groups ${activePlayer?.hasSeenMaal ? activePlayer.finalGroups.length : `${activePlayer?.openingGroups.length ?? 0}/3`}`}
               hint={groupsOpen ? 'Hide groups' : 'Open groups'} active={groupsOpen} expanded={groupsOpen}
@@ -726,8 +731,12 @@ export default function MarriagePlayScreen() {
                 setShowOpeningGroups(false);
                 act({ type: 'group', ids: selectedCards.map(card => card.id) });
               }} />}
-          {activePlayer?.hasSeenMaal && <TableAction compact={wide} icon="↶" label="Undo" hint="Undo last group edit"
-            disabled={!canUndoGroupEdit} onPress={undoGroupEdit} />}
+          {activePlayer?.hasSeenMaal && <>
+            <TableAction compact={wide} icon="↶" label="Undo" hint="Undo last group edit"
+              disabled={!canRestoreGroupEdit || groupEdit?.action !== 'undo'} onPress={() => applyGroupEdit('undo')} />
+            <TableAction compact={wide} icon="↷" label="Redo" hint="Redo last group edit"
+              disabled={!canRestoreGroupEdit || groupEdit?.action !== 'redo'} onPress={() => applyGroupEdit('redo')} />
+          </>}
           <TableAction compact={wide} icon="↗" label={choosingDiscard ? 'Cancel' : readyToWin ? 'Declare' : 'Discard'}
             hint={choosingDiscard ? 'Cancel throw' : readyToWin ? 'Declare game and discard' : 'Discard selected card'}
             active={choosingDiscard} disabled={moving || !!drag.source || (!readyToWin && (!canDiscard || selectedCards.length !== 1))}
@@ -837,6 +846,8 @@ const styles = StyleSheet.create({
   shortDock: { paddingHorizontal: 7, paddingVertical: 2, gap: 6 },
   actions: { flexDirection: 'row', gap: 9 },
   wideActions: { gap: 3, flexShrink: 0 },
+  portraitEditDock: { flexDirection: 'column', alignItems: 'stretch' },
+  portraitEditActions: { justifyContent: 'space-between', gap: 4 },
   dockNote: { color: '#17382E', fontWeight: '800', fontSize: 13, flexShrink: 1 },
   dockTurn: { flex: 1, minWidth: 0 },
   dockHelp: { fontSize: 11, color: '#43594D', fontWeight: '600' },
