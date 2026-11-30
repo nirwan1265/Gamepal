@@ -175,6 +175,9 @@ export default function InBetween() {
     : solo ? 'Your turn' : `${name}’s turn`;
   const canBet = dealt && !botTurn && !playback && !table.result;
   const spreadOpen = playable(posts);
+  const canWager = canBet && spreadOpen && table.pot >= table.boot;
+  const amount = Number(wager);
+  const validWager = Number.isSafeInteger(amount) && amount >= table.boot && amount <= table.pot;
 
   return <SafeAreaView style={s.page} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title: 'In Between' }} />
@@ -182,6 +185,7 @@ export default function InBetween() {
     <InBetweenFelt key={`${table.round}:${table.turn}`} posts={posts} seatId={seat} viewer={solo ? 0 : seat}
       seats={table.names.map((player, id) => ({ id, name: player, cards: 2, status: 'Waiting' }))}
       balance={table.ledger[solo ? 0 : seat]} pot={table.pot} wager={playback?.result} result={table.result}
+      betChip={canWager ? { amount: validWager ? amount : undefined, onBet: value => action(() => acceptWager(table, value)) } : undefined}
       onDealt={postsDealt} onSettled={completeWager}>
       <TurnPanel player={turnName} instruction={`${roundStatus} · Post costs ${table.doublePost ? '2×' : '1×'}`}>
         {canBet && <Text style={s.copy}>Drag your posts to reorder.</Text>}
@@ -189,14 +193,14 @@ export default function InBetween() {
           <Text accessibilityLiveRegion="polite" style={s.copy}>{table.result.text}</Text>
           {!botTurn && button('Continue', () => nextTurn(table))}
         </>}
-        {canBet && spreadOpen && table.pot >= table.boot && <>
+        {canWager && <>
           <Text>Wager: {table.boot}–{table.pot} whole chips</Text>
           <TextInput accessibilityLabel="Wager" style={s.input} keyboardType="number-pad" value={wager} onChangeText={setWager} />
-          {button('Bet & reveal', () => acceptWager(table, Number(wager)))}
+          {button('Bet & reveal', () => acceptWager(table, amount))}
           {button('Bet the pot', () => acceptWager(table, table.pot))}
           {button('Pass', () => acceptWager(table, 0))}
         </>}
-        {canBet && (!spreadOpen || table.pot < table.boot) && <>
+        {canBet && !canWager && <>
           <Text style={s.copy}>{spreadOpen ? 'The pot is below the minimum wager.' : 'Equal or consecutive posts leave no rank between them.'}</Text>
           {button('Pass this turn', () => acceptWager(table, 0))}
         </>}

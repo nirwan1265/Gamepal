@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T11:08:58-05:00 — Codex
+
+- Animated both In Between posts in order, followed by the third-card flip after a wager. On a win chips move from the pot to the active seat. On a loss they move into the pot, including double-post penalties. Passes consume no card and move no chips.
+- Kept turn controls and the computer scheduler gated through playback. The transfer shows the exact wager change, then the game commits the ledger and any pot refill once. Opening Settings during playback preserves the accepted result.
+- Verified 192 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser checks covered solo and local play, pot refill, double-post loss, forced pass, and a 17-seat table at 320px. Next: check animation pacing and touch targets on physical phones.
+
 ### 2026-11-29T10:34:12-05:00 — Codex
 
 - Animated Joker’s shuffle and 53-card deal, followed by the face-down opening-pair sweep. The selected card leaves the next player’s hand face down and matched pairs slide into the shared discard pile.

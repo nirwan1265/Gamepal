@@ -1,12 +1,15 @@
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { CardDragGesture, type CardDragPoint } from './CardDragGesture';
 import { CardTransfer, measureAnchor, type CardAnchor } from './CardTransfer';
 import { useGameFeedback } from './GameFeedback';
 import { DENSE_CARD, PlayingCard } from './PlayingCard';
 import { CardTable, type TableSeat } from './CardTable';
 import { PlayColumns } from './PlayColumns';
 import { TableHand } from './TableHand';
+import { useTableDrag } from './useTableDrag';
 import type { CardMotion } from '@/src/games/cardMotion';
 import type { FlashCard } from '@/src/games/flash/engine';
 import type { WagerResult } from '@/src/games/inbetween/engine';
@@ -17,11 +20,12 @@ const POST_DEALS: CardMotion[] = POST_SIDES.map(side => ({
   flights: [{ from: 'deck', to: side }],
 }));
 const CHIP_SIZE = 28;
+const CHIP_FRAME = { width: CHIP_SIZE, height: CHIP_SIZE };
 const CHIP_OFFSETS = [0, 4, 8, 12];
 const CHIP_IMAGE = require('../../assets/icons/maal-chip.png');
 const CHIP_MS = 620;
 
-export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wager, result, onDealt, onSettled, children }: {
+export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wager, result, betChip, onDealt, onSettled, children }: {
   posts: FlashCard[];
   seats: TableSeat[];
   viewer: number;
@@ -30,6 +34,7 @@ export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wage
   pot: number;
   wager?: WagerResult;
   result?: { card?: FlashCard };
+  betChip?: { amount?: number; onBet: (amount: number) => void };
   onDealt: () => void;
   onSettled: () => void;
   children: ReactNode;
@@ -41,9 +46,16 @@ export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wage
   const [flip] = useState(() => new Animated.Value(0));
   const anchors = useRef(new Map<string, CardAnchor>());
   const potAnchor = useRef<CardAnchor>(null);
+  const potDrop = useRef<CardAnchor>(null);
   const seatAnchor = useRef<CardAnchor>(null);
+  const amount = betChip?.amount;
+  const { source: draggingAmount, position, move, drop, cancel } =
+    useTableDrag<number>(posts, () => anchors.current.get('table'), potDrop, CHIP_FRAME);
   const { cue } = useGameFeedback();
   const deal = POST_DEALS[landed];
+
+  useEffect(() => cancel(), [amount, cancel]);
+  useFocusEffect(useCallback(() => cancel, [cancel]));
 
   function anchor(key: string) {
     return (node: CardAnchor | null) => {
@@ -91,6 +103,14 @@ export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wage
   const status = moving ? winning ? `Chips to ${player}` : 'Chips to pot' : wager ? 'Revealing the third card…'
     : result ? result.card ? 'Third card revealed' : 'Passed' : deal ? ' ' : 'Posts dealt';
 
+  function placeBet() {
+    if (amount !== undefined) betChip?.onBet(amount);
+  }
+
+  async function releaseChip(point?: CardDragPoint) {
+    if (amount !== undefined && await drop(amount, point)) placeBet();
+  }
+
   const postOrder = reversedPosts ? [1, 0] : [0, 1];
   const postCards = postOrder.map((index, position) => (
     <View key={POST_SIDES[index]} style={s.column}>
@@ -105,7 +125,8 @@ export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wage
     <View ref={anchor('deck')} collapsable={false} style={s.deck}><View style={s.deckInset} /></View>
     <Text style={s.caption}>Deck</Text>
   </View>;
-  const potStack = <View style={s.column}>
+  const potStack = <View ref={potDrop} collapsable={false} style={[s.column, s.potDrop]} testID="in-between-pot">
+    {draggingAmount !== undefined && amount !== undefined && <View pointerEvents="none" style={s.dropOutline} testID="in-between-pot-highlight" />}
     <View ref={potAnchor} collapsable={false} style={s.stack}>
       <Image source={CHIP_IMAGE} style={s.chip} accessible={false} />
     </View>
@@ -120,9 +141,21 @@ export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wage
           onOrder: ids => setReversedPosts(ids[0] === 'right'),
         } : undefined}
         empty={`Watching ${player}`}
-        trailing={<View ref={ownTurn ? seatAnchor : undefined} collapsable={false} style={s.balance}>
-          <Image source={CHIP_IMAGE} style={s.balanceChip} accessible={false} />
-          <Text style={s.caption}>{balance.toFixed(2)}</Text>
+        trailing={<View style={s.handTrailing}>
+          <View ref={ownTurn ? seatAnchor : undefined} collapsable={false} style={s.balance}>
+            <Image source={CHIP_IMAGE} style={s.balanceChip} accessible={false} />
+            <Text style={s.caption}>{balance.toFixed(2)}</Text>
+          </View>
+          {betChip && <CardDragGesture enabled={amount !== undefined} onTap={placeBet}
+            onDrag={point => { if (amount !== undefined) move(amount, point); }} onEnd={point => void releaseChip(point)}>
+            <Pressable accessibilityRole="button" accessibilityLabel={amount === undefined ? 'Set a valid wager' : `Bet ${amount} chips`}
+              disabled={amount === undefined} onPress={placeBet} testID="in-between-bet-chip"
+              style={[s.betChip, amount === undefined && s.invalidBetChip]}>
+              <Image source={CHIP_IMAGE} style={[s.balanceChip, draggingAmount !== undefined && s.liftedChip]} accessible={false} />
+              <Text style={s.betChipText}>{amount === undefined ? 'Set a valid wager' : `${amount} chips`}</Text>
+              {amount !== undefined && <Text style={s.betChipHint}>Drag to pot</Text>}
+            </Pressable>
+          </CardDragGesture>}
         </View>}>
         {ownTurn && postCards}
       </TableHand>
@@ -148,6 +181,8 @@ export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wage
         </View>
       </CardTable>
     }>{children}</PlayColumns>
+    {draggingAmount !== undefined && amount !== undefined && <Animated.Image source={CHIP_IMAGE} pointerEvents="none" accessible={false}
+      testID="in-between-chip-preview" style={[s.chip, s.chipPreview, { transform: position.getTranslateTransform() }]} />}
     {deal && <CardTransfer key={landed} transfer={deal} anchors={anchors.current} onComplete={landPost} />}
     {moving && <WagerChips root={anchors.current} from={winning ? potAnchor : seatAnchor}
       to={winning ? seatAnchor : potAnchor} onComplete={onSettled} />}
@@ -215,12 +250,21 @@ function WagerChips({ root, from, to, onComplete }: {
 const s = StyleSheet.create({
   live: { flex: 1, minHeight: 0 },
   controls: { padding: 8, paddingBottom: 24, gap: 8 },
+  handTrailing: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   balance: { alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 5 },
   balanceChip: { width: 21, height: 21 },
+  betChip: { minHeight: 52, minWidth: 74, paddingHorizontal: 5, paddingVertical: 3, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1C5546', borderRadius: 9 },
+  betChipText: { color: '#FFF4D4', fontSize: 12, fontWeight: '900' },
+  betChipHint: { color: '#E3F2EB', fontSize: 10, fontWeight: '700' },
+  invalidBetChip: { opacity: 0.55 },
+  liftedChip: { opacity: 0 },
+  chipPreview: { position: 'absolute', top: 0, left: 0, zIndex: 31 },
   felt: { width: '100%', maxWidth: 430, alignSelf: 'center', paddingHorizontal: 7, paddingBottom: 4, alignItems: 'center' },
   status: { minHeight: 20, color: '#FFF8EA', fontSize: 13, fontWeight: '800', textAlign: 'center' },
   posts: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 6 },
   column: { alignItems: 'center', minWidth: 0, gap: 3 },
+  potDrop: { minWidth: 44, paddingHorizontal: 4, paddingBottom: 3 },
+  dropOutline: { ...StyleSheet.absoluteFill, borderRadius: 10, borderWidth: 2, borderColor: '#FFD886' },
   slot: { ...DENSE_CARD, borderRadius: 9, borderWidth: 1, borderColor: '#51927C', borderStyle: 'dashed' },
   caption: { color: '#FFF8EA', fontSize: 11, fontWeight: '700', textAlign: 'center', maxWidth: '100%' },
   postCaption: { fontSize: 9 },
