@@ -51,6 +51,10 @@ export function getMaalRole(card: MarriageCard, tiplu: MarriageCard): MaalRole {
   return sameColor ? 'alter' : 'ordinary-joker';
 }
 
+export function replaceFinalGroupCard(cards: readonly MarriageCard[], id: string, replacement: MarriageCard): MarriageCard[] {
+  return cards.map(card => card.id === id ? replacement : card);
+}
+
 export function validateFinalGroup(cards: MarriageCard[], tiplu: MarriageCard): FinalGroupValidation {
   const naturalGroup = validateOpeningGroup(cards);
   if (naturalGroup.valid) return naturalGroup;

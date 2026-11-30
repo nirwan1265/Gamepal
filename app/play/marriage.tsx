@@ -26,7 +26,7 @@ import { CardDealMotion } from '@/src/components/CardDealMotion';
 import { CardTransfer, measureAnchor, type CardAnchor } from '@/src/components/CardTransfer';
 import type { MarriageCard } from '@/src/games/marriage/deck';
 import { describeTransfer, finalCardAnchor, groupCardAdvance, GROUP_CARD_GAP, GROUP_GAP, GROUP_INSET, GROUP_WIDTH, handCardAnchor, type MarriageTransfer } from '@/src/games/marriage/presentation';
-import { finalGroupLabel, getMaalRole, maalRoleLabel, validateFinalGroup } from '@/src/games/marriage/rules';
+import { finalGroupLabel, getMaalRole, maalRoleLabel, replaceFinalGroupCard, validateFinalGroup } from '@/src/games/marriage/rules';
 import {createRound, playMarriage, type Round, type MarriageAction} from '@/src/games/marriage/engine';
 import {chooseMarriageAction, observeMarriage, type Difficulty} from '@/src/games/marriage/computer';
 
@@ -228,8 +228,9 @@ export default function MarriagePlayScreen() {
     const fromHand = dragged.groupIndex === undefined;
     const ids = activeHand.map(card => card.id);
     const groups = activePlayer?.finalGroups ?? [];
+    const targetCards = fromHand || dragged.cards ? [] : groups.flatMap(group => group.cards);
     const keys = ['discard-felt', 'scroll-area', 'hand', 'final-strip', 'groups-tray', 'groups-tray-body', 'groups-tab', 'table-viewport', 'table-felt',
-      ...groups.map((_, index) => `final-group:${index}`), ...ids.map(handCardAnchor)];
+      ...groups.map((_, index) => `final-group:${index}`), ...ids.map(handCardAnchor), ...targetCards.map(card => finalCardAnchor(card.id))];
     const bounds = new Map(await Promise.all(keys.map(async key => [key, await measureAnchor(anchors.current.get(key))] as const)));
     if (currentRound.current !== round || moveRef.current || drag.version.current !== version) return;
 
@@ -251,8 +252,15 @@ export default function MarriagePlayScreen() {
       if (inTrayBody && !dragged.cards && contains(bounds.get('final-strip'), point)) {
         const groupIndex = groups.findIndex((_, index) => contains(bounds.get(`final-group:${index}`), point));
         if (groupIndex >= 0 && groupIndex !== dragged.groupIndex) {
-          if (dragged.groupIndex === undefined) act({ type: 'extend-final', groupIndex, cardId: id }, undefined, true);
-          else act({ type: 'move-final', fromGroupIndex: dragged.groupIndex, toGroupIndex: groupIndex, cardId: id }, undefined, true);
+          if (dragged.groupIndex === undefined) {
+            act({ type: 'extend-final', groupIndex, cardId: id }, undefined, true);
+          } else {
+            // The last rendered card is on top when card faces overlap.
+            const targetCard = [...groups[groupIndex].cards].reverse().find(card => contains(bounds.get(finalCardAnchor(card.id)), point));
+            const move = { fromGroupIndex: dragged.groupIndex, toGroupIndex: groupIndex, cardId: id };
+            act(targetCard ? { ...move, type: 'swap-final', targetCardId: targetCard.id }
+              : { ...move, type: 'move-final' }, undefined, true);
+          }
         }
       }
       return;
@@ -429,7 +437,7 @@ export default function MarriagePlayScreen() {
     : pileDrag ? 'Drop the card into your hand to draw it.'
     : grouping ? 'Drop on the felt to add a group.'
     : bundle ? 'Drop the group into your hand.'
-    : heldGroup ? 'Drop on a highlighted group or back into your hand.'
+    : heldGroup ? 'Drop on a card to swap or on open group space to move.'
     : choosingDiscard ? 'Tap where you want the card to land.'
     : draggingWinningCard ? 'Drop on the discard felt to declare.'
     : readyToWin ? 'Drag or double-tap your last card, or tap Declare.'
@@ -522,7 +530,7 @@ export default function MarriagePlayScreen() {
                     {showGroupDrop ? <View style={[styles.groupDrop, grouping && styles.groupDropActive]}>
                       <Text style={styles.groupDropLabel}>Drop selected cards to make a new group</Text>
                     </View> : <Text style={styles.groupEditHint}>{activePlayer.finalGroups.length
-                      ? 'Drag cards between groups or your hand. Drag Return group to move the whole group.'
+                      ? 'Drop on another card to swap. Drop on open group space to move one card.'
                       : 'Select cards and drag them here to make a group.'}</Text>}
                     {!!activePlayer.finalGroups.length && <View ref={anchor('final-strip')} collapsable={false}>
                       <ScrollView ref={drag.horizontal} horizontal scrollEnabled={!moving && !drag.source} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groupsStrip}
@@ -550,6 +558,9 @@ export default function MarriagePlayScreen() {
                             <View style={styles.groupCards}>{group.cards.map((card, index) => {
                               const returning = heldCard?.card.id === card.id || bundle?.some(item => item.id === card.id) ||
                                 playback?.transfer.movingIds?.includes(card.id);
+                              const canSwap = heldCard && heldGroup && !bundle && groupIndex !== heldGroupIndex && round.maalCard &&
+                                validateFinalGroup(replaceFinalGroupCard(heldGroup.cards, heldCard.card.id, card), round.maalCard).valid &&
+                                validateFinalGroup(replaceFinalGroupCard(group.cards, card.id, heldCard.card), round.maalCard).valid;
                               return <View key={card.id} ref={anchor(finalCardAnchor(card.id))} collapsable={false}
                                 style={[styles.groupCardSlot, index > 0 && { marginLeft: groupCardAdvance(group.cards.length) - 50 - GROUP_CARD_GAP }, returning && styles.cardLifted]} accessibilityElementsHidden={returning}
                                 importantForAccessibility={returning ? 'no-hide-descendants' : 'auto'}>
@@ -558,6 +569,7 @@ export default function MarriagePlayScreen() {
                                   <PlayingCard card={card} compact disabled={!canEditHand} highlighted={card.id === round.drawnCardId}
                                     onPress={() => act({ type: 'return-final', groupIndex, cardId: card.id })} />
                                 </CardDragGesture>
+                                {canSwap && <View pointerEvents="none" style={styles.swapOutline} testID="marriage-final-swap-highlight" />}
                               </View>;
                             })}</View>
                           </View>
@@ -804,6 +816,7 @@ const styles = StyleSheet.create({
   groupCards: { flexDirection: 'row', gap: GROUP_CARD_GAP },
   groupMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   groupCardSlot: { width: 50, height: 70 },
+  swapOutline: { ...StyleSheet.absoluteFill, borderColor: '#276B54', borderWidth: 3, borderRadius: 9 },
   groupEditHint: { color: '#786140', fontSize: 12, lineHeight: 17, marginTop: 3 },
   groupDrop: { marginTop: 7, padding: 8, minHeight: 38, justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: '#82947E', borderRadius: 8 },
   groupDropActive: { backgroundColor: '#DDECE0', borderColor: '#326C53' },

@@ -38,10 +38,46 @@ function withFinalGroup(maalCard = card('K', 'clubs'), firstLooseCards = [
 }
 
 describe('editable Marriage final groups', () => {
-  function withAdjacentFinalGroups() {
+  function withAdjacentFinalGroups(maalCard = card('K', 'clubs')) {
     const target = [card('10', 'diamonds'), card('J', 'diamonds'), card('Q', 'diamonds')];
-    return playMarriage(withFinalGroup(undefined, target), { type: 'group', ids: target.map(card => card.id) });
+    return playMarriage(withFinalGroup(maalCard, target), { type: 'group', ids: target.map(card => card.id) });
   }
+
+  it.each([false, true])('swaps cards and reclassifies both final groups (after draw: %s)', afterDraw => {
+    const grouped = withAdjacentFinalGroups(card('9', 'diamonds', 2));
+    const before = afterDraw ? playMarriage(grouped, { type: 'draw', source: 'stock' }) : grouped;
+    const player = before.players[0];
+    const [source, target] = player.finalGroups;
+    const after = playMarriage(before, {
+      type: 'swap-final', fromGroupIndex: 0, toGroupIndex: 1, cardId: source.cards[3].id, targetCardId: target.cards[0].id,
+    });
+    expect(after.players[0]).toEqual({
+      ...player,
+      finalGroups: [
+        { cards: [...source.cards.slice(0, 3), target.cards[0]], kind: 'dirty-sequence' },
+        { cards: [source.cards[3], ...target.cards.slice(1)], kind: 'dirty-sequence' },
+      ],
+    });
+    expect(after.players[0].hand).toBe(player.hand);
+    expect(after.players[1]).toBe(before.players[1]);
+    expect(after.stock).toBe(before.stock);
+    expect(after.discardPile).toBe(before.discardPile);
+    expect(after.hasDrawn).toBe(before.hasDrawn);
+    expect(after.drawnCardId).toBe(before.drawnCardId);
+    expect(after.currentPlayer).toBe(before.currentPlayer);
+    expect(before.players[0].finalGroups).toEqual([source, target]);
+  });
+
+  it('keeps both final groups intact when a swap would invalidate either one', () => {
+    const before = withAdjacentFinalGroups(card('9', 'diamonds', 2));
+    const [source, target] = before.players[0].finalGroups;
+    const action = { type: 'swap-final', fromGroupIndex: 0, toGroupIndex: 1, cardId: source.cards[3].id } as const;
+    expect(() => playMarriage(before, { ...action, targetCardId: target.cards[1].id })).toThrow('original group must stay valid');
+    expect(() => playMarriage(before, { ...action, cardId: source.cards[0].id, targetCardId: target.cards[0].id })).toThrow('target group must stay valid');
+    expect(() => playMarriage(before, { ...action, targetCardId: source.cards[0].id })).toThrow('Choose a card from the target group');
+    expect(() => playMarriage(before, { ...action, targetCardId: source.cards[0].id, toGroupIndex: 0 })).toThrow('Choose two different final groups');
+    expect(before.players[0].finalGroups).toEqual([source, target]);
+  });
 
   it.each([false, true])('moves a card atomically between final groups (after draw: %s)', afterDraw => {
     const grouped = withAdjacentFinalGroups();

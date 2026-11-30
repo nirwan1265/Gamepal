@@ -17,7 +17,7 @@ Implemented:
 - After seeing maal, players can build and edit private final groups before or after drawing. Until declaration, tap a card to return it to the loose hand or use **Return group**. If the remaining cards fail validation, the whole group returns.
 - Drag the **Return group** control onto the highlighted hand to move an entire final group. The cards stay together at the drop position. Tap the control to return the group without dragging.
 - Drag cards to reorder the loose hand or move individual cards between the hand and final groups. A card can join an existing final group if the expanded group validates.
-- Drag a card directly between final groups. The move succeeds when both the original group and the destination group are valid afterward.
+- Drag a card onto another card in a different final group to swap them. Drop on open group space to move just the dragged card. Both groups must be valid afterward.
 - Select cards and drag any one of them onto the felt to add the selection to the private Groups pile. Use this for opening groups before drawing and final groups after seeing maal.
 - The Groups button opens the private tray with the Tiplu, editable final groups, and read-only opening groups. The tray and Groups button also accept valid group drops.
 - After drawing, leave at least one card loose to discard. Once exactly one remains and the hand is complete, drag the card onto the highlighted discard felt, double-tap it for a center throw, or use **Declare** and choose a landing spot. A completing draw can be grouped and used to declare on the same turn.

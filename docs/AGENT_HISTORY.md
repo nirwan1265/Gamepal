@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T18:39:12-05:00 — Codex
+
+- Added Joker drag-to-draw from the next player’s face-down row onto the highlighted private hand. The preview stays face-down, and dropping on the hand selects the exact position and uses the existing draw and pair animation. A canceled drop leaves the turn active. Taps, Random shuffle & draw, and private hand reordering are still available.
+- Verified 219 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser checks at 568×320 and 390×760 covered mouse and touch-emulated draws, exact-card selection, face-down preview, canceled drops, horizontal scrolling to the thirteenth card, reordering, tap and random draws, pair discards, private handoffs, and a solo computer turn cycle. Physical phones remain to be tested.
+
 ### 2026-11-29T18:34:46-05:00 — Codex
 
 - Added a numbered drop area on the Kitti felt. Select exactly three cards and drag any one of them to lift all three together and stage the next group. In-hand drops rearrange only the grabbed card and preserve the selection. Add as group, Undo, and strongest-first split validation still use the existing flow.
