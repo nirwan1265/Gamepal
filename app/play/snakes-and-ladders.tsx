@@ -8,8 +8,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { FINISHES, LEVELS, cellPosition, createGame, generateBoard, nextHeadStep, snakeHead, type Board, type Finish, type Game, type Jump, type Level } from '@/src/games/snakes/engine';
 import { BOARD_WIDTH, CELL, HEAD_MOVE_MS, START_HEIGHT, connectionPath, squareCenter, type Point } from '@/src/games/snakes/paths';
 import { AnimatedDie } from '@/src/components/AnimatedDie';
-import { Pieces, playerColors } from '@/src/components/snakes/TurnGraphics';
+import type { CardDragPoint } from '@/src/components/CardDragGesture';
+import { measureAnchor } from '@/src/components/CardTransfer';
+import { Pieces, playerColors, TokenFace, TOKEN_SIZE } from '@/src/components/snakes/TurnGraphics';
 import { useTurnPlayback } from '@/src/components/snakes/useTurnPlayback';
+import { useTableDrag } from '@/src/components/useTableDrag';
+import { contains } from '@/src/games/handLayout';
 
 const COMPUTER_TURN_DELAY_MS = 300;
 const levelNames: Record<Level, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
@@ -123,6 +127,8 @@ const BoardLabels = memo(function BoardLabels({ size, links, incomingHeads }: {
 
 export default function SnakesScreen() {
   const [count,setCount]=useState(2),[exact,setExact]=useState(true);
+  const [autoMove, setAutoMove] = useState(false);
+  const [held, setHeld] = useState(false);
   const initialSolo = useInitialSolo();
   const [solo, setSolo] = useState(initialSolo);
   const [names,setNames]=useState(['Player 1','Player 2','Player 3','Player 4']);
@@ -130,6 +136,10 @@ export default function SnakesScreen() {
   const [game,setGame]=useState<Game>();const [showLinks,setShowLinks]=useState(false),[confirm,setConfirm]=useState(false);
   const boardRef=useRef<ComponentRef<typeof ScrollView>>(null);
   const horizontalRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const sceneRef = useRef<ComponentRef<typeof View>>(null);
+  const viewportRef = useRef<ComponentRef<typeof View>>(null);
+  const landingRef = useRef<ComponentRef<typeof View>>(null);
+  const dragPan = useRef<object | undefined>(undefined);
   const { width, height } = useWindowDimensions();
   const { wide, boardSize } = useWidePlay();
   const boardHeight = wide ? Math.min(460, boardSize - 4) : Math.min(440, Math.max(220, height - 350));
@@ -148,7 +158,16 @@ export default function SnakesScreen() {
   const onSettled = useCallback((before: Game, after: Game) => {
     setGame(current => current === before ? after : current);
   }, []);
-  const { frame, playing, roll } = useTurnPlayback(onSettled, follow);
+  const { frame, playing, roll, moveToken } = useTurnPlayback(onSettled, follow);
+  const landing = frame?.landing;
+  const { source: dragged, position: dragPosition, move, drop, cancel } = useTableDrag<number>(
+    landing === undefined ? undefined : game, () => sceneRef.current ?? undefined, landingRef, TOKEN_SIZE,
+  );
+  useFocusEffect(useCallback(() => () => {
+    dragPan.current = undefined;
+    cancel();
+    setHeld(false);
+  }, [cancel]));
   const headStep = frame?.headStep ?? game?.headStep ?? 0;
   const positions = frame?.positions ?? game?.positions;
   const hard = board.level === 'hard';
@@ -169,6 +188,41 @@ export default function SnakesScreen() {
     const timer = setTimeout(() => roll(game), COMPUTER_TURN_DELAY_MS);
     return () => clearTimeout(timer);
   }, [game, computerTurn, playing, confirm, roll]));
+
+  function confirmMove() {
+    dragPan.current = undefined;
+    cancel();
+    setHeld(false);
+    moveToken();
+  }
+
+  function toggleAutoMove() {
+    setAutoMove(!autoMove);
+    if (!autoMove && landing !== undefined) confirmMove();
+  }
+
+  function dragToken(seat: number, point: CardDragPoint, square: number) {
+    move(seat, point);
+    if (dragPan.current) return;
+    const request = {};
+    dragPan.current = request;
+    void Promise.all([
+      measureAnchor(landingRef.current ?? undefined), measureAnchor(viewportRef.current ?? undefined),
+    ]).then(([target, viewport]) => {
+      if (dragPan.current === request && (!target || !contains(viewport, { x: target.x + target.w / 2, y: target.y + target.h / 2 }))) {
+        follow(squareCenter(square, boardFinish), false);
+      }
+    });
+  }
+
+  async function releaseToken(seat: number, point?: CardDragPoint) {
+    dragPan.current = undefined;
+    const [release, viewport, scene] = await Promise.all([
+      drop(seat, point), measureAnchor(viewportRef.current ?? undefined), measureAnchor(sceneRef.current ?? undefined),
+    ]);
+    if (release && contains(viewport, release.point) && contains(scene, release.point)) confirmMove();
+    else if (positions) jumpTo(positions[seat]);
+  }
 
   function startGame() {
     const seats = solo
@@ -196,7 +250,9 @@ export default function SnakesScreen() {
     </View>
   ));
 
-  const boardViewport = <ScrollView ref={horizontalRef} horizontal onLayout={event => {
+  const landingPosition = landing === undefined ? undefined : cellPosition(landing, boardFinish);
+  const boardViewport = <View ref={viewportRef} collapsable={false} testID="snakes-board-viewport">
+    <ScrollView ref={horizontalRef} horizontal onLayout={event => {
       visibleWidth.current = Math.min(BOARD_WIDTH, event.nativeEvent.layout.width);
       follow(squareCenter(positions?.[game?.current ?? 0] ?? 0, boardFinish), false);
     }} style={[s.viewport, { height: boardHeight + 4 }]} nestedScrollEnabled><ScrollView ref={boardRef} style={{height:boardHeight,width:BOARD_WIDTH}} nestedScrollEnabled onContentSizeChange={()=>follow(squareCenter(0, boardFinish), false)}>
@@ -204,10 +260,18 @@ export default function SnakesScreen() {
         <BoardArt board={board}/>
         {hard && snakes.map(jump => <MovingHead key={jump.from} origin={jump.from} square={snakeHead(jump, headStep)} finish={board.finish} animate={game !== undefined}/>)}
         <BoardLabels size={board.finish} links={activeLinks} incomingHeads={incomingHeads}/>
+        {landingPosition && <View ref={landingRef} collapsable={false} pointerEvents="none" testID="snakes-landing-square"
+          accessibilityLabel={`Landing square ${landing}`}
+          style={[s.cell, s.landing, { left: landingPosition[0] * CELL, top: landingPosition[1] * CELL }]} />}
         <View style={[s.startStrip, { top: board.finish / 10 * CELL }]}><Text style={s.startLabel}>Start</Text></View>
-        {game && positions && <Pieces names={game.names} positions={positions} finish={boardFinish} motion={frame?.motion}/>}
+        {game && positions && <Pieces names={game.names} positions={positions} finish={boardFinish} motion={frame?.motion}
+          manual={landing === undefined ? undefined : {
+            seat: game.current, held, dragged: dragged !== undefined, onContact: setHeld, onMove: confirmMove,
+            onDrag: point => dragToken(game.current, point, landing), onDrop: point => void releaseToken(game.current, point),
+          }} />}
       </View>
-    </ScrollView></ScrollView>;
+    </ScrollView></ScrollView>
+  </View>;
   return <SafeAreaView style={s.page} edges={['left', 'right', 'bottom']}><Stack.Screen options={{title:'Snakes & Ladders'}}/>
     <PlayColumns key={game ? 'match' : 'setup'} board={wide ? boardViewport : undefined} contentStyle={s.content}>
     {!game ? <>
@@ -232,6 +296,7 @@ export default function SnakesScreen() {
       })}</View>
       {!solo && names.slice(0,count).map((name,i)=><TextInput key={i} accessibilityLabel={`Player ${i+1} name`} style={s.input} value={name} onChangeText={text=>setNames(old=>old.map((n,j)=>i===j?text:n))}/>)}
       {button(`Finish: ${exact?'exact roll':'reach or pass'} · switch`,()=>setExact(!exact))}
+      {button(`Auto-move: ${autoMove ? 'on' : 'off'}`, toggleAutoMove)}
       {button('Play this board', startGame)}
     </> : <>
       {game.winner !== undefined ? <ResultPanel title={solo && game.winner === 0 ? 'You win!' : `${game.names[game.winner]} wins!`}
@@ -243,9 +308,11 @@ export default function SnakesScreen() {
           <Text accessibilityLiveRegion="polite" style={s.notice}>{frame?.note ?? (solo && game.lastPlayer === undefined ? 'Everyone starts before square 1.' : game.message)}</Text>
           {game.winner === undefined && !confirm && (computerTurn
             ? !playing && <Text style={s.copy}>Rolling automatically…</Text>
-            : button('Roll dice', () => roll(game), playing))}
+            : landing === undefined ? button('Roll dice', () => roll(game, !autoMove), playing)
+              : button(`Move to square ${landing}`, confirmMove))}
         </View>
       </View>
+      {!computerTurn && !confirm && button(`Auto-move: ${autoMove ? 'on' : 'off'}`, toggleAutoMove, playing && landing === undefined)}
       </TurnPanel>}
     </>}
     <Text style={s.copy}>{levelNames[board.level]} · {board.finish.toLocaleString()} squares · {board.jumps.length - snakes.length} ladders · {snakes.length} snakes</Text>
@@ -255,7 +322,7 @@ export default function SnakesScreen() {
       <Text style={s.ladderText}>↑ Ladder start</Text>
       <Text style={s.ladderText}>◆ Ladder top</Text>
     </View>
-    <View style={s.options}>{button('Start ↓',()=>jumpTo(0),playing)}{button('Finish ↑',()=>jumpTo(board.finish),playing)}{game && positions && button('Current player',()=>jumpTo(positions[game.current]),playing)}</View>
+    <View style={s.options}>{button('Start ↓',()=>jumpTo(0),playing)}{button('Finish ↑',()=>jumpTo(board.finish),playing)}{game && positions && button('Current player',()=>jumpTo(positions[game.current]),playing && landing === undefined)}</View>
     {!wide && boardViewport}
     {hard && <Text style={s.copy}>Before each roll, snake heads move one square. Tokens on a head or its next square (⚠) get bitten. If it’s your turn, roll from the tail.</Text>}
     {game?.winner === undefined ? standings : <ResultDetails label="Final player positions">{standings}</ResultDetails>}
@@ -266,10 +333,19 @@ export default function SnakesScreen() {
       return `Snake ${from} → ${jump.to}${next}`;
     }).join('\n')}</Text>}
     {game && (game.winner!==undefined ? button('New random game', returnToSetup) : confirm ? <>{button('Confirm end game', returnToSetup)}{button('Keep playing',()=>setConfirm(false))}</> : button('End game',()=>setConfirm(true),playing))}
-  </PlayColumns></SafeAreaView>;
+  </PlayColumns>
+    <View ref={sceneRef} collapsable={false} pointerEvents="none" style={s.dragLayer}>
+      {dragged !== undefined && landing !== undefined && <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+        testID="snakes-drag-preview" style={[s.dragToken, { transform: dragPosition.getTranslateTransform() }]}>
+        <TokenFace seat={dragged} glowing />
+      </Animated.View>}
+    </View>
+  </SafeAreaView>;
 }
 const s=StyleSheet.create({page:{flex:1,backgroundColor:'#FFF8DE'},content:{padding:16,gap:12},title:{fontSize:25,fontWeight:'900',color:'#173B29'},copy:{fontSize:14,lineHeight:21,color:'#304437'},button:{minHeight:48,padding:12,alignItems:'center',justifyContent:'center',backgroundColor:'#E9BB42',borderRadius:12},buttonText:{fontWeight:'800',color:'#173B29'},selected:{backgroundColor:'#F7D56D',borderWidth:2,borderColor:'#173B29'},input:{minHeight:48,borderWidth:1,borderColor:'#8B7950',padding:12,borderRadius:10},options:{flexDirection:'row',flexWrap:'wrap',gap:8},viewport:{flexGrow:0,borderWidth:2,borderColor:'#9B7D2B',borderRadius:8},cell:{position:'absolute',width:CELL,height:CELL,padding:2},printedCell:{borderRightWidth:1,borderBottomWidth:1,borderColor:'#BD943B66'},number:{fontSize:11,fontWeight:'800',color:'#202719',alignSelf:'flex-start',backgroundColor:'#FFF8C9'},link:{fontSize:10,fontWeight:'800',color:'#173B29',alignSelf:'flex-end',backgroundColor:'#FFF8C9'},head:{position:'absolute',left:-11,top:-9},
 neck:{position:'absolute',borderRadius:6,backgroundColor:'#458654'},
+landing:{borderWidth:3,borderColor:'#174B71',backgroundColor:'#64BDF04A',borderRadius:7},
+dragLayer:{...StyleSheet.absoluteFill,zIndex:4}, dragToken:{position:'absolute',top:0,left:0},
 snakeFace:{width:22,height:18,borderRadius:8,borderWidth:2,borderColor:'#205337',backgroundColor:'#3D7A4B',flexDirection:'row',alignItems:'center',justifyContent:'space-evenly'},
 eye:{width:5,height:5,borderWidth:1,borderColor:'#142C23',borderRadius:3,backgroundColor:'#FFFBE6'},
 endpoint:{position:'absolute',width:18,height:18,borderRadius:4,backgroundColor:'#205E87',borderColor:'#FFF9DE',borderWidth:1,alignItems:'center',justifyContent:'center'},

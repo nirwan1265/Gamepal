@@ -1,8 +1,27 @@
-import { Animated, StyleSheet, Text } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { squareCenter, type Point } from '@/src/games/snakes/paths';
+import { CardDragGesture, type CardDragPoint } from '../CardDragGesture';
 import type { Frame } from './useTurnPlayback';
 
 export const playerColors = ['#AC2424', '#174DB4', '#166635', '#683597'];
+export const TOKEN_SIZE = { width: 22, height: 22 };
+
+export function TokenFace({ seat, glowing }: { seat: number; glowing?: boolean }) {
+  return <View style={[styles.piece, { backgroundColor: playerColors[seat] }, glowing && styles.glow]}
+    testID={glowing ? 'snakes-token-glow' : undefined}>
+    <Text style={styles.player}>P{seat + 1}</Text>
+  </View>;
+}
+
+type ManualToken = {
+  seat: number;
+  held: boolean;
+  dragged: boolean;
+  onContact: (held: boolean) => void;
+  onDrag: (point: CardDragPoint) => void;
+  onDrop: (point?: CardDragPoint) => void;
+  onMove: () => void;
+};
 function pieceTransform(path: Point[], progress: Animated.Value) {
   const distances = [0];
   for (let i = 1; i < path.length; i++) {
@@ -16,11 +35,12 @@ function pieceTransform(path: Point[], progress: Animated.Value) {
   ];
 }
 
-export function Pieces({ names, positions, finish, motion }: {
+export function Pieces({ names, positions, finish, motion, manual }: {
   names: string[];
   positions: number[];
   finish: number;
   motion?: Frame['motion'];
+  manual?: ManualToken;
 }) {
   return positions.map((square, seat) => {
     const [x, y] = squareCenter(square, finish);
@@ -28,18 +48,37 @@ export function Pieces({ names, positions, finish, motion }: {
     const slot = stack.indexOf(seat);
     const [shiftX, shiftY] = stack.length === 1 ? [0, 0] : [slot % 2 * 20 - 10, stack.length > 2 ? Math.floor(slot / 2) * 18 - 9 : 0];
     const move = motion?.moves.find(entry => entry.seat === seat);
-    const transform = motion && move
-      ? pieceTransform(move.path, motion.progress)
-      : [{ translateX: x + shiftX }, { translateY: y + shiftY }];
+    const label = `${names[seat]} token, ${square === 0 ? 'start' : `square ${square}`}`;
+    const position = { left: x + shiftX - TOKEN_SIZE.width / 2, top: y + shiftY - TOKEN_SIZE.height / 2 };
+    if (manual?.seat === seat) return <CardDragGesture key={seat} enabled onTap={manual.onMove} onContact={manual.onContact}
+      onDrag={manual.onDrag} onEnd={manual.onDrop}
+      style={[styles.touch, { left: x + shiftX - 22, top: y + shiftY - 22 }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={manual.onMove} testID={`snakes-token-${seat}`}
+        style={[styles.hitArea, manual.dragged && styles.hidden]}>
+        <TokenFace seat={seat} glowing={manual.held} />
+      </Pressable>
+    </CardDragGesture>;
 
-    return <Animated.View key={seat} accessible accessibilityLabel={`${names[seat]} token, ${square === 0 ? 'start' : `square ${square}`}`}
-      pointerEvents="none" style={[styles.piece, { backgroundColor: playerColors[seat], transform }]}>
-      <Text style={styles.player}>P{seat + 1}</Text>
+    if (!motion || !move) return <Pressable key={seat} accessible accessibilityLabel={label} testID={`snakes-token-${seat}`}
+      style={[styles.position, position]}>
+      {({ pressed }) => <TokenFace seat={seat} glowing={pressed} />}
+    </Pressable>;
+
+    return <Animated.View key={seat} accessible accessibilityLabel={label} testID={`snakes-token-${seat}`}
+      pointerEvents="none" style={[styles.position, { left: -TOKEN_SIZE.width / 2, top: -TOKEN_SIZE.height / 2,
+        transform: pieceTransform(move.path, motion.progress) }]}>
+      <TokenFace seat={seat} />
     </Animated.View>;
   });
 }
 
 const styles = StyleSheet.create({
-  piece: { position: 'absolute', left: -11, top: -11, width: 22, height: 22, alignItems: 'center', justifyContent: 'center', borderRadius: 11, borderWidth: 1.5, borderColor: '#FFF' },
+  position: { position: 'absolute' },
+  touch: { position: 'absolute', width: 44, height: 44, zIndex: 2 },
+  hitArea: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' },
+  hidden: { opacity: 0 },
+  piece: { ...TOKEN_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: 11, borderWidth: 1.5, borderColor: '#FFF' },
+  glow: { borderWidth: 2, borderColor: '#FFF4AD', shadowColor: '#FFF1A3', shadowRadius: 7, shadowOpacity: 1,
+    shadowOffset: { width: 0, height: 0 }, elevation: 5 },
   player: { color: '#FFF', fontWeight: '900', fontSize: 9 },
 });

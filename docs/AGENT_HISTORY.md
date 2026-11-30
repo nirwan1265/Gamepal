@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T12:31:59-05:00 — Codex
+
+- Made Marriage final groups editable after seeing maal. Players can return a single card from a valid group or return the entire group to their hand. Removing a card that breaks the group returns every card in it. The return animates privately, including after a draw.
+- Opening groups remain committed. Final groups can be built before drawing, and declaration still requires just one loose card after the draw. Maal and balances use the same settlement.
+- Verified 205 tests, strict TypeScript, and Expo exports for web, iOS, and Android. A 390px browser round covered single and full returns, a broken group, edits after drawing, a private handoff, regrouping, and a winning declaration. Next: check the edit controls and return animations on physical phones.
+
 ### 2026-11-29T12:19:35-05:00 — Codex
 
 - Polished Carrom’s striker pull and snap release. Live gotis interpolate between fixed Planck positions, with short trails at speed and brief marks at significant piece and cushion contacts.

@@ -13,9 +13,10 @@ type Frame = {
   face?: number;
   note: string;
   rolling: boolean;
+  landing?: number;
   motion?: { moves: Move[]; progress: Animated.Value };
 };
-type Playback = { before: Game; die: number; turn: Turn };
+type Playback = { before: Game; die: number; turn: Turn; manual: boolean };
 
 const STEP_MS = 135;
 
@@ -28,20 +29,24 @@ export function useTurnPlayback(
   const [frame, setFrame] = useState<Frame | null>(null);
   const active = useRef<Playback | null>(null);
   const lastStarted = useRef<Game | null>(null);
+  const resume = useRef<(() => void) | null>(null);
 
-  const roll = useCallback((before: Game) => {
+  const roll = useCallback((before: Game, manual = false) => {
     if (active.current || lastStarted.current === before || before.winner !== undefined) return;
     const die = 1 + Math.floor(Math.random() * 6);
-    const accepted = { before, die, turn: resolveTurn(before, die) };
+    const accepted = { before, die, turn: resolveTurn(before, die), manual };
     cue('dice');
     active.current = accepted;
     lastStarted.current = before;
     setPlayback(accepted);
   }, [cue]);
 
+  const moveToken = useCallback(() => resume.current?.(), []);
+
   const finish = useCallback((accepted: Playback) => {
     if (active.current !== accepted) return;
     active.current = null;
+    resume.current = null;
     onSettled(accepted.before, accepted.turn.next);
     setFrame(null);
     setPlayback(null);
@@ -126,6 +131,17 @@ export function useTurnPlayback(
       if (turn.landing === turn.start) {
         show({ note: `${name} rolled ${die}. Needs an exact roll.` });
         if (!await pause(320)) return;
+      } else if (accepted.manual) {
+        const chosen = await new Promise<boolean>(resolve => {
+          resume.current = () => {
+            resume.current = null;
+            resolve(!cancelled);
+          };
+          stop = () => { resume.current = null; resolve(false); };
+          show({ landing: turn.landing, note: `Rolled ${die}. Drag your token to square ${turn.landing}.` });
+        });
+        if (!chosen) return;
+        show({ landing: undefined });
       }
       for (let square = turn.start + 1; square <= turn.landing; square++) {
         const path = [squareCenter(square - 1, size), squareCenter(square, size)];
@@ -151,7 +167,7 @@ export function useTurnPlayback(
     };
   }, [playback, finish, follow]));
 
-  return { frame, playing: playback !== null, roll };
+  return { frame, playing: playback !== null, roll, moveToken };
 }
 
 export type { Frame };
