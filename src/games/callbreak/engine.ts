@@ -52,12 +52,21 @@ export function scoreCallBreakDeal(bid: number, tricks: number): number {
   return tricks >= bid ? Number((bid + (tricks - bid) / 10).toFixed(1)) : -bid;
 }
 
-export function settleCallBreakMatch(totals: readonly number[], chipsPerPoint: number): number[] {
-  if (chipsPerPoint === 0) return totals.map(() => 0);
+export function settleCallBreakMatch(totals: readonly number[], chipsPerPoint: number) {
   const tenths = totals.map(total => Math.round(total * 10));
   const sum = tenths.reduce((total, score) => total + score, 0);
   const hundredthsPerPoint = Math.round(chipsPerPoint * 100);
-  return tenths.map(score => (score * tenths.length - sum) * hundredthsPerPoint / (1000 * tenths.length));
+  const scale = 10 * tenths.length;
+  return {
+    average: scale ? sum / scale : 0,
+    rows: tenths.map(score => {
+      const difference = score * tenths.length - sum;
+      return {
+        pointDifference: difference / scale,
+        chips: hundredthsPerPoint ? difference * hundredthsPerPoint / (100 * scale) : 0,
+      };
+    }),
+  };
 }
 
 function cardValue(card: FlashCard): number {

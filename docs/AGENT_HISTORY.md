@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T17:50:02-05:00 — Codex
+
+- Seated Marriage opponents on both sides of the landscape felt, with one or two additional opponents across. Two-player matches seat the sole opponent across. The current viewer’s avatar sits beside their cards.
+- Measured the bottom card fan after reserving space for the avatar so all cards fit on smaller screens. Local pass-and-play rotates the seats around the next viewer and hides the hand during the pass.
+- Verified 214 tests, TypeScript, and Expo exports for web, iOS, and Android. Browser checks covered 2–5 players, 568×320 and 780×390 landscape, draw and throw, the Groups tray, private handoff, a five-player solo turn cycle, and the portrait fallback. Next: verify the layout on physical phones.
+
 ### 2026-11-29T17:37:01-05:00 — Codex
 
 - Set native Gamepal to landscape, with full-screen orientation support on iPad and safe-area spacing around the game content. Web retains a portrait layout for narrow viewports.

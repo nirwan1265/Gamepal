@@ -27,8 +27,8 @@ import {chooseCallBreakAction,observeCallBreak,type Difficulty} from '@/src/game
 
 type Playback = { before: Round; after: Round; motion: TrickMotion };
 type Stage = 'play' | 'hold' | 'collect';
-const chipAmount = new Intl.NumberFormat(undefined, { maximumFractionDigits: 5 });
-const signedChipAmount = new Intl.NumberFormat(undefined, { maximumFractionDigits: 5, signDisplay: 'exceptZero' });
+const amount = new Intl.NumberFormat(undefined, { maximumFractionDigits: 5 });
+const signedAmount = new Intl.NumberFormat(undefined, { maximumFractionDigits: 5, signDisplay: 'exceptZero' });
 
 export default function CallBreakScreen() {
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
@@ -199,6 +199,7 @@ export default function CallBreakScreen() {
     const matchDone = dealNumber === 5;
     const { totals: resultTotals, points } = round.result;
     const settlement = matchDone && chipsPerPoint > 0 ? settleCallBreakMatch(resultTotals, chipsPerPoint) : undefined;
+    const rate = amount.format(chipsPerPoint);
     const ranking = matchDone ? resultTotals : points;
     const highest = Math.max(...ranking);
     const leaders = round.players.filter(player => ranking[player.id] === highest);
@@ -217,23 +218,26 @@ export default function CallBreakScreen() {
           {lastTrick && <View style={s.trickCards}>{lastTrick.map(entry => <PlayingCard key={entry.playerId}
             card={entry.card} compact highlighted={entry.playerId === lastWinner} />)}</View>}
         </ResultPanel>
-        <ScoreTable title="Calls, tricks and scores" columns={['Call', 'Tricks', 'Change', 'Total', ...(settlement ? ['Play chips'] : [])]}
-          rows={round.players.map(player => ({
-            id: player.id,
-            name: player.name,
-            status: ranking[player.id] === highest ? leaders.length === 1 ? 'Winner' : 'Tied first' : undefined,
-            highlighted: ranking[player.id] === highest,
-            cells: [
-              { value: player.bid ?? '–' },
-              { value: player.tricks },
-              { value: `${points[player.id] > 0 ? '+' : ''}${points[player.id].toFixed(1)}`, change: points[player.id] },
-              { value: resultTotals[player.id].toFixed(1) },
-              ...(settlement ? [{ value: signedChipAmount.format(settlement[player.id]), change: settlement[player.id] }] : []),
-            ],
-          }))} />
-        {settlement && <Text style={s.settlementNote}>
-          {chipAmount.format(chipsPerPoint)} play chips per point · Each final score is compared with the table average.
-        </Text>}
+        <ScoreTable title="Calls, tricks and scores"
+          caption={settlement ? `Table average ${amount.format(settlement.average)} points · ${rate} play chips per point` : undefined}
+          columns={['Call', 'Tricks', 'Change', 'Total', ...(settlement ? ['Play chips'] : [])]}
+          rows={round.players.map(player => {
+            const payout = settlement?.rows[player.id];
+            return {
+              id: player.id,
+              name: player.name,
+              status: ranking[player.id] === highest ? leaders.length === 1 ? 'Winner' : 'Tied first' : undefined,
+              highlighted: ranking[player.id] === highest,
+              cells: [
+                { value: player.bid ?? '–' },
+                { value: player.tricks },
+                { value: `${points[player.id] > 0 ? '+' : ''}${points[player.id].toFixed(1)}`, change: points[player.id] },
+                { value: resultTotals[player.id].toFixed(1) },
+                ...(payout ? [{ value: signedAmount.format(payout.chips), change: payout.chips }] : []),
+              ],
+              detail: payout ? `${signedAmount.format(payout.pointDifference)} pts vs average × ${rate} chips per point` : undefined,
+            };
+          })} />
         <Pressable style={s.gold} onPress={nextDeal}><Text style={s.goldText}>{matchDone ? 'New match' : 'Rotate dealer & deal again'}</Text></Pressable>
       </ScrollView>
     </SafeAreaView>;
@@ -361,5 +365,4 @@ const s = StyleSheet.create({
   bidText: { color: '#FFF8EA', fontSize: 18, fontWeight: '900' },
   message: { color: '#8B3027', fontSize: 13, textAlign: 'center', marginTop: 8 },
   stakeHint: { color: '#425047', fontSize: 13, marginBottom: 8 },
-  settlementNote: { color: '#E0E9E1', fontSize: 13, marginTop: 8 },
 });

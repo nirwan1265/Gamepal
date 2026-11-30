@@ -44,12 +44,22 @@ describe('Call Break engine', () => {
   });
 
   it('settles all four players against the final table average', () => {
-    expect(settleCallBreakMatch([9.7, -6.3, 9.5, 9.4], 10)).toEqual([41.25, -118.75, 39.25, 38.25]);
-    expect(settleCallBreakMatch([10.1, 10.1, 9.8, 10.1], 0.25)).toEqual([0.01875, 0.01875, -0.05625, 0.01875]);
+    expect(settleCallBreakMatch([9.7, -6.3, 9.5, 9.4], 10)).toEqual({
+      average: 5.575,
+      rows: [
+        { pointDifference: 4.125, chips: 41.25 },
+        { pointDifference: -11.875, chips: -118.75 },
+        { pointDifference: 3.925, chips: 39.25 },
+        { pointDifference: 3.825, chips: 38.25 },
+      ],
+    });
+    const fractional = settleCallBreakMatch([10.1, 10.1, 9.8, 10.1], 0.25);
+    expect(fractional.rows.map(row => row.chips)).toEqual([0.01875, 0.01875, -0.05625, 0.01875]);
   });
 
   it('pays zero for equal totals or a points-only match', () => {
-    expect(settleCallBreakMatch([5, 5, 5, 5], 10)).toEqual([0, 0, 0, 0]);
-    expect(settleCallBreakMatch([9.7, -6.3, 9.5, 9.4], 0)).toEqual([0, 0, 0, 0]);
+    const tied = settleCallBreakMatch([5, 5, 5, 5], 10);
+    expect(tied.rows).toEqual(Array.from({ length: 4 }, () => ({ pointDifference: 0, chips: 0 })));
+    expect(settleCallBreakMatch([9.7, -6.3, 9.5, 9.4], 0).rows.map(row => row.chips)).toEqual([0, 0, 0, 0]);
   });
 });
