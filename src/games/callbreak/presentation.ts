@@ -15,8 +15,13 @@ export type TrickMotion = {
 export function describeTrickMotion(before: Round, after: Round, fromHand: boolean, fromPoint?: { x: number; y: number }): TrickMotion {
   const completed = after.history.length > before.history.length;
   const cards = completed ? after.history[after.history.length - 1] : after.trick;
+  return describeCardTrick(before.players.map(player => player.name), cards, completed ? after.current : undefined, fromHand, fromPoint);
+}
+
+export function describeCardTrick(names: string[], cards: PlayedCallBreakCard[], winner: number | undefined,
+  fromHand: boolean, fromPoint?: { x: number; y: number }): TrickMotion {
   const played = cards[cards.length - 1];
-  const name = before.players[played.playerId].name;
+  const name = names[played.playerId];
   return {
     cards,
     played,
@@ -29,11 +34,11 @@ export function describeTrickMotion(before: Round, after: Round, fromHand: boole
         ...(fromPoint && { fromPoint }),
       }],
     },
-    collect: completed ? {
-      label: `${after.players[after.current].name === 'You' ? 'You collect' : `${after.players[after.current].name} collects`} the trick`,
+    collect: winner !== undefined ? {
+      label: `${names[winner] === 'You' ? 'You collect' : `${names[winner]} collects`} the trick`,
       flights: cards.map(({ card }, index) => ({
         from: trickCardAnchor(index),
-        to: trickPileAnchor(after.current),
+        to: trickPileAnchor(winner),
         card,
         spreadX: (index - 1.5) * 2,
         spreadY: (index - 1.5) * -2,

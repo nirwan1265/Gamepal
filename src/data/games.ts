@@ -78,6 +78,21 @@ export const games: Game[] = [
     houseRules: ['Some tables allow calls above 8 or use a different match length.', 'Some Call Bridge variants use counter-clockwise play; this preset follows the clockwise Nepali Games rules.'],
   },
   {
+    slug: 'twenty-nine', name: '29', nepaliName: '२९', kind: 'Card', players: '4', duration: 'Varies',
+    summary: 'Bid for the contract, choose a hidden trump, and capture valuable cards with your partner.',
+    equipment: ['Four suits of 7, 8, 9, 10, J, Q, K, and A from a standard deck.'],
+    goal: 'Win the match by bringing your team to +6, or by holding the opposing team to −6.',
+    rules: [
+      'Partners sit opposite. Deal four cards each to start the clockwise auction. Bid from 16 to 28 or pass.',
+      'Three consecutive passes end the auction. If nobody bid, the dealer takes 16. The winning bidder chooses a private trump suit, then everyone receives four more cards.',
+      'The player clockwise from the dealer leads. Follow suit when possible. Otherwise, you may play any card or ask for trump while it is hidden. If you ask, play a trump if you have one.',
+      'The highest active trump wins, or the highest card in the led suit. High to low: J, 9, A, 10, K, Q, 8, 7. The winner leads next.',
+      'Jacks score 3, nines 2, and aces and tens 1 each. Once your team wins a trick with trump active, showing the king and queen of trump from your hand on your turn adjusts the target by four.',
+      'After eight tricks, the bidding team earns +1 for reaching its target or loses 1 for missing it. A deal with trump still hidden is void. Rotate the dealer and continue.',
+    ],
+    houseRules: ['The missed or made bid changes only the bidding team’s match score. No last-trick bonus. The trump-pair adjustment stays within 16–28.'],
+  },
+  {
     slug: 'joker', name: 'Joker', nepaliName: 'जोकर', kind: 'Card', players: '4', duration: '10–20 min',
     summary: 'Shed matching pairs, avoid the unmatched joker, and do not be the last player holding it.',
     equipment: ['One standard 52-card deck plus one joker.'],

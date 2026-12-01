@@ -19,6 +19,7 @@ const art: Partial<Record<string, number>> = {
   carrom: require('../assets/catalog/carrom.jpg'),
   'snakes-and-ladders': require('../assets/catalog/snakes-and-ladders.jpg'),
   chess: require('../assets/catalog/chess.jpg'),
+  'twenty-nine': require('../assets/catalog/twenty-nine.jpg'),
 };
 
 export default function HomeScreen() {

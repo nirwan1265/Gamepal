@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T20:33:51-05:00 — Codex
+
+- Added drag-to-draw from stock or the top discard in Dhumbal and Jutpatti. The private hand highlights during the drag. Stock stays face-down, an off-hand drop cancels, and an accepted draw uses the existing transfer animation. Pile taps and the Draw stock and Take top discard buttons are available.
+- Verified 225 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser checks at 568×320 and 390×760 covered both games, face-down stock previews, exact top-discard draws, canceled drops, private handoffs, second-draw blocking, tap controls, hand reordering, and drag-to-discard. Physical-phone testing remains open.
+
 ### 2026-11-29T20:01:16-05:00 — Codex
 
 - Added Marriage drag-to-draw from stock or the top discard through the existing draw action. The hand highlights during the drag, a drop outside the visible hand cancels, and a successful drop animates from the release point. Stock stays face-down until the draw reaches the hand. Tap draws and existing hand and group drags remain available.

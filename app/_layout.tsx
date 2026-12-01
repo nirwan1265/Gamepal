@@ -31,6 +31,7 @@ function GameStack() {
         <Stack.Screen name="play/flash" options={{ title: 'Flash table' }} />
         <Stack.Screen name="play/kitti" options={{ title: 'Kitti table' }} />
         <Stack.Screen name="play/call-break" options={{ title: 'Call Break table' }} />
+        <Stack.Screen name="play/twenty-nine" options={{ title: '29' }} />
         <Stack.Screen name="play/joker" options={{ title: 'Joker table' }} />
         <Stack.Screen name="play/in-between" options={{ title: 'In Between table' }} />
         <Stack.Screen name="play/ludo" options={{ title: 'Ludo board' }} />

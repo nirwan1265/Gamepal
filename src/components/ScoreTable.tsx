@@ -11,18 +11,19 @@ type ScoreRow = {
   detail?: string;
 };
 
-export function ScoreTable({ title, caption, columns, rows }: {
+export function ScoreTable({ title, caption, columns, rows, nameColumn = 'Player' }: {
   title: string;
   caption?: string;
   columns: string[];
   rows: ScoreRow[];
+  nameColumn?: string;
 }) {
   return <View style={styles.section}>
     <Text accessibilityRole="header" style={styles.title}>{title}</Text>
     <View style={styles.table}>
       {caption && <Text style={styles.caption}>{caption}</Text>}
       <View style={[styles.summary, styles.header]}>
-        <Text style={[styles.cell, styles.headerCell, styles.name]}>Player</Text>
+        <Text style={[styles.cell, styles.headerCell, styles.name]}>{nameColumn}</Text>
         {columns.map(label => <Text key={label} style={[styles.cell, styles.headerCell]}>{label}</Text>)}
       </View>
       {rows.map(row => <View key={row.id} style={[styles.row, row.highlighted && styles.highlighted]}>

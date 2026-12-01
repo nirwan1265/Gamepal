@@ -1,9 +1,10 @@
 import { createFlashDeck, shuffleFlashCards, type FlashCard } from '../flash/engine';
+import type { PlayedTrickCard } from '../cardMotion';
 
 const suitOrder = ['spades', 'hearts', 'clubs', 'diamonds'] as const;
 const rankOrder = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'] as const;
 
-export type PlayedCallBreakCard = { playerId: number; card: FlashCard };
+export type PlayedCallBreakCard = PlayedTrickCard;
 
 export function dealCallBreak(random: () => number = Math.random): FlashCard[][] {
   const deck = shuffleFlashCards(createFlashDeck(), random);

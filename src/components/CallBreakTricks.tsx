@@ -21,7 +21,8 @@ export function TrickPile({ count, anchor, receiving, compact }: {
   </View>;
 }
 
-export function TrickFelt({ trickNumber, cards, names, collecting, anchor, lastWinner, playArea, dropActive }: {
+export function TrickFelt({ trickNumber, cards, names, collecting, anchor, lastWinner, playArea, dropActive,
+  heading = `Trick ${trickNumber}/13 · ♠ Trump`, testID = 'call-break-trick-felt' }: {
   trickNumber: number;
   cards: PlayedCallBreakCard[];
   names: string[];
@@ -30,11 +31,13 @@ export function TrickFelt({ trickNumber, cards, names, collecting, anchor, lastW
   lastWinner?: string;
   playArea?: (node: CardAnchor | null) => void;
   dropActive?: boolean;
+  heading?: string;
+  testID?: string;
 }) {
   const { short } = useWidePlay();
-  return <View ref={playArea} collapsable={false} style={[styles.felt, short && styles.shortFelt]} testID="call-break-trick-felt">
+  return <View ref={playArea} collapsable={false} style={[styles.felt, short && styles.shortFelt]} testID={testID}>
     {dropActive && <View pointerEvents="none" style={styles.dropOutline} testID="call-break-drop-highlight" />}
-    <Text style={styles.heading}>Trick {trickNumber}/13 · ♠ Trump</Text>
+    <Text style={styles.heading}>{heading}</Text>
     <View style={[styles.trick, short && styles.shortTrick]}>
       {Array.from({ length: 4 }, (_, position) => {
         const entry = cards[position];
