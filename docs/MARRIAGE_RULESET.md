@@ -14,6 +14,7 @@ Implemented:
 - Three valid opening groups allow a player to see the shared maal card.
 - The first qualified player selects the shared maal from the shuffled stock using native secure randomness.
 - The maal card defines Tiplu, same-suit Jhiplu and Poplu, same-colour Alter, and other-suit ordinary jokers.
+- Once you see maal, the hand shows the Tiplu rank and suit beside your live maal total, including when the Groups tray is closed.
 - After seeing maal, players can build and edit private final groups before or after drawing. Until declaration, tap a card to return it to the loose hand or use **Return group**. If the remaining cards fail validation, the whole group returns.
 - Drag the **Return group** control onto the highlighted hand to move an entire final group. The cards stay together at the drop position. Tap the control to return the group without dragging.
 - Drag cards to reorder the loose hand or move individual cards between the hand and final groups. A card can join an existing final group if the expanded group validates.

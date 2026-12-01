@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T19:49:15-05:00 — Codex
+
+- Added touch glow and drag-to-move in Snakes & Ladders. A manual roll highlights its landing square. The board pans during a drag when the target is offscreen, and an invalid drop leaves the turn open. Valid drops, token taps, and the Move to square button resume the existing animation. Auto-move is selectable in setup and during a match. Computers move automatically.
+- Verified 222 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser checks covered glow, wrong-drop retry, ladder climbs, snake slides, Hard-mode bites, the tap fallback, and switching on Auto-move during a pending roll. Verified touch-emulated panning and drag on a 1,000-square solo board, computer moves, and an exact-roll finish on portrait web. Physical-phone testing remains open.
+
 ### 2026-11-29T19:43:50-05:00 — Codex
 
 - Added a glow and hand icon when the Carrom striker is held. Sliding keeps the original grab offset on the active baseline, and aim, pull-to-shoot, and Button controls remain available.

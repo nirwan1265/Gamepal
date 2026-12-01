@@ -483,7 +483,16 @@ export default function MarriagePlayScreen() {
   const previewCards = heldCard
     ? [...(bundle?.filter(card => card.id !== heldCard.card.id).slice(0, 2) ?? []), heldCard.card]
     : drag.source?.pile === 'stock' ? [undefined] : drag.source?.pile === 'discard' ? [drag.source.card] : undefined;
-  const totalMaal = viewer?.hasSeenMaal && round.maalCard ? scorePlayerMaal(viewer, round.maalCard).total : undefined;
+  const visibleTiplu = viewer?.hasSeenMaal ? round.maalCard : undefined;
+  const totalMaal = viewer && visibleTiplu ? scorePlayerMaal(viewer, visibleTiplu).total : undefined;
+  const tipluBadge = visibleTiplu && <View accessible
+    accessibilityLabel={`Maal card (Tiplu) is ${visibleTiplu.rank} of ${visibleTiplu.suit}`}
+    style={styles.handTiplu}>
+    <Text style={styles.handTipluLabel}>Tiplu</Text>
+    <Text style={[styles.handTipluFace, (visibleTiplu.suit === 'hearts' || visibleTiplu.suit === 'diamonds') && styles.handTipluRed]}>
+      {visibleTiplu.rank}{resultSuits[visibleTiplu.suit]}
+    </Text>
+  </View>;
   const botStatus = botError ? 'Paused' : moving ? 'Playing…' : 'Thinking…';
   const turnName = botTurn ? `${activePlayer?.name} · ${botStatus}`
     : handReady ? solo ? 'Your turn' : `${activePlayer?.name}’s turn`
@@ -653,14 +662,18 @@ export default function MarriagePlayScreen() {
             <View ref={!botTurn ? anchor('hand') : undefined} collapsable={false}
               style={[styles.handArea, wide && !spread && styles.wideHand, spread && styles.spreadHand]} testID="marriage-hand">
               {(pileDrag || heldCard?.groupIndex !== undefined) && <View pointerEvents="none" style={styles.dropOutline} testID="marriage-hand-drop-highlight" />}
-              {wide && !spread ? <View style={styles.handSeat} accessible
-                accessibilityLabel={`Your seat, ${viewer!.name}, ${totalMaal === undefined ? 'maal hidden' : `${totalMaal} maal`}`}>
-                <TableSeatAvatar seat={viewer!.id} active={handReady} seen={totalMaal !== undefined} compact />
-                {totalMaal !== undefined && <Text numberOfLines={1} style={styles.seatMaal}>{totalMaal} maal</Text>}
+              {wide && !spread ? <View style={[styles.handSeat, visibleTiplu && styles.revealedHandSeat]}>
+                <View style={styles.handSeatSummary} accessible
+                  accessibilityLabel={`Your seat, ${viewer!.name}, ${totalMaal === undefined ? 'maal hidden' : `${totalMaal} maal`}`}>
+                  <TableSeatAvatar seat={viewer!.id} active={handReady} seen={!!visibleTiplu} compact />
+                  {totalMaal !== undefined && <Text numberOfLines={1} style={styles.seatMaal}>{totalMaal} maal</Text>}
+                </View>
+                {tipluBadge}
               </View> : <View style={[styles.handHeader, spread && styles.spreadHeader]}>
                 <TableSeatAvatar seat={viewer!.id} active={handReady} seen={totalMaal !== undefined} compact={spread} />
                 <Text style={styles.handTitle}>Your hand <Text style={styles.handCount}>{activeHand.length}</Text></Text>
                 <View style={styles.maalTotal}>
+                  {tipluBadge}
                   <Image source={require('../../assets/icons/maal-chip.png')} style={styles.maalChip} />
                   <Text style={styles.selectedCount}>{totalMaal === undefined ? 'Maal hidden' : `${totalMaal} maal`}</Text>
                 </View>
@@ -669,7 +682,7 @@ export default function MarriagePlayScreen() {
               <View style={[styles.handGrid, wide && !spread && styles.wideHandGrid, spread && styles.spreadGrid]}
                 onLayout={wide ? event => setHandWidth(event.nativeEvent.layout.width) : undefined}>
                 {activeHand.map((card, index) => {
-                  const maalRole = viewer?.hasSeenMaal && round.maalCard ? getMaalRole(card, round.maalCard) : undefined;
+                  const maalRole = visibleTiplu ? getMaalRole(card, visibleTiplu) : undefined;
                   const isNew = card.id === round.drawnCardId;
                   const lifted = heldCard?.card.id === card.id || bundle?.some(item => item.id === card.id) ||
                     playback?.transfer.movingIds?.includes(card.id);
@@ -898,7 +911,14 @@ const styles = StyleSheet.create({
   wideHand: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'transparent',
     borderWidth: 0, paddingHorizontal: 4, paddingTop: 7, paddingBottom: 0 },
   handSeat: { width: 40, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
+  revealedHandSeat: { width: 74, gap: 3 },
+  handSeatSummary: { alignItems: 'center' },
   seatMaal: { color: '#FFF4D5', backgroundColor: '#17382E', borderRadius: 5, overflow: 'hidden', fontSize: 9, fontWeight: '900', paddingHorizontal: 3, marginTop: 2 },
+  handTiplu: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 5, paddingVertical: 1,
+    borderRadius: 5, backgroundColor: '#F9DA96' },
+  handTipluLabel: { color: '#513117', fontSize: 10, fontWeight: '800', lineHeight: 16 },
+  handTipluFace: { color: '#17261F', fontSize: 14, fontWeight: '900', lineHeight: 16 },
+  handTipluRed: { color: '#A3312B' },
   handHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, gap: 4 },
   groupTray: { position: 'absolute', top: 5, bottom: 4, left: 8, right: 8, zIndex: 6, elevation: 7,
     maxWidth: 760, backgroundColor: '#FFF8EA', borderWidth: 2, borderColor: '#BE9653',
