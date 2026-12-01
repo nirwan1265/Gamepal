@@ -8,6 +8,7 @@ const playModes = {
   dhumbal: {route:'/play/dhumbal',title:'Play Dhumbal / Jhyap',copy:'Lower your hand and call at five points or less. Three rounds for 2–6 seats, solo against computers or local friends.'},
   jutpatti: {route:'/play/jutpatti',title:'Play Joot Paati / Jutpatti',copy:'Build three pairs with wild cards. A 2–6 seat table with solo computers or private local play.'},
   baghchal: { route: '/play/baghchal', title: 'Play Baghchal · solo or with a friend', copy: 'Choose Tigers or Goats against an Easy, Medium, or Hard computer, or share the board with a friend. Legal moves stay highlighted as you learn.' },
+  chess: { route: '/play/chess', title: 'Play Chess · solo or with a friend', copy: 'Choose White or Black against an Easy, Medium, or Hard computer, or share the board with a friend. Tap or drag to a highlighted square.' },
   carrom: { route: '/play/carrom', title: 'Play Carrom · solo, singles or doubles', copy: 'Choose Easy, Medium or Hard computers and either colour, or play locally. Aim with a goti direction preview, then pull the striker to shoot.' },
   'snakes-and-ladders': { route: '/play/snakes-and-ladders', title: 'Race to 100, 250, 500, or 1,000', copy: 'Pick a random Easy, Medium, or Hard board and race computers or friends. Snake heads move on Hard.' },
   ludo: { route: '/play/ludo', title: 'Play Ludo solo or with 2–6 players', copy: 'Choose Easy, Medium or Hard computers, or local play. Race on a classic or six-arm board with protected stars.' },

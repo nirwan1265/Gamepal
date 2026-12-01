@@ -127,4 +127,19 @@ export const games: Game[] = [
     rules: ['Place all tokens before square one or on square one, according to the selected rule.', 'Roll once per turn and move forward by that many spaces.', 'At the bottom of a ladder, climb immediately to its top.', 'At a snake’s head, slide immediately to its tail.', 'Reach the final square with an exact roll if the exact-finish option is enabled.', 'The first player on the final square wins.'],
     houseRules: ['Choose a random board ending at 100, 250, 500, or 1,000. Easy has more ladders, Medium is even, and Hard has more snakes.', 'Roll once per turn with no six needed to start. Choose an exact finish or reach-or-pass finish. Players may share squares.', 'On Hard, heads move one square before each roll. Tokens on a head or its next square get bitten and slide to the tail. The active player then rolls from wherever they are.'],
   },
+  {
+    slug: 'chess', name: 'Chess', nepaliName: 'चेस', kind: 'Board', players: '2', duration: 'Untimed',
+    summary: 'Checkmate the opposing king in local play or practise against an offline computer opponent.',
+    equipment: ['An 8×8 chessboard and 16 pieces per side.'],
+    goal: 'Attack the opposing king so that it has no legal escape.',
+    rules: [
+      'White moves first. Alternate one move at a time. Tap a piece to see its legal squares or drag it to a destination.',
+      'Rooks move along ranks or files, bishops along diagonals, and queens along either. Knights jump in an L shape. The king moves one square at a time.',
+      'Pawns move forward, can advance two clear squares on their first move, and capture diagonally. An eligible en passant capture is available only immediately after an opposing pawn’s two-square advance.',
+      'Castle by moving the king two squares toward an unmoved rook if the path is clear and the king does not cross or enter check. The king must also be unmoved and out of check before castling.',
+      'A pawn reaching the far rank becomes your choice of queen, rook, bishop, or knight. A move may never leave your own king in check.',
+      'Checkmate wins. Stalemate and insufficient material draw.',
+    ],
+    houseRules: ['Gamepal uses untimed play and automatically draws after three repetitions or 50 moves per side with no pawn move or capture.'],
+  },
 ];

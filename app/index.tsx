@@ -18,6 +18,7 @@ const art: Partial<Record<string, number>> = {
   ludo: require('../assets/catalog/ludo.jpg'),
   carrom: require('../assets/catalog/carrom.jpg'),
   'snakes-and-ladders': require('../assets/catalog/snakes-and-ladders.jpg'),
+  chess: require('../assets/catalog/chess.jpg'),
 };
 
 export default function HomeScreen() {
@@ -39,7 +40,7 @@ export default function HomeScreen() {
                 <Text style={styles.settingsText}>Settings</Text>
               </Pressable>
             </View>
-            <Text style={styles.subtitle}>Nepali card and board games</Text>
+            <Text style={styles.subtitle}>Nepali games and tabletop classics</Text>
             <View style={styles.shortcuts}>
               {(['All', 'Card', 'Board'] as const).map(kind => (
                 <Pressable key={kind} accessibilityRole="button" accessibilityState={{ selected: filter === kind }}

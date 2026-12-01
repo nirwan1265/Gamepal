@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T20:01:16-05:00 — Codex
+
+- Added Marriage drag-to-draw from stock or the top discard through the existing draw action. The hand highlights during the drag, a drop outside the visible hand cancels, and a successful drop animates from the release point. Stock stays face-down until the draw reaches the hand. Tap draws and existing hand and group drags remain available.
+- Verified 223 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser checks covered mouse stock and touch-emulated discard draws at 568×320, the exact discarded card and New marker, cancellation, pre-reveal and second-draw guards, tap draws, and the opening and final group workflow through declaration. Physical-phone testing remains open.
+
 ### 2026-11-29T19:49:15-05:00 — Codex
 
 - Added touch glow and drag-to-move in Snakes & Ladders. A manual roll highlights its landing square. The board pans during a drag when the target is offscreen, and an invalid drop leaves the turn open. Valid drops, token taps, and the Move to square button resume the existing animation. Auto-move is selectable in setup and during a match. Computers move automatically.

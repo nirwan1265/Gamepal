@@ -35,6 +35,7 @@ function GameStack() {
         <Stack.Screen name="play/in-between" options={{ title: 'In Between table' }} />
         <Stack.Screen name="play/ludo" options={{ title: 'Ludo board' }} />
         <Stack.Screen name="play/baghchal" options={{ title: 'Baghchal' }} />
+        <Stack.Screen name="play/chess" options={{ title: 'Chess' }} />
         <Stack.Screen name="play/carrom" options={{ title: 'Carrom board' }} />
         <Stack.Screen name="play/snakes-and-ladders" options={{ title: 'Snakes & Ladders' }} />
       </Stack>
