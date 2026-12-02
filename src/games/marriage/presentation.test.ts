@@ -43,7 +43,7 @@ describe('Marriage animation privacy', () => {
     const after = playMarriage(before, action);
     const hidden = describeTransfer(before, after, action, true);
     expect(hidden?.flights).toHaveLength(3);
-    expect(hidden?.flights.every(flight => flight.from === 'hand' && flight.card === undefined)).toBe(true);
+    expect(hidden?.flights.every(flight => flight.from === 'computer-hand' && flight.to === 'computer-groups' && flight.card === undefined)).toBe(true);
     expect(hidden?.movingIds).toBeUndefined();
 
     const open = { ...before, handVisible: true };
@@ -72,7 +72,7 @@ describe('Marriage animation privacy', () => {
     const action: MarriageAction = { type: 'discard', id: before.drawnCardId! };
     const after = playMarriage(before, action);
     const transfer = describeTransfer(before, after, action, false);
-    expect(transfer?.flights).toEqual([{ from: 'hand', to: 'discard', card: undefined }]);
+    expect(transfer?.flights).toEqual([{ from: 'computer-hand', to: 'discard', card: undefined }]);
     expect(after.discardPile.at(-1)?.id).toBe(action.id);
   });
 

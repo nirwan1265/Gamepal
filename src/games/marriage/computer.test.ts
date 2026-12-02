@@ -30,14 +30,48 @@ describe('Marriage computers and shared turn engine',()=>{
     expect(g.result!.reduce((sum,row)=>sum+row.closingBalance,0)).toBe(2000);
     expect(()=>playMarriage(g,{type:'draw',source:'stock'})).toThrow('finished');
   });
-  it('tracks opening tunnella bonuses and rejects duplicate IDs and after-draw opening groups',()=>{
+  it('tracks opening tunnella bonuses and rejects duplicate IDs',()=>{
     let g=fixture([card('7','clubs',1),card('7','clubs',2),card('7','clubs',3),...readyHand().filter(c=>c.rank!=='7'||c.suit!=='clubs').slice(0,18)]);
     expect(()=>playMarriage(g,{type:'group',ids:[card('7').id,card('7').id,card('7').id]})).toThrow('distinct');
     const ids=g.players[0].hand.slice(0,3).map(c=>c.id);
     g=playMarriage(g,{type:'group',ids});expect(g.players[0].openingGroups[0].isInitialTunnella).toBe(true);
     g=playMarriage(g,{type:'draw',source:'stock'});
-    expect(()=>playMarriage(g,{type:'group',ids:g.players[0].hand.slice(0,3).map(c=>c.id)})).toThrow('before drawing');
     const id=g.drawnCardId!;g=playMarriage(g,{type:'discard',id});expect(g.discardPile.at(-1)!.id).toBe(id);
+  });
+  it.each(['stock', 'discard'] as const)('completes three opening groups and sees maal after drawing from %s', source => {
+    const opening = ['clubs', 'diamonds'].map(suit => ['A', '2', '3'].map(rank => card(rank, suit)));
+    const drawnCard = card('2', 'hearts');
+    const completing = [card('A', 'hearts'), drawnCard, card('3', 'hearts')];
+    const fillers = ['clubs', 'diamonds', 'hearts', 'spades'].flatMap(suit => ['7', '9', 'J'].map(rank => card(rank, suit)));
+    const spare = card('K', 'spades');
+    let round = fixture([...opening.flat(), completing[0], completing[2], ...fillers, spare]);
+    const stock = round.stock.filter(item => item.id !== drawnCard.id);
+    round = source === 'stock'
+      ? { ...round, stock: [drawnCard, ...stock] }
+      : { ...round, stock, discardPile: [...round.discardPile, drawnCard] };
+    for (const cards of opening) round = playMarriage(round, { type: 'group', ids: cards.map(item => item.id) });
+    const drawn = playMarriage(round, { type: 'draw', source });
+    expect(() => playMarriage(drawn, { type: 'see-maal' })).toThrow('three opening groups');
+    for (const level of levels) {
+      const group = chooseMarriageAction(observeMarriage(drawn), level, () => 0);
+      expect(group).toMatchObject({ type: 'group', ids: expect.arrayContaining(completing.map(item => item.id)) });
+      const grouped = playMarriage(drawn, group);
+      expect(grouped.players[0].openingGroups).toHaveLength(3);
+      expect(chooseMarriageAction(observeMarriage(grouped), level)).toEqual({ type: 'see-maal' });
+      const revealed = playMarriage(grouped, { type: 'see-maal' }, { randomIndex: () => 0 });
+      expect(revealed.players[0].hasSeenMaal).toBe(true);
+      expect(revealed.players[0].hand).toEqual([...fillers, spare]);
+      expect(revealed.drawnCardId).toBe(drawnCard.id);
+      expect(() => playMarriage(revealed, { type: 'draw', source })).toThrow('Draw only once.');
+      expect(playMarriage(revealed, { type: 'discard', id: spare.id }).currentPlayer).toBe(1);
+    }
+  });
+  it('reserves a discard when staging an opening group after drawing', () => {
+    const group = ['A', '2', '3'].map(rank => card(rank, 'hearts'));
+    const before = fixture(group.slice(0, 2));
+    const stock = [group[2], ...before.stock.filter(item => item.id !== group[2].id)];
+    const drawn = playMarriage({ ...before, stock }, { type: 'draw', source: 'stock' });
+    expect(() => playMarriage(drawn, { type: 'group', ids: group.map(item => item.id) })).toThrow('Leave one card loose');
   });
   it('allows discarding the exact pile card and keeps late tunnellas bonus-free',()=>{
     let g=createRound(['A','B']);g=playMarriage(g,{type:'draw',source:'discard'});

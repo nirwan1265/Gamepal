@@ -1,17 +1,18 @@
-import {dealMarriage,type MarriageCard as Card} from './deck';
+import {dealMarriage,shuffleCards,type MarriageCard as Card} from './deck';
 import {replaceFinalGroupCard,validateOpeningGroup,validateFinalGroup,type OpeningGroupKind,type FinalGroupKind} from './rules';
 import {scorePlayerMaal,settleRound,type SettlementRow} from './scoring';
 export type OpeningGroup={cards:Card[];kind:OpeningGroupKind;isInitialTunnella:boolean};
 export type FinalGroup={cards:Card[];kind:FinalGroupKind};
 export type Player={id:number;name:string;hand:Card[];dealtCardIds:string[];openingGroups:OpeningGroup[];finalGroups:FinalGroup[];hasSeenMaal:boolean;hasDrawnOnce:boolean};
 export type Round={players:Player[];stock:Card[];discardPile:Card[];currentPlayer:number;handVisible:boolean;hasDrawn:boolean;drawnCardId?:string;maalCard?:Card;winnerId?:number;result?:SettlementRow[]};
-export type MarriageAction =
+export type MarriageGroupAction =
   | { type: 'group'; ids: string[] }
   | { type: 'extend-final'; groupIndex: number; cardId: string }
   | { type: 'swap-hand-final'; groupIndex: number; cardId: string; targetCardId: string }
   | { type: 'move-final'; fromGroupIndex: number; toGroupIndex: number; cardId: string }
   | { type: 'swap-final'; fromGroupIndex: number; toGroupIndex: number; cardId: string; targetCardId: string }
-  | { type: 'return-final'; groupIndex: number; cardId?: string }
+  | { type: 'return-final'; groupIndex: number; cardId?: string };
+export type MarriageAction = MarriageGroupAction
   | { type: 'see-maal' }
   | { type: 'draw'; source: 'stock' | 'discard' }
   | { type: 'discard'; id: string }
@@ -22,22 +23,22 @@ export function createRound(names:string[],random=Math.random):Round{
 }
 
 // Updating the arrangement preserves a draw made since the history snapshot.
-export function restoreFinalGroupEdit(round: Round, target: Round, source: Round): Round | undefined {
-  const seat = target.currentPlayer;
-  if (round.winnerId !== undefined || round.currentPlayer !== seat) return;
+export function restoreFinalGroupEdit(round: Round, target: Round, source: Round, privateSeat?: number): Round | undefined {
+  const seat = privateSeat ?? target.currentPlayer;
+  if (round.winnerId !== undefined || (privateSeat === undefined && round.currentPlayer !== seat)) return;
   const player = round.players[seat];
   const targetPlayer = target.players[seat];
   const sourcePlayer = source.players[seat];
-  if (source.currentPlayer !== seat || targetPlayer.finalGroups === sourcePlayer.finalGroups ||
+  if (targetPlayer.finalGroups === sourcePlayer.finalGroups ||
     player.finalGroups !== sourcePlayer.finalGroups) return;
 
   let hand = targetPlayer.hand;
-  if (round !== source) {
+  if (player !== sourcePlayer) {
     const drawn = player.hand.at(-1);
-    if (source.hasDrawn || !round.hasDrawn || !drawn || drawn.id !== round.drawnCardId ||
+    if ((source.currentPlayer === seat && source.hasDrawn) || round.currentPlayer !== seat ||
+      !round.hasDrawn || !drawn || drawn.id !== round.drawnCardId ||
       player.hand.length !== sourcePlayer.hand.length + 1 ||
-      sourcePlayer.hand.some((card, index) => player.hand[index] !== card) ||
-      round.players.some((other, index) => index !== seat && other !== source.players[index])) return;
+      sourcePlayer.hand.some((card, index) => player.hand[index] !== card)) return;
     hand = [...hand, drawn];
   }
 
@@ -45,10 +46,41 @@ export function restoreFinalGroupEdit(round: Round, target: Round, source: Round
   return { ...round, players: round.players.map((other, index) => index === seat ? restored : other) };
 }
 
-export function playMarriage(g:Round,a:MarriageAction,options:{randomIndex?:(length:number)=>number;balances?:number[];stake?:number}={}):Round{
-  if(g.winnerId!==undefined)throw Error('Round finished.');
-  const p=g.players[g.currentPlayer];
-  const replace=(player:Player)=>g.players.map((v,i)=>i===g.currentPlayer?player:v);
+export function drawableStockCount(round: Round): number {
+  const reservedTiplu = round.maalCard && round.stock.at(-1)?.id === round.maalCard.id;
+  return round.stock.length - Number(Boolean(reservedTiplu));
+}
+
+export function availableStockCount(round: Round): number {
+  return drawableStockCount(round) || Math.max(0, round.discardPile.length - 1);
+}
+
+function replenishStock(round: Round, random?: () => number): Round {
+  if (drawableStockCount(round) > 0 || round.discardPile.length < 2) return round;
+  // The latest discard stays face-up and the Tiplu stays underneath the shuffled stock.
+  return {
+    ...round,
+    stock: [...shuffleCards(round.discardPile.slice(0, -1), random), ...round.stock],
+    discardPile: round.discardPile.slice(-1),
+  };
+}
+
+export function isMarriageGroupAction(action: MarriageAction): action is MarriageGroupAction {
+  return action.type === 'group' || action.type === 'extend-final' || action.type === 'swap-hand-final' ||
+    action.type === 'move-final' || action.type === 'swap-final' || action.type === 'return-final';
+}
+
+// Private arrangements can be prepared between turns after the player has seen maal.
+export function editMarriageFinalGroups(round: Round, seat: number, action: MarriageGroupAction): Round {
+  if (round.winnerId !== undefined) throw Error('Round finished.');
+  if (!round.players[seat]?.hasSeenMaal || !round.maalCard) throw Error('See maal before editing final groups.');
+  return arrangeGroups(round, seat, action);
+}
+
+function arrangeGroups(g: Round, seat: number, a: MarriageGroupAction): Round {
+  const p = g.players[seat];
+  const hasDrawn = g.currentPlayer === seat && g.hasDrawn;
+  const replace = (player: Player) => g.players.map((other, index) => index === seat ? player : other);
   if (a.type === 'extend-final' || a.type === 'swap-hand-final') {
     if (!p.hasSeenMaal || !g.maalCard) throw Error('See maal before editing final groups.');
     const group = p.finalGroups[a.groupIndex];
@@ -61,7 +93,7 @@ export function playMarriage(g:Round,a:MarriageAction,options:{randomIndex?:(len
     const validation = validateFinalGroup(cards, g.maalCard);
     if (!validation.valid) throw Error(replacement
       ? 'The target group must stay valid after the swap.' : 'That card does not fit this group.');
-    if (!replacement && g.hasDrawn && p.hand.length === 1) throw Error('Leave one card loose to discard.');
+    if (!replacement && hasDrawn && p.hand.length === 1) throw Error('Leave one card loose to discard.');
     const hand = replacement ? replaceFinalGroupCard(p.hand, card.id, replacement) : p.hand.filter(item => item.id !== card.id);
     const finalGroups = p.finalGroups.map((item, index) => index === a.groupIndex ? { cards, kind: validation.kind } : item);
     return { ...g, players: replace({ ...p, hand, finalGroups }) };
@@ -110,37 +142,52 @@ export function playMarriage(g:Round,a:MarriageAction,options:{randomIndex?:(len
     if (returned === group.cards) finalGroups.splice(a.groupIndex, 1);
     return { ...g, players: replace({ ...p, hand: [...p.hand, ...returned], finalGroups }) };
   }
-  if(a.type==='group'){
-    if(g.hasDrawn&&!p.hasSeenMaal)throw Error('Build opening groups before drawing.');
-    const cards=a.ids.map(id=>p.hand.find(c=>c.id===id));
-    if(new Set(a.ids).size!==a.ids.length||cards.some(c=>!c))throw Error('Choose distinct cards from your hand.');
-    const selected=cards as Card[];
-    if(!p.hasSeenMaal){
-      if(p.openingGroups.length>=3)throw Error('Show your three groups to see maal.');
-      const v=validateOpeningGroup(selected);if(!v.valid)throw Error(v.reason);
-      return {...g,players:replace({...p,hand:p.hand.filter(c=>!a.ids.includes(c.id)),openingGroups:[...p.openingGroups,{cards:selected,kind:v.kind,isInitialTunnella:v.kind==='tunnella'&&!p.hasDrawnOnce&&selected.every(c=>p.dealtCardIds.includes(c.id))}]})};
-    }
-    if(!g.maalCard)throw Error('See maal first.');
-    const v=validateFinalGroup(selected,g.maalCard);if(!v.valid)throw Error(v.reason);
-    if(g.hasDrawn&&selected.length===p.hand.length)throw Error('Leave one card loose to discard.');
-    return {...g,players:replace({...p,hand:p.hand.filter(c=>!a.ids.includes(c.id)),finalGroups:[...p.finalGroups,{cards:selected,kind:v.kind}]})};
+  const cards = a.ids.map(id => p.hand.find(card => card.id === id));
+  if (new Set(a.ids).size !== a.ids.length || cards.some(card => !card)) throw Error('Choose distinct cards from your hand.');
+  const selected = cards as Card[];
+  const hand = p.hand.filter(card => !a.ids.includes(card.id));
+  if (!p.hasSeenMaal) {
+    if (p.openingGroups.length >= 3) throw Error('Show your three groups to see maal.');
+    const validation = validateOpeningGroup(selected);
+    if (!validation.valid) throw Error(validation.reason);
+    if (hasDrawn && !hand.length) throw Error('Leave one card loose to discard.');
+    const isInitialTunnella = validation.kind === 'tunnella' && !p.hasDrawnOnce && selected.every(card => p.dealtCardIds.includes(card.id));
+    const openingGroups = [...p.openingGroups, { cards: selected, kind: validation.kind, isInitialTunnella }];
+    return { ...g, players: replace({ ...p, hand, openingGroups }) };
   }
+  if (!g.maalCard) throw Error('See maal first.');
+  const validation = validateFinalGroup(selected, g.maalCard);
+  if (!validation.valid) throw Error(validation.reason);
+  if (hasDrawn && !hand.length) throw Error('Leave one card loose to discard.');
+  const finalGroups = [...p.finalGroups, { cards: selected, kind: validation.kind }];
+  return { ...g, players: replace({ ...p, hand, finalGroups }) };
+}
+
+export function playMarriage(g:Round,a:MarriageAction,options:{randomIndex?:(length:number)=>number;random?:()=>number;balances?:number[];stake?:number}={}):Round{
+  if(g.winnerId!==undefined)throw Error('Round finished.');
+  const p=g.players[g.currentPlayer];
+  const replace=(player:Player)=>g.players.map((v,i)=>i===g.currentPlayer?player:v);
+  if (isMarriageGroupAction(a)) return arrangeGroups(g, g.currentPlayer, a);
   if(a.type==='see-maal'){
-    if(g.hasDrawn||p.hasSeenMaal||p.openingGroups.length!==3)throw Error('Show three opening groups before drawing.');
-    let stock=g.stock,maalCard=g.maalCard;
-    if(!maalCard){
-      if(!stock.length)throw Error('No stock remains to choose maal.');
-      const index=options.randomIndex?.(stock.length)??0;
-      if(!Number.isInteger(index)||index<0||index>=stock.length)throw Error('Invalid maal selection.');
-      maalCard=stock[index];stock=[...stock.slice(0,index),...stock.slice(index+1),maalCard];
-    }
-    return {...g,stock,maalCard,players:replace({...p,hasSeenMaal:true})};
+    if(p.hasSeenMaal||p.openingGroups.length!==3)throw Error('Show three opening groups to see maal.');
+    const players = replace({...p,hasSeenMaal:true});
+    if (g.maalCard) return { ...g, players };
+    const replenished = replenishStock(g, options.random);
+    const { stock } = replenished;
+    if(!stock.length)throw Error('No stock remains to choose maal.');
+    const index=options.randomIndex?.(stock.length)??0;
+    if(!Number.isInteger(index)||index<0||index>=stock.length)throw Error('Invalid maal selection.');
+    const maalCard = stock[index];
+    return {...replenished,stock:[...stock.slice(0,index),...stock.slice(index+1),maalCard],maalCard,players};
   }
   if(a.type==='draw'){
     if(g.hasDrawn)throw Error('Draw only once.');
-    const card=a.source==='stock'?g.stock[0]:g.discardPile.at(-1);
+    const fromStock = a.source === 'stock';
+    const source = fromStock ? replenishStock(g, options.random) : g;
+    if (fromStock && !drawableStockCount(source)) throw Error('That pile is empty.');
+    const card=fromStock?source.stock[0]:source.discardPile.at(-1);
     if(!card)throw Error('That pile is empty.');
-    return {...g,stock:a.source==='stock'?g.stock.slice(1):g.stock,discardPile:a.source==='discard'?g.discardPile.slice(0,-1):g.discardPile,hasDrawn:true,drawnCardId:card.id,players:replace({...p,hand:[...p.hand,card],hasDrawnOnce:true})};
+    return {...source,stock:fromStock?source.stock.slice(1):source.stock,discardPile:fromStock?source.discardPile:source.discardPile.slice(0,-1),hasDrawn:true,drawnCardId:card.id,players:replace({...p,hand:[...p.hand,card],hasDrawnOnce:true})};
   }
   if(!g.hasDrawn)throw Error('Draw before discarding.');
   if(a.type==='win'){
@@ -152,5 +199,5 @@ export function playMarriage(g:Round,a:MarriageAction,options:{randomIndex?:(len
     return {...g,players:replace({...p,hand:[]}),discardPile:[...g.discardPile,p.hand[0]],winnerId:p.id,result,drawnCardId:undefined};
   }
   const card=p.hand.find(c=>c.id===a.id);if(!card)throw Error('Choose a card in your hand.');
-  return {...g,players:replace({...p,hand:p.hand.filter(c=>c.id!==a.id)}),discardPile:[...g.discardPile,card],currentPlayer:(g.currentPlayer+1)%g.players.length,hasDrawn:false,drawnCardId:undefined,handVisible:false};
+  return replenishStock({...g,players:replace({...p,hand:p.hand.filter(c=>c.id!==a.id)}),discardPile:[...g.discardPile,card],currentPlayer:(g.currentPlayer+1)%g.players.length,hasDrawn:false,drawnCardId:undefined,handVisible:false}, options.random);
 }

@@ -59,7 +59,8 @@ export function validateFinalGroup(cards: MarriageCard[], tiplu: MarriageCard): 
   const naturalGroup = validateOpeningGroup(cards);
   if (naturalGroup.valid) return naturalGroup;
 
-  if (cards.length === 3 && isNaturalTrial(cards)) {
+  const trialSize = cards.length === 3 || cards.length === 4;
+  if (trialSize && canFormTrial(cards)) {
     return { valid: true, kind: 'trial' };
   }
 
@@ -70,14 +71,14 @@ export function validateFinalGroup(cards: MarriageCard[], tiplu: MarriageCard): 
   const naturalCards = cards.filter((card) => !getMaalRole(card, tiplu));
   const jokerCount = cards.length - naturalCards.length;
   if (jokerCount === 0) {
-    return { valid: false, reason: 'Use a sequence, tunnella, or three-card trial.' };
+    return { valid: false, reason: 'Use a sequence, tunnella, or a same-rank group of three or four different suits.' };
   }
 
   if (naturalCards.length === 0) {
     return { valid: true, kind: 'joker-group' };
   }
 
-  if (cards.length === 3 && canFormTrial(naturalCards)) {
+  if (trialSize && canFormTrial(naturalCards)) {
     return { valid: true, kind: 'dirty-trial' };
   }
 
@@ -86,10 +87,6 @@ export function validateFinalGroup(cards: MarriageCard[], tiplu: MarriageCard): 
   }
 
   return { valid: false, reason: 'These cards cannot form a sequence or trial with the selected maal jokers.' };
-}
-
-function isNaturalTrial(cards: MarriageCard[]): boolean {
-  return cards.every((card) => card.rank === cards[0].rank) && new Set(cards.map((card) => card.suit)).size === cards.length;
 }
 
 function canFormTrial(naturalCards: MarriageCard[]): boolean {

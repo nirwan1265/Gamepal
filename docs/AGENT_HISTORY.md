@@ -2,6 +2,16 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-29T20:47:41-05:00 — Codex
+
+- Fit all three staged Kitti groups in a compact row. Mouse and touch drags swap occupied slots or return a group to the hand. Keyboard and screen-reader actions swap neighboring groups. Undo still follows staging order, and commit validates strongest to weakest.
+- Verified all 225 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser checks covered the 568×320 touch and mouse swaps, canceled drops, Undo after a swap, order validation, private handoffs, and drag-to-stage through a five-seat solo showdown. Next, check group drag and readability on physical phones.
+
+### 2026-11-29T20:37:56-05:00 — Codex
+
+- Added Kitti drag-to-return for any staged three-card group, including when the hand is empty. A valid drop frees that group’s original numbered slot and restores all three cards to the hand. Other groups keep their slots. Undo last group follows staging order, and the split still validates strongest to weakest at commit.
+- Verified 225 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser checks covered mouse and touch-emulated returns, canceled drops, rebuilding groups 1 and 2, Undo after refilling a slot, and commit with a private handoff. Also verified the original drag-to-stage flow through a five-seat solo showdown. Physical-phone testing remains open.
+
 ### 2026-11-29T20:33:51-05:00 — Codex
 
 - Added drag-to-draw from stock or the top discard in Dhumbal and Jutpatti. The private hand highlights during the drag. Stock stays face-down, an off-hand drop cancels, and an accepted draw uses the existing transfer animation. Pile taps and the Draw stock and Take top discard buttons are available.

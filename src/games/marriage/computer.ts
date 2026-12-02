@@ -1,12 +1,13 @@
 import {marriageRanks,type MarriageCard as Card} from './deck';
 import {getMaalRole,validateFinalGroup,validateOpeningGroup} from './rules';
-import type {MarriageAction,Round} from './engine';
+import {availableStockCount,type MarriageAction,type Round} from './engine';
 export type Difficulty='easy'|'medium'|'hard';
 // No other hands, stock identities, or hidden maal enter the decision function.
 export type Observation={hand:Card[];openingCount:number;hasSeenMaal:boolean;hasDrawn:boolean;maal?:Card;topDiscard?:Card;stockCount:number;canRevealMaal:boolean};
 export function observeMarriage(g:Round):Observation{
   const p=g.players[g.currentPlayer];
-  return {hand:[...p.hand],openingCount:p.openingGroups.length,hasSeenMaal:p.hasSeenMaal,hasDrawn:g.hasDrawn,maal:p.hasSeenMaal?g.maalCard:undefined,topDiscard:g.discardPile.at(-1),stockCount:g.stock.length,canRevealMaal:!!g.maalCard||g.stock.length>0};
+  const stockCount=availableStockCount(g);
+  return {hand:[...p.hand],openingCount:p.openingGroups.length,hasSeenMaal:p.hasSeenMaal,hasDrawn:g.hasDrawn,maal:p.hasSeenMaal?g.maalCard:undefined,topDiscard:g.discardPile.at(-1),stockCount,canRevealMaal:!!g.maalCard||stockCount>0};
 }
 type Candidate={cards:Card[];mask:number;wilds:number};
 function candidates(o:Observation):Candidate[]{
@@ -50,9 +51,9 @@ export function planGroups(o:Observation,level:Difficulty):Candidate[]{
 }
 export function chooseMarriageAction(o:Observation,level:Difficulty,random=Math.random):MarriageAction{
   if(o.hasDrawn&&o.hasSeenMaal&&o.hand.length===1)return {type:'win'};
-  if(!o.hasDrawn&&!o.hasSeenMaal&&o.openingCount===3&& o.canRevealMaal)return {type:'see-maal'};
+  if(!o.hasSeenMaal&&o.openingCount===3&&o.canRevealMaal)return {type:'see-maal'};
   const groups=planGroups(o,level);
-  if(groups.length&&(!o.hasDrawn||(o.hasSeenMaal&&o.hand.length>3))){const group=level==='easy'?groups[Math.floor(random()*groups.length)]:groups[0];return {type:'group',ids:group.cards.map(c=>c.id)};}
+  if(groups.length&&(!o.hasDrawn||o.hand.length>3)){const group=level==='easy'?groups[Math.floor(random()*groups.length)]:groups[0];return {type:'group',ids:group.cards.map(c=>c.id)};}
   if(!o.hasDrawn){
     if(!o.stockCount&&o.topDiscard)return {type:'draw',source:'discard'};
     if(!o.topDiscard)return {type:'draw',source:'stock'};

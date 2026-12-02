@@ -23,6 +23,8 @@ export function groupCardAdvance(count: number) {
 export function describeTransfer(before: Round, after: Round, action: MarriageAction, showHand: boolean,
   lastCustomCard?: string, fromPoint?: CardFlight['fromPoint']): MarriageTransfer | undefined {
   const visible = showHand && before.handVisible;
+  const hand = visible ? 'hand' : 'computer-hand';
+  const groupsAnchor = visible ? 'groups' : 'computer-groups';
   const player = before.players[before.currentPlayer];
   const updated = after.players[before.currentPlayer];
   if (action.type === 'see-maal' || action.type === 'extend-final' || action.type === 'move-final' ||
@@ -42,14 +44,14 @@ export function describeTransfer(before: Round, after: Round, action: MarriageAc
   }
 
   if (action.type === 'draw') {
-    let to = 'hand';
+    let to = hand;
     if (visible && lastCustomCard) {
       to = handCardAnchor(lastCustomCard);
     } else if (visible) {
       const sorted = sortCardsBySuit(updated.hand);
       const index = sorted.findIndex(card => card.id === after.drawnCardId);
-      const hand = sortCardsBySuit(player.hand);
-      const existing = hand[index] ?? hand.at(-1);
+      const sortedHand = sortCardsBySuit(player.hand);
+      const existing = sortedHand[index] ?? sortedHand.at(-1);
       if (existing) to = handCardAnchor(existing.id);
     }
     return {
@@ -69,8 +71,8 @@ export function describeTransfer(before: Round, after: Round, action: MarriageAc
       movingIds: visible ? cards.map(card => card.id) : undefined,
       groupIndex: visible && !release ? groups.length - 1 : undefined,
       flights: cards.map((card, index) => ({
-        from: visible ? handCardAnchor(card.id) : 'hand',
-        to: release ? 'groups-tab' : 'groups',
+        from: visible ? handCardAnchor(card.id) : hand,
+        to: release ? 'groups-tab' : groupsAnchor,
         card: visible ? card : undefined,
         ...(release && { fromPoint: release, endScale: 0.55 }),
         spreadX: visible && !release ? index * groupCardAdvance(cards.length)
@@ -84,7 +86,7 @@ export function describeTransfer(before: Round, after: Round, action: MarriageAc
     label: 'Discarding a card…',
     movingIds: visible && discarded ? [discarded.id] : undefined,
     flights: [{
-      from: visible && discarded ? handCardAnchor(discarded.id) : 'hand',
+      from: visible && discarded ? handCardAnchor(discarded.id) : hand,
       to: 'discard',
       card: visible ? discarded : undefined,
     }],

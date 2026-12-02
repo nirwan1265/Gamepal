@@ -55,6 +55,18 @@ describe('validateFinalGroup', () => {
     expect(validateFinalGroup([card('9', 'clubs'), card('9', 'diamonds'), card('A', 'clubs')], aceOfHearts)).toEqual({ valid: true, kind: 'dirty-trial' });
   });
 
+  it('accepts four distinct suits in a final same-rank group, with a joker for a missing suit', () => {
+    const tiplu = card('5', 'clubs');
+    const threeSevens = [card('7', 'clubs'), card('7', 'hearts'), card('7', 'spades')];
+    const fourSevens = [...threeSevens, card('7', 'diamonds')];
+    const joker = card('5', 'hearts');
+    expect(validateFinalGroup(fourSevens, tiplu)).toEqual({ valid: true, kind: 'trial' });
+    expect(validateFinalGroup([...threeSevens, joker], tiplu)).toEqual({ valid: true, kind: 'dirty-trial' });
+    expect(validateFinalGroup([...threeSevens, card('7', 'clubs', 2)], tiplu).valid).toBe(false);
+    expect(validateFinalGroup([...fourSevens, joker], tiplu).valid).toBe(false);
+    expect(validateOpeningGroup(fourSevens).valid).toBe(false);
+  });
+
   it('accepts a maal joker filling a sequence gap', () => {
     expect(validateFinalGroup([card('4', 'clubs'), card('6', 'clubs'), card('A', 'spades')], aceOfHearts)).toEqual({ valid: true, kind: 'dirty-sequence' });
   });
