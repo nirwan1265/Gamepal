@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createMarriageDeck, type MarriageRank, type MarriageSuit } from './deck';
-import { availableStockCount, createRound, drawableStockCount, editMarriageFinalGroups, playMarriage, restoreFinalGroupEdit, type Round } from './engine';
+import { availableStockCount, createRound, drawableStockCount, editMarriageFinalGroups, nextMarriageSeat, playMarriage, restoreFinalGroupEdit, type Round } from './engine';
 import { scorePlayerMaal } from './scoring';
 
 const deck = createMarriageDeck();
@@ -36,6 +36,107 @@ function withFinalGroup(maalCard = card('K', 'clubs'), firstLooseCards = [
     maalCard,
   };
 }
+
+describe('Marriage opening and Dubli routes', () => {
+  it('deals and starts one seat to the left in each successive round, including the wrap', () => {
+    const names = ['A', 'B', 'C', 'D', 'E'];
+    const initial = createRound(names, () => 0);
+    let first = initial.firstPlayer!;
+    for (let turn = 1; turn <= names.length; turn++) {
+      first = nextMarriageSeat(first, names.length);
+      const next = createRound(names, () => 0, first);
+      expect(next.currentPlayer).toBe(turn % names.length);
+      expect(next.players[first].hand).toEqual(initial.players[0].hand);
+      expect(next.players.map(player => player.name)).toEqual(names);
+    }
+  });
+
+  it('reveals late maal only after that player discards, including the first shared Tiplu', () => {
+    const fixture = withFinalGroup();
+    const opener = fixture.players[0];
+    const round = { ...fixture, maalCard: undefined, players: [
+      { ...opener, hand: [...opener.hand, ...opener.finalGroups.flatMap(group => group.cards)], finalGroups: [], hasSeenMaal: false, hasDiscarded: true },
+      fixture.players[1],
+    ] };
+    expect(() => playMarriage(round, { type: 'see-maal' })).toThrow('Discard a card');
+    const draw = playMarriage(round, { type: 'draw', source: 'stock' });
+    expect(() => playMarriage(draw, { type: 'see-maal' })).toThrow('Discard a card');
+    const after = playMarriage(draw, { type: 'discard', id: draw.drawnCardId! }, { randomIndex: () => 0 });
+    expect(after.players[0].hasSeenMaal).toBe(true);
+    expect(after.maalCard).toBe(draw.stock[0]);
+    expect(after.currentPlayer).toBe(1);
+    expect(after.handVisible).toBe(false);
+  });
+
+  it('restages previously shown cards as editable exact pairs and declares Dubli with one loose discard', () => {
+    const pairs = (['A', '2', '3', '4', '6', '7', '8', '9'] as const)
+      .map(rank => [card(rank, 'clubs'), card(rank, 'clubs', 2)]);
+    const firstGroup = pairs.slice(0, 3).map(pair => pair[0]);
+    const tiplu = card('Q', 'hearts');
+    const spares = [card('5', 'hearts'), card('6', 'hearts'), card('Q', 'hearts', 2), card('J', 'hearts'), card('2', 'diamonds')];
+    const hand = [...pairs.flat(), ...spares];
+    const round = createRound(['A', 'B'], () => 0);
+    const rest = deck.filter(card => !hand.includes(card) && card !== tiplu);
+    let game: Round = { ...round,
+      players: [{ ...round.players[0], hand: hand.filter(card => !firstGroup.includes(card)), hasSeenMaal: true, openingGroups: [
+        { cards: firstGroup, kind: 'pure-sequence', isInitialTunnella: false },
+      ] }, { ...round.players[1], hand: rest.slice(0, 21) }],
+      stock: [...rest.slice(22), tiplu], discardPile: [rest[21]], maalCard: tiplu,
+    };
+    game = playMarriage(game, { type: 'toggle-dubli' });
+    expect(game.players[0].hand).toHaveLength(21);
+    expect(game.players[0].openingGroups).toHaveLength(0);
+    expect(() => playMarriage(game, { type: 'group', ids: [pairs[0][0].id, spares[2].id] })).toThrow('same rank and suit');
+    const addPair = (state: Round, cards: typeof pairs[number]) => playMarriage(state, { type: 'group', ids: cards.map(card => card.id) });
+    for (const pair of pairs.slice(0, 7)) game = addPair(game, pair);
+    game = playMarriage(game, { type: 'return-dubli', groupIndex: 0 });
+    expect(game.players[0].hand).toEqual(expect.arrayContaining(pairs[0]));
+    game = addPair(game, pairs[0]);
+    game = playMarriage(game, { type: 'draw', source: 'stock' });
+    expect(() => playMarriage(game, { type: 'win' })).toThrow('eight Dubli pairs');
+    game = addPair(game, pairs[7]);
+    const won = playMarriage(game, { type: 'win', id: spares[0].id });
+    expect(won.winnerId).toBe(0);
+    expect(won.players[0].dublis).toHaveLength(8);
+    expect(won.players[0].hand).toHaveLength(5);
+    expect(won.discardPile.at(-1)).toBe(spares[0]);
+    expect(won.result![0].change).toBe(won.result![0].maalPoints + 15);
+  });
+
+  it('requires seven staged pairs before the Dubli maal reveal', () => {
+    const start = createRound(['A', 'B'], () => 0);
+    let round = playMarriage(start, { type: 'toggle-dubli' });
+    const pairs = (['A', '2', '3', '4', '5', '6', '7'] as const).map(rank => [card(rank, 'clubs'), card(rank, 'clubs', 2)]);
+    const hand = pairs.flat();
+    const rest = deck.filter(card => !hand.includes(card));
+    round = { ...round, players: [{ ...round.players[0], hand }, { ...round.players[1], hand: rest.slice(0, 21) }],
+      stock: rest.slice(22), discardPile: [rest[21]] };
+    for (const pair of pairs.slice(0, 6)) round = playMarriage(round, { type: 'group', ids: pair.map(card => card.id) });
+    expect(() => playMarriage(round, { type: 'see-maal' })).toThrow('seven Dubli pairs');
+    round = playMarriage(round, { type: 'group', ids: pairs[6].map(card => card.id) });
+    expect(playMarriage(round, { type: 'see-maal' }).players[0].hasSeenMaal).toBe(true);
+  });
+
+  it('lays down all seven selected Dubli pairs in one action after a draw', () => {
+    const pairs = (['A', '2', '3', '4', '5', '6', '7'] as const).map(rank => [card(rank, 'clubs'), card(rank, 'clubs', 2)]);
+    const cards = pairs.flat();
+    const rest = deck.filter(card => !cards.includes(card));
+    const initial = createRound(['A', 'B'], () => 0);
+    const player = { ...initial.players[0], hand: [...cards, ...rest.slice(0, 7)], dubli: true };
+    const round = playMarriage({ ...initial, players: [player, { ...initial.players[1], hand: rest.slice(7, 28) }],
+      stock: rest.slice(29), discardPile: [rest[28]] }, { type: 'draw', source: 'stock' });
+    const selection = [...pairs.map(pair => pair[0]), ...pairs.map(pair => pair[1])].map(card => card.id);
+    expect(() => playMarriage(round, { type: 'group', ids: selection.slice(1) })).toThrow('complete Dubli pairs');
+    expect(round.players[0].hand).toHaveLength(22);
+    expect(round.players[0].dublis).toBeUndefined();
+    const grouped = playMarriage(round, { type: 'group', ids: selection });
+    expect(grouped.players[0].dublis).toEqual(pairs);
+    expect(grouped.players[0].hand).toHaveLength(8);
+    expect(grouped.discardPile).toBe(round.discardPile);
+    expect(grouped.currentPlayer).toBe(round.currentPlayer);
+    expect(playMarriage(grouped, { type: 'see-maal' }).players[0].hasSeenMaal).toBe(true);
+  });
+});
 
 describe('Marriage stock recycling', () => {
   it.each([false, true])('refills after the last stock draw and discard (reserved Tiplu: %s)', hasTiplu => {

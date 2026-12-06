@@ -36,7 +36,7 @@ export function shuffleCards(cards: MarriageCard[], random: () => number = Math.
   return shuffled;
 }
 
-export function dealMarriage(playerCount: number, random: () => number = Math.random): MarriageDeal {
+export function dealMarriage(playerCount: number, random: () => number = Math.random, firstSeat = 0): MarriageDeal {
   if (!Number.isInteger(playerCount) || playerCount < 2 || playerCount > 5) {
     throw new Error('Marriage supports between 2 and 5 players.');
   }
@@ -47,7 +47,7 @@ export function dealMarriage(playerCount: number, random: () => number = Math.ra
 
   for (let cardNumber = 0; cardNumber < 21; cardNumber += 1) {
     for (let playerIndex = 0; playerIndex < playerCount; playerIndex += 1) {
-      hands[playerIndex].push(deck[cursor]);
+      hands[(firstSeat + playerIndex) % playerCount].push(deck[cursor]);
       cursor += 1;
     }
   }

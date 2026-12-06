@@ -1,3 +1,4 @@
+import { TableResult } from '@/src/components/TableResult';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -158,9 +159,10 @@ export default function TwentyNineScreen() {
   const biddingTeam = contract && teamOf(contract.bidder);
   const signed = (number: number) => number > 0 ? `+${number}` : String(number);
   const matchTeam = result?.matchWinner;
-  if (result && contract && biddingTeam !== undefined) return <SafeAreaView style={styles.resultPage} edges={['left', 'right', 'bottom']}>
-    <Stack.Screen options={{ title: `29 · Deal ${deal}` }} />
-    <ScrollView contentContainerStyle={styles.results}>
+  const winningTeam = matchTeam ?? (result && round.revealed && biddingTeam !== undefined
+    ? result.change > 0 ? biddingTeam : 1 - biddingTeam : undefined);
+  const resultOverlay = result && contract && biddingTeam !== undefined && <TableResult
+    winnerSeat={round.players.find(player => teamOf(player.id) === winningTeam)?.id} celebrate={winningTeam !== undefined}>
       <ResultPanel title={matchTeam !== undefined ? `${teamName(matchTeam)} wins the match!`
         : !round.revealed ? 'Deal void' : result.change > 0 ? `${teamName(biddingTeam)} made the bid` : `${teamName(biddingTeam)} missed the bid`}
         detail={`${round.players[contract.bidder].name} bid ${contract.bid} · Target ${contract.target} · ${round.revealed && round.trump ? `Trump ${suitSymbols[round.trump]}` : 'Trump stayed hidden'}`} />
@@ -173,11 +175,10 @@ export default function TwentyNineScreen() {
         }))} />
       <Button primary label={matchTeam === undefined ? 'Rotate dealer and deal' : 'New match'}
         press={() => matchTeam === undefined ? start(round) : setRound(undefined)} />
-    </ScrollView>
-  </SafeAreaView>;
+  </TableResult>;
 
   const active = round.players[round.current];
-  const showHand = solo || ready;
+  const showHand = !result && (solo || ready);
   const turnReady = !bot && !playback && !ending && showHand;
   const inPlay = round.phase === 'play';
   const currentBid = (contract?.bid ?? RULES_29.minBid - 1) + 1;
@@ -236,15 +237,15 @@ export default function TwentyNineScreen() {
           currentCardsRef={bot ? anchor('hand') : undefined}
           renderSeatExtra={seat => <TrickPile compact count={round.players[seat.id].tricks}
             anchor={anchor(trickPileAnchor(seat.id))} receiving={winner === seat.id} />}>
-          {inPlay ? <TrickFelt trickNumber={trickNo} heading={`Trick ${trickNo}/8 · ${trumpLabel}`}
-            testID="twenty-nine-trick-felt" cards={playback && stage !== 'play' ? playback.motion.cards : round.trick}
+          {inPlay || result ? <TrickFelt trickNumber={Math.min(trickNo, 8)} heading={result ? 'Deal complete' : `Trick ${trickNo}/8 · ${trumpLabel}`}
+            testID="twenty-nine-trick-felt" cards={result ? lastTrick?.cards ?? [] : playback && stage !== 'play' ? playback.motion.cards : round.trick}
             names={round.players.map(player => player.name)} collecting={stage === 'collect' && !!playback}
             anchor={anchor} lastWinner={lastTrick && round.players[lastTrick.winner].name}
             playArea={anchor('felt')} dropActive={turnReady && dragging} />
             : <Text style={styles.feltTitle}>{round.phase === 'bid' ? 'Auction · Four cards each' : 'Choose trump · Private to the bidder'}</Text>}
         </CardTable>
       }>
-        {ending ? <TurnPanel player="End this match?">
+        {result ? null : ending ? <TurnPanel player="End this match?">
           <View style={styles.row}>
             <Button primary label="Keep playing" press={() => setEnding(false)} />
             <Button label="End match" press={() => { setRound(undefined); setEnding(false); }} />
@@ -279,10 +280,11 @@ export default function TwentyNineScreen() {
           {!!problem && <Text style={styles.copy}>{problem}</Text>}
           {bot && problem && <Button label="Retry computer turn" press={() => setProblem(undefined)} />}
         </TurnPanel>}
-        {!ending && !playback && <Button label="Game setup" press={() => setEnding(true)} />}
+        {!result && !ending && !playback && <Button label="Game setup" press={() => setEnding(true)} />}
       </PlayColumns>
       {transfer && <CardTransfer key={stage} transfer={transfer} anchors={anchors.current} onComplete={transferred} />}
     </View>
+    {resultOverlay}
   </SafeAreaView>;
 }
 
@@ -302,6 +304,4 @@ const styles = StyleSheet.create({
   selectedText: { color: '#FFF8EA' },
   feltTitle: { color: '#FFE2A0', textAlign: 'center', fontSize: 14, fontWeight: '900', padding: 6 },
   lifted: { opacity: 0 },
-  resultPage: { flex: 1, backgroundColor: '#17261F' },
-  results: { width: '100%', maxWidth: 820, alignSelf: 'center', padding: 14, gap: 12 },
 });

@@ -25,7 +25,7 @@ const CHIP_OFFSETS = [0, 4, 8, 12];
 const CHIP_IMAGE = require('../../assets/icons/maal-chip.png');
 const CHIP_MS = 620;
 
-export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wager, result, betChip, onDealt, onSettled, children }: {
+export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wager, result, settled, betChip, onDealt, onSettled, children }: {
   posts: FlashCard[];
   seats: TableSeat[];
   viewer: number;
@@ -34,6 +34,7 @@ export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wage
   pot: number;
   wager?: WagerResult;
   result?: { card?: FlashCard };
+  settled: boolean;
   betChip?: { amount?: number; onBet: (amount: number) => void };
   onDealt: () => void;
   onSettled: () => void;
@@ -52,7 +53,7 @@ export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wage
   const { source: draggingAmount, position, move, drop, cancel } =
     useTableDrag<number>(posts, () => anchors.current.get('table'), potDrop, CHIP_FRAME);
   const { cue } = useGameFeedback();
-  const deal = POST_DEALS[landed];
+  const deal = settled ? undefined : POST_DEALS[landed];
 
   useEffect(() => cancel(), [amount, cancel]);
   useFocusEffect(useCallback(() => cancel, [cancel]));
@@ -100,7 +101,7 @@ export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wage
   const rotation = wager && flip.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '90deg', '0deg'] });
   const moving = paying && wager;
   const winning = wager && wager.change > 0;
-  const status = moving ? winning ? `Chips to ${player}` : 'Chips to pot' : wager ? 'Revealing the third card…'
+  const status = settled ? 'Table settled' : moving ? winning ? `Chips to ${player}` : 'Chips to pot' : wager ? 'Revealing the third card…'
     : result ? result.card ? 'Third card revealed' : 'Passed' : deal ? ' ' : 'Posts dealt';
 
   function placeBet() {
@@ -135,8 +136,8 @@ export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wage
 
   return <View ref={anchor('table')} collapsable={false} style={s.live}>
     <PlayColumns contentStyle={s.controls} locked={!!wager} hand={
-      <TableHand seat={viewer} name={seats[viewer].name} active={ownTurn}
-        reorder={ownTurn && !deal && !wager && !result ? {
+      <TableHand seat={viewer} name={seats[viewer].name} active={ownTurn && !settled}
+        reorder={ownTurn && !settled && !deal && !wager && !result ? {
           ids: postOrder.map(index => POST_SIDES[index]),
           onOrder: ids => setReversedPosts(ids[0] === 'right'),
         } : undefined}
@@ -168,7 +169,7 @@ export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wage
             {ownTurn ? deckStack : postCards[0]}
             <View style={s.column}>
               <View style={s.slot}>
-                {!deal && (!result || card) && <Animated.View style={rotation ? { transform: [{ perspective: 600 }, { rotateY: rotation }] } : undefined}>
+                {!deal && ((!settled && !result) || card) && <Animated.View style={rotation ? { transform: [{ perspective: 600 }, { rotateY: rotation }] } : undefined}>
                   <PlayingCard card={card} faceDown={!card} dense highlighted={!!card} />
                 </Animated.View>}
               </View>

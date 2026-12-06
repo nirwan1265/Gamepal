@@ -1,3 +1,4 @@
+import { TableResult, TableShowdown } from '@/src/components/TableResult';
 import { PlayColumns } from '@/src/components/PlayColumns';
 import { ScoreTable } from '@/src/components/ScoreTable';
 import { TableHand } from '@/src/components/TableHand';
@@ -291,7 +292,6 @@ export default function KittiPlayScreen() {
     const finalLedgers = splitCarriedPot(ledgers, sharedPot);
     setLedgers(finalLedgers);
     setFinalSummary({ names: round.players.map((player) => player.name), ledgers: finalLedgers, sharedPot });
-    setRound(undefined);
   }
 
   if (dealing) {
@@ -305,22 +305,19 @@ export default function KittiPlayScreen() {
     </SafeAreaView>;
   }
 
+  let showdownOverlay;
   if (settling) {
-    return <SafeAreaView style={styles.darkSafe} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: 'Kitti · showdown' }} />
-      <ScrollView contentContainerStyle={styles.showdownPage}>
+    showdownOverlay = <TableShowdown>
         <KittiShowdown players={settling.round.players} resolution={settling.result.resolution} sequenceRule={sequenceRule}
           amount={formatChips(settling.round.pot)} wonByPacking={!!settling.result.wonByPacking} onComplete={finishSettlement} />
-      </ScrollView>
-    </SafeAreaView>;
+    </TableShowdown>;
   }
 
+  let resultOverlay;
   if (finalSummary) {
     const highest = Math.max(...finalSummary.ledgers);
     const leaders = finalSummary.names.filter((_, id) => finalSummary.ledgers[id] === highest);
-    return <SafeAreaView style={styles.darkSafe} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: 'Kitti table settled' }} />
-      <ScrollView contentContainerStyle={styles.finalPage}>
+    resultOverlay = <TableResult key="final" winnerSeat={leaders.length === 1 ? finalSummary.names.indexOf(leaders[0]) : undefined}>
         <ResultPanel title={leaders.length > 1 ? `${leaders.join(' & ')} tie for first` : solo && leaders[0] === 'You' ? 'You finish first' : `${leaders[0]} finishes first`}
           detail={finalSummary.sharedPot ? `${formatChips(finalSummary.sharedPot)} from the carry pot was divided equally.` : 'Table settled'}
           score={`${formatSigned(highest)} chips total`} />
@@ -328,18 +325,17 @@ export default function KittiPlayScreen() {
           id, name, highlighted: finalSummary.ledgers[id] === highest,
           cells: [{ value: formatSigned(finalSummary.ledgers[id]), change: finalSummary.ledgers[id] }],
         }))} />
-        <Pressable style={styles.goldButton} onPress={() => { setFinalSummary(undefined); setLedgers([]); }}>
+        <Pressable style={styles.goldButton} accessibilityRole="button" onPress={() => { setFinalSummary(undefined); setRound(undefined); setLedgers([]); }}>
           <Text style={styles.goldText}>Start a new table</Text>
         </Pressable>
-      </ScrollView>
-    </SafeAreaView>;
+    </TableResult>;
   }
 
   if (!round) {
     return <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}><Stack.Screen options={{ title: 'Kitti table' }} /><ScrollView contentContainerStyle={styles.setupPage}><Text style={styles.eyebrow}>KITTI · NAU PATTI</Text><Text style={styles.setupTitle}>Nine cards, three hands</Text><View style={styles.choiceRow}><Choice selected={solo} label="Solo" onPress={()=>setSolo(true)}/><Choice selected={!solo} label="Local friends" onPress={()=>setSolo(false)}/></View>{solo&&<><Text style={styles.label}>Computer difficulty</Text><View style={styles.choiceRow}>{(['easy','medium','hard'] as Difficulty[]).map(level=><Choice key={level} selected={difficulty===level} label={level} onPress={()=>setDifficulty(level)}/>)}</View><Text style={styles.hint}>You and 1–4 computers. Easy splits randomly, Medium builds strong hands, Hard searches for two consecutive wins. Computers cannot see your cards.</Text></>}<Text style={styles.setupCopy}>Make three groups of three. Win rounds 1–2 or 2–3 to take the pot.</Text><Text style={styles.label}>Players</Text><View style={styles.stepper}><Pressable style={styles.stepButton} onPress={() => setPlayerCount(Math.max(2, playerCount - 1))}><Text style={styles.stepText}>−</Text></Pressable><Text style={styles.stepValue}>{playerCount}</Text><Pressable style={styles.stepButton} onPress={() => setPlayerCount(Math.min(5, playerCount + 1))}><Text style={styles.stepText}>+</Text></Pressable></View><Text style={styles.hint}>Two to five players. Five hands use 45 of the 52 cards.</Text><Text style={styles.label}>Boot / ante</Text><TextInput value={bootInput} onChangeText={setBootInput} keyboardType="number-pad" style={styles.input} /><Text style={styles.label}>Best run</Text><View style={styles.choiceRow}><Choice selected={sequenceRule === 'akq-high'} label="A-K-Q" onPress={() => setSequenceRule('akq-high')} /><Choice selected={sequenceRule === 'a23-high'} label="A-2-3" onPress={() => setSequenceRule('a23-high')} /></View>{!solo&&<Text style={styles.label}>Player names</Text>}{!solo&&names.slice(0, playerCount).map((name, index) => <TextInput key={index} value={name} onChangeText={(value) => setNames((current) => current.map((item, itemIndex) => itemIndex === index ? value : item))} style={styles.input} />)}<Pressable style={styles.goldButton} onPress={() => startDeal()}><Text style={styles.goldText}>Pay boot & deal nine cards</Text></Pressable><Text style={styles.hintCenter}>Play chips are only a score and have no real-money value.</Text></ScrollView></SafeAreaView>;
   }
 
-  if (round.result) {
+  if (round.result && !finalSummary) {
     const { resolution, ledgers: resultLedgers, wonByPacking } = round.result;
     const winner = resolution.winnerId === undefined ? undefined : round.players[resolution.winnerId];
     const roundWinners = resolution.roundWinners.map((id, index) => winner && id === winner.id ? index + 1 : undefined)
@@ -347,9 +343,7 @@ export default function KittiPlayScreen() {
     const detail = winner
       ? wonByPacking ? 'Everyone else packed.' : resolution.isSalami ? 'Salami · won all three comparisons' : `Won comparisons ${roundWinners.join(' and ')}`
       : `No consecutive winner. ${formatChips(round.pot)} carry into the next deal.`;
-    return <SafeAreaView style={styles.darkSafe} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: 'Kitti result' }} />
-      <ScrollView contentContainerStyle={styles.resultPage}>
+    resultOverlay = <TableResult winnerSeat={winner?.id} celebrate={!!winner}>
         <ResultPanel title={winner ? solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!` : 'The pot carries!'} detail={detail}
           score={winner ? `${formatSigned(round.pot - round.boot)} chips this deal` : undefined}>
           {resolution.isKitti && <KittiPotStack label={`Carry pot · ${formatChips(round.pot)}`} />}
@@ -394,13 +388,12 @@ export default function KittiPlayScreen() {
             </View>}
           </View>)}
         </ResultDetails>}
-        <Pressable style={styles.goldButton} onPress={nextDeal}><Text style={styles.goldText}>{resolution.isKitti ? 'Add fresh boots & deal again' : 'Rotate dealer & deal again'}</Text></Pressable>
-        <Pressable style={styles.quitButton} onPress={endTable}><Text style={styles.quitText}>Quit table & divide accumulated pot</Text></Pressable>
-      </ScrollView>
-    </SafeAreaView>;
+        <Pressable style={styles.goldButton} accessibilityRole="button" onPress={nextDeal}><Text style={styles.goldText}>{resolution.isKitti ? 'Add fresh boots & deal again' : 'Rotate dealer & deal again'}</Text></Pressable>
+        <Pressable style={styles.quitButton} accessibilityRole="button" onPress={endTable}><Text style={styles.quitText}>Quit table & divide accumulated pot</Text></Pressable>
+    </TableResult>;
   }
 
-  if (!round.turnReady && !botTurn) {
+  if (!settling && !round.result && !round.turnReady && !botTurn) {
     return <SafeAreaView style={styles.darkSafe} edges={['left', 'right', 'bottom']}><Stack.Screen options={{ title: solo?'Your split':`${activePlayer?.name}'s split` }} /><View style={styles.handoff}><Text style={styles.nepali}>किट्टी</Text><Text style={styles.eyebrow}>{solo?'YOUR TURN':'PASS THE PHONE'}</Text><Text style={styles.handoffName}>{activePlayer?.name}</Text><Text style={styles.handoffCopy}>Make three groups privately. Your groups are sorted strongest to weakest when you commit.</Text><Pressable style={styles.goldButton} onPress={beginTurn}><Text style={styles.goldText}>See my nine cards</Text></Pressable></View></SafeAreaView>;
   }
 
@@ -422,7 +415,7 @@ export default function KittiPlayScreen() {
           } : undefined,
         } : undefined}
         empty={viewer.status === 'packed' ? 'Packed' : canArrange ? 'Drop a group here to edit your split' : 'Split committed'}>
-        {!botTurn && handOrder.ordered.length > 0 && handOrder.ordered.map(card => (
+        {!settling && !round.result && !botTurn && handOrder.ordered.length > 0 && handOrder.ordered.map(card => (
           <PlayingCard key={card.id} card={card} dense
             selected={selectedIds.includes(card.id)}
             onPress={draggedGroup ? undefined : () => toggleCard(card.id)} />
@@ -436,13 +429,13 @@ export default function KittiPlayScreen() {
           <View><Text style={styles.potLabel}>CARRIED IN</Text><Text style={styles.potValue}>{formatChips(round.carriedIn)}</Text></View>
           <View><Text style={styles.potLabel}>LEDGER</Text><Text style={styles.potValue}>{formatSigned(ledgers[viewer.id])}</Text></View>
         </View>
-        {!botTurn && nextSlot !== undefined && <View ref={groupDrop} collapsable={false} testID="kitti-group-drop"
+        {!round.result && !botTurn && nextSlot !== undefined && <View ref={groupDrop} collapsable={false} testID="kitti-group-drop"
           style={[styles.groupDrop, canAddGroup && styles.groupDropReady, canAddGroup && draggingGroup && styles.groupDropActive]}>
           <Text style={styles.groupDropLabel}>Drop group {nextSlot + 1} here</Text>
         </View>}
       </CardTable>
     }>
-      {botTurn ? <TurnPanel player={`${activePlayer?.name} · ${botError ? 'Paused' : 'Arranging…'}`}
+      {round.result || settling ? null : botTurn ? <TurnPanel player={`${activePlayer?.name} · ${botError ? 'Paused' : 'Arranging…'}`}
         instruction="Computer groups stay hidden until the showdown.">
         {!!botError && <>
           <Text style={styles.error}>{botError}</Text>
@@ -515,6 +508,8 @@ export default function KittiPlayScreen() {
         </View>)}
       </Animated.View>}
     </View>
+    {resultOverlay}
+    {showdownOverlay}
   </SafeAreaView>;
 }
 
@@ -530,7 +525,6 @@ const styles = StyleSheet.create({
   winningTypeLabel: { textAlign: 'center', color: '#263B32', fontSize: 12, fontWeight: '800' },
   safeArea: { flex: 1, backgroundColor: '#F4ECDD' }, darkSafe: { flex: 1, backgroundColor: '#17261F' },
   dealPage: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 12, gap: 12 },
-  showdownPage: { padding: 12, paddingBottom: 30 },
   setupPage: { padding: 20, paddingBottom: 45 }, eyebrow: { color: '#D5A94E', fontSize: 10, fontWeight: '900', letterSpacing: 1.4, textAlign: 'center' }, setupTitle: { color: '#17261F', fontSize: 34, fontWeight: '900', textAlign: 'center', marginTop: 7 }, setupCopy: { color: '#425047', fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 8, marginBottom: 15 },
   label: { color: '#17261F', fontSize: 11, fontWeight: '900', marginTop: 14, marginBottom: 7, letterSpacing: 0.7 }, hint: { color: '#786C5E', fontSize: 11, lineHeight: 16, marginTop: 7 }, hintCenter: { color: '#786C5E', fontSize: 10, textAlign: 'center', marginTop: 9 },
   stepper: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', backgroundColor: '#FFF8EA', borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: '#DCCFB9' }, stepButton: { width: 54, minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E7DDC9' }, stepText: { fontSize: 25, fontWeight: '800', color: '#17261F' }, stepValue: { width: 58, textAlign: 'center', fontSize: 19, fontWeight: '900', color: '#17261F' },
@@ -560,6 +554,6 @@ const styles = StyleSheet.create({
   dragLayer: { ...StyleSheet.absoluteFill, zIndex: 20 },
   returnPreview: { position: 'absolute', top: 0, left: 0, ...GROUP_PREVIEW },
   previewCard: { position: 'absolute' },
-  resultPage: { padding: 14, paddingBottom: 45 }, finalPage: { padding: 20, paddingBottom: 45 }, roundWins: { flexDirection: 'row', gap: 7, marginTop: 18 }, roundWin: { flex: 1, backgroundColor: '#246B57', borderRadius: 12, padding: 10 }, roundNumber: { color: '#C8D3CC', fontSize: 7, fontWeight: '900' }, roundWinner: { color: '#FFF8EA', fontSize: 11, fontWeight: '900', marginTop: 4 }, playerResult: { borderTopWidth: 1, borderTopColor: '#E3D7C2', padding: 10 }, playerResultName: { color: '#17261F', fontSize: 12, fontWeight: '900' }, groupResultRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 8 }, resultGroup: { backgroundColor: '#F4ECDD', borderRadius: 9, padding: 6 }, packed: { color: '#A93831', fontSize: 10, marginTop: 5 }, quitButton: { minHeight: 49, borderWidth: 1, borderColor: '#D5A94E', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 9 }, quitText: { color: '#D5A94E', fontWeight: '900' },
+  roundWins: { flexDirection: 'row', gap: 7, marginTop: 18 }, roundWin: { flex: 1, backgroundColor: '#246B57', borderRadius: 12, padding: 10 }, roundNumber: { color: '#C8D3CC', fontSize: 7, fontWeight: '900' }, roundWinner: { color: '#FFF8EA', fontSize: 11, fontWeight: '900', marginTop: 4 }, playerResult: { borderTopWidth: 1, borderTopColor: '#E3D7C2', padding: 10 }, playerResultName: { color: '#17261F', fontSize: 12, fontWeight: '900' }, groupResultRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 8 }, resultGroup: { backgroundColor: '#F4ECDD', borderRadius: 9, padding: 6 }, packed: { color: '#A93831', fontSize: 10, marginTop: 5 }, quitButton: { minHeight: 49, borderWidth: 1, borderColor: '#D5A94E', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 9 }, quitText: { color: '#D5A94E', fontWeight: '900' },
 
 });

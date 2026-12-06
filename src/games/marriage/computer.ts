@@ -1,13 +1,15 @@
 import {marriageRanks,type MarriageCard as Card} from './deck';
-import {getMaalRole,validateFinalGroup,validateOpeningGroup} from './rules';
-import {availableStockCount,type MarriageAction,type Round} from './engine';
+import {DUBLI_TO_SEE,DUBLI_TO_WIN,getMaalRole,isDubli,validateFinalGroup,validateOpeningGroup} from './rules';
+import {availableStockCount,canDeclareMarriage,marriageMaalReady,usesFinalGroups,type MarriageAction,type Round} from './engine';
 export type Difficulty='easy'|'medium'|'hard';
 // No other hands, stock identities, or hidden maal enter the decision function.
-export type Observation={hand:Card[];openingCount:number;hasSeenMaal:boolean;hasDrawn:boolean;maal?:Card;topDiscard?:Card;stockCount:number;canRevealMaal:boolean};
+export type Observation={hand:Card[];openingCount:number;hasSeenMaal:boolean;hasDrawn:boolean;maal?:Card;topDiscard?:Card;stockCount:number;canRevealMaal:boolean;canDeclare:boolean;dubliCount?:number};
 export function observeMarriage(g:Round):Observation{
   const p=g.players[g.currentPlayer];
   const stockCount=availableStockCount(g);
-  return {hand:[...p.hand],openingCount:p.openingGroups.length,hasSeenMaal:p.hasSeenMaal,hasDrawn:g.hasDrawn,maal:p.hasSeenMaal?g.maalCard:undefined,topDiscard:g.discardPile.at(-1),stockCount,canRevealMaal:!!g.maalCard||stockCount>0};
+  return {hand:[...p.hand],openingCount:p.openingGroups.length,hasSeenMaal:usesFinalGroups(p),hasDrawn:g.hasDrawn,maal:p.hasSeenMaal?g.maalCard:undefined,topDiscard:g.discardPile.at(-1),stockCount,
+    canRevealMaal:!p.hasDiscarded && marriageMaalReady(p) && (!!g.maalCard||stockCount>0),
+    canDeclare:g.hasDrawn && canDeclareMarriage(p),dubliCount:p.dubli ? p.dublis?.length ?? 0 : undefined};
 }
 type Candidate={cards:Card[];mask:number;wilds:number};
 function candidates(o:Observation):Candidate[]{
@@ -50,8 +52,27 @@ export function planGroups(o:Observation,level:Difficulty):Candidate[]{
   search(0,0,[]);return best;
 }
 export function chooseMarriageAction(o:Observation,level:Difficulty,random=Math.random):MarriageAction{
-  if(o.hasDrawn&&o.hasSeenMaal&&o.hand.length===1)return {type:'win'};
-  if(!o.hasSeenMaal&&o.openingCount===3&&o.canRevealMaal)return {type:'see-maal'};
+  if(o.canDeclare)return {type:'win'};
+  if(o.canRevealMaal)return {type:'see-maal'};
+  if (o.dubliCount !== undefined || (!o.hasSeenMaal && o.openingCount === 0)) {
+    const loose = [...o.hand];
+    const pairs: Card[][] = [];
+    for (const card of o.hand) {
+      const index = loose.findIndex(other => isDubli([card, other]));
+      if (index < 0 || !loose.includes(card)) continue;
+      pairs.push([card, loose[index]]);
+      loose.splice(index, 1);
+      loose.splice(loose.indexOf(card), 1);
+    }
+    if (o.dubliCount === undefined && pairs.length >= DUBLI_TO_SEE) return { type: 'toggle-dubli' };
+    if (o.dubliCount !== undefined) {
+      if (pairs.length && o.dubliCount < DUBLI_TO_WIN) return { type: 'group', ids: pairs[0].map(card => card.id) };
+      if (!o.hasDrawn) return { type: 'draw', source: o.topDiscard &&
+        (!o.stockCount || o.hand.some(card => isDubli([card, o.topDiscard!]))) ? 'discard' : 'stock' };
+      const card = o.hand.find(card => !o.maal || !getMaalRole(card, o.maal)) ?? o.hand[0];
+      return { type: 'discard', id: card.id };
+    }
+  }
   const groups=planGroups(o,level);
   if(groups.length&&(!o.hasDrawn||o.hand.length>3)){const group=level==='easy'?groups[Math.floor(random()*groups.length)]:groups[0];return {type:'group',ids:group.cards.map(c=>c.id)};}
   if(!o.hasDrawn){

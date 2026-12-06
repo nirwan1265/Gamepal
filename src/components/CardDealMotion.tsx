@@ -6,9 +6,10 @@ import { useWidePlay } from './PlayColumns';
 const SEND_EVERY = 43;
 const FLIGHT_MS = 230;
 
-export function CardDealMotion({ names, cardsPerSeat, packetSize = 1, firstSeat = 0, totalCards, onComplete }: {
+export function CardDealMotion({ names, cardsPerSeat, packetSize = 1, firstSeat = 0, totalCards, centerDeck, onComplete }: {
   names: string[];
   firstSeat?: number;
+  centerDeck?: boolean;
   onComplete: () => void;
 } & ({ cardsPerSeat: number; packetSize?: number; totalCards?: never }
   | { totalCards: number; cardsPerSeat?: never; packetSize?: never })) {
@@ -25,7 +26,7 @@ export function CardDealMotion({ names, cardsPerSeat, packetSize = 1, firstSeat 
     Math.max(2, Math.floor(wide ? (Math.min(width - 56, 820) * .82) / 43 : Math.min(width - 56, 540) / 54)));
   const rows = Math.ceil(names.length / columns);
   const feltHeight = wide ? 12 + rows * 78 : 144 + rows * 96;
-  const deckLeft = wide ? '9%' : '50%';
+  const deckLeft = wide && !centerDeck ? '9%' : '50%';
   const deckTop = wide ? feltHeight / 2 : 65;
 
   useEffect(() => {
@@ -70,9 +71,9 @@ export function CardDealMotion({ names, cardsPerSeat, packetSize = 1, firstSeat 
     const inRow = Math.min(columns, names.length - row * columns);
     const col = index % columns;
     return wide
-      ? { top: 8 + row * 78, left: 18 + 81 * col / inRow, width: 81 / inRow }
+      ? { top: 8 + row * 78, left: (centerDeck ? 0 : 18) + (centerDeck ? 100 : 81) * col / inRow, width: (centerDeck ? 100 : 81) / inRow }
       : { top: 132 + row * 96, left: 100 * col / inRow, width: 100 / inRow };
-  }), [columns, names, wide]);
+  }), [columns, names, wide, centerDeck]);
 
   const cards = useMemo(() => Array.from({ length: packets }, (_, index) => {
     const seat = layout[(firstSeat + index) % names.length];

@@ -1,3 +1,4 @@
+import { TableResult, TableShowdown } from '@/src/components/TableResult';
 import { PlayColumns } from '@/src/components/PlayColumns';
 import { ScoreTable } from '@/src/components/ScoreTable';
 import { HandOrderControls } from '@/src/components/HandOrderControls';
@@ -198,15 +199,13 @@ export default function FlashPlayScreen() {
     </SafeAreaView>;
   }
 
+  let showdownOverlay;
   if (showing && playback?.after.result) {
     const hands = playback.after.result.filter(row => row.status === 'blind' || row.status === 'seen');
-    return <SafeAreaView style={styles.resultSafeArea} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: 'Flash showdown' }}/>
-      <ScrollView contentContainerStyle={styles.motionPage}>
+    showdownOverlay = <TableShowdown>
         <FlashShowdown hands={hands} onComplete={finishPlayback}/>
         <Text style={styles.handoffText}>{formatChips(playback.after.pot)} in the pot</Text>
-      </ScrollView>
-    </SafeAreaView>;
+    </TableShowdown>;
   }
 
   if (!round) {
@@ -239,44 +238,40 @@ export default function FlashPlayScreen() {
     );
   }
 
+  let resultOverlay;
   if (round.result) {
     const winner = round.result.find(row => row.id === round.winnerId)!;
     const showdown = round.result.filter(row => row.status === 'blind' || row.status === 'seen').length === 2;
-    return (
-      <SafeAreaView style={styles.resultSafeArea} edges={['left', 'right', 'bottom']}>
-        <Stack.Screen options={{ title: 'Flash result' }} />
-        <ScrollView contentContainerStyle={styles.resultPage}>
-          <ResultPanel title={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`}
-            detail={showdown ? `${winner.handLabel} · ${formatChips(round.pot)} pot. ${round.endReason ?? ''}` : `${round.endReason ?? ''} Pot ${formatChips(round.pot)}.`}
-            score={`${formatSigned(winner.change)} chips this deal`}>
-            {showdown && <View style={styles.cards}>{winner.hand.map(card => <PlayingCard key={card.id} card={card} compact />)}</View>}
-          </ResultPanel>
-          <ScoreTable title="Deal ledger" columns={['Wagered', 'Change', 'Total']} rows={round.result.map(row => ({
-            id: row.id,
-            name: row.name,
-            status: row.id === round.winnerId ? 'Winner' : row.status === 'folded' ? 'Packed' : row.handLabel,
-            highlighted: row.id === round.winnerId,
-            cells: [
-              { value: row.contribution.toLocaleString() },
-              { value: formatSigned(row.change), change: row.change },
-              { value: formatSigned(row.balance), change: row.balance },
-            ],
-          }))} />
-          <ResultDetails label="All hands">
-            {round.result.map(row => <View key={row.id} style={styles.resultHand}>
-              <Text style={styles.resultHandTitle}>{row.name} · {row.handLabel}</Text>
-              <View style={styles.resultCards}>{row.hand.map(card => <PlayingCard key={card.id} card={card} compact />)}</View>
-            </View>)}
-          </ResultDetails>
-          <Pressable accessibilityRole="button" style={styles.goldButton} onPress={startNextDeal}><Text style={styles.goldButtonText}>Rotate dealer & deal again</Text></Pressable>
-          <Pressable style={styles.linkButton} onPress={() => setRound(undefined)}><Text style={styles.linkText}>New table</Text></Pressable>
-        </ScrollView>
-      </SafeAreaView>
-    );
+    resultOverlay = <TableResult winnerSeat={winner.id}>
+        <ResultPanel title={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`}
+          detail={showdown ? `${winner.handLabel} · ${formatChips(round.pot)} pot. ${round.endReason ?? ''}` : `${round.endReason ?? ''} Pot ${formatChips(round.pot)}.`}
+          score={`${formatSigned(winner.change)} chips this deal`}>
+          {showdown && <View style={styles.cards}>{winner.hand.map(card => <PlayingCard key={card.id} card={card} compact />)}</View>}
+        </ResultPanel>
+        <ScoreTable title="Deal ledger" columns={['Wagered', 'Change', 'Total']} rows={round.result.map(row => ({
+          id: row.id,
+          name: row.name,
+          status: row.id === round.winnerId ? 'Winner' : row.status === 'folded' ? 'Packed' : row.handLabel,
+          highlighted: row.id === round.winnerId,
+          cells: [
+            { value: row.contribution.toLocaleString() },
+            { value: formatSigned(row.change), change: row.change },
+            { value: formatSigned(row.balance), change: row.balance },
+          ],
+        }))} />
+        <ResultDetails label="All hands">
+          {round.result.map(row => <View key={row.id} style={styles.resultHand}>
+            <Text style={styles.resultHandTitle}>{row.name} · {row.handLabel}</Text>
+            <View style={styles.resultCards}>{row.hand.map(card => <PlayingCard key={card.id} card={card} compact />)}</View>
+          </View>)}
+        </ResultDetails>
+        <Pressable accessibilityRole="button" style={styles.goldButton} onPress={startNextDeal}><Text style={styles.goldButtonText}>Rotate dealer & deal again</Text></Pressable>
+        <Pressable style={styles.linkButton} onPress={() => setRound(undefined)}><Text style={styles.linkText}>New table</Text></Pressable>
+    </TableResult>;
   }
 
   const seat = viewer!;
-  const turnReady = round.turnReady && !botTurn;
+  const turnReady = !showdownOverlay && !round.result && round.turnReady && !botTurn;
   const handVisible = (turnReady || botTurn) && seat.status === 'seen';
   const seated = seat.status !== 'folded' && seat.status !== 'out';
   const showChip = turnReady && seated && !!betRange;
@@ -310,18 +305,18 @@ export default function FlashPlayScreen() {
           ))}
         </TableHand>
       } board={
-        <CardTable fill viewer={seat.id} current={round.currentPlayer}
+        <CardTable fill viewer={seat.id} current={round.winnerId ?? round.currentPlayer}
           seats={round.players.map(player => ({
             id: player.id,
             name: player.name,
             status: player.status === 'folded' ? 'Packed' : player.status === 'out' ? 'Sitting out' : player.status,
             cards: player.status === 'folded' || player.status === 'out' ? 0 : player.hand.length,
           }))}>
-          <FlashPot amount={round.pot} stake={round.currentStake} wager={playback?.wager} onPaid={onPaid}
+          <FlashPot amount={round.pot} stake={round.currentStake} wager={showing ? undefined : playback?.wager} onPaid={onPaid}
             potRef={potRef} dropActive={draggedAmount !== undefined && canDragChip} />
         </CardTable>
       }>
-        <TurnPanel player={turnName}>
+        {!showdownOverlay && !round.result && <TurnPanel player={turnName}>
           <View style={styles.handArea}>
             <Text style={styles.handLabel}>
               {!seated ? 'You packed' : handVisible ? flashHandLabels[rankFlashHand(seat.hand, sequenceRule).category] : 'Your hand · face down'}
@@ -359,7 +354,7 @@ export default function FlashPlayScreen() {
           </> : <Pressable accessibilityRole="button" style={styles.goldButton} onPress={beginTurn}>
             <Text style={styles.goldButtonText}>Begin my turn</Text>
           </Pressable>}
-        </TurnPanel>
+        </TurnPanel>}
         <View style={styles.tableHeader}>
           <Stat label="Your ledger" value={formatSigned(seat.balance)} />
           <Stat label="Deal wager" value={formatChips(seat.contribution)} />
@@ -371,6 +366,8 @@ export default function FlashPlayScreen() {
         <FlashChip />
       </Animated.View>}
     </View>
+    {resultOverlay}
+    {showdownOverlay}
   </SafeAreaView>;
 }
 
@@ -430,7 +427,7 @@ const styles = StyleSheet.create({
   message: { color: '#603B16', fontSize: 11, lineHeight: 17, textAlign: 'center', marginTop: 9 },
   showButton: { minHeight: 48, backgroundColor: '#246B57', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 10 }, showButtonText: { color: '#FFF8EA', fontWeight: '900' },
   foldButton: { minHeight: 48, backgroundColor: '#A93831', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 9 }, foldButtonText: { color: '#FFF8EA', fontWeight: '900' }, disabled: { opacity: 0.4 },
-  resultSafeArea: { flex: 1, backgroundColor: '#17261F' }, resultPage: { padding: 16, paddingBottom: 45 },
+  resultSafeArea: { flex: 1, backgroundColor: '#17261F' },
   resultHand: { gap: 6, padding: 9, borderRadius: 9, backgroundColor: '#FFF8EA' },
   resultHandTitle: { color: '#17261F', fontWeight: '800' },
   resultCards: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },

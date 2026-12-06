@@ -1,3 +1,4 @@
+import { TableResult } from '@/src/components/TableResult';
 import { PlayColumns } from '@/src/components/PlayColumns';
 import { ScoreTable } from '@/src/components/ScoreTable';
 import { CardTransfer, measureAnchor, type CardAnchor } from '@/src/components/CardTransfer';
@@ -200,6 +201,7 @@ export default function CallBreakScreen() {
     </ScrollView>
   </SafeAreaView>;
 
+  let resultOverlay;
   if (round.result) {
     const matchDone = dealNumber === DEALS_PER_MATCH;
     const { totals: resultTotals, points } = round.result;
@@ -215,54 +217,51 @@ export default function CallBreakScreen() {
       : solo && leaders[0].id === 0 ? `You win ${contest}!` : `${leaderNames} wins ${contest}!`;
     const lastTrick = round.history.at(-1);
     const lastWinner = lastTrick && callBreakTrickWinner(lastTrick);
-    return <SafeAreaView style={s.dark}>
-      <Stack.Screen options={{ title: `Call Break · Deal ${dealNumber}` }} />
-      <ScrollView contentContainerStyle={s.result}>
-        <ResultPanel title={winnerTitle}
-          detail={lastWinner === undefined ? '' : `${round.players[lastWinner].name} took the final trick.`}
-          score={`${highest.toFixed(1)} ${matchDone ? 'total points' : 'points this deal'}`}>
-          {lastTrick && <View style={s.trickCards}>{lastTrick.map(entry => <PlayingCard key={entry.playerId}
-            card={entry.card} compact highlighted={entry.playerId === lastWinner} />)}</View>}
-        </ResultPanel>
-        <ScoreTable title="Calls, tricks and scores"
-          caption={settlement ? `Table average ${amount.format(settlement.average)} points · ${rate} play chips per point` : undefined}
-          columns={['Call', 'Tricks', 'Change', 'Total', ...(settlement ? ['Play chips'] : [])]}
-          rows={round.players.map(player => {
-            const payout = settlement?.rows[player.id];
-            return {
-              id: player.id,
-              name: player.name,
-              status: ranking[player.id] === highest ? leaders.length === 1 ? 'Winner' : 'Tied first' : undefined,
-              highlighted: ranking[player.id] === highest,
-              cells: [
-                { value: player.bid ?? '–' },
-                { value: player.tricks },
-                dealPointsCell(points[player.id]),
-                { value: resultTotals[player.id].toFixed(1) },
-                ...(payout ? [{ value: signedAmount.format(payout.chips), change: payout.chips }] : []),
-              ],
-              detail: payout ? `${signedAmount.format(payout.pointDifference)} pts vs average × ${rate} chips per point` : undefined,
-            };
-          })} />
-        {matchDeals && <ScoreTable title="Points by deal"
-          columns={[...matchDeals.map((_, index) => `Deal ${index + 1}`), 'Total']}
-          rows={round.players.map(player => ({
+    resultOverlay = <TableResult winnerSeat={leaders.length === 1 ? leaders[0].id : undefined}>
+      <ResultPanel title={winnerTitle}
+        detail={lastWinner === undefined ? '' : `${round.players[lastWinner].name} took the final trick.`}
+        score={`${highest.toFixed(1)} ${matchDone ? 'total points' : 'points this deal'}`}>
+        {lastTrick && <View style={s.trickCards}>{lastTrick.map(entry => <PlayingCard key={entry.playerId}
+          card={entry.card} compact highlighted={entry.playerId === lastWinner} />)}</View>}
+      </ResultPanel>
+      <ScoreTable title="Calls, tricks and scores"
+        caption={settlement ? `Table average ${amount.format(settlement.average)} points · ${rate} play chips per point` : undefined}
+        columns={['Call', 'Tricks', 'Change', 'Total', ...(settlement ? ['Play chips'] : [])]}
+        rows={round.players.map(player => {
+          const payout = settlement?.rows[player.id];
+          return {
             id: player.id,
             name: player.name,
-            highlighted: resultTotals[player.id] === highest,
+            status: ranking[player.id] === highest ? leaders.length === 1 ? 'Winner' : 'Tied first' : undefined,
+            highlighted: ranking[player.id] === highest,
             cells: [
-              ...matchDeals.map(deal => dealPointsCell(deal.points[player.id])),
+              { value: player.bid ?? '–' },
+              { value: player.tricks },
+              dealPointsCell(points[player.id]),
               { value: resultTotals[player.id].toFixed(1) },
+              ...(payout ? [{ value: signedAmount.format(payout.chips), change: payout.chips }] : []),
             ],
-          }))} />}
-        <Pressable style={s.gold} onPress={nextDeal}><Text style={s.goldText}>{matchDone ? 'New match' : 'Rotate dealer & deal again'}</Text></Pressable>
-      </ScrollView>
-    </SafeAreaView>;
+            detail: payout ? `${signedAmount.format(payout.pointDifference)} pts vs average × ${rate} chips per point` : undefined,
+          };
+        })} />
+      {matchDeals && <ScoreTable title="Points by deal"
+        columns={[...matchDeals.map((_, index) => `Deal ${index + 1}`), 'Total']}
+        rows={round.players.map(player => ({
+          id: player.id,
+          name: player.name,
+          highlighted: resultTotals[player.id] === highest,
+          cells: [
+            ...matchDeals.map(deal => dealPointsCell(deal.points[player.id])),
+            { value: resultTotals[player.id].toFixed(1) },
+          ],
+        }))} />}
+      <Pressable accessibilityRole="button" style={s.gold} onPress={nextDeal}><Text style={s.goldText}>{matchDone ? 'New match' : 'Rotate dealer & deal again'}</Text></Pressable>
+    </TableResult>;
   }
 
   const bidding = round.phase === 'bidding';
-  const turnReady = !botTurn && !playback && (round.privateReady || (solo && soloHandShown));
-  const showHand = solo ? soloHandShown : round.privateReady;
+  const turnReady = !round.result && !botTurn && !playback && (round.privateReady || (solo && soloHandShown));
+  const showHand = !round.result && (solo ? soloHandShown : round.privateReady);
   const lastTrick = round.history.at(-1);
   const lastWinner = lastTrick ? round.players[callBreakTrickWinner(lastTrick)].name : undefined;
   const trickCards = playback && stage !== 'play' ? playback.motion.cards : round.trick;
@@ -329,7 +328,7 @@ export default function CallBreakScreen() {
               playArea={anchor('play-felt')} dropActive={turnReady && draggingLegal} />}
         </CardTable>
       }>
-        <TurnPanel player={turnName} instruction={instruction}>
+        {!round.result && <TurnPanel player={turnName} instruction={instruction}>
           {viewer!.bid !== undefined && <Text style={s.copy}>Your call · {viewer!.bid}</Text>}
           {!showHand && !botTurn && <Pressable accessibilityRole="button" style={s.gold} onPress={beginTurn}>
             <Text style={s.goldText}>{bidding ? 'See hand & make call' : 'Play my card'}</Text>
@@ -349,20 +348,19 @@ export default function CallBreakScreen() {
           {botTurn && !playback && <Pressable style={s.gold} onPress={() => setRound(undefined)}>
             <Text style={s.goldText}>End practice · back to setup</Text>
           </Pressable>}
-        </TurnPanel>
+        </TurnPanel>}
       </PlayColumns>
       {transfer && <CardTransfer key={stage} transfer={transfer} anchors={anchors.current} onComplete={onTransferComplete} />}
     </View>
+    {resultOverlay}
   </SafeAreaView>;
 }
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#F4ECDD' },
-  dark: { flex: 1, backgroundColor: '#17261F' },
   setup: { padding: 20, paddingBottom: 45 },
   live: { flex: 1 },
   play: { paddingHorizontal: 9, paddingTop: 8, paddingBottom: 30 },
-  result: { padding: 18, paddingBottom: 45 },
   eyebrow: { color: '#876027', fontSize: 10, fontWeight: '900', letterSpacing: 1.4, textAlign: 'center' },
   title: { color: '#17261F', fontSize: 34, fontWeight: '900', textAlign: 'center', marginTop: 7 },
   copy: { color: '#425047', fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 8, marginBottom: 16 },

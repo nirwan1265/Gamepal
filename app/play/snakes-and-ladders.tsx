@@ -1,3 +1,4 @@
+import { TableResult } from '@/src/components/TableResult';
 import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
 import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
@@ -299,8 +300,7 @@ export default function SnakesScreen() {
       {button(`Auto-move: ${autoMove ? 'on' : 'off'}`, toggleAutoMove)}
       {button('Play this board', startGame)}
     </> : <>
-      {game.winner !== undefined ? <ResultPanel title={solo && game.winner === 0 ? 'You win!' : `${game.names[game.winner]} wins!`}
-        detail={game.message} score={`Square ${board.finish.toLocaleString()} reached`} />
+      {game.winner !== undefined ? null
       : <TurnPanel player={solo && game.current === 0 ? 'Your turn' : `${game.names[game.current]}’s turn`}>
       <View style={s.rollRow}>
         <AnimatedDie face={frame?.face ?? game.die} rolling={frame?.rolling ?? false}/>
@@ -325,14 +325,14 @@ export default function SnakesScreen() {
     <View style={s.options}>{button('Start ↓',()=>jumpTo(0),playing)}{button('Finish ↑',()=>jumpTo(board.finish),playing)}{game && positions && button('Current player',()=>jumpTo(positions[game.current]),playing && landing === undefined)}</View>
     {!wide && boardViewport}
     {hard && <Text style={s.copy}>Before each roll, snake heads move one square. Tokens on a head or its next square (⚠) get bitten. If it’s your turn, roll from the tail.</Text>}
-    {game?.winner === undefined ? standings : <ResultDetails label="Final player positions">{standings}</ResultDetails>}
+    {game?.winner === undefined && standings}
     {button(showLinks?'Hide snakes & ladders list':'Show snakes & ladders list',()=>setShowLinks(!showLinks))}
     {showLinks && <Text style={s.copy}>{Array.from(activeLinks, ([from, jump]) => {
       if (jump.to > from) return `Ladder ${from} → ${jump.to}`;
       const next = hard ? ` · next head ${snakeHead(jump, nextHeadStep(headStep))}` : '';
       return `Snake ${from} → ${jump.to}${next}`;
     }).join('\n')}</Text>}
-    {game && (game.winner!==undefined ? button('New random game', returnToSetup) : confirm ? <>{button('Confirm end game', returnToSetup)}{button('Keep playing',()=>setConfirm(false))}</> : button('End game',()=>setConfirm(true),playing))}
+    {game && (game.winner!==undefined ? null : confirm ? <>{button('Confirm end game', returnToSetup)}{button('Keep playing',()=>setConfirm(false))}</> : button('End game',()=>setConfirm(true),playing))}
   </PlayColumns>
     <View ref={sceneRef} collapsable={false} pointerEvents="none" style={s.dragLayer}>
       {dragged !== undefined && landing !== undefined && <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
@@ -340,6 +340,12 @@ export default function SnakesScreen() {
         <TokenFace seat={dragged} glowing />
       </Animated.View>}
     </View>
+    {game?.winner !== undefined && <TableResult surface="board" winnerSeat={game.winner}>
+      <ResultPanel title={solo && game.winner === 0 ? 'You win!' : `${game.names[game.winner]} wins!`}
+        detail={game.message} score={`Square ${board.finish.toLocaleString()} reached`} />
+      <ResultDetails label="Final player positions">{standings}</ResultDetails>
+      {button('New random game', returnToSetup)}
+    </TableResult>}
   </SafeAreaView>;
 }
 const s=StyleSheet.create({page:{flex:1,backgroundColor:'#FFF8DE'},content:{padding:16,gap:12},title:{fontSize:25,fontWeight:'900',color:'#173B29'},copy:{fontSize:14,lineHeight:21,color:'#304437'},button:{minHeight:48,padding:12,alignItems:'center',justifyContent:'center',backgroundColor:'#E9BB42',borderRadius:12},buttonText:{fontWeight:'800',color:'#173B29'},selected:{backgroundColor:'#F7D56D',borderWidth:2,borderColor:'#173B29'},input:{minHeight:48,borderWidth:1,borderColor:'#8B7950',padding:12,borderRadius:10},options:{flexDirection:'row',flexWrap:'wrap',gap:8},viewport:{flexGrow:0,borderWidth:2,borderColor:'#9B7D2B',borderRadius:8},cell:{position:'absolute',width:CELL,height:CELL,padding:2},printedCell:{borderRightWidth:1,borderBottomWidth:1,borderColor:'#BD943B66'},number:{fontSize:11,fontWeight:'800',color:'#202719',alignSelf:'flex-start',backgroundColor:'#FFF8C9'},link:{fontSize:10,fontWeight:'800',color:'#173B29',alignSelf:'flex-end',backgroundColor:'#FFF8C9'},head:{position:'absolute',left:-11,top:-9},

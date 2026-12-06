@@ -1,3 +1,4 @@
+import { TableResult } from '@/src/components/TableResult';
 import { ResultDetails, ResultPanel } from '@/src/components/GamePanels';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 import { Stack, useFocusEffect } from 'expo-router';
@@ -66,9 +67,6 @@ export default function LudoScreen() {
         setError('');
       })}
     </> : <>
-      {game.winner !== undefined && <ResultPanel
-        title={game.players[game.winner].name === 'You' ? 'You win!' : `${game.players[game.winner].name} wins!`}
-        detail={game.message} score="4 of 4 tokens home" />}
       <LudoArena game={game} frame={frame} lastFace={lastFace} canRoll={canRoll}
         movableTokens={movableTokens} onRoll={() => { if (canRoll) accept(game); }} onMove={moveToken} />
       {canChooseToken && <ResultDetails label="Choose a token by number"><View style={s.tokens}>
@@ -77,12 +75,20 @@ export default function LudoScreen() {
         </View>)}
       </View></ResultDetails>}
       {!!error && <><Text style={s.copy}>{error}</Text>{button('Retry computer turn',()=>setError(''))}</>}
-      <ResultDetails label={game.winner === undefined ? 'Token positions' : 'Final token positions'}>
+      {game.winner === undefined && <ResultDetails label="Token positions">
         <Text style={s.copy}>★ Safe squares · Stacked tokens show +count.</Text>
         {standings}
-      </ResultDetails>
-      {game.winner!==undefined ? button('Play again',()=>setGame(undefined)) : confirmExit ? <>{button('Confirm end game',()=>{setGame(undefined);setConfirmExit(false);})}{button('Keep playing',()=>setConfirmExit(false))}</> : button('End game',()=>setConfirmExit(true),playing)}
+      </ResultDetails>}
+      {game.winner!==undefined ? null : confirmExit ? <>{button('Confirm end game',()=>{setGame(undefined);setConfirmExit(false);})}{button('Keep playing',()=>setConfirmExit(false))}</> : button('End game',()=>setConfirmExit(true),playing)}
     </>}
-  </ScrollView></SafeAreaView>;
+  </ScrollView>
+    {game?.winner !== undefined && <TableResult surface="board" winnerSeat={game.winner}>
+      <ResultPanel
+        title={game.players[game.winner].name === 'You' ? 'You win!' : `${game.players[game.winner].name} wins!`}
+        detail={game.message} score="4 of 4 tokens home" />
+      <ResultDetails label="Final token positions">{standings}</ResultDetails>
+      {button('Play again', () => setGame(undefined))}
+    </TableResult>}
+  </SafeAreaView>;
 }
 const s=StyleSheet.create({page:{flex:1,backgroundColor:'#F4ECDD'},content:{padding:16,gap:12,alignItems:'stretch'},matchContent:{width:'100%',maxWidth:614,alignSelf:'center',padding:8},title:{fontSize:25,fontWeight:'800',color:'#17261F'},copy:{fontSize:14,lineHeight:21,color:'#33443A'},input:{minHeight:48,padding:12,borderWidth:1,borderColor:'#88765C',borderRadius:10},button:{minHeight:48,justifyContent:'center',alignItems:'center',padding:12,borderRadius:12,backgroundColor:'#D5A94E'},buttonText:{fontWeight:'800',color:'#17261F'},disabled:{backgroundColor:'#DDD5C4'},actions:{flexDirection:'row',gap:8},grow:{flex:1},tokens:{flexDirection:'row',flexWrap:'wrap',gap:8},tokenOption:{flexBasis:'46%',flexGrow:1},score:{padding:12,gap:4,backgroundColor:'#FFF8EA',borderRadius:10}});

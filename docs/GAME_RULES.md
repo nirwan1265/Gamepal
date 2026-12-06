@@ -25,9 +25,11 @@ This is the product team’s rules inventory, not a claim that every Nepali hous
 
 Marriage supports solo Easy/Medium/Hard computers as well as local play. The first playable Marriage preset is defined in [`MARRIAGE_RULESET.md`](./MARRIAGE_RULESET.md). Bhoos/Pagat is the default; MaalTrack is reserved for a separate future preset and must not be mixed into the same engine configuration.
 
-In the default Marriage preset, a draw can complete an opening group and reveal maal on the same turn. When stock runs out, the latest discard stays face-up while the older discards are shuffled into stock above the Tiplu. [Pagat’s Marriage rules](https://www.pagat.com/rummy/marriage.html)
+In the default Marriage preset, opening groups qualify for maal before a discard on the player's first turn. Later qualification reveals maal after that turn's discard under the owner's house rule. Gamepal supports seven exact Dubli pairs to qualify and eight to declare. When stock runs out, the latest discard stays face-up while the older discards are shuffled into stock above the Tiplu. [Pagat’s Marriage rules](https://www.pagat.com/rummy/marriage.html)
 
 Gamepal extends the final same-rank group to four distinct suits as an owner-requested house rule. Maal jokers can take the missing suits. The published Bhoos guide describes a three-card trial. [Bhoos Marriage rules](https://bhoos.games/blog/learn-to-play-the-best-marriage-card-game/)
+
+A natural Jhiplu–Tiplu–Poplu trio scores 15 when it was in a single pure opening run before the player saw maal. Otherwise it scores 10. Gamepal documents how it combines the opening and regular scoring tiers in the Marriage preset. [Play Marriage scoring tiers](https://playmarriage.app/rules/) [Pagat scoring table](https://www.pagat.com/rummy/marriage.html)
 
 Flash supports solo Easy/Medium/Hard opponents and local pass-and-play. The first playable Flash preset is defined in [`FLASH_RULESET.md`](./FLASH_RULESET.md). “Blind” and “seen” here refer to whether a player has looked at their three-card hand.
 

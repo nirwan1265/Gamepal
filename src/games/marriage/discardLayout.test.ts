@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { discardSpotAt, discardSpots, seatDiscardSpot } from './discardLayout';
+import { clearStockArea, discardPosition, discardSpotAt, marriageSeatCorner, tossToward } from './discardLayout';
 
 describe('Marriage discard positions', () => {
   const felt = { x: 20, y: 100, width: 270, height: 110 };
@@ -18,9 +18,28 @@ describe('Marriage discard positions', () => {
     expect(discardSpotAt(felt, { x: NaN, y: 100 })).toBeUndefined();
   });
 
-  it('reuses nearby landing spots for computer throws', () => {
-    const spots = Array.from({ length: 9 }, (_, throwIndex) => seatDiscardSpot(1, throwIndex));
-    expect(new Set(spots.map(spot => spot.x)).size).toBe(discardSpots.length);
-    expect(spots[0]).toEqual(spots[3]);
+  it('varies landings inside the recipient area and keeps the throw with that player after a handoff', () => {
+    const left = tossToward(1, () => 0.5);
+    expect(discardPosition(left, 0, 5, true)).toEqual({ x: 0.22, y: 0.64 });
+    expect(discardPosition(left, 1, 5, true)).toEqual({ x: 0.5, y: 0.76 });
+    const towardViewer = tossToward(0, () => 0.6);
+    const landing = discardPosition(towardViewer, 0, 5, true);
+    expect(landing.x).toBeGreaterThan(0.5);
+    expect(landing.y).toBeGreaterThan(0.76);
+    expect(discardPosition(tossToward(1, () => 0.8), 0, 5, true)).not.toEqual(discardPosition(left, 0, 5, true));
+  });
+
+  it('keeps automatic tosses clear of the deck on a shallow felt', () => {
+    const towardMiddle = { x: 0.49, y: 0.31 };
+    expect(clearStockArea(towardMiddle, 550, 140).x).toBeGreaterThan(0.61);
+    expect(clearStockArea(towardMiddle, 550, 350)).toEqual(towardMiddle);
+  });
+
+  it('keeps the dealer lane clear and follows the corner seats when the viewer changes', () => {
+    expect([2, 3, 4, 0, 1].map(seat => marriageSeatCorner(seat, 2, 5)))
+      .toEqual([undefined, 'lowerLeft', 'upperLeft', 'upperRight', 'lowerRight']);
+    const towardFirstSeat = tossToward(0, () => 0.5);
+    expect(discardPosition(towardFirstSeat, 2, 5, true)).toEqual({ x: 0.68, y: 0.29 });
+    expect(discardPosition(towardFirstSeat, 3, 5, true)).toEqual({ x: 0.32, y: 0.29 });
   });
 });

@@ -1,3 +1,4 @@
+import { TableResult, TableShowdown } from './TableResult';
 import { PlayColumns } from '@/src/components/PlayColumns';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -216,6 +217,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
     </SafeAreaView>;
   }
 
+  let showdownOverlay;
   if (playback?.phase === 'reveal') {
     const caller = playback.before.current;
     const table = playback.after;
@@ -228,16 +230,13 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
     const groups = pairs
       ? pairs.map((cards, index) => ({ cards, label: `Pair ${index + 1}`, detail: jutPairDetail(cards, table.wild) }))
       : table.hands.map((cards, id) => ({ cards, label: playerName(id), detail: `${total(cards)} points` }));
-    return <SafeAreaView style={s.dark} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: pairs ? 'Jut reveal' : 'Dhumbal reveal' }} />
-      <ScrollView contentContainerStyle={s.revealPage}>
+    showdownOverlay = <TableShowdown>
         <DrawPairsReveal groups={groups} wild={table.wild} announcement={announcement} onComplete={finishMove} />
-      </ScrollView>
-    </SafeAreaView>;
+    </TableShowdown>;
   }
 
   const winner = game?.winner;
-  const showBoard = game && winner === undefined && (visible || botTurn);
+  const showBoard = game && (winner !== undefined || visible || botTurn || !!showdownOverlay);
   const canDiscard = winner === undefined && game?.drawn === true && visible && !botTurn && !moving;
   const topDiscard = game?.pile.at(moving?.action.type === 'draw' && moving.action.source === 'pile' ? -2 : -1);
   const viewer = game && (solo ? 0 : game.current);
@@ -261,7 +260,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
     const matchDone = dhumbal && round === 3;
     const topScore = Math.max(...scores);
     const leaders = scores.flatMap((score, id) => score === topScore ? [id] : []);
-    return <>
+    return <TableResult winnerSeat={matchDone ? leaders.length === 1 ? leaders[0] : undefined : winnerId}>
       <ResultPanel title={matchDone
         ? leaders.length > 1 ? `${leaders.map(playerName).join(' & ')} tie the match` : solo && leaders[0] === 0 ? 'You win the match!' : `${playerName(leaders[0])} wins the match!`
         : solo && winnerId === 0 ? `You win round ${round}!` : `${playerName(winnerId)} wins round ${round}`}
@@ -299,7 +298,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
       </ResultDetails>
       {!matchDone && button('Next round', () => start(true))}
       {button('Back to setup', () => { if (!pendingDeal.current) setGame(undefined); })}
-    </>;
+    </TableResult>;
   }
 
   const discarded = moving?.action.type === 'discard' ? new Set(moving.action.ids) : undefined;
@@ -310,7 +309,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
       <PlayColumns board={board} contentStyle={s.page} locked={!!moving} hand={showBoard && (
         <TableHand seat={viewer!} name={playerName(viewer!)} active={!botTurn} empty="Hand hidden"
           handRef={handTarget} dropActive={canDraw && drawingSource !== undefined}
-          reorder={!botTurn && visible && !moving && drawingSource === undefined
+          reorder={winner === undefined && !showdownOverlay && !botTurn && visible && !moving && drawingSource === undefined
             ? {
               ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder, onTap: toggleCard,
               onPointerTap: canDiscard && game ? id => {
@@ -325,7 +324,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
                 onDrop: (id, point) => act({ type: 'discard', ids: [id] }, point),
               } : undefined,
             } : undefined}>
-          {!botTurn && visible && handOrder.ordered.map(card => {
+          {winner === undefined && !showdownOverlay && !botTurn && visible && handOrder.ordered.map(card => {
             const flying = drawn?.id === card.id || discarded?.has(card.id);
             return <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false}
               style={[DENSE_CARD, flying && s.inFlight]} accessibilityElementsHidden={!!flying}
@@ -351,7 +350,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
           {!solo && names.slice(0, count).map((name, id) => <TextInput key={id} accessibilityLabel={`Player ${id + 1} name`}
             style={s.input} value={name} onChangeText={text => setNames(previous => previous.map((value, index) => id === index ? text : value))} />)}
           {button('Deal cards', () => start())}
-        </> : winner !== undefined ? results(game, winner)
+        </> : winner !== undefined || showdownOverlay ? null
           : botTurn ? <View style={s.panel}>
             <Text accessibilityLiveRegion="polite" style={s.title}>{playerName(game.current)} · {error ? 'Paused' : game.drawn ? 'Choosing a discard…' : 'Thinking…'}</Text>
             <Text>Round {round} · {difficulty} · {hand?.length} cards</Text>
@@ -388,6 +387,8 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
         <PlayingCard card={drawingSource === 'pile' ? topDiscard : undefined} faceDown={drawingSource === 'stock'} compact />
       </Animated.View>}
     </View>
+    {showdownOverlay}
+    {game && winner !== undefined && results(game, winner)}
   </SafeAreaView>;
 }
 
@@ -397,7 +398,6 @@ const s = StyleSheet.create({
   live: { flex: 1 },
   page: { padding: 20, gap: 14, flexGrow: 1 },
   dealPage: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 12 },
-  revealPage: { padding: 12, paddingBottom: 22 },
   piles: { flexDirection: 'row', gap: 16, alignItems: 'center', marginTop: 3, marginBottom: 7 },
   pileColumn: { alignItems: 'center', gap: 3 },
   discardTarget: { padding: 4, margin: -4 },

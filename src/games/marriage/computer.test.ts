@@ -112,7 +112,7 @@ describe('Marriage computers and shared turn engine',()=>{
       const action=chooseMarriageAction(observeMarriage(g),level,random);
       expect(JSON.stringify(g)).toBe(before);
       g=playMarriage(g,action,{randomIndex:()=>0});
-      const all=[...g.stock,...g.discardPile,...g.players.flatMap(p=>[...p.hand,...p.openingGroups.flatMap(v=>v.cards),...p.finalGroups.flatMap(v=>v.cards)])];
+      const all=[...g.stock,...g.discardPile,...g.players.flatMap(p=>[...p.hand,...p.openingGroups.flatMap(v=>v.cards),...p.finalGroups.flatMap(v=>v.cards),...(p.dublis??[]).flat()])];
       expect(all).toHaveLength(156);expect(new Set(all.map(c=>c.id)).size).toBe(156);
     }
   });

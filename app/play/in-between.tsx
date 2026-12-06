@@ -1,3 +1,4 @@
+import { TableResult } from '@/src/components/TableResult';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -132,12 +133,11 @@ export default function InBetween() {
     </SafeAreaView>;
   }
 
+  let resultOverlay;
   if (table.ended) {
     const topScore = Math.max(...table.ledger);
     const leaders = table.names.filter((_, id) => table.ledger[id] === topScore);
-    return <SafeAreaView style={s.page} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: 'In Between' }} />
-      <ScrollView contentContainerStyle={s.content}>
+    resultOverlay = <TableResult winnerSeat={leaders.length === 1 ? table.ledger.indexOf(topScore) : undefined} celebrate={leaders.length === 1}>
         <ResultPanel title={solo && leaders.length === 1 && table.ledger[0] === topScore ? 'You win!' : `${leaders.join(' & ')} ${leaders.length > 1 ? 'tie' : 'wins'}!`}
           detail="Final standings after the remaining pot was shared."
           score={`${topScore >= 0 ? '+' : ''}${topScore.toFixed(2)} chips`} />
@@ -149,8 +149,7 @@ export default function InBetween() {
           cells: [{ value: `${table.ledger[id] > 0 ? '+' : ''}${table.ledger[id].toFixed(2)}`, change: table.ledger[id] }],
         }))} />
         {button('New table', () => setTable(undefined))}
-      </ScrollView>
-    </SafeAreaView>;
+    </TableResult>;
   }
 
   const seat = actor(table);
@@ -158,7 +157,7 @@ export default function InBetween() {
   const posts = table.posts[seat];
   const roundStatus = `Round ${table.round}/${preset.rounds} · Pot ${table.pot} chips`;
 
-  if (!ready && !botTurn) {
+  if (!table.ended && !ready && !botTurn) {
     return <SafeAreaView style={s.page} edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: 'In Between' }} />
       <ScrollView contentContainerStyle={s.content}>
@@ -173,7 +172,7 @@ export default function InBetween() {
   const turnName = botTurn
     ? `${name} · ${table.result ? 'Result' : error ? 'Paused' : playback ? 'Revealing' : dealt ? 'Choosing a wager…' : 'Dealing'}`
     : solo ? 'Your turn' : `${name}’s turn`;
-  const canBet = dealt && !botTurn && !playback && !table.result;
+  const canBet = !table.ended && dealt && !botTurn && !playback && !table.result;
   const spreadOpen = playable(posts);
   const canWager = canBet && spreadOpen && table.pot >= table.boot;
   const amount = Number(wager);
@@ -184,10 +183,10 @@ export default function InBetween() {
     <TableScenery />
     <InBetweenFelt key={`${table.round}:${table.turn}`} posts={posts} seatId={seat} viewer={solo ? 0 : seat}
       seats={table.names.map((player, id) => ({ id, name: player, cards: 2, status: 'Waiting' }))}
-      balance={table.ledger[solo ? 0 : seat]} pot={table.pot} wager={playback?.result} result={table.result}
+      balance={table.ledger[solo ? 0 : seat]} pot={table.pot} wager={playback?.result} result={table.result} settled={table.ended}
       betChip={canWager ? { amount: validWager ? amount : undefined, onBet: value => action(() => acceptWager(table, value)) } : undefined}
       onDealt={postsDealt} onSettled={completeWager}>
-      <TurnPanel player={turnName} instruction={`${roundStatus} · Post costs ${table.doublePost ? '2×' : '1×'}`}>
+      {!table.ended && <TurnPanel player={turnName} instruction={`${roundStatus} · Post costs ${table.doublePost ? '2×' : '1×'}`}>
         {canBet && <Text style={s.copy}>Drag your posts to reorder.</Text>}
         {table.result && <>
           <Text accessibilityLiveRegion="polite" style={s.copy}>{table.result.text}</Text>
@@ -207,11 +206,12 @@ export default function InBetween() {
         {!!error && <Text accessibilityRole="alert" style={s.copy}>{error}</Text>}
         {botTurn && error && button('Retry computer turn', () => setError(''))}
         {botTurn && !playback && button('End table & split pot', () => endTable(table))}
-      </TurnPanel>
+      </TurnPanel>}
       {table.names.map((player, id) => <View key={id} style={s.row}>
         <Text>{player}</Text><Text>{table.ledger[id].toFixed(2)} chips</Text>
       </View>)}
     </InBetweenFelt>
+    {resultOverlay}
   </SafeAreaView>;
 }
 

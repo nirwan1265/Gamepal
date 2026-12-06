@@ -1,3 +1,4 @@
+import { TableResult } from '@/src/components/TableResult';
 import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
 import { CardDragGesture, type CardDragPoint } from '@/src/components/CardDragGesture';
 import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
@@ -267,10 +268,7 @@ export default function BaghchalScreen() {
         <Text style={s.copy}>Goats start. Legal destinations light up when you select a piece. A third repeated movement position or 400 total turns ends in a draw.</Text>
         {button('Start game · goats first', () => start())}
       </> : <>
-        {game.result ? <ResultPanel
-          title={game.result.winner === 'draw' ? 'Game drawn' : name(game.result.winner) === 'You' ? 'You win!' : `${name(game.result.winner)} wins!`}
-          detail={game.lastMove ? `${game.result.reason} Last move to ${pointName(game.lastMove.to)}.` : game.result.reason}
-          score={`${game.captured} goats captured · ${trappedTigers(game)} tigers trapped`} />
+        {game.result ? null
         : <TurnPanel player={`${name(game.turn)} · ${game.turn === 'goats' ? 'Goats' : 'Tigers'}`}
           instruction={end ? 'Game paused.' : animating ? animating.capturedAt !== undefined
             ? `Tiger jumps over the goat at ${pointName(animating.capturedAt)}.` : `Moving to ${pointName(animating.to)}…`
@@ -289,11 +287,10 @@ export default function BaghchalScreen() {
         </TurnPanel>}
         <Text style={s.copy}>T Tigers · G Goats · + Legal step/place · × Capture{'\n'}Outlined point = last move. Pieces sit on the intersections.</Text>
         <Text accessibilityLiveRegion="polite" style={s.message}>{mode === 'computer' && game.lastMove && game.lastMove.side !== humanSide ? 'Computer: ' : ''}{game.message}</Text>
-        {game.result && <ResultDetails label="Board statistics">{stats}</ResultDetails>}
         {!!error && <Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text>}
         {computerTurn && botFailed && !end && button('Retry computer move', () => { setError(''); setRetry(n => n + 1); })}
         {!game.result && <Text style={s.tip}>{(mode === 'computer' ? humanSide : game.turn) === 'goats' ? 'Goat tip: a goat blocks a tiger only if the landing point behind it is blocked too. Watch for jumps!' : 'Tiger tip: captures are optional. Keep escape routes open, even if a goat looks tempting.'}</Text>}
-        {game.result ? <>{button('Play again · same sides', () => start())}{button('Play again · swap sides', () => start(true))}{button('Back to setup', setup)}</> :
+        {game.result ? null :
           end ? <View style={s.card}><Text style={s.copy}>End this unfinished game? No winner will be recorded.</Text>{button('End game', setup)}{button('Keep playing', () => setEnd(false))}</View> : button('Leave game', () => setEnd(true), false, !!playback)}
       </>}
       {button(help ? 'Hide how to play' : 'How to play · beginner guide', () => setHelp(h => !h))}
@@ -306,6 +303,17 @@ export default function BaghchalScreen() {
         <Text style={[s.symbol, dragSide === 'tigers' && s.light]}>{dragSide === 'tigers' ? 'T' : 'G'}</Text>
       </Animated.View>}
     </View>
+    {game?.result && <TableResult surface="board" celebrate={game.result.winner !== 'draw'}
+      winnerSeat={game.result.winner === 'draw' ? undefined : game.result.winner === 'goats' ? 0 : 1}>
+      <ResultPanel
+          title={game.result.winner === 'draw' ? 'Game drawn' : name(game.result.winner) === 'You' ? 'You win!' : `${name(game.result.winner)} wins!`}
+          detail={game.lastMove ? `${game.result.reason} Last move to ${pointName(game.lastMove.to)}.` : game.result.reason}
+          score={`${game.captured} goats captured · ${trappedTigers(game)} tigers trapped`} />
+      <ResultDetails label="Board statistics">{stats}</ResultDetails>
+      {button('Play again · same sides', () => start())}
+      {button('Play again · swap sides', () => start(true))}
+      {button('Back to setup', setup)}
+    </TableResult>}
   </SafeAreaView>;
 }
 

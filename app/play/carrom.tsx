@@ -1,3 +1,4 @@
+import { TableResult } from '@/src/components/TableResult';
 import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
 import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
@@ -149,10 +150,7 @@ export default function CarromScreen() {
       {button('Start board',start)}
     </> : <>
       <CarromSeats game={game} />
-      {game.winner !== undefined ? <ResultPanel
-        title={`${ownKind(game.winner) === 'white' ? 'White' : 'Black'} wins!`}
-        detail={`${game.names.filter((_, seat) => seat % 2 === game.winner).join(' + ')} · ${game.message}`}
-        score={`+${game.points} points`} />
+      {game.winner !== undefined ? null
       : <TurnPanel player={`${game.names[game.current]} · ${ownKind(team(game))}`}
         instruction={busy ? 'Pieces moving…' : confirm ? 'Board paused.' : bot
           ? `${game.names[game.current]} is lining up a ${difficulty} shot.`
@@ -160,7 +158,7 @@ export default function CarromScreen() {
         {!busy && <Text style={s.copy}>{game.message}</Text>}
       </TurnPanel>}
       {!busy && game.winner===undefined && blocked && <Text accessibilityLiveRegion="polite" style={s.error}>Protected piece in this aim. Hit a cushion or another piece first.</Text>}
-      {game.winner !== undefined ? <ResultDetails label="Board scores and queen status">{boardScore}</ResultDetails> : boardScore}
+      {game.winner === undefined && boardScore}
       {game.winner===undefined && !bot && !confirm && <>
         {!available && <Text style={s.error}>Striker is blocked. Slide it to a clear position on your baseline.</Text>}
         {button(extraControls?'Hide button controls':'Button controls',()=>setExtraControls(v=>!v),busy)}
@@ -171,9 +169,19 @@ export default function CarromScreen() {
         </>}
       </>}
       {!!error && <><Text style={s.error}>{error}</Text>{bot && button('Retry computer shot',()=>setError(''))}</>}
-      {game.winner!==undefined?<>{button('Play another board',start)}{button('Back to setup',()=>setGame(undefined))}</>:confirm?<>{button('Confirm end board',()=>{setGame(undefined);setConfirm(false);},busy)}{button('Keep playing',()=>setConfirm(false))}</>:button('End board',()=>setConfirm(true),busy)}
+      {game.winner!==undefined?null:confirm?<>{button('Confirm end board',()=>{setGame(undefined);setConfirm(false);},busy)}{button('Keep playing',()=>setConfirm(false))}</>:button('End board',()=>setConfirm(true),busy)}
     </>}
-  </PlayColumns></SafeAreaView>;
+  </PlayColumns>
+    {game?.winner !== undefined && <TableResult surface="board" winnerSeat={game.winner}>
+      <ResultPanel
+        title={`${ownKind(game.winner) === 'white' ? 'White' : 'Black'} wins!`}
+        detail={`${game.names.filter((_, seat) => seat % 2 === game.winner).join(' + ')} · ${game.message}`}
+        score={`+${game.points} points`} />
+      <ResultDetails label="Board scores and queen status">{boardScore}</ResultDetails>
+      {button('Play another board', start)}
+      {button('Back to setup', () => setGame(undefined))}
+    </TableResult>}
+  </SafeAreaView>;
 }
 
 function CarromSeats({ game }: { game: Match }) {

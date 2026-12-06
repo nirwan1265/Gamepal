@@ -8,6 +8,31 @@ export type MaalRole = 'tiplu' | 'jhiplu' | 'poplu' | 'alter' | 'ordinary-joker'
 
 const redSuits = new Set(['diamonds', 'hearts']);
 
+export const DUBLI_TO_SEE = 7;
+export const DUBLI_TO_WIN = 8;
+
+export function isDubli(cards: readonly MarriageCard[]): boolean {
+  return cards.length === 2 && cards[0].id !== cards[1].id &&
+    cards[0].rank === cards[1].rank && cards[0].suit === cards[1].suit;
+}
+
+export function splitDubliPairs(cards: readonly MarriageCard[]): MarriageCard[][] {
+  const pairs: MarriageCard[][] = [];
+  const unmatched = new Map<string, MarriageCard>();
+  for (const card of cards) {
+    const key = `${card.rank}-${card.suit}`;
+    const match = unmatched.get(key);
+    if (match && isDubli([match, card])) {
+      pairs.push([match, card]);
+      unmatched.delete(key);
+    } else {
+      unmatched.set(key, card);
+    }
+  }
+  if (!pairs.length || unmatched.size) throw Error('Select complete Dubli pairs. Each pair needs the same rank and suit.');
+  return pairs;
+}
+
 export function validateOpeningGroup(cards: MarriageCard[]): OpeningValidation {
   if (cards.length === 3 && cards.every((card) => card.rank === cards[0].rank && card.suit === cards[0].suit)) {
     return { valid: true, kind: 'tunnella' };

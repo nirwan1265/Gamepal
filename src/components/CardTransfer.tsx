@@ -56,8 +56,8 @@ export function CardTransfer<T extends CardMotion>({ transfer, anchors, onComple
       // Offscreen sources and targets enter or leave through the nearest visible edge.
       function place(key: string, spreadX = 0, spreadY = 0): Point {
         const box = boxes.get(key);
-        let x = box ? box.x - root.x + box.w / 2 : root.w * (key === 'discard' ? .64 : .42);
-        let y = box ? box.y - root.y + Math.min(box.h, 70) / 2 : root.h * (key.startsWith('hand') ? .72 : .33);
+        let x = box ? box.x - root.x + box.w / 2 : root.w * (key === 'stock' ? .5 : key === 'discard' ? .64 : .42);
+        let y = box ? box.y - root.y + Math.min(box.h, 70) / 2 : root.h * (key === 'stock' ? .5 : key.startsWith('hand') ? .72 : .33);
         if (box && key === 'groups' && transfer.groupIndex !== undefined) {
           const slot = transfer.groupIndex * (GROUP_WIDTH + GROUP_GAP);
           const scroll = Math.max(0, slot + GROUP_WIDTH + 5 - box.w);

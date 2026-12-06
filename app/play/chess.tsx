@@ -1,3 +1,4 @@
+import { TableResult } from '@/src/components/TableResult';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -150,11 +151,7 @@ export default function ChessScreen() {
     <Stack.Screen options={{ title: solo ? `Chess · ${CHESS_DIFFICULTIES[difficulty].label}` : 'Chess' }} />
     <PlayColumns square contentStyle={styles.controls} board={<ChessBoard key={bottom} game={game} view={view}
       size={size} bottom={bottom} selected={selected} enabled={enabled} onSquare={tap} onMove={move} />}>
-      {game.result ? <>
-        <ResultPanel title={resultTitle} detail={game.result.reason} />
-        <Action label="Play again" primary onPress={start} />
-        <Action label="Game setup" onPress={returnToSetup} />
-      </> : ending ? <TurnPanel player="End this game?" instruction="The current board will be cleared.">
+      {game.result ? null : ending ? <TurnPanel player="End this game?" instruction="The current board will be cleared.">
         <View style={styles.row}>
           <Action label="Keep playing" primary onPress={() => setEnding(false)} />
           <Action label="End game" onPress={returnToSetup} />
@@ -177,6 +174,12 @@ export default function ChessScreen() {
         </ResultDetails>}
       </>}
     </PlayColumns>
+    {game.result && <TableResult surface="board" celebrate={winner !== 'draw'}
+      winnerSeat={winner === 'draw' ? undefined : winner === 'w' ? 0 : 1}>
+        <ResultPanel title={resultTitle} detail={game.result.reason} />
+        <Action label="Play again" primary onPress={start} />
+        <Action label="Game setup" onPress={returnToSetup} />
+    </TableResult>}
     <Modal visible={!!promotion} transparent animationType="fade" onRequestClose={() => setPromotion(undefined)}>
       {!!promotion && <View style={styles.scrim}>
         <View style={styles.promotion} accessibilityViewIsModal>

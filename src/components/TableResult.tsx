@@ -1,0 +1,111 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+
+import { TableSeatAvatar } from './TableSeatAvatar';
+
+const stars = Array.from({ length: 12 }, (_, index) => {
+  const angle = 2 * Math.PI * index / 12;
+  return {
+    x: Math.cos(angle) * (index % 2 ? 188 : 156),
+    y: Math.sin(angle) * (index % 2 ? 102 : 82),
+    size: index % 3 === 0 ? 25 : 16,
+  };
+});
+
+export function TableShowdown({ children }: { children: ReactNode }) {
+  return <View style={styles.overlay} role="dialog" aria-modal accessibilityLabel="Showdown" accessibilityViewIsModal testID="table-showdown-overlay">
+    <View pointerEvents="none" style={styles.scrim} />
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.center}>
+      <View style={[styles.sheet, styles.content]}>{children}</View>
+    </ScrollView>
+  </View>;
+}
+
+export function TableResult({ children, winnerSeat, celebrate = true, surface = 'table' }: {
+  children: ReactNode;
+  winnerSeat?: number;
+  celebrate?: boolean;
+  surface?: 'table' | 'board';
+}) {
+  const [open, setOpen] = useState(true);
+  const [progress] = useState(() => new Animated.Value(1));
+  const [burst, setBurst] = useState(false);
+  const [played, setPlayed] = useState(false);
+  const { height, width } = useWindowDimensions();
+  const spread = Math.min(width / 440, height / 300, 1);
+
+  useEffect(() => {
+    if (played || !celebrate) return;
+    let active = true;
+    let animation: Animated.CompositeAnimation | undefined;
+    void AccessibilityInfo.isReduceMotionEnabled().then(reduced => {
+      if (!active) return;
+      if (reduced) { setPlayed(true); return; }
+      progress.setValue(0);
+      setBurst(true);
+      animation = Animated.timing(progress, {
+        toValue: 1, duration: 760, easing: Easing.out(Easing.cubic), useNativeDriver: true,
+      });
+      animation.start(({ finished }) => {
+        if (active && finished) { setBurst(false); setPlayed(true); }
+      });
+    }).catch(() => {});
+    return () => {
+      active = false;
+      animation?.stop();
+    };
+  }, [celebrate, played, progress]);
+
+  if (!open) return <View pointerEvents="box-none" style={styles.reopen}>
+    <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={styles.button}>
+      <Text style={styles.buttonText}>Show results</Text>
+    </Pressable>
+  </View>;
+
+  return <View style={styles.overlay} role="dialog" aria-modal accessibilityLabel="Game results" accessibilityViewIsModal testID="table-result-overlay">
+    <View pointerEvents="none" style={styles.scrim} />
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.center} keyboardShouldPersistTaps="handled">
+      <Animated.View style={[styles.sheet, width > height && styles.landscapeSheet, burst && {
+        opacity: progress.interpolate({ inputRange: [0, 0.32, 1], outputRange: [0.75, 1, 1] }),
+        transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
+      }]}>
+        <View style={styles.bar}>
+          {winnerSeat !== undefined && <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <TableSeatAvatar seat={winnerSeat} active compact />
+          </View>}
+          <Pressable accessibilityRole="button" style={styles.button} onPress={() => setOpen(false)}>
+            <Text style={styles.buttonText}>View {surface}</Text>
+          </Pressable>
+        </View>
+        <View style={styles.content}>{children}</View>
+      </Animated.View>
+    </ScrollView>
+    {burst && <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.burst} testID="result-star-burst">
+      {stars.map((star, index) => <Animated.Text key={index} style={[styles.star, {
+        fontSize: star.size * spread,
+        color: index % 3 === 0 ? '#FFF7DC' : '#FFD478',
+        opacity: progress.interpolate({ inputRange: [0, 0.18, 0.7, 1], outputRange: [0, 1, 0.85, 0] }),
+        transform: [
+          { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [star.x * 0.26 * spread, star.x * spread] }) },
+          { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [star.y * 0.26 * spread, star.y * spread] }) },
+        ],
+      }]}>{index % 3 === 0 ? '★' : '✦'}</Animated.Text>)}
+    </View>}
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  overlay: { ...StyleSheet.absoluteFill, zIndex: 40, elevation: 25 },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(10, 21, 17, 0.52)' },
+  scroll: { flex: 1 },
+  center: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 8 },
+  sheet: { width: '94%', maxWidth: 740, backgroundColor: '#172D24', borderColor: '#E1B764', borderWidth: 1, borderRadius: 17, padding: 8, gap: 5 },
+  landscapeSheet: { width: '84%' },
+  bar: { minHeight: 44, paddingHorizontal: 3, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  content: { gap: 8 },
+  button: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 13, marginLeft: 'auto', borderRadius: 10, backgroundColor: '#F2E5C6' },
+  buttonText: { color: '#203A2F', fontSize: 13, fontWeight: '900' },
+  reopen: { position: 'absolute', right: 10, top: 8, zIndex: 40, elevation: 25 },
+  burst: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  star: { position: 'absolute', textShadowColor: '#8A6127', textShadowRadius: 5 },
+});

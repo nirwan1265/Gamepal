@@ -2,6 +2,36 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-30T08:38:58-05:00 — Codex
+
+- Marriage now declares on a double-tap or double-click of the last loose card when the hand is ready. The card goes to the center and uses the existing declaration and settlement. The Declare button still works. Drop selected cards on the felt to animate a valid opening or final group into the private Groups pile without opening the tray.
+- Verified 228 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Two complete 568×320 browser rounds covered mouse and touch grouping, invalid-group rejection, a completing draw, double-tap declaration, and the Declare button. Physical-phone timing and animation checks remain open.
+
+### 2026-11-29T21:23:22-05:00 — Codex
+
+- Added same-card double-tap and double-click discards after drawing in Marriage, Dhumbal, and Jutpatti. Marriage animates the throw to the center and keeps declaration on its own control. The shared gesture uses `useCardDoubleTap` for turn-scoped tracking. Single taps still select, and drag and button discards remain available.
+- Verified 227 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser checks covered mouse and emulated touch in all three games, selection before drawing, alternating taps, the Marriage center landing, keyboard and button discards, and a drag to the discard pile. Physical-phone tap timing remains open.
+
+### 2026-11-29T21:17:04-05:00 — Codex
+
+- Added a Call Break Points by deal table with signed scores for deals 1–5 and each player’s match total. The final screen keeps the calls, tricks, and optional chip calculation above it. Completed deal results supply the running totals and reset when a new match starts.
+- Verified 227 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser play matched all 20 scorecard cells against individual deal summaries, checked sums and chip calculations, and verified the 320px layout and a fresh points-only rematch. Physical-phone layout checks remain open.
+
+### 2026-11-29T21:08:34-05:00 — Codex
+
+- Added the Call Break chip calculation to the final score table. The caption shows the table average and rate. Each row shows its signed point difference multiplied by the rate beside the existing net chip result. The engine returns the average and row breakdown from the same settlement calculation.
+- Verified 227 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser play checked all four rows of a five-deal match at 0.25 chips per point, table readability at 320px, no early settlement, and a points-only rematch. Physical-phone layout and touch checks remain open.
+
+### 2026-11-29T20:58:17-05:00 — Codex
+
+- Added optional Call Break play chips per point at setup. The match uses its starting rate and settles against the four-player average after deal five. The final score table shows signed net chips. The default 0 rate is points-only. See the source and formula in `docs/CALL_BREAK_RULESET.md`.
+- Verified 227 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Complete browser matches covered invalid input, a 10-chip rate, a points-only rematch, and a zero-sum settlement visible at 320px. Next, check setup and final table on physical phones.
+
+### 2026-11-29T20:51:12-05:00 — Codex
+
+- Kitti now sorts submitted groups strongest to weakest with the selected run preset. Players choose the same three groups of three. Drag-to-swap, drag-to-return, and Undo remain available before committing. Tied groups follow draft slot order.
+- Verified 225 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser play verified the submitted order in solo and local showdowns with both run presets, and tied groups after a swap, Undo, and restaging. Physical-phone drag testing remains open.
+
 ### 2026-11-29T20:47:41-05:00 — Codex
 
 - Fit all three staged Kitti groups in a compact row. Mouse and touch drags swap occupied slots or return a group to the hand. Keyboard and screen-reader actions swap neighboring groups. Undo still follows staging order, and commit validates strongest to weakest.
