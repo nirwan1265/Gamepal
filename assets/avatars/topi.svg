@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="160" height="160" viewBox="0 0 160 160">
+ <title>Topi avatar</title>
+ <defs><clipPath id="portrait-clip"><circle cx="80" cy="80" r="78"/></clipPath></defs>
+ <g inkscape:groupmode="layer" inkscape:label="Background" id="background"><circle cx="80" cy="80" r="78" fill="#D8E8D5"/><circle cx="80" cy="80" r="75" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/></g>
+ <g clip-path="url(#portrait-clip)">
+  <g inkscape:groupmode="layer" inkscape:label="Hair" id="hair"><path d="M51 73 Q47 35 80 32 Q110 34 109 76 L101 70 Q101 51 80 50 Q59 52 59 71Z" fill="#252520"/></g>
+  <g inkscape:groupmode="layer" inkscape:label="Body and clothing" id="clothing"><path d="M29 136 Q33 112 58 107 L80 122 L102 107 Q128 112 132 136 L135 160 H25Z" fill="#254C56" stroke="#25343C" stroke-width="3"/><path d="M61 107 L80 130 L98 107 M80 130 V160" fill="none" stroke="#E9C46C" stroke-width="5"/><path d="M65 104 L65 117 Q80 132 95 117 L95 104" fill="#A96743"/></g>
+  <g inkscape:groupmode="layer" inkscape:label="Face" id="face"><ellipse cx="52" cy="82" rx="8" ry="12" fill="#A96743"/><ellipse cx="108" cy="82" rx="8" ry="12" fill="#A96743"/><path d="M55 64 Q56 48 80 47 Q104 48 105 65 L102 93 Q97 112 80 116 Q63 112 58 93Z" fill="#A96743" stroke="#6F4536" stroke-width="2"/><path d="M64 78 Q69 75 74 78 M86 78 Q91 75 96 78" fill="none" stroke="#292326" stroke-width="3" stroke-linecap="round"/><path d="M80 82 L77 94 Q80 97 84 94" fill="none" stroke="#89563F" stroke-width="2" stroke-linecap="round"/><path d="M71 102 Q80 107 89 102" fill="none" stroke="#6D3738" stroke-width="2.5" stroke-linecap="round"/></g>
+  <g inkscape:groupmode="layer" inkscape:label="Headwear and accessories" id="accessories"><path d="M47 57 L56 24 Q81 16 107 28 L114 59 Q81 69 47 57Z" fill="#963E44" stroke="#342C31" stroke-width="3"/><path d="M55 43 L106 51 M58 31 L106 39 M59 52 L103 32 M73 59 L91 25" stroke="#EBCB8B" stroke-width="5" opacity=".9"/><path d="M48 55 Q80 65 113 57" fill="none" stroke="#342C31" stroke-width="4"/></g>
+ </g>
+</svg>

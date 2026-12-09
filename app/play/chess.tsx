@@ -157,7 +157,7 @@ export default function ChessScreen() {
           <Action label="End game" onPress={returnToSetup} />
         </View>
       </TurnPanel> : <>
-        <TurnPanel player={turnName} instruction={instruction}>
+        <TurnPanel seat={view.turn === 'w' ? 0 : 1} player={turnName} instruction={instruction}>
           {solo && <Text style={styles.copy}>{COLOR_NAMES[view.turn]} to move</Text>}
           {game.lastMove && <Text style={styles.copy}>Last move · {game.lastMove.san}</Text>}
           {botFailed && <Action label="Retry computer move" onPress={() => setBotFailed(false)} />}

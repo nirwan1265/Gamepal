@@ -2,6 +2,16 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-30T09:13:01-05:00 — Codex
+
+- Marriage accepts a drag from the Return group control into the highlighted loose hand. The drop removes the final group through the existing action and inserts its cards together at the drop position. Outside drops cancel. Single-card edits and tapping Return group remain available.
+- Verified 228 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser checks covered mouse and touch returns before and after a draw, an empty hand, cancellation, ordering, the Return group button, single-card edits, rebuilding, and declaration. Physical-phone gesture testing remains open.
+
+### 2026-11-30T08:43:43-05:00 — Codex
+
+- Marriage now declares from a drag of the last loose card onto the highlighted discard felt. The drop selects the landing spot and uses the same validated win and settlement as double-tap and Declare. An off-felt drop leaves the card in hand.
+- Verified 228 tests, TypeScript, and Expo exports for web, iOS, and Android. Four complete browser rounds covered mouse and emulated-touch declarations, off-felt cancellation, the chosen landing position, double-tap, and Declare. Physical-phone testing remains open.
+
 ### 2026-11-30T08:38:58-05:00 — Codex
 
 - Marriage now declares on a double-tap or double-click of the last loose card when the hand is ready. The card goes to the center and uses the existing declaration and settlement. The Declare button still works. Drop selected cards on the felt to animate a valid opening or final group into the private Groups pile without opening the tray.

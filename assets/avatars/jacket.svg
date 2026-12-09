@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="160" height="160" viewBox="0 0 160 160">
+ <title>Jacket avatar</title>
+ <defs><clipPath id="portrait-clip"><circle cx="80" cy="80" r="78"/></clipPath></defs>
+ <g inkscape:groupmode="layer" inkscape:label="Background" id="background"><circle cx="80" cy="80" r="78" fill="#DFE9E5"/><circle cx="80" cy="80" r="75" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/></g>
+ <g clip-path="url(#portrait-clip)">
+  <g inkscape:groupmode="layer" inkscape:label="Hair" id="hair"><path d="M49 72 Q47 35 80 32 Q113 34 110 74 L101 68 Q99 52 80 50 Q60 52 58 69Z" fill="#282528"/></g>
+  <g inkscape:groupmode="layer" inkscape:label="Body and clothing" id="clothing"><path d="M23 160 Q27 116 55 107 L80 121 L104 107 Q134 115 137 160Z" fill="#398279" stroke="#284D53" stroke-width="3"/><path d="M58 108 L80 132 L103 108 M80 132 V160" fill="none" stroke="#F2CA75" stroke-width="5"/><circle cx="80" cy="143" r="3" fill="#F2CA75"/><path d="M65 104 L65 117 Q80 132 95 117 L95 104" fill="#C58C62"/></g>
+  <g inkscape:groupmode="layer" inkscape:label="Face" id="face"><ellipse cx="52" cy="82" rx="8" ry="12" fill="#C58C62"/><ellipse cx="108" cy="82" rx="8" ry="12" fill="#C58C62"/><path d="M55 64 Q56 48 80 47 Q104 48 105 65 L102 93 Q97 112 80 116 Q63 112 58 93Z" fill="#C58C62" stroke="#6F4536" stroke-width="2"/><path d="M64 78 Q69 75 74 78 M86 78 Q91 75 96 78" fill="none" stroke="#292326" stroke-width="3" stroke-linecap="round"/><path d="M80 82 L77 94 Q80 97 84 94" fill="none" stroke="#89563F" stroke-width="2" stroke-linecap="round"/><path d="M71 102 Q80 107 89 102" fill="none" stroke="#6D3738" stroke-width="2.5" stroke-linecap="round"/></g>
+  <g inkscape:groupmode="layer" inkscape:label="Headwear and accessories" id="accessories"><path d="M43 65 Q48 24 80 23 Q112 24 117 65 L106 68 Q98 45 80 45 Q60 46 54 68Z" fill="#344A56"/><path d="M44 66 Q80 53 116 66" fill="none" stroke="#E6C174" stroke-width="6"/></g>
+ </g>
+</svg>

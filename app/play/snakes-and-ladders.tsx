@@ -301,7 +301,7 @@ export default function SnakesScreen() {
       {button('Play this board', startGame)}
     </> : <>
       {game.winner !== undefined ? null
-      : <TurnPanel player={solo && game.current === 0 ? 'Your turn' : `${game.names[game.current]}’s turn`}>
+      : <TurnPanel seat={game.current} player={solo && game.current === 0 ? 'Your turn' : `${game.names[game.current]}’s turn`}>
       <View style={s.rollRow}>
         <AnimatedDie face={frame?.face ?? game.die} rolling={frame?.rolling ?? false}/>
         <View style={s.rollInfo}>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="160" height="160" viewBox="0 0 160 160">
+ <title>Cholo avatar</title>
+ <defs><clipPath id="portrait-clip"><circle cx="80" cy="80" r="78"/></clipPath></defs>
+ <g inkscape:groupmode="layer" inkscape:label="Background" id="background"><circle cx="80" cy="80" r="78" fill="#F4DCCB"/><circle cx="80" cy="80" r="75" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/></g>
+ <g clip-path="url(#portrait-clip)">
+  <g inkscape:groupmode="layer" inkscape:label="Hair" id="hair"><path d="M48 76 Q44 33 80 32 Q115 36 112 82 L102 80 Q102 55 80 49 Q59 54 58 78Z" fill="#26201F"/><path d="M49 72 Q37 103 50 129 L61 116 L57 73Z M111 72 Q122 104 109 130 L99 114 L103 70Z" fill="#26201F"/></g>
+  <g inkscape:groupmode="layer" inkscape:label="Body and clothing" id="clothing"><path d="M26 160 L29 135 Q35 110 60 107 L80 123 L100 107 Q126 111 132 136 L134 160Z" fill="#A73E5A" stroke="#642D46" stroke-width="3"/><path d="M52 109 Q69 137 80 141 Q92 135 109 110" fill="none" stroke="#F3C98D" stroke-width="8"/><path d="M77 140 V160" stroke="#F3C98D" stroke-width="4"/><path d="M65 104 L65 117 Q80 132 95 117 L95 104" fill="#B87850"/></g>
+  <g inkscape:groupmode="layer" inkscape:label="Face" id="face"><ellipse cx="52" cy="82" rx="8" ry="12" fill="#B87850"/><ellipse cx="108" cy="82" rx="8" ry="12" fill="#B87850"/><path d="M55 64 Q56 48 80 47 Q104 48 105 65 L102 93 Q97 112 80 116 Q63 112 58 93Z" fill="#B87850" stroke="#6F4536" stroke-width="2"/><path d="M64 78 Q69 75 74 78 M86 78 Q91 75 96 78" fill="none" stroke="#292326" stroke-width="3" stroke-linecap="round"/><path d="M80 82 L77 94 Q80 97 84 94" fill="none" stroke="#89563F" stroke-width="2" stroke-linecap="round"/><path d="M71 102 Q80 107 89 102" fill="none" stroke="#6D3738" stroke-width="2.5" stroke-linecap="round"/></g>
+  <g inkscape:groupmode="layer" inkscape:label="Headwear and accessories" id="accessories"><circle cx="80" cy="54" r="5" fill="#D79C57"/><path d="M63 48 Q80 37 97 48" fill="none" stroke="#D79C57" stroke-width="3"/></g>
+ </g>
+</svg>

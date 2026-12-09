@@ -2,10 +2,11 @@ import { Stack, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { GameFeedback } from '@/src/components/GameFeedback';
 import { TableSceneryProvider } from '@/src/components/TableScenery';
+import { AvatarProvider } from '@/src/components/AvatarProfile';
 import { StatusBar } from 'expo-status-bar';
 
 export default function RootLayout() {
-  return <GameFeedback><TableSceneryProvider><GameStack /></TableSceneryProvider></GameFeedback>;
+  return <GameFeedback><TableSceneryProvider><AvatarProvider><GameStack /></AvatarProvider></TableSceneryProvider></GameFeedback>;
 }
 
 function GameStack() {

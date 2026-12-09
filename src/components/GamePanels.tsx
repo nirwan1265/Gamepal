@@ -1,13 +1,18 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { TableSeatAvatar } from './TableSeatAvatar';
 
-export function TurnPanel({ player, instruction, children }: {
+export function TurnPanel({ player, seat, instruction, children }: {
   player: string;
+  seat?: number;
   instruction?: string;
   children?: ReactNode;
 }) {
   return <View style={styles.turn}>
-    <Text accessibilityRole="header" style={styles.player}>{player}</Text>
+    <View style={styles.turnHeading}>
+      {seat !== undefined && <TableSeatAvatar seat={seat} compact />}
+      <Text accessibilityRole="header" style={styles.player}>{player}</Text>
+    </View>
     {instruction && <Text accessibilityLiveRegion="polite" style={styles.instruction}>{instruction}</Text>}
     {children}
   </View>;
@@ -41,6 +46,7 @@ export function ResultDetails({ label, children }: { label: string; children: Re
 
 const styles = StyleSheet.create({
   turn: { backgroundColor: '#FFF8EA', borderRadius: 14, borderWidth: 1, borderColor: '#DCCFB9', padding: 12, gap: 6 },
+  turnHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   player: { color: '#17261F', fontSize: 20, fontWeight: '900' },
   instruction: { color: '#3F5548', fontSize: 14, lineHeight: 20, fontWeight: '600' },
   result: { alignSelf: 'stretch', backgroundColor: '#243E32', borderColor: '#C49955', borderWidth: 1, borderRadius: 16, padding: 18, alignItems: 'center', gap: 8 },

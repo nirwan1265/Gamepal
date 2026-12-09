@@ -1,6 +1,7 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { TableSeatAvatar } from '../TableSeatAvatar';
 import { AnimatedDie } from '../AnimatedDie';
-import { LudoBoard, LUDO_COLORS } from '../LudoBoard';
+import { LudoBoard } from '../LudoBoard';
 import { useWidePlay } from '../PlayColumns';
 import { boardRules, COLORS, type BoardSize, type Ludo } from '@/src/games/ludo/engine';
 import type { LudoFrame } from './useLudoPlayback';
@@ -37,9 +38,7 @@ export function LudoArena({ game, frame, lastFace, canRoll, movableTokens, onRol
       return <View key={color} accessible
         accessibilityLabel={`${player.name}, ${COLORS[color]}, ${home} of 4 home${active ? ', current turn' : ''}`}
         style={[s.seatSlot, s.seat, game.boardSize === 6 && s.sixSeat, active && s.activeSeat]}>
-        <View style={[s.avatar, { backgroundColor: LUDO_COLORS[color] }]}>
-          <Image source={require('../../../assets/icons/player.png')} style={s.person} />
-        </View>
+        <TableSeatAvatar seat={color} compact active={active} />
         <View style={game.boardSize === 6 ? s.sixSeatText : s.seatText}>
           <Text numberOfLines={1} style={s.name}>{player.name}</Text>
           <Text numberOfLines={1} style={[s.progress, active && s.turnTag]}>
@@ -100,11 +99,6 @@ const s = StyleSheet.create({
   },
   sixSeat: { flexDirection: 'column', gap: 3 },
   activeSeat: { borderColor: '#F2C974', backgroundColor: '#345346' },
-  avatar: {
-    width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: '#E3EADC',
-  },
-  person: { width: 19, height: 19 },
   seatText: { flex: 1, minWidth: 0 },
   sixSeatText: { width: '100%', alignItems: 'center' },
   name: { color: '#FFF8EA', fontSize: 12, fontWeight: '800' },

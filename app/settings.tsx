@@ -1,17 +1,44 @@
+import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tableBackgrounds, useTableScenery } from '@/src/components/TableScenery';
 import { useGameFeedback } from '@/src/components/GameFeedback';
+import { avatars, useAvatars } from '@/src/components/AvatarProfile';
 
 export default function SettingsScreen() {
   const { left, right, bottom } = useSafeAreaInsets();
   const { sound, vibration, ready, setPreference, cue } = useGameFeedback();
+  const { avatarForSeat, equip, ready: avatarsReady } = useAvatars();
+  const [seat, setSeat] = useState(0);
 
   const { theme, loading, selectTheme } = useTableScenery();
 
   return <ScrollView contentContainerStyle={[styles.page, {
     paddingLeft: 20 + left, paddingRight: 20 + right, paddingBottom: 40 + bottom,
   }]}>
+    <Text accessibilityRole="header" style={styles.title}>Player avatars</Text>
+    <View style={styles.seatPicker}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Previous player seat" disabled={seat === 0}
+        onPress={() => setSeat(value => value - 1)} style={[styles.seatButton, seat === 0 && styles.disabled]}>
+        <Text style={styles.seatButtonText}>‹</Text>
+      </Pressable>
+      <Text style={styles.seatLabel}>Player seat {seat + 1}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Next player seat" disabled={seat === 16}
+        onPress={() => setSeat(value => value + 1)} style={[styles.seatButton, seat === 16 && styles.disabled]}>
+        <Text style={styles.seatButtonText}>›</Text>
+      </Pressable>
+    </View>
+    <View style={styles.choices}>
+      {avatars.map(avatar => {
+        const selected = avatarForSeat(seat).id === avatar.id;
+        return <Pressable key={avatar.id} accessibilityRole="button" accessibilityLabel={`Equip ${avatar.label} for player seat ${seat + 1}`}
+          accessibilityState={{ selected, disabled: !avatarsReady }} disabled={!avatarsReady}
+          onPress={() => equip(seat, avatar.id)} style={[styles.avatarChoice, selected && styles.active]}>
+          <Image source={avatar.image} style={styles.avatarImage} />
+          <Text style={styles.avatarLabel}>{avatar.label}{selected ? ' ✓' : ''}</Text>
+        </Pressable>;
+      })}
+    </View>
     <Text accessibilityRole="header" style={styles.title}>Card table background</Text>
     <View style={styles.choices}>
       {(Object.keys(tableBackgrounds) as (keyof typeof tableBackgrounds)[]).map(key => (
@@ -51,6 +78,13 @@ const styles = StyleSheet.create({
   page: { padding: 20, paddingBottom: 40, gap: 16 },
   title: { color: '#17261F', fontSize: 30, fontWeight: '900' },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  seatPicker: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  seatButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#245C49' },
+  seatButtonText: { color: '#FFF8EA', fontSize: 30, lineHeight: 34, fontWeight: '700' },
+  seatLabel: { color: '#17261F', fontSize: 18, fontWeight: '800', minWidth: 145, textAlign: 'center' },
+  avatarChoice: { minHeight: 124, flexGrow: 1, flexBasis: 120, maxWidth: 190, alignItems: 'center', justifyContent: 'center', padding: 10, borderWidth: 2, borderRadius: 12, borderColor: '#DCCDB6', backgroundColor: '#FFFBF3' },
+  avatarImage: { width: 82, height: 82, borderRadius: 41 },
+  avatarLabel: { color: '#17261F', fontSize: 14, fontWeight: '800', textAlign: 'center' },
   theme: { flexGrow: 1, flexBasis: 125, maxWidth: 230, overflow: 'hidden', borderWidth: 2, borderColor: '#DCCDB6', borderRadius: 12, backgroundColor: '#FFFBF3' },
   active: { borderColor: '#245C49' },
   thumbnail: { width: '100%', height: 78 },

@@ -37,7 +37,7 @@ Current milestone: all fourteen catalog games have local playable prototypes. 29
 ## Git and authorship
 
 - Repository: `https://github.com/nirwan1265/Gamepal.git`; default branch: `main`.
-- Preserve Git author identity `Nirwan Tandukar <tandukar.nirwan@gmail.com>` unless the owner changes it.
+- Preserve Git author identity `nishant1251 <tandukar1251@gmail.com>` unless the owner changes it.
 - Never add Codex, Claude, or another AI as author/co-author. Commit and push only when authorized.
 - Before committing, inspect `git diff`, run relevant checks, and do not overwrite unrelated user changes.
 
@@ -80,6 +80,16 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Older handoff entries are in `docs/AGENT_HISTORY.md`. Preserve the owner’s Git identity above and inspect diffs before committing.
 
 ## Handoff log
+
+### 2026-12-09T22:00:20+05:45 — Codex
+
+- Pulled the latest main branch and resolved conflicts so the avatar feature works with the newer result overlays and larger Marriage seats. Kept the existing local Expo config edits out of the avatar commit.
+- Verified strict TypeScript, 288 tests, and the Expo web export after the pull. Physical-phone portrait sizing remains open. Next, inspect the selected portraits during play on iOS and Android.
+
+### 2026-12-07T09:53:23+05:45 — Codex
+
+- Added four original Nepali-inspired portrait avatars as layered, Inkscape-editable SVGs with matching app PNGs. Settings equips one per numbered seat and stores choices locally. Card-table seats, Ludo seats, and the other board games' turn panels display the selected portrait.
+- Verified strict TypeScript, all 276 tests, and the Expo web export. Browser checks covered the settings layout, equipping an avatar, persistence after reload, and changing seats. Physical-phone appearance and touch checks remain open. Next, try the portraits at actual seat size on iOS and Android.
 
 ### 2026-12-06T17:57:32-05:00 — Codex
 
@@ -172,13 +182,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 - Marriage now allows a card to drag directly from one final group to another. The engine validates both resulting groups and updates them together. Incompatible drops leave the original groups intact. Compatible targets highlight, and the loose hand and draw state carry through.
 - Verified 231 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser play covered a mouse move before drawing, a touch move after drawing, invalid source and destination groups, a same-group drop, and a valid declaration after editing. Physical-phone drag checks remain open.
-
-### 2026-11-30T09:13:01-05:00 — Codex
-
-- Marriage accepts a drag from the Return group control into the highlighted loose hand. The drop removes the final group through the existing action and inserts its cards together at the drop position. Outside drops cancel. Single-card edits and tapping Return group remain available.
-- Verified 228 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser checks covered mouse and touch returns before and after a draw, an empty hand, cancellation, ordering, the Return group button, single-card edits, rebuilding, and declaration. Physical-phone gesture testing remains open.
-
-### 2026-11-30T08:43:43-05:00 — Codex
-
-- Marriage now declares from a drag of the last loose card onto the highlighted discard felt. The drop selects the landing spot and uses the same validated win and settlement as double-tap and Declare. An off-felt drop leaves the card in hand.
-- Verified 228 tests, TypeScript, and Expo exports for web, iOS, and Android. Four complete browser rounds covered mouse and emulated-touch declarations, off-felt cancellation, the chosen landing position, double-tap, and Declare. Physical-phone testing remains open.

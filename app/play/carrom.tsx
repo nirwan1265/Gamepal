@@ -151,7 +151,7 @@ export default function CarromScreen() {
     </> : <>
       <CarromSeats game={game} />
       {game.winner !== undefined ? null
-      : <TurnPanel player={`${game.names[game.current]} · ${ownKind(team(game))}`}
+      : <TurnPanel seat={game.current} player={`${game.names[game.current]} · ${ownKind(team(game))}`}
         instruction={busy ? 'Pieces moving…' : confirm ? 'Board paused.' : bot
           ? `${game.names[game.current]} is lining up a ${difficulty} shot.`
           : 'Drag the striker along the baseline. Tap the board to aim, then pull back and release.'}>
