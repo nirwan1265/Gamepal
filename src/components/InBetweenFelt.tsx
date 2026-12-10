@@ -7,7 +7,7 @@ import { CardTransfer, measureAnchor, type CardAnchor } from './CardTransfer';
 import { useGameFeedback } from './GameFeedback';
 import { DENSE_CARD, PlayingCard } from './PlayingCard';
 import { CardTable, type TableSeat } from './CardTable';
-import { PlayColumns } from './PlayColumns';
+import { PlayColumns, useWidePlay } from './PlayColumns';
 import { TableHand } from './TableHand';
 import { useTableDrag } from './useTableDrag';
 import type { CardMotion } from '@/src/games/cardMotion';
@@ -25,7 +25,7 @@ const CHIP_OFFSETS = [0, 4, 8, 12];
 const CHIP_IMAGE = require('../../assets/icons/maal-chip.png');
 const CHIP_MS = 620;
 
-export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wager, result, settled, betChip, onDealt, onSettled, children }: {
+export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wager, result, settled, betChip, onDealt, onSettled, children, railAction, railStatus }: {
   posts: FlashCard[];
   seats: TableSeat[];
   viewer: number;
@@ -39,7 +39,10 @@ export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wage
   onDealt: () => void;
   onSettled: () => void;
   children: ReactNode;
+  railAction?: ReactNode;
+  railStatus?: string;
 }) {
+  const { wide } = useWidePlay();
   const [landed, setLanded] = useState(0);
   const [reversedPosts, setReversedPosts] = useState(false);
   const [faceUp, setFaceUp] = useState(false);
@@ -118,7 +121,9 @@ export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wage
       <View ref={anchor(POST_SIDES[index])} collapsable={false} style={s.slot}>
         {landed > index && <PlayingCard card={posts[index]} dense />}
       </View>
-      <Text numberOfLines={1} style={[s.caption, ownTurn && s.postCaption]}>{position === 0 ? 'Left post' : 'Right post'}</Text>
+      <Text numberOfLines={1} style={[s.caption, ownTurn && s.postCaption]} accessibilityLabel={position === 0 ? 'Left post' : 'Right post'}>
+        {position === 0 ? 'Left' : 'Right'}
+      </Text>
     </View>
   ));
 
@@ -133,31 +138,32 @@ export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wage
     </View>
     <Text style={s.caption}>Pot · {pot} chips</Text>
   </View>;
+  const wallet = <View ref={ownTurn ? seatAnchor : undefined} collapsable={false} style={[s.balance, wide && s.railBalance]}>
+    <Image source={CHIP_IMAGE} style={s.balanceChip} accessible={false} />
+    <Text style={s.caption}>{balance.toFixed(2)}</Text>
+  </View>;
+  const wagerButton = betChip && <CardDragGesture enabled={amount !== undefined} onTap={placeBet}
+    onDrag={point => { if (amount !== undefined) move(amount, point); }} onEnd={point => void releaseChip(point)}>
+    <Pressable accessibilityRole="button" accessibilityLabel={amount === undefined ? 'Set a valid wager' : `Bet ${amount} chips`}
+      disabled={amount === undefined} onPress={placeBet} testID="in-between-bet-chip"
+      style={[s.betChip, wide && s.railBetChip, amount === undefined && s.invalidBetChip]}>
+      <Image source={CHIP_IMAGE} style={[s.balanceChip, draggingAmount !== undefined && s.liftedChip]} accessible={false} />
+      <Text style={s.betChipText}>{amount === undefined ? 'Set wager' : wide ? String(amount) : `${amount} chips`}</Text>
+      {!wide && amount !== undefined && <Text style={s.betChipHint}>Drag to pot</Text>}
+    </Pressable>
+  </CardDragGesture>;
 
   return <View ref={anchor('table')} collapsable={false} style={s.live}>
-    <PlayColumns contentStyle={s.controls} locked={!!wager} hand={
+    <PlayColumns cardTable contentStyle={s.controls} locked={!!wager} railWidth={116} menuLabel={betChip ? 'Bet size' : 'Options'}
+      controlsKey={`${seatId}:${Boolean(wager)}:${Boolean(result)}`} railStatus={railStatus}
+      railStart={<>{wallet}{railAction}</>} railEnd={wagerButton} hand={
       <TableHand seat={viewer} name={seats[viewer].name} active={ownTurn && !settled}
         reorder={ownTurn && !settled && !deal && !wager && !result ? {
           ids: postOrder.map(index => POST_SIDES[index]),
           onOrder: ids => setReversedPosts(ids[0] === 'right'),
         } : undefined}
         empty={`Watching ${player}`}
-        trailing={<View style={s.handTrailing}>
-          <View ref={ownTurn ? seatAnchor : undefined} collapsable={false} style={s.balance}>
-            <Image source={CHIP_IMAGE} style={s.balanceChip} accessible={false} />
-            <Text style={s.caption}>{balance.toFixed(2)}</Text>
-          </View>
-          {betChip && <CardDragGesture enabled={amount !== undefined} onTap={placeBet}
-            onDrag={point => { if (amount !== undefined) move(amount, point); }} onEnd={point => void releaseChip(point)}>
-            <Pressable accessibilityRole="button" accessibilityLabel={amount === undefined ? 'Set a valid wager' : `Bet ${amount} chips`}
-              disabled={amount === undefined} onPress={placeBet} testID="in-between-bet-chip"
-              style={[s.betChip, amount === undefined && s.invalidBetChip]}>
-              <Image source={CHIP_IMAGE} style={[s.balanceChip, draggingAmount !== undefined && s.liftedChip]} accessible={false} />
-              <Text style={s.betChipText}>{amount === undefined ? 'Set a valid wager' : `${amount} chips`}</Text>
-              {amount !== undefined && <Text style={s.betChipHint}>Drag to pot</Text>}
-            </Pressable>
-          </CardDragGesture>}
-        </View>}>
+        trailing={!wide && <View style={s.handTrailing}>{wallet}{wagerButton}</View>}>
         {ownTurn && postCards}
       </TableHand>
     } board={
@@ -253,9 +259,11 @@ const s = StyleSheet.create({
   controls: { padding: 8, paddingBottom: 24, gap: 8 },
   handTrailing: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   balance: { alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 5 },
+  railBalance: { minHeight: 44, backgroundColor: '#243D32', borderRadius: 9 },
   balanceChip: { width: 21, height: 21 },
   betChip: { minHeight: 52, minWidth: 74, paddingHorizontal: 5, paddingVertical: 3, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1C5546', borderRadius: 9 },
-  betChipText: { color: '#FFF4D4', fontSize: 12, fontWeight: '900' },
+  railBetChip: { minHeight: 44, minWidth: 52, flexDirection: 'row', gap: 2, borderWidth: 1, borderColor: '#B29164' },
+  betChipText: { color: '#FFF4D4', fontSize: 14, fontWeight: '900' },
   betChipHint: { color: '#E3F2EB', fontSize: 10, fontWeight: '700' },
   invalidBetChip: { opacity: 0.55 },
   liftedChip: { opacity: 0 },
@@ -267,8 +275,8 @@ const s = StyleSheet.create({
   potDrop: { minWidth: 44, paddingHorizontal: 4, paddingBottom: 3 },
   dropOutline: { ...StyleSheet.absoluteFill, borderRadius: 10, borderWidth: 2, borderColor: '#FFD886' },
   slot: { ...DENSE_CARD, borderRadius: 9, borderWidth: 1, borderColor: '#51927C', borderStyle: 'dashed' },
-  caption: { color: '#FFF8EA', fontSize: 11, fontWeight: '700', textAlign: 'center', maxWidth: '100%' },
-  postCaption: { fontSize: 9 },
+  caption: { color: '#FFF8EA', fontSize: 14, fontWeight: '700', textAlign: 'center', maxWidth: '100%' },
+  postCaption: { fontSize: 13 },
   stacks: { flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'flex-end', width: '100%', marginTop: 4 },
   stack: { width: 36, height: 37, alignItems: 'center', justifyContent: 'center' },
   deck: { width: 31, height: 37, borderRadius: 6, borderColor: '#FFD983', borderWidth: 1, padding: 4, backgroundColor: '#A93831' },

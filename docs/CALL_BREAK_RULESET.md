@@ -36,7 +36,7 @@ This optional Gamepal house rule follows the table-average settlement in the [Ne
 
 ## Interface-only controls
 
-The landscape hand shows all 13 cards without scrolling. Each card has a 44-by-48-point touch target. A second row appears on narrower phones. Drag within the hand to reorder cards, or use Sort by suit. During a trick, tap a legal card or drag it to the felt. The deal button randomizes the dealer, deck, and hands.
+The landscape hand shows all 13 cards without scrolling. Each card has a 44-by-56-point touch target. A second row appears on narrower phones. Drag within the hand to reorder cards, or use Sort by suit. During a trick, tap a legal card or drag it to the felt. The deal button randomizes the dealer, deck, and hands.
 
 Sources: [Nepali Games rules](https://nepali.games/call-break/how-to-play), [Nepali Games scoring](https://nepali.games/tools/call-break-score/how-to-play), and [Pagat: Call Bridge](https://www.pagat.com/auctionwhist/call_bridge.html).
 

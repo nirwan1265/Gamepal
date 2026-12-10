@@ -1,5 +1,6 @@
 import { TableResult, TableShowdown } from '@/src/components/TableResult';
-import { PlayColumns } from '@/src/components/PlayColumns';
+import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
+import { TableAction } from '@/src/components/TableAction';
 import { ScoreTable } from '@/src/components/ScoreTable';
 import { HandOrderControls } from '@/src/components/HandOrderControls';
 import { useHandOrder } from '@/src/hooks/useHandOrder';
@@ -28,6 +29,7 @@ import {chooseFlashAction, observeFlash, type Difficulty} from '@/src/games/flas
 type Playback = { before: FlashRound; after: FlashRound; wager: Wager };
 
 export default function FlashPlayScreen() {
+  const { wide } = useWidePlay();
   const [playerCount, setPlayerCount] = useState(4);
   const [names, setNames] = useState(Array.from({ length: 17 }, (_, index) => `Player ${index + 1}`));
   const [bootInput, setBootInput] = useState('10');
@@ -282,23 +284,31 @@ export default function FlashPlayScreen() {
   const opponent = activePlayers.length === 2 ? activePlayers.find((player) => player.id !== activePlayer?.id) : undefined;
   const showCost = activePlayer ? round.currentStake * (activePlayer.status === 'seen' ? 2 : 1) : 0;
   const canRequestShow = !!activePlayer && activePlayers.length === 2 && !(activePlayer.status === 'seen' && opponent?.status === 'blind');
+  const wagerChip = showChip && <CardDragGesture enabled={canDragChip} onTap={placeBet}
+    onDrag={point => { if (!activePlayback.current) moveChip(betAmount, point); }} onEnd={point => void releaseChip(point)}>
+    <Pressable accessibilityRole="button" accessibilityLabel={validBetAmount ? `Bet ${formatChips(betAmount)}` : 'Set a valid bet'}
+      disabled={!canDragChip} onPress={placeBet} testID="flash-bet-chip"
+      style={[styles.betChip, wide && styles.railBetChip, !canDragChip && styles.disabled]}>
+      <View pointerEvents="none" style={draggedAmount !== undefined && styles.chipLifted}><FlashChip /></View>
+      <Text style={styles.betChipText}>{validBetAmount ? wide ? String(betAmount) : formatChips(betAmount) : 'Set bet'}</Text>
+      {!wide && validBetAmount && <Text style={styles.betChipHint}>Drag to pot</Text>}
+    </Pressable>
+  </CardDragGesture>;
 
   return <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title: 'Flash table' }} />
     <TableScenery />
     <View ref={tableRef} collapsable={false} style={styles.live}>
-      <PlayColumns contentStyle={styles.tablePage} locked={moving} hand={
+      <PlayColumns cardTable contentStyle={styles.tablePage} locked={moving} railWidth={128} menuLabel={turnReady ? 'Bet size' : 'Options'}
+        controlsKey={`${round.currentPlayer}:${round.turnReady}:${moving}`}
+        railStatus={!round.result ? message || botError || (turnReady ? `${seat.status === 'blind' ? 'Blind' : 'Seen'} · ${turnName}` : turnName) : undefined}
+        railStart={!round.result && !showdownOverlay && <>
+          {turnReady && seat.status === 'blind' && <TableAction rail label="Look" hint="Look at my cards" disabled={moving} onPress={seeCards} />}
+          {turnReady && <TableAction rail label="Fold" hint="Pack / fold" disabled={moving} onPress={fold} />}
+          {!turnReady && !botTurn && <TableAction rail label="Begin" hint="Begin my turn" emphasized onPress={beginTurn} />}
+        </>} railEnd={wagerChip} hand={
         <TableHand seat={seat.id} name={seat.name} active={turnReady} empty="Packed"
-          trailing={showChip && <CardDragGesture enabled={canDragChip} onTap={placeBet}
-            onDrag={point => { if (!activePlayback.current) moveChip(betAmount, point); }} onEnd={point => void releaseChip(point)}>
-            <Pressable accessibilityRole="button" accessibilityLabel={validBetAmount ? `Bet ${formatChips(betAmount)}` : 'Set a valid bet'}
-              disabled={!canDragChip} onPress={placeBet} testID="flash-bet-chip"
-              style={[styles.betChip, !canDragChip && styles.disabled]}>
-              <View pointerEvents="none" style={draggedAmount !== undefined && styles.chipLifted}><FlashChip /></View>
-              <Text style={styles.betChipText}>{validBetAmount ? formatChips(betAmount) : 'Set a valid bet'}</Text>
-              {validBetAmount && <Text style={styles.betChipHint}>Drag to pot</Text>}
-            </Pressable>
-          </CardDragGesture>}
+          trailing={!wide && wagerChip}
           reorder={handVisible && turnReady && !moving ? { ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder } : undefined}>
           {seated && handOrder.ordered.map(card => (
             <PlayingCard key={card.id} dense card={handVisible ? card : undefined} faceDown={!handVisible} />
@@ -321,7 +331,7 @@ export default function FlashPlayScreen() {
             <Text style={styles.handLabel}>
               {!seated ? 'You packed' : handVisible ? flashHandLabels[rankFlashHand(seat.hand, sequenceRule).category] : 'Your hand · face down'}
             </Text>
-            {turnReady && seat.status === 'blind' && <Pressable accessibilityRole="button" disabled={moving}
+            {!wide && turnReady && seat.status === 'blind' && <Pressable accessibilityRole="button" disabled={moving}
               style={[styles.seeButton, moving && styles.disabled]} onPress={seeCards}><Text style={styles.seeButtonText}>Look at my cards</Text></Pressable>}
           </View>
           {turnReady && handVisible && <HandOrderControls {...handOrder} disabled={moving} />}
@@ -343,15 +353,15 @@ export default function FlashPlayScreen() {
               style={[styles.showButton, (moving || !canRequestShow) && styles.disabled]} onPress={requestShow}>
               <Text style={styles.showButtonText}>{canRequestShow ? `Pay ${formatChips(showCost)} for show` : 'Cannot show a blind player'}</Text>
             </Pressable>}
-            <Pressable accessibilityRole="button" disabled={moving} style={[styles.foldButton, moving && styles.disabled]}
-              onPress={fold}><Text style={styles.foldButtonText}>Pack / fold</Text></Pressable>
+            {!wide && <Pressable accessibilityRole="button" disabled={moving} style={[styles.foldButton, moving && styles.disabled]}
+              onPress={fold}><Text style={styles.foldButtonText}>Pack / fold</Text></Pressable>}
           </> : botTurn ? <>
             {!!botError && <><Text style={styles.error}>{botError}</Text>
               <Pressable style={styles.goldButton} onPress={() => { setBotError(''); setRetry(n => n + 1); }}><Text style={styles.goldButtonText}>Retry computer turn</Text></Pressable></>}
             <Pressable disabled={moving} style={[styles.foldButton, moving && styles.disabled]} onPress={() => setRound(undefined)}>
               <Text style={styles.foldButtonText}>End practice · reset table</Text>
             </Pressable>
-          </> : <Pressable accessibilityRole="button" style={styles.goldButton} onPress={beginTurn}>
+          </> : !wide && <Pressable accessibilityRole="button" style={styles.goldButton} onPress={beginTurn}>
             <Text style={styles.goldButtonText}>Begin my turn</Text>
           </Pressable>}
         </TurnPanel>}
@@ -413,14 +423,15 @@ const styles = StyleSheet.create({
   handoffText: { color: '#C8D3CC', fontSize: 15, lineHeight: 23, maxWidth: 360, textAlign: 'center', marginTop: 10 },
   tablePage: { padding: 4, paddingBottom: 16, gap: 10, width: '100%', maxWidth: 720, alignSelf: 'center' },
   tableHeader: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  stat: { flexGrow: 1, minWidth: '23%', backgroundColor: '#17261F', borderRadius: 12, padding: 10 }, statLabel: { color: '#C8D3CC', fontSize: 8, fontWeight: '800', textTransform: 'uppercase' }, statValue: { color: '#FFF8EA', fontSize: 13, fontWeight: '900', marginTop: 3 },
+  stat: { flexGrow: 1, minWidth: '23%', backgroundColor: '#17261F', borderRadius: 12, padding: 10 }, statLabel: { color: '#C8D3CC', fontSize: 12, fontWeight: '800', textTransform: 'uppercase' }, statValue: { color: '#FFF8EA', fontSize: 16, fontWeight: '900', marginTop: 3 },
   handArea: { backgroundColor: '#1C5546', borderRadius: 14, padding: 10, alignItems: 'center' }, handLabel: { color: '#FFF8EA', fontSize: 12, fontWeight: '900', marginBottom: 9 }, cards: { flexDirection: 'row', gap: 9 },
   seeButton: { minHeight: 45, backgroundColor: '#FFF8EA', borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, marginTop: 8 }, seeButtonText: { color: '#17261F', fontWeight: '900' },
-  betTitle: { color: '#17261F', fontSize: 17, fontWeight: '900' }, betRange: { color: '#603B16', fontSize: 12, marginTop: 5 },
+  betTitle: { color: '#17261F', fontSize: 17, fontWeight: '900' }, betRange: { color: '#603B16', fontSize: 14, marginTop: 5 },
   betButton: { marginTop: 0 },
   betChip: { minHeight: 52, minWidth: 74, paddingHorizontal: 6, paddingVertical: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1C5546', borderRadius: 9 },
-  betChipText: { color: '#FFF4D4', fontSize: 12, fontWeight: '900' },
-  betChipHint: { color: '#E3F2EB', fontSize: 10, fontWeight: '700' },
+  railBetChip: { minHeight: 44, minWidth: 58, flexDirection: 'row', gap: 4, borderWidth: 1, borderColor: '#B29164' },
+  betChipText: { color: '#FFF4D4', fontSize: 14, fontWeight: '900' },
+  betChipHint: { color: '#E3F2EB', fontSize: 12, fontWeight: '700' },
   chipLifted: { opacity: 0 },
   chipPreview: { position: 'absolute', top: 0, left: 0, zIndex: 21 },
   betInputRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, alignItems: 'center', marginTop: 2 }, betInput: { flex: 1, minWidth: 48, marginBottom: 0 }, quickButton: { minHeight: 48, minWidth: 44, backgroundColor: '#E7DDC9', borderRadius: 11, alignItems: 'center', justifyContent: 'center' }, quickText: { color: '#603B16', fontWeight: '900', fontSize: 12 },

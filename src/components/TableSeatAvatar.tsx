@@ -3,11 +3,11 @@ import { useAvatars } from './AvatarProfile';
 
 const seatColors = ['#224C43', '#683C31', '#34526D', '#584266', '#66622D'];
 
-export function TableSeatAvatar({ seat, active, seen = false, compact = false, large = false }: {
-  seat: number; active?: boolean; seen?: boolean; compact?: boolean; large?: boolean;
+export function TableSeatAvatar({ seat, active, seen = false, compact = false }: {
+  seat: number; active?: boolean; seen?: boolean; compact?: boolean;
 }) {
   const { avatarForSeat } = useAvatars();
-  return <View style={[styles.avatar, compact && styles.compact, large && (compact ? styles.medium : styles.large), { backgroundColor: seatColors[seat % seatColors.length] }, active && styles.active]}>
+  return <View style={[styles.avatar, compact && styles.compact, { backgroundColor: seatColors[seat % seatColors.length] }, active && styles.active]}>
     <Image source={avatarForSeat(seat).image} style={styles.player} />
     {seen && <View accessible accessibilityLabel="Maal seen" style={styles.seen}>
       <Image source={require('../../assets/icons/seen.png')} style={styles.eye} />
@@ -16,12 +16,10 @@ export function TableSeatAvatar({ seat, active, seen = false, compact = false, l
 }
 
 const styles = StyleSheet.create({
-  avatar: { width: 37, height: 37, borderRadius: 19, borderColor: '#A5BB9F', borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 7, overflow: 'visible' },
-  compact: { width: 31, height: 31, marginTop: 0 },
-  medium: { width: 38, height: 38, borderRadius: 19 },
-  large: { width: 46, height: 46, borderRadius: 23, marginTop: 0 },
+  avatar: { width: 48, height: 48, borderRadius: 24, borderColor: '#A5BB9F', borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 7, overflow: 'visible' },
+  compact: { width: 40, height: 40, borderRadius: 20, marginTop: 0 },
   active: { borderColor: '#F3CB7B', borderWidth: 3 },
-  player: { width: '100%', height: '100%', borderRadius: 23 },
+  player: { width: '100%', height: '100%', borderRadius: 24 },
   seen: { position: 'absolute', right: -9, top: -9, borderRadius: 12, padding: 3, backgroundColor: '#805427', borderColor: '#FFF0B6', borderWidth: 1 },
-  eye: { width: 12, height: 12 },
+  eye: { width: 15, height: 15 },
 });

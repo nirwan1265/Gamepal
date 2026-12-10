@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createMarriageDeck, type MarriageRank, type MarriageSuit } from './deck';
 import { availableStockCount, createRound, drawableStockCount, editMarriageFinalGroups, nextMarriageSeat, playMarriage, restoreFinalGroupEdit, type Round } from './engine';
-import { scorePlayerMaal } from './scoring';
+import { describeTransfer } from './presentation';
+import { DUBLI_WIN_BONUS, scorePlayerMaal } from './scoring';
 
 const deck = createMarriageDeck();
 const card = (rank: MarriageRank, suit: MarriageSuit, copy = 1) => deck.find(item =>
@@ -68,7 +69,7 @@ describe('Marriage opening and Dubli routes', () => {
     expect(after.handVisible).toBe(false);
   });
 
-  it('restages previously shown cards as editable exact pairs and declares Dubli with one loose discard', () => {
+  it.each([false, true])('restages previously shown cards and wins from the eighth Dubli pair (draw first: %s)', drawFirst => {
     const pairs = (['A', '2', '3', '4', '6', '7', '8', '9'] as const)
       .map(rank => [card(rank, 'clubs'), card(rank, 'clubs', 2)]);
     const firstGroup = pairs.slice(0, 3).map(pair => pair[0]);
@@ -92,15 +93,37 @@ describe('Marriage opening and Dubli routes', () => {
     game = playMarriage(game, { type: 'return-dubli', groupIndex: 0 });
     expect(game.players[0].hand).toEqual(expect.arrayContaining(pairs[0]));
     game = addPair(game, pairs[0]);
-    game = playMarriage(game, { type: 'draw', source: 'stock' });
-    expect(() => playMarriage(game, { type: 'win' })).toThrow('eight Dubli pairs');
-    game = addPair(game, pairs[7]);
-    const won = playMarriage(game, { type: 'win', id: spares[0].id });
+    if (drawFirst) {
+      game = playMarriage(game, { type: 'draw', source: 'stock' });
+      expect(() => playMarriage(game, { type: 'win' })).toThrow('Lay down eight Dubli pairs');
+    }
+    const action = { type: 'group', ids: pairs[7].map(card => card.id) } as const;
+    expect(() => editMarriageFinalGroups({ ...game, currentPlayer: 1 }, 0, action)).toThrow('Wait for your turn');
+    const won = playMarriage(game, action);
     expect(won.winnerId).toBe(0);
+    expect(won.currentPlayer).toBe(0);
     expect(won.players[0].dublis).toHaveLength(8);
-    expect(won.players[0].hand).toHaveLength(5);
-    expect(won.discardPile.at(-1)).toBe(spares[0]);
-    expect(won.result![0].change).toBe(won.result![0].maalPoints + 15);
+    expect(won.players[0].hand).toEqual(drawFirst ? [...spares, rest[22]] : spares);
+    expect(won.discardPile).toBe(game.discardPile);
+    expect(won.result![0].maalPoints).toBe(scorePlayerMaal(won.players[0], tiplu).total);
+    expect(won.result![0].dubliPoints).toBe(DUBLI_WIN_BONUS);
+    const motion = describeTransfer({ ...game, handVisible: true }, won, action, true);
+    expect(motion?.flights.map(flight => [flight.to, flight.card])).toEqual(pairs[7].map(card => ['dubli-show', card]));
+  });
+
+  it('settles eight pairs at once and reveals Tiplu when the winner has yet to see maal', () => {
+    const pairs = (['A', '2', '3', '4', '5', '6', '7', '8'] as const).flatMap(rank => [card(rank, 'clubs'), card(rank, 'clubs', 2)]);
+    const initial = createRound(['A', 'B'], () => 0);
+    const rest = deck.filter(card => !pairs.includes(card));
+    const round = { ...initial, players: [
+      { ...initial.players[0], hand: [...pairs, ...rest.slice(0, 5)], dubli: true, hasDiscarded: true },
+      { ...initial.players[1], hand: rest.slice(5, 26) },
+    ], stock: rest.slice(27), discardPile: [rest[26]] };
+    const won = playMarriage(round, { type: 'group', ids: pairs.map(card => card.id) }, { randomIndex: () => 1 });
+    expect(won.winnerId).toBe(0);
+    expect(won.maalCard).toBe(round.stock[1]);
+    expect(won.players[0].hasSeenMaal).toBe(true);
+    expect(won.discardPile).toBe(round.discardPile);
   });
 
   it('requires seven staged pairs before the Dubli maal reveal', () => {

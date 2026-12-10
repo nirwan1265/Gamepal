@@ -1,5 +1,6 @@
 import { TableResult, TableShowdown } from '@/src/components/TableResult';
-import { PlayColumns } from '@/src/components/PlayColumns';
+import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
+import { TableAction } from '@/src/components/TableAction';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -12,7 +13,7 @@ import { CardTransfer, type CardAnchor } from '@/src/components/CardTransfer';
 import { useGameFeedback } from '@/src/components/GameFeedback';
 import { ResultPanel, TurnPanel } from '@/src/components/GamePanels';
 import { FinalJokerReveal, JokerDiscardPile, JokerFace } from '@/src/components/JokerMotion';
-import { DENSE_CARD, PlayingCard } from '@/src/components/PlayingCard';
+import { DENSE_CARD, MINI_CARD, PlayingCard, SHORT_CARD } from '@/src/components/PlayingCard';
 import { ScoreTable } from '@/src/components/ScoreTable';
 import { TableScenery } from '@/src/components/TableScenery';
 import { TableHand } from '@/src/components/TableHand';
@@ -44,6 +45,7 @@ const DEAL_SIZE = 53;
 const cardCount = (count: number) => count === 1 ? '1 card' : `${count} cards`;
 
 export default function JokerScreen() {
+  const { wide, short } = useWidePlay();
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
   const [game, setGame] = useState<Game>();
   const [solo, setSolo] = useState(useInitialSolo());
@@ -55,7 +57,7 @@ export default function JokerScreen() {
   const pending = useRef<Playback | undefined>(undefined);
   const anchors = useRef(new Map<string, CardAnchor>());
   const { source: draggedIndex, position: dragPosition, move: moveDraw, drop, cancel: cancelDrawDrag } =
-    useTableDrag<number>(game, () => anchors.current.get('table'), handTarget, DENSE_CARD);
+    useTableDrag<number>(game, () => anchors.current.get('table'), handTarget, short ? SHORT_CARD : DENSE_CARD);
   const { cue } = useGameFeedback();
   const botTurn = !!game && game.loserId === undefined && solo && game.current !== 0;
   const active = game?.players[game.current];
@@ -307,7 +309,11 @@ export default function JokerScreen() {
     <Stack.Screen options={{ title: 'Joker table' }} />
     <TableScenery />
     <View ref={anchor('table')} collapsable={false} style={s.live}>
-      <PlayColumns contentStyle={s.play} locked={!!playback} hand={
+      <PlayColumns cardTable contentStyle={s.play} locked={!!playback} railWidth={68}
+        controlsKey={`${table.current}:${table.privateReady}:${Boolean(playback)}`}
+        railStatus={resultOverlay || opening ? undefined : botError || (canDraw ? 'Pick a face-down card' : botTurn ? `${active?.name} · Drawing` : message)}
+        railStart={showHand && <TableAction rail label="Random" hint="Random shuffle & draw" emphasized disabled={!canDraw} onPress={() => drawAt()} />}
+        hand={
         <TableHand seat={viewer.id} name={viewer.name} active={!!showHand}
           handRef={handTarget} dropActive={canDraw && draggedIndex !== undefined}
           reorder={canDraw ? { ids: handOrder.ordered.map(card => card.id), onOrder: reorderOwn, onTap: toggleOwn } : undefined}
@@ -332,7 +338,7 @@ export default function JokerScreen() {
           renderSeatExtra={seat => opening
             ? <View ref={anchor(seatSlot(seat.id))} collapsable={false} style={s.seatAnchor} />
             : <Text style={s.seatPairs}>{table.players[seat.id].pairs} pairs</Text>}>
-          <View style={s.felt}>
+          <View style={[s.felt, short && s.shortFelt]}>
             {!opening && !resultOverlay && <>
               <Text style={s.centerLabel}>{botTurn ? `${active?.name} draws from ${target?.name}` : `Draw from ${target?.name}`}</Text>
               <ScrollView horizontal scrollEnabled={!playback && draggedIndex === undefined} style={s.targetRail} contentContainerStyle={s.targetCards}>
@@ -342,25 +348,25 @@ export default function JokerScreen() {
                     accessibilityElementsHidden={lifted} importantForAccessibility={lifted ? 'no-hide-descendants' : 'auto'}>
                     <CardDragGesture enabled={canDraw} vertical onTap={() => drawAt(index)}
                       onDrag={point => { if (!pending.current) moveDraw(index, point); }} onEnd={point => void dropDraw(index, point)}>
-                      <PlayingCard faceDown dense onPress={canDraw ? () => drawAt(index) : undefined} />
+                      <PlayingCard faceDown dense short={short} onPress={canDraw ? () => drawAt(index) : undefined} />
                     </CardDragGesture>
                   </View>;
                 })}
               </ScrollView>
             </>}
-            <View style={s.receivingArea}>
+            <View style={[s.receivingArea, short && s.shortReceiving]}>
               <View style={s.receipt}>
                 {([0, 1] as const).map(index => (
                   <View key={index} ref={anchor(opening && index === 0 ? seatSlot(0) : receiptSlot(index))} collapsable={false}
-                    style={s.receiptSlot}>
+                    style={[s.receiptSlot, short && MINI_CARD]}>
                     {drawMotion?.phase === 'hold' && (index === 0 || drawMotion.draw.pair) &&
-                      <DrawnCard card={index === 0 ? drawMotion.draw.card : drawMotion.draw.pair?.[1]} visible={drawMotion.privateFaces} />}
-                    {opening && index === 0 && <PlayingCard compact faceDown />}
+                      <DrawnCard card={index === 0 ? drawMotion.draw.card : drawMotion.draw.pair?.[1]} visible={drawMotion.privateFaces} mini={short} />}
+                    {opening && index === 0 && <PlayingCard compact mini={short} faceDown />}
                   </View>
                 ))}
               </View>
               <Text style={s.centerCaption}>{opening ? table.players[0].name : drawMotion?.draw.pair && drawMotion.phase !== 'draw' ? 'Matched pair' : 'Drawn card'}</Text>
-              <View style={s.pilePosition}><JokerDiscardPile pairs={pileCount} anchor={anchor('discard')} /></View>
+              <View style={[s.pilePosition, short && s.shortPilePosition]}><JokerDiscardPile pairs={pileCount} anchor={anchor('discard')} mini={short} /></View>
             </View>
           </View>
         </CardTable>
@@ -369,9 +375,9 @@ export default function JokerScreen() {
           instruction={canDraw ? 'Drag a face-down card to your hand, tap it, or draw at random.' : undefined}>
           <Text style={s.panelTitle}>Your hand · {active?.pairs} pairs discarded</Text>
           <Text style={s.panelMessage}>Drag cards to reorder.</Text>
-          <Pressable accessibilityRole="button" style={[s.random, !canDraw && s.disabled]} disabled={!canDraw} onPress={() => drawAt()}>
+          {!wide && <Pressable accessibilityRole="button" style={[s.random, !canDraw && s.disabled]} disabled={!canDraw} onPress={() => drawAt()}>
             <Text style={s.goldText}>Random shuffle & draw</Text>
-          </Pressable>
+          </Pressable>}
           <View style={s.actions}>
             <Pressable disabled={!canDraw} style={s.small} onPress={() => active && arrangeOwn(shuffleJokerCards(active.hand))}><Text style={s.smallText}>Shuffle my hand</Text></Pressable>
             <Pressable disabled={!canDraw || selectedOwn.length !== 2} style={[s.small, selectedOwn.length !== 2 && s.disabled]} onPress={switchOwn}>
@@ -398,7 +404,7 @@ export default function JokerScreen() {
       {canDraw && draggedIndex !== undefined && <Animated.View pointerEvents="none" accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants" testID="joker-drag-preview"
         style={[s.dragPreview, { transform: dragPosition.getTranslateTransform() }]}>
-        <PlayingCard faceDown dense />
+        <PlayingCard faceDown dense short={short} />
       </Animated.View>}
       {transfer && <CardTransfer key={playback?.phase} transfer={transfer} anchors={anchors.current} onComplete={finishTransfer} />}
     </View>
@@ -407,10 +413,10 @@ export default function JokerScreen() {
   </SafeAreaView>;
 }
 
-function DrawnCard({ card, visible }: { card?: JokerCard; visible: boolean }) {
-  if (!visible || !card) return <PlayingCard faceDown compact />;
-  if (card.rank === 'JOKER') return <JokerFace />;
-  return <PlayingCard card={card} compact />;
+function DrawnCard({ card, visible, mini }: { card?: JokerCard; visible: boolean; mini?: boolean }) {
+  if (!visible || !card) return <PlayingCard faceDown compact mini={mini} />;
+  if (card.rank === 'JOKER') return <JokerFace mini={mini} />;
+  return <PlayingCard card={card} compact mini={mini} />;
 }
 
 const s = StyleSheet.create({
@@ -432,17 +438,20 @@ const s = StyleSheet.create({
   handoffName: { color: '#FFF8EA', fontSize: 37, fontWeight: '900', textAlign: 'center', marginTop: 7 },
   copyLight: { color: '#C8D3CC', fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 9 },
   felt: { width: '100%', alignItems: 'center', paddingHorizontal: 5, paddingBottom: 10 },
+  shortFelt: { paddingBottom: 2 },
   centerLabel: { color: '#FFF7E5', fontWeight: '800', textAlign: 'center' },
-  centerCaption: { color: '#C1DBCE', fontWeight: '700', fontSize: 11, textAlign: 'center', marginTop: 4 },
+  centerCaption: { color: '#C1DBCE', fontWeight: '700', fontSize: 14, textAlign: 'center', marginTop: 4 },
   targetRail: { width: '100%', flexGrow: 0 },
   targetCards: { flexGrow: 1, flexDirection: 'row', justifyContent: 'center', gap: 5, paddingVertical: 5 },
   random: { minHeight: 44, backgroundColor: '#D5A94E', borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 13, marginTop: 8 },
   receivingArea: { width: '100%', maxWidth: 278, position: 'relative', alignItems: 'center', paddingRight: 66, paddingTop: 10, minHeight: 115 },
+  shortReceiving: { minHeight: 77, paddingRight: 53, paddingTop: 3 },
   receipt: { flexDirection: 'row', gap: 5 },
   receiptSlot: { width: 50, height: 70, borderRadius: 9, borderColor: '#51927C', borderWidth: 1, borderStyle: 'dashed' },
   pilePosition: { position: 'absolute', right: 4, top: 9 },
+  shortPilePosition: { top: 2 },
   seatAnchor: { width: 12, height: 1 },
-  seatPairs: { color: '#C1DBCE', fontWeight: '600', fontSize: 10 },
+  seatPairs: { color: '#D9E9DF', fontWeight: '600', fontSize: 13 },
   panelTitle: { color: '#17261F', fontSize: 16, fontWeight: '900', flexShrink: 1 },
   panelMessage: { color: '#3F5548', fontSize: 14, lineHeight: 20 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 14 },

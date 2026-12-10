@@ -1,5 +1,6 @@
 import { TableResult, TableShowdown } from './TableResult';
-import { PlayColumns } from '@/src/components/PlayColumns';
+import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
+import { TableAction } from './TableAction';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -39,6 +40,7 @@ type DrawSource = Extract<Action, { type: 'draw' }>['source'];
 const DRAW_CARD_SIZE = { width: 50, height: 70 };
 
 export function DrawPairsTable({ mode }: { mode: Mode }) {
+  const { wide } = useWidePlay();
   const dhumbal = mode === 'dhumbal';
   const title = dhumbal ? 'Dhumbal / Jhyap' : 'Joot Paati / Jutpatti';
   const [count, setCount] = useState(2);
@@ -306,7 +308,14 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
     <Stack.Screen options={{ title }} />
     {showBoard && <TableScenery />}
     <View ref={anchor('table')} collapsable={false} style={s.live}>
-      <PlayColumns board={board} contentStyle={s.page} locked={!!moving} hand={showBoard && (
+      <PlayColumns cardTable board={board} contentStyle={s.page} locked={!!moving} railWidth={105}
+        controlsKey={`${game?.current}:${game?.drawn}:${winner}`}
+        railStatus={game && winner === undefined && !showdownOverlay ? error || (botTurn ? `${playerName(game.current)} · Thinking` : game.drawn ? 'Choose a discard or declare' : 'Draw a card') : undefined}
+        railStart={game && visible && !botTurn && winner === undefined && !showdownOverlay &&
+          <TableAction rail label={dhumbal ? 'Call' : 'Declare'} hint={dhumbal ? 'Call Dhumbal' : 'Declare Jut'} disabled={!!moving} onPress={() => act({ type: 'declare' })} />}
+        railEnd={canDiscard && <TableAction rail label="Discard" hint="Discard selected" disabled={!selected.length} emphasized={!!selected.length}
+          onPress={() => act({ type: 'discard', ids: selected })} />}
+        hand={showBoard && (
         <TableHand seat={viewer!} name={playerName(viewer!)} active={!botTurn} empty="Hand hidden"
           handRef={handTarget} dropActive={canDraw && drawingSource !== undefined}
           reorder={winner === undefined && !showdownOverlay && !botTurn && visible && !moving && drawingSource === undefined
@@ -368,8 +377,8 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
               </>}
               {dhumbal && <Text style={s.bold}>Your hand · {total(game.hands[game.current])} points</Text>}
               <HandOrderControls {...handOrder} disabled={!!moving} />
-              {game.drawn && button('Discard selected', () => act({ type: 'discard', ids: selected }), !!moving)}
-              {button(dhumbal ? 'Call Dhumbal' : 'Declare Jut', () => act({ type: 'declare' }), !!moving)}
+              {!wide && game.drawn && button('Discard selected', () => act({ type: 'discard', ids: selected }), !!moving)}
+              {!wide && button(dhumbal ? 'Call Dhumbal' : 'Declare Jut', () => act({ type: 'declare' }), !!moving)}
               {button('Hide hand', () => { cancelDraw(); discardTap.reset(); setVisible(false); }, !!moving)}
             </TurnPanel>
           </>}
@@ -405,8 +414,8 @@ const s = StyleSheet.create({
   cardSlot: DRAW_CARD_SIZE,
   drawPreview: { position: 'absolute', top: 0, left: 0, zIndex: 21 },
   inFlight: { opacity: 0 },
-  feltText: { color: '#FFF8EA', fontWeight: '800', fontSize: 12 },
-  indicator: { color: '#FFE6A8', fontWeight: '700', fontSize: 12, marginBottom: 7, textAlign: 'center' },
+  feltText: { color: '#FFF8EA', fontWeight: '800', fontSize: 15 },
+  indicator: { color: '#FFE6A8', fontWeight: '700', fontSize: 14, marginBottom: 7, textAlign: 'center' },
   winningPairs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
   winningPair: { alignItems: 'center', gap: 4, backgroundColor: '#315649', borderRadius: 8, padding: 4 },
   pairCards: { flexDirection: 'row', gap: 4 },

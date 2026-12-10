@@ -39,7 +39,7 @@ const BoardArt = memo(function BoardArt({ size, cell }: { size: BoardSize; cell:
           <View style={[s.yardDivider, { left: '50%', top: 0, bottom: 0, width: 1, backgroundColor: LUDO_COLORS[color] }]} />
           <View style={[s.yardDivider, { top: '50%', left: 0, right: 0, height: 1, backgroundColor: LUDO_COLORS[color] }]} />
         </View>
-        <Text style={[s.yardName, { fontSize: Math.max(8, cell * (six ? 0.4 : 0.45)) }]}>{COLORS[color]}</Text>
+        <Text style={[s.yardName, { fontSize: Math.max(10, cell * (six ? 0.4 : 0.45)) }]}>{COLORS[color]}</Text>
       </View>;
     })}
     {six && track.map((point,i)=>{
@@ -149,7 +149,7 @@ export function LudoBoard({ game, frame, movableTokens, onMove }: {
 
   function tokenText(label: string) {
     return <Text adjustsFontSizeToFit numberOfLines={2} style={[s.tokenText, {
-      fontSize: cell * 0.44,
+      fontSize: cell * 0.57,
     }]}>{label}</Text>;
   }
 

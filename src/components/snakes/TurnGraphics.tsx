@@ -4,7 +4,7 @@ import { CardDragGesture, type CardDragPoint } from '../CardDragGesture';
 import type { Frame } from './useTurnPlayback';
 
 export const playerColors = ['#AC2424', '#174DB4', '#166635', '#683597'];
-export const TOKEN_SIZE = { width: 22, height: 22 };
+export const TOKEN_SIZE = { width: 24, height: 24 };
 
 export function TokenFace({ seat, glowing }: { seat: number; glowing?: boolean }) {
   return <View style={[styles.piece, { backgroundColor: playerColors[seat] }, glowing && styles.glow]}
@@ -46,7 +46,7 @@ export function Pieces({ names, positions, finish, motion, manual }: {
     const [x, y] = squareCenter(square, finish);
     const stack = positions.flatMap((other, i) => other === square ? [i] : []);
     const slot = stack.indexOf(seat);
-    const [shiftX, shiftY] = stack.length === 1 ? [0, 0] : [slot % 2 * 20 - 10, stack.length > 2 ? Math.floor(slot / 2) * 18 - 9 : 0];
+    const [shiftX, shiftY] = stack.length === 1 ? [0, 0] : [slot % 2 * 22 - 11, stack.length > 2 ? Math.floor(slot / 2) * 18 - 9 : 0];
     const move = motion?.moves.find(entry => entry.seat === seat);
     const label = `${names[seat]} token, ${square === 0 ? 'start' : `square ${square}`}`;
     const position = { left: x + shiftX - TOKEN_SIZE.width / 2, top: y + shiftY - TOKEN_SIZE.height / 2 };
@@ -77,8 +77,8 @@ const styles = StyleSheet.create({
   touch: { position: 'absolute', width: 44, height: 44, zIndex: 2 },
   hitArea: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' },
   hidden: { opacity: 0 },
-  piece: { ...TOKEN_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: 11, borderWidth: 1.5, borderColor: '#FFF' },
+  piece: { ...TOKEN_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1.5, borderColor: '#FFF' },
   glow: { borderWidth: 2, borderColor: '#FFF4AD', shadowColor: '#FFF1A3', shadowRadius: 7, shadowOpacity: 1,
     shadowOffset: { width: 0, height: 0 }, elevation: 5 },
-  player: { color: '#FFF', fontWeight: '900', fontSize: 9 },
+  player: { color: '#FFF', fontWeight: '900', fontSize: 11 },
 });

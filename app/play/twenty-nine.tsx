@@ -3,7 +3,8 @@ import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { PlayColumns } from '@/src/components/PlayColumns';
+import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
+import { TableAction } from '@/src/components/TableAction';
 import { ScoreTable } from '@/src/components/ScoreTable';
 import { CardTransfer, measureAnchor, type CardAnchor } from '@/src/components/CardTransfer';
 import type { CardDragPoint } from '@/src/components/CardDragGesture';
@@ -38,6 +39,7 @@ function Button({ label, press, selected, primary }: {
 }
 
 export default function TwentyNineScreen() {
+  const { wide } = useWidePlay();
   const initialSolo = useInitialSolo();
   const [solo, setSolo] = useState(initialSolo);
   const [difficulty, setDifficulty] = useState<Difficulty29>('Medium');
@@ -194,6 +196,8 @@ export default function TwentyNineScreen() {
   const description = !showHand ? 'Reveal only when the next player has the device.'
     : bot ? 'Thinking…' : round.phase === 'bid' ? 'Raise the bid or pass.' : round.phase === 'trump' ? 'Choose your hidden trump.'
     : round.askedBy === round.current ? 'Play a trump if you have one.' : 'Tap a legal card or drag it onto the felt.';
+  const revealHand = () => { setReady(true); controls.current?.scrollTo({ y: 0, animated: false }); };
+  const ownTricks = <TrickPile compact={wide} count={viewer.tricks} anchor={anchor(trickPileAnchor(viewer.id))} receiving={winner === viewer.id} />;
 
   function act(action: Action29, point?: CardDragPoint) {
     if (!turnReady || !round) return;
@@ -216,14 +220,22 @@ export default function TwentyNineScreen() {
     <Stack.Screen options={{ title: `29 · Deal ${deal}` }} />
     <TableScenery />
     <View ref={anchor('table')} collapsable={false} style={styles.live}>
-      <PlayColumns contentStyle={styles.controls} controlsRef={controls} locked={!!playback || dragging} hand={
+      <PlayColumns cardTable contentStyle={styles.controls} controlsRef={controls} locked={!!playback || dragging}
+        menuLabel={turnReady && round.phase === 'bid' ? 'Bid' : turnReady && round.phase === 'trump' ? 'Trump' : 'Options'}
+        controlsKey={`${round.current}:${round.phase}:${ready}:${round.revealed}`}
+        railStatus={result ? undefined : problem ?? (bot ? `${active.name} · Thinking` : !showHand ? `Pass to ${active.name}` : inPlay ? `${active.name} · ${trumpLabel}` : description)}
+        railStart={<>
+          {ownTricks}
+          {!result && !showHand && !playback && <TableAction rail label="Reveal" hint="Reveal my hand" emphasized onPress={revealHand} />}
+          {turnReady && inPlay && canAsk29(round) && <TableAction rail label="Trump" hint="Ask for trump" onPress={() => act({ type: 'ask' })} />}
+        </>} hand={
         <TableHand seat={viewer.id} name={viewer.name} active={turnReady} fullTargets
           reorder={turnReady ? {
             ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder, onTap: playCard,
             dropTarget: inPlay ? { accepts: id => legal.has(id), contains: onFelt, onDrop: playCard, onDragActive: setDragging } : undefined,
           } : undefined}
           empty={showHand ? 'Waiting for the trick' : 'Hand hidden'}
-          trailing={<TrickPile count={viewer.tricks} anchor={anchor(trickPileAnchor(viewer.id))} receiving={winner === viewer.id} />}>
+          trailing={!wide && ownTricks}>
           {showHand && handOrder.ordered.map(card => <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false}
             style={playback?.motion.played.card.id === card.id && styles.lifted}>
             <PlayingCard card={card} dense short showCopy={false}
@@ -258,10 +270,7 @@ export default function TwentyNineScreen() {
           {contract && <Text style={styles.copy}>Bid {contract.bid} · {teamName(teamOf(contract.bidder))} needs {contract.target}</Text>}
           {round.phase === 'bid' && call && <Text style={styles.copy}>{round.players[call.seat].name} · {call.bid ?? 'Pass'}</Text>}
           {inPlay && round.pairBy !== undefined && <Text style={styles.copy}>{round.players[round.pairBy].name} showed the trump pair.</Text>}
-          {!showHand && !playback && <Button primary label="Reveal my hand" press={() => {
-            setReady(true);
-            controls.current?.scrollTo({ y: 0, animated: false });
-          }} />}
+          {!wide && !showHand && !playback && <Button primary label="Reveal my hand" press={revealHand} />}
           {turnReady && round.phase === 'bid' && <View style={styles.row}>
             {currentBid <= RULES_29.maxBid && <>
               <Button primary label={`Bid ${bid}`} press={() => act({ type: 'bid', value: bid })} />
@@ -274,7 +283,7 @@ export default function TwentyNineScreen() {
             {SUITS_29.map(suit => <Button key={suit} label={`${suitSymbols[suit]} ${suit}`} press={() => act({ type: 'trump', suit })} />)}
           </View>}
           {turnReady && inPlay && <View style={styles.row}>
-            {canAsk29(round) && <Button primary label="Ask for trump" press={() => act({ type: 'ask' })} />}
+            {!wide && canAsk29(round) && <Button primary label="Ask for trump" press={() => act({ type: 'ask' })} />}
             {canShowPair29(round) && <Button label="Show trump pair" press={() => act({ type: 'pair' })} />}
           </View>}
           {!!problem && <Text style={styles.copy}>{problem}</Text>}

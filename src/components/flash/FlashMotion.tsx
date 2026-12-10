@@ -5,7 +5,7 @@ import { PlayingCard } from '@/src/components/PlayingCard';
 import type { ResultRow } from '@/src/games/flash/table';
 
 export type Wager = { name: string; amount: number; showFee: boolean; release?: { xFraction: number; y: number } };
-export const FLASH_CHIP_SIZE = { width: 26, height: 26 };
+export const FLASH_CHIP_SIZE = { width: 32, height: 32 };
 
 const CHIP_TRAVEL_MS = 510;
 const CHIP_OFFSETS = [0, 4, 8];
@@ -132,16 +132,16 @@ export function FlashShowdown({ hands, onComplete }: {
 }
 
 const s = StyleSheet.create({
-  pot: { width: '100%', maxWidth: 350, minHeight: 84, borderRadius: 14, backgroundColor: '#1C5546' },
+  pot: { width: '100%', maxWidth: 350, minHeight: 91, borderRadius: 14, backgroundColor: '#1C5546' },
   dropOutline: { ...StyleSheet.absoluteFill, borderRadius: 14, borderWidth: 2, borderColor: '#FFD886' },
   wager: { position: 'absolute', top: 9, left: 12, maxWidth: '58%', gap: 2 },
   total: { position: 'absolute', top: 9, right: 12, alignItems: 'flex-end', gap: 2 },
-  label: { fontSize: 11, fontWeight: '800', color: '#E3F2EB' },
-  chips: { fontSize: 14, fontWeight: '900', color: '#FFF4D4' },
-  stack: { position: 'absolute', top: 55, left: '80%', marginLeft: -13 },
-  flight: { position: 'absolute', marginLeft: -13 },
-  chip: { ...FLASH_CHIP_SIZE, borderRadius: 13, borderWidth: 3, borderColor: '#F8D683', backgroundColor: '#AC352E', alignItems: 'center', justifyContent: 'center' },
-  chipCenter: { width: 12, height: 12, borderRadius: 6, borderWidth: 1, borderColor: '#F8D683', backgroundColor: '#D25845' },
+  label: { fontSize: 14, fontWeight: '800', color: '#E3F2EB' },
+  chips: { fontSize: 18, fontWeight: '900', color: '#FFF4D4' },
+  stack: { position: 'absolute', top: 55, left: '80%', marginLeft: -FLASH_CHIP_SIZE.width / 2 },
+  flight: { position: 'absolute', marginLeft: -FLASH_CHIP_SIZE.width / 2 },
+  chip: { ...FLASH_CHIP_SIZE, borderRadius: FLASH_CHIP_SIZE.width / 2, borderWidth: 3, borderColor: '#F8D683', backgroundColor: '#AC352E', alignItems: 'center', justifyContent: 'center' },
+  chipCenter: { width: 16, height: 16, borderRadius: 8, borderWidth: 1, borderColor: '#F8D683', backgroundColor: '#D25845' },
   showdown: { width: '100%', maxWidth: 430, gap: 16, alignItems: 'center' },
   heading: { fontSize: 30, fontWeight: '900', color: '#FFF8EA' },
   hand: { width: '100%', borderRadius: 16, padding: 12, gap: 8, alignItems: 'center', backgroundColor: '#246B57' },

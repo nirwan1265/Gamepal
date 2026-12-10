@@ -101,8 +101,8 @@ const s = StyleSheet.create({
   activeSeat: { borderColor: '#F2C974', backgroundColor: '#345346' },
   seatText: { flex: 1, minWidth: 0 },
   sixSeatText: { width: '100%', alignItems: 'center' },
-  name: { color: '#FFF8EA', fontSize: 12, fontWeight: '800' },
-  progress: { color: '#CEE0D3', fontSize: 11, fontWeight: '600' },
+  name: { color: '#FFF8EA', fontSize: 14, fontWeight: '800' },
+  progress: { color: '#CEE0D3', fontSize: 13, fontWeight: '600' },
   turnTag: { color: '#FFE09C', fontWeight: '900' },
   rim: {
     alignSelf: 'center', width: '100%', maxWidth: 572, padding: 4,
@@ -114,12 +114,12 @@ const s = StyleSheet.create({
   },
   turnText: { flex: 1, minWidth: 0, paddingLeft: 4, gap: 3 },
   dockTitle: { color: '#17261F', fontSize: 15, fontWeight: '900' },
-  instruction: { color: '#33443A', fontSize: 13, lineHeight: 18, fontWeight: '600' },
+  instruction: { color: '#33443A', fontSize: 14, lineHeight: 19, fontWeight: '600' },
   roll: {
     alignItems: 'center', justifyContent: 'center', minWidth: 78, minHeight: 76,
     gap: 2, padding: 4, backgroundColor: '#E9BE67', borderRadius: 10,
   },
   pressed: { opacity: 0.76 },
-  rollLabel: { color: '#17261F', fontSize: 11, fontWeight: '900', textAlign: 'center' },
+  rollLabel: { color: '#17261F', fontSize: 13, fontWeight: '900', textAlign: 'center' },
   dieRest: { alignItems: 'center', minWidth: 78 },
 });

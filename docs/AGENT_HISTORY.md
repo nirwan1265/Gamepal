@@ -2,6 +2,36 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-11-30T12:47:44-05:00 — Codex
+
+- Added one-step Redo beside Undo in Marriage and Kitti. Marriage restores final-group edits while preserving draws and private hand order. Kitti tracks staged additions, returns, and slot swaps. New edits replace redo. History ends at discard, declaration, commit, pack, or a fresh deal as applicable.
+- Verified 241 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser play covered mouse and touch swaps, exact hand order, a Marriage draw between Undo and Redo, declaration, Kitti group returns, and private handoff after commit. Physical-phone testing remains open.
+
+### 2026-11-30T11:15:50-05:00 — Codex
+
+- Added one-step Marriage Undo for the latest successful final-group addition, move, swap, or return. It restores the old groups and loose hand order while preserving a draw made during the same turn. Undo clears after use, discard, declaration, and a new deal.
+- Verified 239 tests, TypeScript, and Expo exports for web, iOS, and Android. Browser play checked swaps in both directions, a move between groups, whole-group return, rejected edits, Undo after a draw, and declaration after undoing a last-card swap. Physical-phone interaction checks remain open.
+
+### 2026-11-30T10:33:04-05:00 — Codex
+
+- Marriage now swaps in both directions. A final-group card dropped on a loose card uses the existing validated `swap-hand-final` action. Compatible loose cards highlight, and a successful swap exchanges slots. Open hand space still returns a card. Whole-group returns remain available.
+- Verified 236 tests, TypeScript, and Expo exports for web, iOS, and Android. Browser checks covered mouse and touch reverse swaps, a raised selected card, exact slots, rejected swaps, open-space and whole-group returns, the original swap direction, and declaration after a last-card swap. Physical-phone drag testing remains open.
+
+### 2026-11-30T10:28:03-05:00 — Codex
+
+- Marriage now swaps a loose card with a final-group card when dropped directly on it. Valid targets highlight. The exchange validates the finished group and returns the outgoing card to the incoming card’s hand slot. Open group space still adds a card. The last loose card can swap after a draw and the returned card can declare.
+- Verified 236 tests, TypeScript, and Expo exports for web, iOS, and Android. Browser play covered mouse and touch swaps, hand order, rejected swaps, group extension, a last-card swap and declaration, and the existing group-to-group gestures. Physical-phone drag testing remains open.
+
+### 2026-11-30T10:16:18-05:00 — Codex
+
+- Marriage now swaps cards when one is dropped onto another card in a different final group. Both groups validate together, with no state change on a rejected swap. Compatible cards highlight. A drop on open group space still moves one card.
+- Verified 234 tests, TypeScript, and Expo exports for web, iOS, and Android. Browser play covered mouse and touch swaps, overlapping destination cards, invalid source and destination groups, same-group cancellation, one-way moves, and declaration. Physical-phone drag checks remain open.
+
+### 2026-11-30T10:10:32-05:00 — Codex
+
+- Marriage now allows a card to drag directly from one final group to another. The engine validates both resulting groups and updates them together. Incompatible drops leave the original groups intact. Compatible targets highlight, and the loose hand and draw state carry through.
+- Verified 231 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser play covered a mouse move before drawing, a touch move after drawing, invalid source and destination groups, a same-group drop, and a valid declaration after editing. Physical-phone drag checks remain open.
+
 ### 2026-11-30T09:13:01-05:00 — Codex
 
 - Marriage accepts a drag from the Return group control into the highlighted loose hand. The drop removes the final group through the existing action and inserts its cards together at the drop position. Outside drops cancel. Single-card edits and tapping Return group remain available.

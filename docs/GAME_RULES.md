@@ -25,7 +25,7 @@ This is the product team’s rules inventory, not a claim that every Nepali hous
 
 Marriage supports solo Easy/Medium/Hard computers as well as local play. The first playable Marriage preset is defined in [`MARRIAGE_RULESET.md`](./MARRIAGE_RULESET.md). Bhoos/Pagat is the default; MaalTrack is reserved for a separate future preset and must not be mixed into the same engine configuration.
 
-In the default Marriage preset, opening groups qualify for maal before a discard on the player's first turn. Later qualification reveals maal after that turn's discard under the owner's house rule. Gamepal supports seven exact Dubli pairs to qualify and eight to declare. When stock runs out, the latest discard stays face-up while the older discards are shuffled into stock above the Tiplu. [Pagat’s Marriage rules](https://www.pagat.com/rummy/marriage.html)
+In the default Marriage preset, opening groups qualify for maal before a discard on the player's first turn. Later qualification reveals maal after that turn's discard under the owner's house rule. Seven exact Dubli pairs qualify for maal. Under the owner’s house rule, the eighth pair laid down on your turn wins immediately without a final discard. When stock runs out, the latest discard stays face-up while the older discards are shuffled into stock above the Tiplu. [Pagat’s Marriage rules](https://www.pagat.com/rummy/marriage.html)
 
 Gamepal extends the final same-rank group to four distinct suits as an owner-requested house rule. Maal jokers can take the missing suits. The published Bhoos guide describes a three-card trial. [Bhoos Marriage rules](https://bhoos.games/blog/learn-to-play-the-best-marriage-card-game/)
 

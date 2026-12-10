@@ -30,6 +30,8 @@ Use case: product-mockup. Asset type: two background surfaces used behind markin
 
 `assets/backgrounds/mountains.jpg` and `assets/backgrounds/ocean.jpg` are original images made with the built-in ImageGen tool. Register new backgrounds in `src/components/TableScenery.tsx` so they appear in Settings. The Seen eye and maal chip remain in `assets/icons/`.
 
+`assets/boards/card-table-rail.png` is the shared landscape card-table surface. Its original outline combines a green felt inset, a wide rail textured from `polished-maple.jpg`, and a transparent dealer recess. `CardTable.tsx` places seats and measures the playable felt independently of the artwork.
+
 ## Player avatars
 
 Four original Nepali-inspired portraits live in `assets/avatars/`. Each `.svg` is an editable Inkscape source with named Background, Hair, Body and clothing, Face, and Headwear and accessories layers. The matching 160×160 `.png` is the app asset. After editing a source in Inkscape, export its page to the matching PNG filename at 160×160 pixels. Settings equips an avatar for any of the 17 numbered seats, and the choice is stored on the device. The seat images appear at card tables, on Ludo seats, and in the turn panels for the other board games.

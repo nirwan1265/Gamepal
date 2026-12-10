@@ -1,6 +1,6 @@
 import { useEffect, useState, type ComponentRef } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { PlayingCard } from '@/src/components/PlayingCard';
+import { DENSE_CARD, PlayingCard } from '@/src/components/PlayingCard';
 import { GROUP_GAP, GROUP_INSET, GROUP_WIDTH } from '@/src/games/marriage/presentation';
 import type { CardFlight, CardMotion } from '@/src/games/cardMotion';
 
@@ -24,10 +24,11 @@ export function measureAnchor(view?: CardAnchor): Promise<Rect | undefined> {
   });
 }
 
-export function CardTransfer<T extends CardMotion>({ transfer, anchors, onComplete }: {
+export function CardTransfer<T extends CardMotion>({ transfer, anchors, onComplete, dense = false }: {
   transfer: T;
   anchors: Map<string, CardAnchor>;
   onComplete: (transfer: T) => void;
+  dense?: boolean;
 }) {
   const [paths, setPaths] = useState<FlightPath[]>([]);
   const [progress] = useState(() => new Animated.Value(0));
@@ -47,10 +48,12 @@ export function CardTransfer<T extends CardMotion>({ transfer, anchors, onComple
 
       const boxes = new Map(measured);
       const root = boxes.get('table') ?? { x: 0, y: 0, w: fallbackW, h: fallbackH };
+      const cardWidth = dense ? DENSE_CARD.width : 50;
+      const cardHeight = dense ? DENSE_CARD.height : 70;
       function cardAt(x: number, y: number): Point {
         return {
-          x: Math.max(8, Math.min(root.w - 58, x - 25)),
-          y: Math.max(36, Math.min(root.h - 80, y - 35)),
+          x: Math.max(8, Math.min(root.w - cardWidth - 8, x - cardWidth / 2)),
+          y: Math.max(dense ? 4 : 36, Math.min(root.h - cardHeight - 10, y - cardHeight / 2)),
         };
       }
       // Offscreen sources and targets enter or leave through the nearest visible edge.
@@ -83,10 +86,10 @@ export function CardTransfer<T extends CardMotion>({ transfer, anchors, onComple
 
     void go();
     return () => { cancelled = true; animation?.stop(); };
-  }, [transfer, anchors, progress, onComplete, fallbackW, fallbackH]);
+  }, [transfer, anchors, progress, onComplete, fallbackW, fallbackH, dense]);
 
   return <View pointerEvents="none" style={styles.layer}>
-    <Text accessibilityLiveRegion="polite" style={styles.notice}>{transfer.label}</Text>
+    {!dense && <Text accessibilityLiveRegion="polite" style={styles.notice}>{transfer.label}</Text>}
     {paths.map(({ start, end, card, to, endScale = 1 }, index) => {
       const stagger = paths.length > 1 ? index / (paths.length - 1) * 0.36 : 0;
       const arrival = paths.length > 1 ? stagger + 0.64 : 1;
@@ -101,7 +104,7 @@ export function CardTransfer<T extends CardMotion>({ transfer, anchors, onComple
           { rotate: progress.interpolate({ inputRange: path, outputRange: ['0deg', tilt, '0deg'], extrapolate: 'clamp' }) },
           { scale: progress.interpolate({ inputRange: [path[0], path[2]], outputRange: [1, endScale], extrapolate: 'clamp' }) },
         ],
-      }]}><PlayingCard compact faceDown={!card} card={card}/></Animated.View>;
+      }]}><PlayingCard compact dense={dense} faceDown={!card} card={card}/></Animated.View>;
     })}
   </View>;
 }

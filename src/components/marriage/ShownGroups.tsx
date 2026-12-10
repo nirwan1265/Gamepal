@@ -17,6 +17,6 @@ export function ShownGroups({ name, groups }: { name: string; groups: readonly (
 const styles = StyleSheet.create({
   groups: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignSelf: 'center', gap: 2 },
   group: { flexDirection: 'row', gap: 1, padding: 1, borderRadius: 3, backgroundColor: '#103B30' },
-  card: { minWidth: 12, paddingHorizontal: 2, paddingVertical: 1, backgroundColor: '#FFF8EA', color: '#152D25', borderRadius: 2, fontSize: 9, fontWeight: '800', textAlign: 'center' },
+  card: { minWidth: 12, paddingHorizontal: 2, paddingVertical: 1, backgroundColor: '#FFF8EA', color: '#152D25', borderRadius: 2, fontSize: 12, fontWeight: '800', textAlign: 'center' },
   red: { color: '#9D2527' },
 });

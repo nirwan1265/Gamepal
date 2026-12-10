@@ -68,17 +68,19 @@ export function describeTransfer(before: Round, after: Round, action: MarriageAc
     const groups = final ? updated.finalGroups : updated.openingGroups;
     const newPairs = player.dubli ? updated.dublis?.slice(player.dublis?.length ?? 0) ?? [] : [];
     const cards = player.dubli ? newPairs.flat() : groups.at(-1)?.cards ?? [];
-    const showingDubli = visible && !!player.dubli && (player.dublis?.length ?? 0) < DUBLI_TO_SEE &&
-      (updated.dublis?.length ?? 0) >= DUBLI_TO_SEE;
+    const winningDubli = !!player.dubli && after.winnerId === player.id;
+    const showingDubli = visible && (winningDubli || (!!player.dubli && (player.dublis?.length ?? 0) < DUBLI_TO_SEE &&
+      (updated.dublis?.length ?? 0) >= DUBLI_TO_SEE));
     const release = visible ? fromPoint : undefined;
     return {
-      label: showingDubli ? 'Showing Dubli…' : player.dubli ? 'Adding Dubli pairs…' : final ? 'Laying down a final group…' : 'Laying down an opening group…',
+      label: winningDubli ? 'Laying down the winning pairs…' : showingDubli ? 'Showing Dubli…'
+        : player.dubli ? 'Adding Dubli pairs…' : final ? 'Laying down a final group…' : 'Laying down an opening group…',
       movingIds: visible ? cards.map(card => card.id) : undefined,
       groupIndex: visible && !release && !showingDubli ? (player.dubli ? (updated.dublis?.length ?? 1) - 1 : groups.length - 1) : undefined,
       flights: cards.map((card, index) => ({
         from: visible ? handCardAnchor(card.id) : hand,
         to: showingDubli ? 'dubli-show' : release ? 'groups-tab' : groupsAnchor,
-        card: visible ? card : undefined,
+        card: visible || winningDubli ? card : undefined,
         ...(release && { fromPoint: release }),
         ...((release || showingDubli) && { endScale: 0.55 }),
         spreadX: visible && !release && !showingDubli ? index * groupCardAdvance(cards.length)

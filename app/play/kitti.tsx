@@ -1,5 +1,6 @@
 import { TableResult, TableShowdown } from '@/src/components/TableResult';
-import { PlayColumns } from '@/src/components/PlayColumns';
+import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
+import { TableAction } from '@/src/components/TableAction';
 import { ScoreTable } from '@/src/components/ScoreTable';
 import { TableHand } from '@/src/components/TableHand';
 import { CardTable } from '@/src/components/CardTable';
@@ -37,6 +38,7 @@ type FinalSummary = { names: string[]; ledgers: number[]; sharedPot: number };
 const GROUP_PREVIEW = { width: 82, height: 76 };
 
 export default function KittiPlayScreen() {
+  const { wide } = useWidePlay();
   const [playerCount, setPlayerCount] = useState(4);
   const [names, setNames] = useState(Array.from({ length: 5 }, (_, index) => `Player ${index + 1}`));
   const [bootInput, setBootInput] = useState('10');
@@ -394,17 +396,58 @@ export default function KittiPlayScreen() {
   }
 
   if (!settling && !round.result && !round.turnReady && !botTurn) {
-    return <SafeAreaView style={styles.darkSafe} edges={['left', 'right', 'bottom']}><Stack.Screen options={{ title: solo?'Your split':`${activePlayer?.name}'s split` }} /><View style={styles.handoff}><Text style={styles.nepali}>किट्टी</Text><Text style={styles.eyebrow}>{solo?'YOUR TURN':'PASS THE PHONE'}</Text><Text style={styles.handoffName}>{activePlayer?.name}</Text><Text style={styles.handoffCopy}>Make three groups privately. Your groups are sorted strongest to weakest when you commit.</Text><Pressable style={styles.goldButton} onPress={beginTurn}><Text style={styles.goldText}>See my nine cards</Text></Pressable></View></SafeAreaView>;
+    return <SafeAreaView style={styles.darkSafe} edges={['left', 'right', 'bottom']}><Stack.Screen options={{ title: solo?'Your split':`${activePlayer?.name}'s split` }} /><View style={styles.handoff}><Text style={styles.nepali}>किट्टी</Text><Text style={styles.eyebrow}>{solo?'YOUR TURN':'PASS THE PHONE'}</Text><Text style={styles.handoffName}>{activePlayer?.name}</Text><Text style={styles.handoffCopy}>Make three groups privately. Your groups are sorted strongest to weakest when you commit.</Text><Pressable accessibilityRole="button" style={styles.goldButton} onPress={beginTurn}><Text style={styles.goldText}>See my nine cards</Text></Pressable></View></SafeAreaView>;
   }
 
   const viewer = solo ? round.players[0] : activePlayer!;
   const splitTitle = solo ? 'Your split' : `${activePlayer?.name}’s split`;
   const draggedGroup = draft.find(group => group.slot === draggedSlot);
   const orderedDraft = [...draft].sort((a, b) => a.slot - b.slot);
+  const stagedGroups = canArrange && draft.length > 0 && <View style={[styles.groupStrip, wide && styles.feltGroupStrip]}>
+    {orderedDraft.map(({ slot, cards }, index) => {
+      const rank = flashHandLabels[rankFlashHand(cards, sequenceRule).category];
+      const actions = cardReorderActions.filter(({ name }) => name === 'earlier' ? index > 0 : index < draft.length - 1);
+      function nudge(direction: -1 | 1) {
+        const other = orderedDraft[index + direction];
+        if (other && !draggedGroup) swapGroups(slot, other.slot);
+      }
+      return <CardDragGesture key={cards[0].id} style={styles.groupGesture} enabled={canArrange} onTap={() => {}}
+        onDrag={point => liftGroup(slot, point)} onEnd={point => void finishGroupDrag(slot, point)} onNudge={nudge}>
+        <View ref={anchor => {
+          if (anchor) stagedTargets.current.set(slot, anchor);
+          else stagedTargets.current.delete(slot);
+        }} collapsable={false} testID={`kitti-staged-group-${slot + 1}`} accessible tabIndex={0}
+          accessibilityLabel={`Group ${slot + 1}, ${rank}, ${cards.map(card => `${card.rank} of ${card.suit}`).join(', ')}`}
+          accessibilityActions={actions} onAccessibilityAction={({ nativeEvent }) => {
+            if (nativeEvent.actionName === 'earlier' || nativeEvent.actionName === 'later') nudge(nativeEvent.actionName === 'earlier' ? -1 : 1);
+          }} style={[styles.stagedGroup, draggedGroup && (slot === draggedSlot ? styles.liftedGroup : styles.swapTarget)]}>
+          <Text style={styles.groupIndex}>GROUP {slot + 1}</Text>
+          <View style={styles.groupCards}>{cards.map(card => (
+            <Text key={card.id} accessibilityLabel={`${card.rank} of ${card.suit}`}
+              style={[styles.groupCard, (card.suit === 'diamonds' || card.suit === 'hearts') && styles.redInk]}>
+              {card.rank}{suitSymbols[card.suit]}
+            </Text>
+          ))}</View>
+          <Text style={styles.groupKind}>{rank}</Text>
+        </View>
+      </CardDragGesture>;
+    })}
+  </View>;
   return <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title: 'Kitti table' }} />
     <TableScenery />
-    <PlayColumns contentStyle={styles.arrangePage} controlsRef={controls} locked={!!draggedGroup} hand={
+    <PlayColumns cardTable contentStyle={styles.arrangePage} controlsRef={controls} locked={!!draggedGroup}
+      controlsKey={`${round.currentPlayer}:${round.turnReady}:${Boolean(round.result)}`}
+      railWidth={126} railStatus={round.result || settling ? undefined : message || botError || (botTurn ? `${activePlayer?.name} · Arranging` : nextSlot === undefined ? 'Ready to commit' : `${selectedIds.length} of 3 selected`)}
+      railStart={canArrange && <>
+        <TableAction rail label="Sort" hint="Sort by suit" disabled={!!draggedGroup} onPress={handOrder.resetSuit} />
+        {draft.length === 0 && <TableAction rail label="Pack" hint="Pack this deal" onPress={pack} />}
+        {draft.length > 0 && splitEdit?.action === 'undo' && <TableAction rail label="Undo" hint="Undo last split edit" disabled={!canRestoreSplit} onPress={() => restoreSplit('undo')} />}
+      </>}
+      railEnd={canArrange && (nextSlot === undefined
+        ? <TableAction rail label="Commit" hint="Commit split" emphasized disabled={!!draggedGroup} onPress={commitSplit} />
+        : <TableAction rail label="Group" hint={`Add as group ${nextSlot + 1}`} emphasized={canAddGroup} disabled={!canAddGroup} onPress={addGroup} />)}
+      hand={
       <TableHand seat={viewer.id} name={viewer.name} active={!botTurn}
         handRef={handTarget} dropActive={!!draggedGroup}
         reorder={canArrange && !draggedGroup ? {
@@ -424,11 +467,12 @@ export default function KittiPlayScreen() {
     } board={
       <CardTable fill viewer={viewer.id} current={round.currentPlayer}
         seats={round.players.map(player => ({ id: player.id, name: player.name, status: player.status, cards: player.status === 'packed' ? 0 : 9 }))}>
-        <View style={styles.potBar}>
+        <View style={[styles.potBar, wide && styles.railPotBar]}>
           <View><Text style={styles.potLabel}>POT</Text><Text style={styles.potValue}>{formatChips(round.pot)}</Text></View>
           <View><Text style={styles.potLabel}>CARRIED IN</Text><Text style={styles.potValue}>{formatChips(round.carriedIn)}</Text></View>
           <View><Text style={styles.potLabel}>LEDGER</Text><Text style={styles.potValue}>{formatSigned(ledgers[viewer.id])}</Text></View>
         </View>
+        {wide && stagedGroups}
         {!round.result && !botTurn && nextSlot !== undefined && <View ref={groupDrop} collapsable={false} testID="kitti-group-drop"
           style={[styles.groupDrop, canAddGroup && styles.groupDropReady, canAddGroup && draggingGroup && styles.groupDropActive]}>
           <Text style={styles.groupDropLabel}>Drop group {nextSlot + 1} here</Text>
@@ -448,44 +492,15 @@ export default function KittiPlayScreen() {
           ? 'Drag groups to swap or return them to your hand.' : draft.length
           ? 'Drag the group back to your hand to edit it.'
           : 'Select three cards. Drag them to the drop area, or tap Add as group.'}>
-        {draft.length > 0 && <View style={styles.groupStrip}>
-          {orderedDraft.map(({ slot, cards }, index) => {
-            const rank = flashHandLabels[rankFlashHand(cards, sequenceRule).category];
-            const actions = cardReorderActions.filter(({ name }) => name === 'earlier' ? index > 0 : index < draft.length - 1);
-            function nudge(direction: -1 | 1) {
-              const other = orderedDraft[index + direction];
-              if (other && !draggedGroup) swapGroups(slot, other.slot);
-            }
-            return <CardDragGesture key={cards[0].id} style={styles.groupGesture} enabled={canArrange} onTap={() => {}}
-              onDrag={point => liftGroup(slot, point)} onEnd={point => void finishGroupDrag(slot, point)} onNudge={nudge}>
-              <View ref={anchor => {
-                if (anchor) stagedTargets.current.set(slot, anchor);
-                else stagedTargets.current.delete(slot);
-              }} collapsable={false} testID={`kitti-staged-group-${slot + 1}`} accessible tabIndex={0}
-                accessibilityLabel={`Group ${slot + 1}, ${rank}, ${cards.map(card => `${card.rank} of ${card.suit}`).join(', ')}`}
-                accessibilityActions={actions} onAccessibilityAction={({ nativeEvent }) => {
-                  if (nativeEvent.actionName === 'earlier' || nativeEvent.actionName === 'later') nudge(nativeEvent.actionName === 'earlier' ? -1 : 1);
-                }} style={[styles.stagedGroup, draggedGroup && (slot === draggedSlot ? styles.liftedGroup : styles.swapTarget)]}>
-                <Text style={styles.groupIndex}>GROUP {slot + 1}</Text>
-                <View style={styles.groupCards}>{cards.map(card => (
-                  <Text key={card.id} accessibilityLabel={`${card.rank} of ${card.suit}`}
-                    style={[styles.groupCard, (card.suit === 'diamonds' || card.suit === 'hearts') && styles.redInk]}>
-                    {card.rank}{'\n'}{suitSymbols[card.suit]}
-                  </Text>
-                ))}</View>
-                <Text style={styles.groupKind}>{rank}</Text>
-              </View>
-            </CardDragGesture>;
-          })}
-        </View>}
-        <HandOrderControls {...handOrder} disabled={!!draggedGroup} />
+        {!wide && stagedGroups}
+        {!wide && <HandOrderControls {...handOrder} disabled={!!draggedGroup} />}
         {nextSlot !== undefined && <Text style={styles.hint}>{selectedIds.length} of 3 selected</Text>}
-        {nextSlot !== undefined && <Pressable accessibilityRole="button" disabled={!canAddGroup}
+        {!wide && nextSlot !== undefined && <Pressable accessibilityRole="button" disabled={!canAddGroup}
           style={[styles.addButton, !canAddGroup && styles.disabled]} onPress={addGroup}>
           <Text style={styles.addText}>Add as group {nextSlot + 1}</Text>
         </Pressable>}
         <View style={styles.historyRow}>
-          {(['undo', 'redo'] as const).map(action => {
+          {(['undo', 'redo'] as const).filter(action => !wide || draft.length === 0 || action !== 'undo').map(action => {
             const disabled = !canRestoreSplit || splitEdit?.action !== action;
             const label = action === 'undo' ? 'Undo' : 'Redo';
             return <Pressable key={action} accessibilityRole="button" accessibilityLabel={`${label} last split edit`}
@@ -494,9 +509,9 @@ export default function KittiPlayScreen() {
             </Pressable>;
           })}
         </View>
-        {nextSlot === undefined && <Pressable accessibilityRole="button" disabled={!!draggedGroup}
+        {!wide && nextSlot === undefined && <Pressable accessibilityRole="button" disabled={!!draggedGroup}
           style={[styles.goldButton, draggedGroup && styles.disabled]} onPress={commitSplit}><Text style={styles.goldText}>Commit split</Text></Pressable>}
-        {draft.length === 0 && <Pressable accessibilityRole="button" style={styles.packButton} onPress={pack}><Text style={styles.packText}>Pack this deal</Text></Pressable>}
+        {!wide && draft.length === 0 && <Pressable accessibilityRole="button" style={styles.packButton} onPress={pack}><Text style={styles.packText}>Pack this deal</Text></Pressable>}
         {!!message && <Text style={styles.error}>{message}</Text>}
       </TurnPanel>}
     </PlayColumns>
@@ -531,16 +546,18 @@ const styles = StyleSheet.create({
   input: { minHeight: 48, backgroundColor: '#FFF8EA', borderWidth: 1, borderColor: '#DCCFB9', borderRadius: 12, paddingHorizontal: 13, color: '#17261F', fontSize: 15, marginBottom: 8 }, choiceRow: { flexDirection: 'row', gap: 9 }, choice: { flex: 1, minHeight: 48, backgroundColor: '#E7DDC9', borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' }, choiceSelected: { backgroundColor: '#F4DCA6', borderColor: '#D5A94E' }, choiceText: { color: '#603B16', fontWeight: '800' }, choiceTextSelected: { color: '#17261F' },
   goldButton: { minHeight: 52, backgroundColor: '#D5A94E', borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 14, paddingHorizontal: 18 }, goldText: { color: '#17261F', fontSize: 14, fontWeight: '900' },
   handoff: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }, nepali: { color: '#D5A94E', fontSize: 30, fontWeight: '900', textAlign: 'center', marginBottom: 18 }, handoffName: { color: '#FFF8EA', fontSize: 37, fontWeight: '900', textAlign: 'center', marginTop: 7 }, handoffCopy: { color: '#C8D3CC', fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 9, maxWidth: 360 },
-  arrangePage: { padding: 4, paddingBottom: 16 }, potBar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 5, width: '100%', backgroundColor: '#17261F', borderRadius: 14, padding: 13 }, potLabel: { color: '#C8D3CC', fontSize: 8, fontWeight: '800' }, potValue: { color: '#FFF8EA', fontSize: 12, fontWeight: '900', marginTop: 3 },
+  arrangePage: { padding: 4, paddingBottom: 16 }, potBar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 5, width: '100%', backgroundColor: '#17261F', borderRadius: 14, padding: 13 }, potLabel: { color: '#C8D3CC', fontSize: 12, fontWeight: '800' }, potValue: { color: '#FFF8EA', fontSize: 16, fontWeight: '900', marginTop: 3 },
   groupStrip: { flexDirection: 'row', gap: 3, marginHorizontal: -6, marginVertical: 4 },
+  feltGroupStrip: { width: '100%', maxWidth: 370, marginHorizontal: 0, gap: 5 },
+  railPotBar: { maxWidth: 370, paddingVertical: 6, paddingHorizontal: 9, borderRadius: 8 },
   groupGesture: { flex: 1, minWidth: 0 },
   stagedGroup: { flex: 1, minHeight: 60, backgroundColor: '#F3E7CC', borderRadius: 8, borderWidth: 1, borderColor: '#AE9B7C', padding: 2, gap: 2 },
-  groupIndex: { color: '#89332C', fontSize: 9, fontWeight: '900', textAlign: 'center' },
+  groupIndex: { color: '#89332C', fontSize: 12, fontWeight: '900', textAlign: 'center' },
   groupCards: { flexDirection: 'row', gap: 1 },
-  groupCard: { flex: 1, minWidth: 0, backgroundColor: '#FFFDF8', borderRadius: 3, color: '#17261F', textAlign: 'center', fontSize: 10, fontWeight: '900' },
+  groupCard: { flex: 1, minWidth: 0, backgroundColor: '#FFFDF8', borderRadius: 3, color: '#17261F', textAlign: 'center', fontSize: 15, fontWeight: '900' },
   tinyCards: { flexDirection: 'row', gap: 3, marginTop: 5 },
   redInk: { color: '#A3312B' },
-  groupKind: { color: '#1C5746', fontSize: 9, fontWeight: '800', textAlign: 'center' },
+  groupKind: { color: '#1C5746', fontSize: 12, fontWeight: '800', textAlign: 'center' },
   swapTarget: { borderColor: '#815C18', backgroundColor: '#F4DCA6' },
   addButton: { minHeight: 50, backgroundColor: '#246B57', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 15 }, addText: { color: '#FFF8EA', fontWeight: '900' }, packButton: { minHeight: 48, backgroundColor: '#A93831', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 9 }, packText: { color: '#FFF8EA', fontWeight: '900' }, disabled: { opacity: 0.4 }, error: { color: '#A93831', fontSize: 12, fontWeight: '700', textAlign: 'center', marginTop: 10 },
   historyRow: { flexDirection: 'row', gap: 6, marginTop: 6 },

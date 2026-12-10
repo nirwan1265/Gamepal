@@ -195,7 +195,7 @@ function CarromSeats({ game }: { game: Match }) {
     return <View key={seat} accessible accessibilityLabel={`${name}, ${white ? 'white' : 'black'}, ${counts[seat]} gotis pocketed${current ? ', current turn' : ''}`}
       style={[seatStyles.seat, current && seatStyles.active]} testID={`carrom-seat-${seat}`}>
       <View style={[seatStyles.goti, !white && seatStyles.black]} />
-      <Text style={seatStyles.name} numberOfLines={1}>{name}</Text>
+      <Text style={seatStyles.name} numberOfLines={2}>{name}</Text>
       <View style={seatStyles.pocket}><Text style={seatStyles.count}>{counts[seat]}</Text></View>
     </View>;
   })}</View>;
@@ -204,14 +204,14 @@ function CarromSeats({ game }: { game: Match }) {
 const seatStyles = StyleSheet.create({
   list: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   seat: { flexBasis: '46%', flexGrow: 1, minWidth: 90, minHeight: 34, flexDirection: 'row', alignItems: 'center',
-    gap: 5, paddingHorizontal: 5, borderWidth: 1, borderRadius: 9, borderColor: '#CAB499', backgroundColor: '#FFF8E9' },
+    gap: 4, paddingHorizontal: 4, borderWidth: 1, borderRadius: 9, borderColor: '#CAB499', backgroundColor: '#FFF8E9' },
   active: { borderColor: '#AD7938', backgroundColor: '#FFEAC0' },
-  goti: { width: 11, height: 11, borderRadius: 6, borderWidth: 1, borderColor: '#987149', backgroundColor: '#FFFDF5' },
+  goti: { width: 17, height: 17, borderRadius: 9, borderWidth: 1, borderColor: '#987149', backgroundColor: '#FFFDF5' },
   black: { borderColor: '#191B18', backgroundColor: '#313633' },
-  name: { flex: 1, minWidth: 0, fontSize: 12, fontWeight: '800', color: '#432B1E' },
-  pocket: { minWidth: 22, minHeight: 22, paddingHorizontal: 3, borderRadius: 12, borderWidth: 2,
+  name: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: '800', color: '#432B1E' },
+  pocket: { minWidth: 27, minHeight: 27, paddingHorizontal: 3, borderRadius: 12, borderWidth: 2,
     borderColor: '#9A6E4D', backgroundColor: '#231C18', alignItems: 'center', justifyContent: 'center' },
-  count: { color: '#FFF4D6', fontSize: 12, fontWeight: '900' },
+  count: { color: '#FFF4D6', fontSize: 14, fontWeight: '900' },
 });
 
 const s=StyleSheet.create({page:{flex:1,backgroundColor:'#F4E9D8'},content:{padding:16,gap:12},title:{fontSize:24,fontWeight:'900',color:'#302019'},copy:{fontSize:14,lineHeight:21,color:'#49372C'},row:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,flexWrap:'wrap'},grow:{flex:1},input:{minHeight:48,padding:12,borderWidth:1,borderColor:'#89715A',borderRadius:10},button:{minHeight:48,padding:12,justifyContent:'center',alignItems:'center',backgroundColor:'#DAB05B',borderRadius:12},buttonText:{fontWeight:'800',color:'#302019'},disabled:{opacity:.45},board:{width:'100%',maxWidth:520,alignSelf:'center',aspectRatio:1,backgroundColor:'#DFB383',borderWidth:8,borderColor:'#663A26',borderRadius:22,overflow:'hidden'},surface:{width:'100%',height:'100%'},boardInset:{...StyleSheet.absoluteFill,borderWidth:2,borderColor:'#A3693D',borderRadius:13},pocket:{position:'absolute',width:'7.2%',height:'7.2%',borderRadius:999,backgroundColor:'#201D1A',borderWidth:2,borderColor:'#6F4B38'},pocketWell:{...StyleSheet.absoluteFill,margin:1,borderRadius:999,backgroundColor:'#100D0C',borderTopWidth:2,borderTopColor:'#36271F'},pullRing:{position:'absolute',borderRadius:99,borderWidth:2},powerLabel:{position:'absolute',width:44,marginLeft:-22,textAlign:'center',backgroundColor:'#FFF8E9',color:'#302019',fontWeight:'900',paddingVertical:4,borderRadius:6},error:{color:'#9C2020',fontSize:14}});

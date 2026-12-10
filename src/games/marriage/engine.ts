@@ -39,8 +39,7 @@ export function marriageMaalReady(player: Player): boolean {
 }
 
 export function canDeclareMarriage(player: Player): boolean {
-  return player.dubli ? player.dublis?.length === DUBLI_TO_WIN && player.hand.length > 0
-    : usesFinalGroups(player) && player.hand.length === 1;
+  return usesFinalGroups(player) && player.hand.length === 1;
 }
 
 // Updating the arrangement preserves a draw made since the history snapshot.
@@ -98,7 +97,11 @@ export function editMarriageFinalGroups(round: Round, seat: number, action: Marr
   if (!player || (!usesFinalGroups(player) && !(player.dubli && player.hasSeenMaal)) || !round.maalCard) {
     throw Error('See maal before editing groups between turns.');
   }
-  return arrangeGroups(round, seat, action);
+  const arranged = arrangeGroups(round, seat, action);
+  if (player.dubli && action.type === 'group' && arranged.players[seat].dublis?.length === DUBLI_TO_WIN) {
+    throw Error('Wait for your turn to lay down the winning Dubli pair.');
+  }
+  return arranged;
 }
 
 function arrangeGroups(g: Round, seat: number, a: MarriageGroupAction): Round {
@@ -178,7 +181,7 @@ function arrangeGroups(g: Round, seat: number, a: MarriageGroupAction): Round {
   if (p.dubli) {
     const dublis = [...(p.dublis ?? []), ...splitDubliPairs(selected)];
     if (dublis.length > DUBLI_TO_WIN) throw Error('You can lay down up to eight Dubli pairs.');
-    if (hasDrawn && !hand.length) throw Error('Leave one card loose to discard.');
+    if (dublis.length < DUBLI_TO_WIN && hasDrawn && !hand.length) throw Error('Leave one card loose to discard.');
     return { ...g, players: replace({ ...p, hand, dublis }) };
   }
   if (!usesFinalGroups(p)) {
@@ -211,11 +214,27 @@ function revealMaal(g: Round, seat: number, options: PlayOptions): Round {
   return { ...replenished, stock: [...stock.slice(0, index), ...stock.slice(index + 1), maalCard], maalCard, players };
 }
 
+function finishRound(round: Round, options: PlayOptions): Round {
+  const winner = round.players[round.currentPlayer];
+  const tiplu = round.maalCard;
+  if (!tiplu) throw Error('See maal before declaring.');
+  const result = settleRound(round.players.map(player => {
+    const maal = scorePlayerMaal(player, tiplu);
+    return { id: player.id, name: player.name, balance: options.balances?.[player.id] ?? 0,
+      hasSeenMaal: player.hasSeenMaal, maalPoints: player.hasSeenMaal ? maal.total : 0, breakdown: player.hasSeenMaal ? maal.items : [] };
+  }), winner.id, options.stake ?? 1, winner.dubli ? DUBLI_WIN_BONUS : 0);
+  return { ...round, winnerId: winner.id, result, drawnCardId: undefined };
+}
+
 export function playMarriage(g:Round,a:MarriageAction,options:PlayOptions={}):Round{
   if(g.winnerId!==undefined)throw Error('Round finished.');
   const p=g.players[g.currentPlayer];
   const replace=(player:Player)=>g.players.map((v,i)=>i===g.currentPlayer?player:v);
-  if (isMarriageGroupAction(a)) return arrangeGroups(g, g.currentPlayer, a);
+  if (isMarriageGroupAction(a)) {
+    const arranged = arrangeGroups(g, g.currentPlayer, a);
+    if (a.type !== 'group' || !p.dubli || arranged.players[g.currentPlayer].dublis?.length !== DUBLI_TO_WIN) return arranged;
+    return finishRound(p.hasSeenMaal ? arranged : revealMaal(arranged, g.currentPlayer, options), options);
+  }
   if (a.type === 'toggle-dubli') {
     const hand = [...p.hand, ...p.openingGroups.flatMap(group => group.cards),
       ...p.finalGroups.flatMap(group => group.cards), ...(p.dublis ?? []).flat()];
@@ -238,18 +257,11 @@ export function playMarriage(g:Round,a:MarriageAction,options:PlayOptions={}):Ro
   }
   if(!g.hasDrawn)throw Error('Draw before discarding.');
   if(a.type==='win'){
-    if (!canDeclareMarriage(p)) throw Error(p.dubli ? 'Show eight Dubli pairs to declare.' : 'Group all cards, then draw and discard the last card.');
+    if (!canDeclareMarriage(p)) throw Error(p.dubli ? 'Lay down eight Dubli pairs to win.' : 'Group all cards, then draw and discard the last card.');
     const discard = a.id ? p.hand.find(card => card.id === a.id) : p.hand.find(card => card.id === g.drawnCardId) ?? p.hand.at(-1);
     if (!discard) throw Error('Choose a loose card to discard.');
     const hand = p.hand.filter(card => card.id !== discard.id);
-    const finished = { ...g, players: replace({ ...p, hand }), discardPile: [...g.discardPile, discard] };
-    const revealed = p.dubli && !p.hasSeenMaal ? revealMaal(finished, p.id, options) : finished;
-    if (!revealed.maalCard) throw Error('See maal before declaring.');
-    const result=settleRound(revealed.players.map(player=>{
-      const maal=scorePlayerMaal(player,revealed.maalCard!);
-      return {id:player.id,name:player.name,balance:options.balances?.[player.id]??0,hasSeenMaal:player.hasSeenMaal,maalPoints:player.hasSeenMaal?maal.total:0,breakdown:player.hasSeenMaal?maal.items:[]};
-    }),p.id,options.stake??1,p.dubli ? DUBLI_WIN_BONUS : 0);
-    return {...revealed,winnerId:p.id,result,drawnCardId:undefined};
+    return finishRound({ ...g, players: replace({ ...p, hand }), discardPile: [...g.discardPile, discard] }, options);
   }
   const card=p.hand.find(c=>c.id===a.id);if(!card)throw Error('Choose a card in your hand.');
   const next = replenishStock({...g,players:replace({...p,hand:p.hand.filter(c=>c.id!==a.id),hasDiscarded:true}),discardPile:[...g.discardPile,card],currentPlayer:nextMarriageSeat(g.currentPlayer,g.players.length),hasDrawn:false,drawnCardId:undefined,handVisible:false}, options.random);

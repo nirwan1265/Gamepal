@@ -1,5 +1,6 @@
 import { TableResult } from '@/src/components/TableResult';
-import { PlayColumns } from '@/src/components/PlayColumns';
+import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
+import { TableAction } from '@/src/components/TableAction';
 import { ScoreTable } from '@/src/components/ScoreTable';
 import { CardTransfer, measureAnchor, type CardAnchor } from '@/src/components/CardTransfer';
 import type { CardDragPoint } from '@/src/components/CardDragGesture';
@@ -37,6 +38,7 @@ function dealPointsCell(points: number) {
 }
 
 export default function CallBreakScreen() {
+  const { wide } = useWidePlay();
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
   const [rateInput, setRateInput] = useState('0');
   const [chipsPerPoint, setChipsPerPoint] = useState(0);
@@ -272,6 +274,8 @@ export default function CallBreakScreen() {
   const instruction = receiver !== undefined ? `${round.players[receiver].name === 'You' ? 'You win' : `${round.players[receiver].name} wins`} the trick.`
     : turnReady ? bidding ? 'Call 1 to 8 tricks.' : 'Tap a legal card or drag it onto the felt.'
     : !showHand && !botTurn ? 'Reveal the hand when you’re ready.' : undefined;
+  const revealLabel = bidding ? 'See hand & make call' : 'Play my card';
+  const ownTricks = <TrickPile compact={wide} count={viewer!.tricks} anchor={anchor(trickPileAnchor(viewer!.id))} receiving={receiver === viewer!.id} />;
 
   function canPlayCard(id: string) {
     return turnReady && !bidding && legalIds.has(id);
@@ -293,7 +297,13 @@ export default function CallBreakScreen() {
     <Stack.Screen options={{ title: 'Call Break table' }} />
     <TableScenery />
     <View ref={anchor('table')} collapsable={false} style={s.live}>
-      <PlayColumns contentStyle={s.play} controlsRef={controls} locked={!!playback} hand={
+      <PlayColumns cardTable contentStyle={s.play} controlsRef={controls} locked={!!playback}
+        menuLabel={turnReady && bidding ? 'Call' : 'Options'} controlsKey={`${round.current}:${round.phase}:${round.privateReady}`}
+        railStatus={!round.result ? message || botError || (turnReady && bidding ? 'Choose your call' : turnName) : undefined}
+        railStart={<>
+          {ownTricks}
+          {!round.result && !showHand && !botTurn && <TableAction rail label="Reveal" hint={revealLabel} emphasized onPress={beginTurn} />}
+        </>} hand={
         <TableHand seat={viewer!.id} name={viewer!.name} active={turnReady} fullTargets
           reorder={showHand && turnReady ? {
             ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder, onTap: playCard,
@@ -302,7 +312,7 @@ export default function CallBreakScreen() {
             },
           } : undefined}
           empty="Hand hidden"
-          trailing={<TrickPile count={viewer!.tricks} anchor={anchor(trickPileAnchor(viewer!.id))} receiving={receiver === viewer!.id} />}>
+          trailing={!wide && ownTricks}>
           {showHand && handOrder.ordered.map(card => (
             <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false}
               style={playback?.motion.played.card.id === card.id && s.lifted}>
@@ -330,8 +340,8 @@ export default function CallBreakScreen() {
       }>
         {!round.result && <TurnPanel player={turnName} instruction={instruction}>
           {viewer!.bid !== undefined && <Text style={s.copy}>Your call · {viewer!.bid}</Text>}
-          {!showHand && !botTurn && <Pressable accessibilityRole="button" style={s.gold} onPress={beginTurn}>
-            <Text style={s.goldText}>{bidding ? 'See hand & make call' : 'Play my card'}</Text>
+          {!wide && !showHand && !botTurn && <Pressable accessibilityRole="button" style={s.gold} onPress={beginTurn}>
+            <Text style={s.goldText}>{revealLabel}</Text>
           </Pressable>}
           {showHand && turnReady && <HandOrderControls {...handOrder} />}
           {turnReady && bidding && <View style={s.bidGrid}>{[1, 2, 3, 4, 5, 6, 7, 8].map(value => (

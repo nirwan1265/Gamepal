@@ -2,10 +2,10 @@ import { useContext, useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useGameFeedback } from './GameFeedback';
-import { CardFanContext, cardReorderActions, DENSE_CARD, PlayingCard } from './PlayingCard';
+import { CardFanContext, cardReorderActions, DENSE_CARD, MINI_CARD, PlayingCard } from './PlayingCard';
 import type { CardAnchor } from './CardTransfer';
 
-export function JokerFace({ large = false, selected, onPress }: { large?: boolean; selected?: boolean; onPress?: () => void }) {
+export function JokerFace({ large = false, mini = false, selected, onPress }: { large?: boolean; mini?: boolean; selected?: boolean; onPress?: () => void }) {
   const fan = useContext(CardFanContext);
   const advance = fan?.advance;
   return <Pressable accessibilityLabel={onPress || fan?.nudge ? 'Joker' : 'Joker face'}
@@ -15,22 +15,23 @@ export function JokerFace({ large = false, selected, onPress }: { large?: boolea
       const action = event.nativeEvent.actionName;
       if (action === 'earlier' || action === 'later') fan?.nudge?.(action === 'earlier' ? -1 : 1);
     }}
-    style={[styles.face, large && styles.large, advance !== undefined && styles.fanFace, selected && styles.selected]}>
-    <Text style={[styles.symbol, large && styles.largeSymbol,
+    style={[styles.face, large && styles.large, mini && MINI_CARD, advance !== undefined && styles.fanFace, selected && styles.selected]}>
+    <Text style={[styles.symbol, large && styles.largeSymbol, mini && styles.miniSymbol,
       advance !== undefined && { fontSize: Math.max(9, Math.min(15, advance - 4)) }]}>🃏</Text>
     <Text style={[styles.rank, advance !== undefined && styles.fanRank]}>JOKER</Text>
   </Pressable>;
 }
 
-export function JokerDiscardPile({ pairs, anchor }: {
+export function JokerDiscardPile({ pairs, anchor, mini }: {
   pairs: number;
   anchor: (node: CardAnchor | null) => void;
+  mini?: boolean;
 }) {
-  return <View style={styles.pile}>
-    <View ref={anchor} collapsable={false} style={styles.pileSlot}>
+  return <View style={[styles.pile, mini && styles.miniPile]}>
+    <View ref={anchor} collapsable={false} style={[styles.pileSlot, mini && styles.miniPileSlot]}>
       {pairs > 0 && <>
-        <View style={styles.pileBottom} />
-        <View style={styles.pileTop}><PlayingCard compact faceDown /></View>
+        <View style={[styles.pileBottom, mini && MINI_CARD]} />
+        <View style={styles.pileTop}><PlayingCard compact mini={mini} faceDown /></View>
       </>}
     </View>
     <Text style={styles.pileLabel}>Discard pile</Text>
@@ -87,16 +88,19 @@ const styles = StyleSheet.create({
   large: { width: 68, height: 96 },
   symbol: { fontSize: 25 },
   largeSymbol: { fontSize: 36 },
-  rank: { color: '#A93831', fontSize: 8, fontWeight: '900' },
+  miniSymbol: { fontSize: 17 },
+  rank: { color: '#A93831', fontSize: 11, fontWeight: '900' },
   fanFace: { ...DENSE_CARD, alignItems: 'flex-start', paddingLeft: 3 },
   fanRank: { fontSize: 7 },
   selected: { borderColor: '#D5A94E', borderWidth: 3, transform: [{ translateY: -8 }] },
   pile: { alignItems: 'center', minWidth: 76 },
+  miniPile: { minWidth: 52 },
   pileSlot: { width: 54, height: 72, borderRadius: 9, borderWidth: 1, borderColor: '#78A999', borderStyle: 'dashed' },
+  miniPileSlot: { width: 39, height: 49 },
   pileTop: { position: 'absolute', top: 0, left: 1 },
   pileBottom: { position: 'absolute', top: 2, left: 5, width: 47, height: 67, borderRadius: 9, backgroundColor: '#7A211D', transform: [{ rotate: '7deg' }] },
-  pileLabel: { color: '#FFF7E5', fontWeight: '800', fontSize: 11, marginTop: 4 },
-  pairCount: { color: '#C1DBCE', fontSize: 10 },
+  pileLabel: { color: '#FFF7E5', fontWeight: '800', fontSize: 14, marginTop: 4 },
+  pairCount: { color: '#D9E9DF', fontSize: 13 },
   reveal: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 20, padding: 24 },
   title: { color: '#FFF8EA', fontSize: 28, fontWeight: '900', textAlign: 'center' },
   holder: { color: '#FFDB8C', fontSize: 17, fontWeight: '800', textAlign: 'center' },

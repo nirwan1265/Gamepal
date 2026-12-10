@@ -1,6 +1,11 @@
-import type { ComponentRef, ReactNode, Ref } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { createContext, useLayoutEffect, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { useNavigation, useRouter } from 'expo-router';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TableAction } from './TableAction';
+
+export const CompactCardControls = createContext(false);
+export const CardHandRailHeight = createContext(0);
 
 export function useWidePlay() {
   const { width, height } = useWindowDimensions();
@@ -13,7 +18,8 @@ export function useWidePlay() {
   };
 }
 
-export function PlayColumns({ board, hand, children, contentStyle, locked, square, controlsRef }: {
+export function PlayColumns({ board, hand, children, contentStyle, locked, square, controlsRef, cardTable,
+  railStart, railEnd, railStatus, railWidth = 56, menuLabel = 'Options', controlsKey }: {
   board?: ReactNode;
   hand?: ReactNode;
   children: ReactNode;
@@ -21,8 +27,58 @@ export function PlayColumns({ board, hand, children, contentStyle, locked, squar
   locked?: boolean;
   square?: boolean;
   controlsRef?: Ref<ComponentRef<typeof ScrollView>>;
+  cardTable?: boolean;
+  railStart?: ReactNode;
+  railEnd?: ReactNode;
+  railStatus?: string;
+  railWidth?: number;
+  menuLabel?: string;
+  controlsKey?: string | number;
 }) {
   const { wide } = useWidePlay();
+  const { top } = useSafeAreaInsets();
+  const navigation = useNavigation();
+  const router = useRouter();
+  const floatingControls = !!cardTable && wide && !!board && !!hand;
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [railHeight, setRailHeight] = useState(65);
+  useLayoutEffect(() => setDrawerOpen(false), [controlsKey, floatingControls]);
+  useLayoutEffect(() => {
+    if (!floatingControls) return;
+    navigation.setOptions({ headerShown: false });
+    return () => navigation.setOptions({ headerShown: true });
+  }, [floatingControls, navigation]);
+
+  if (floatingControls) {
+    return <View style={[styles.layout, styles.fullCardLayout, { paddingTop: top }]}>
+      <CardHandRailHeight.Provider value={railHeight}>
+        <View style={styles.cardSurface}>{board}</View>
+        <View pointerEvents="box-none" style={styles.handRail} testID="card-hand-rail"
+          onLayout={event => setRailHeight(event.nativeEvent.layout.height)}>
+          <View pointerEvents="box-none" style={[styles.railSide, { width: railWidth }]}>{railStart}</View>
+          <View pointerEvents="box-none" style={styles.railHand}>{hand}</View>
+          <View pointerEvents="box-none" style={[styles.railSide, styles.railEnd, { width: railWidth }]}>
+            {railEnd}
+            <TableAction rail label={drawerOpen ? 'Close' : menuLabel} hint={drawerOpen ? 'Close table controls' : 'Table controls'}
+              expanded={drawerOpen} active={drawerOpen} onPress={() => setDrawerOpen(open => !open)} />
+          </View>
+        </View>
+      </CardHandRailHeight.Provider>
+      {!!railStatus && !drawerOpen && <View pointerEvents="none" style={[styles.railStatusPosition, { bottom: railHeight + 1 }]}>
+        <Text accessibilityLiveRegion="polite" numberOfLines={2} style={styles.railStatus}>{railStatus}</Text>
+      </View>}
+      <View style={[styles.drawer, { top: top + 46, bottom: railHeight + 8 }, !drawerOpen && styles.hidden]} testID="card-table-controls">
+        <ScrollView ref={controlsRef} keyboardShouldPersistTaps="handled" scrollEnabled={!locked} contentContainerStyle={contentStyle}>
+          <CompactCardControls.Provider value>{children}</CompactCardControls.Provider>
+        </ScrollView>
+      </View>
+      <View pointerEvents="box-none" style={[styles.tableControls, { top: top + 2 }]}>
+        <TableAction iconOnly icon="‹" label="Back" hint="Back to games" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
+        <TableAction iconOnly icon={'⚙\uFE0E'} label="Settings" hint="Game settings" onPress={() => router.push('/settings')} />
+      </View>
+    </View>;
+  }
+
   const boardStyle = [styles.board, wide && (square ? styles.square : styles.wideBoard)];
   const fullWidthHand = wide && Boolean(board && hand);
   const inlineHand = !wide && Boolean(board && hand);
@@ -49,4 +105,17 @@ const styles = StyleSheet.create({
   surface: { padding: 8 },
   wideSurface: { flexGrow: 1, padding: 0, justifyContent: 'center' },
   controls: { flex: 1, minHeight: 0, minWidth: 0 },
+  fullCardLayout: { maxWidth: '100%' },
+  cardSurface: { flex: 1, minHeight: 0, paddingHorizontal: 3, paddingTop: 3 },
+  handRail: { position: 'absolute', bottom: 4, left: '4%', right: '4%', flexDirection: 'row', alignItems: 'flex-end', gap: 3, zIndex: 8 },
+  railHand: { flex: 1, minWidth: 0 },
+  railSide: { flexShrink: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 2 },
+  railEnd: { justifyContent: 'flex-end' },
+  drawer: { position: 'absolute', right: '5%', width: '39%', maxWidth: 340, zIndex: 12,
+    padding: 3, borderRadius: 12, borderWidth: 1, borderColor: '#AD8A58', backgroundColor: '#183E32' },
+  hidden: { display: 'none' },
+  railStatusPosition: { position: 'absolute', left: '24%', right: '24%', alignItems: 'center', zIndex: 7 },
+  railStatus: { color: '#FFF4D5', backgroundColor: '#183E32', fontSize: 13, fontWeight: '700',
+    paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6, overflow: 'hidden', textAlign: 'center' },
+  tableControls: { position: 'absolute', left: 7, right: 7, flexDirection: 'row', justifyContent: 'space-between', zIndex: 9 },
 });

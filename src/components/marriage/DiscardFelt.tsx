@@ -6,7 +6,9 @@ import { clearStockArea, discardPosition, discardSpotAt, firstDiscardSpot, type 
 import type { CardAnchor } from '../CardTransfer';
 import { CardDragGesture, type CardDragPoint } from '../CardDragGesture';
 
-export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, choosing, highlighting, onDraw, onDrag, onDrop, onPlace, cardRef, dense, viewer, seats, wide }: {
+export const MARRIAGE_HAND_OVERLAP = DENSE_CARD.height + 8;
+
+export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, choosing, highlighting, onDraw, onDrag, onDrop, onPlace, cardRef, viewer, seats, wide }: {
   cards: MarriageCard[];
   positions: Record<string, DiscardLanding>;
   pending?: DiscardLanding;
@@ -19,7 +21,6 @@ export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, ch
   onDrop: (point?: CardDragPoint) => void;
   onPlace: (spot?: DiscardSpot) => void;
   cardRef: (node: CardAnchor | null) => void;
-  dense?: boolean;
   viewer: number;
   seats: number;
   wide: boolean;
@@ -27,9 +28,16 @@ export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, ch
   const [size, setSize] = useState({ width: 0, height: 0 });
   function place(landing: DiscardLanding) {
     const projected = discardPosition(landing, viewer, seats, wide);
-    const point = landing.recipient === undefined || size.width <= 0 ? projected : clearStockArea(projected, size.width, size.height);
-    const spot = discardSpotAt({ x: 0, y: 0, ...size }, { x: point.x * size.width, y: point.y * size.height }) ?? point;
-    return { left: `${spot.x * 100}%` as const, top: `${spot.y * 100}%` as const };
+    const point = !wide && landing.recipient !== undefined && size.width > 0 ? clearStockArea(projected, size.width, size.height) : projected;
+    const openHeight = wide ? Math.max(1, size.height - MARRIAGE_HAND_OVERLAP) : size.height;
+    const spotInFelt = discardSpotAt({ x: 0, y: 0, width: size.width, height: openHeight }, {
+      x: Math.max(0, Math.min(size.width, point.x * size.width)), y: Math.min(openHeight, point.y * size.height),
+    });
+    const spot = spotInFelt ? { x: spotInFelt.x, y: spotInFelt.y * openHeight / size.height } : point;
+    const stockDistance = Math.abs(spot.y * size.height - openHeight / 2);
+    const overlapsStock = wide && size.width > 0 && Math.abs(spot.x - 0.5) * size.width < DENSE_CARD.width + 5 && stockDistance < DENSE_CARD.height + 12;
+    const x = overlapsStock ? 0.5 + (spot.x < 0.5 ? -1 : 1) * (DENSE_CARD.width + 7) / size.width : spot.x;
+    return { left: `${x * 100}%` as const, top: `${spot.y * 100}%` as const };
   }
 
   return <View pointerEvents="box-none" style={StyleSheet.absoluteFill} testID="marriage-discard-felt"
@@ -38,22 +46,22 @@ export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, ch
     {cards.map((card, index) => {
       const top = index === cards.length - 1;
       const landing = positions[card.id] ?? { point: firstDiscardSpot };
-      const style = [styles.slot, dense && styles.denseSlot, place(landing),
+      const style = [styles.slot, wide && styles.denseSlot, place(landing),
         { transform: [{ rotate: `${landing.angle ?? 0}deg` }] }];
       return top ? <View key={card.id} ref={pending ? undefined : cardRef} collapsable={false}
         style={[...style, lifted && styles.hidden]}>
         <CardDragGesture enabled={drawEnabled && !choosing} onTap={onDraw} onDrag={point => onDrag(card, point)} onEnd={onDrop}>
           <Pressable accessibilityRole="button" accessibilityLabel={`Draw from discard, ${cards.length} cards, ${card.rank} of ${card.suit} on top`}
-            disabled={!drawEnabled || choosing} onPress={onDraw} style={dense ? DENSE_CARD : styles.card}>
-            <PlayingCard card={card} compact dense={dense} highlighted />
+            disabled={!drawEnabled || choosing} onPress={onDraw} style={wide ? DENSE_CARD : styles.card}>
+            <PlayingCard card={card} compact dense={wide} highlighted />
           </Pressable>
         </CardDragGesture>
       </View> : <View key={card.id} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={style}>
-        <PlayingCard card={card} compact dense={dense} />
+        <PlayingCard card={card} compact dense={wide} />
       </View>;
     })}
     {pending && <View ref={cardRef} collapsable={false} pointerEvents="none"
-      style={[styles.slot, dense && styles.denseSlot, place(pending)]} />}
+      style={[styles.slot, wide && styles.denseSlot, place(pending)]} />}
     {choosing && <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Throw onto the table"
       onPress={event => {
         if (Platform.OS === 'web') {

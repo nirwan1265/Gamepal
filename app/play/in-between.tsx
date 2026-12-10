@@ -6,6 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ResultPanel, TurnPanel } from '@/src/components/GamePanels';
 import { InBetweenFelt } from '@/src/components/InBetweenFelt';
+import { useWidePlay } from '@/src/components/PlayColumns';
+import { TableAction } from '@/src/components/TableAction';
 import { ScoreTable } from '@/src/components/ScoreTable';
 import { TableScenery } from '@/src/components/TableScenery';
 import { chooseInBetweenWager, observeInBetween, type Difficulty } from '@/src/games/inbetween/computer';
@@ -15,6 +17,7 @@ import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 type WagerPlayback = { before: Table; after: Table; result: WagerResult };
 
 export default function InBetween() {
+  const { wide } = useWidePlay();
   const [count, setCount] = useState('4');
   const [boot, setBoot] = useState('5');
   const [doublePost, setDoublePost] = useState(false);
@@ -185,23 +188,26 @@ export default function InBetween() {
       seats={table.names.map((player, id) => ({ id, name: player, cards: 2, status: 'Waiting' }))}
       balance={table.ledger[solo ? 0 : seat]} pot={table.pot} wager={playback?.result} result={table.result} settled={table.ended}
       betChip={canWager ? { amount: validWager ? amount : undefined, onBet: value => action(() => acceptWager(table, value)) } : undefined}
+      railStatus={table.ended ? undefined : error || table.result?.text || turnName}
+      railAction={canBet ? <TableAction rail label="Pass" hint={canWager ? 'Pass' : 'Pass this turn'} onPress={() => acceptWager(table, 0)} />
+        : table.result && !botTurn && !table.ended ? <TableAction rail label="Next" hint="Continue" emphasized onPress={() => nextTurn(table)} /> : undefined}
       onDealt={postsDealt} onSettled={completeWager}>
       {!table.ended && <TurnPanel player={turnName} instruction={`${roundStatus} · Post costs ${table.doublePost ? '2×' : '1×'}`}>
         {canBet && <Text style={s.copy}>Drag your posts to reorder.</Text>}
         {table.result && <>
           <Text accessibilityLiveRegion="polite" style={s.copy}>{table.result.text}</Text>
-          {!botTurn && button('Continue', () => nextTurn(table))}
+          {!wide && !botTurn && button('Continue', () => nextTurn(table))}
         </>}
         {canWager && <>
           <Text>Wager: {table.boot}–{table.pot} whole chips</Text>
           <TextInput accessibilityLabel="Wager" style={s.input} keyboardType="number-pad" value={wager} onChangeText={setWager} />
           {button('Bet & reveal', () => acceptWager(table, amount))}
           {button('Bet the pot', () => acceptWager(table, table.pot))}
-          {button('Pass', () => acceptWager(table, 0))}
+          {!wide && button('Pass', () => acceptWager(table, 0))}
         </>}
         {canBet && !canWager && <>
           <Text style={s.copy}>{spreadOpen ? 'The pot is below the minimum wager.' : 'Equal or consecutive posts leave no rank between them.'}</Text>
-          {button('Pass this turn', () => acceptWager(table, 0))}
+          {!wide && button('Pass this turn', () => acceptWager(table, 0))}
         </>}
         {!!error && <Text accessibilityRole="alert" style={s.copy}>{error}</Text>}
         {botTurn && error && button('Retry computer turn', () => setError(''))}

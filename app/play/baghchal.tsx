@@ -325,7 +325,7 @@ const s = StyleSheet.create({
   card: { padding: 16, gap: 12, borderRadius: 16, backgroundColor: '#FFFBF3' }, input: { minHeight: 48, padding: 12, borderWidth: 1, borderColor: '#88765C', borderRadius: 10, color: '#17261F' },
   button: { minHeight: 48, padding: 12, borderRadius: 12, backgroundColor: '#D5A94E', alignItems: 'center', justifyContent: 'center' }, buttonText: { color: '#17261F', fontWeight: '800', fontSize: 15 },
   choices: { flexDirection: 'row', gap: 8 }, grow: { flex: 1 }, activeButton: { backgroundColor: '#21634D' },
-  phase: { color: '#566348', fontWeight: '800', fontSize: 11 }, stats: { flexDirection: 'row', gap: 6 }, stat: { flex: 1, padding: 10, backgroundColor: '#FFFBF3', borderRadius: 12, alignItems: 'center' }, number: { fontSize: 23, fontWeight: '900', color: '#17261F' }, statLabel: { fontSize: 11, color: '#425047', textAlign: 'center' },
+  phase: { color: '#566348', fontWeight: '800', fontSize: 14 }, stats: { flexDirection: 'row', gap: 6 }, stat: { flex: 1, padding: 10, backgroundColor: '#FFFBF3', borderRadius: 12, alignItems: 'center' }, number: { fontSize: 23, fontWeight: '900', color: '#17261F' }, statLabel: { fontSize: 14, color: '#425047', textAlign: 'center' },
   board: { width: '100%', maxWidth: 520, aspectRatio: 1, alignSelf: 'center', backgroundColor: '#C8D2A9', borderRadius: 16, overflow: 'hidden' },
   surface: { width: '100%', height: '100%' },
   boardInset: { ...StyleSheet.absoluteFill, borderColor: '#496753', borderWidth: 6, borderRadius: 16 },
@@ -338,6 +338,6 @@ const s = StyleSheet.create({
   preview: { position: 'absolute', top: 0, left: 0 },
   reserve: { flexDirection: 'row', gap: 8, alignItems: 'center', minHeight: 44, alignSelf: 'flex-start', backgroundColor: '#F0E3C5', borderRadius: 10, paddingHorizontal: 8 },
   reserveLabel: { color: '#33443A', fontSize: 13, fontWeight: '800' },
-  symbol: { fontSize: 20, fontWeight: '900', color: '#17261F' }, light: { color: '#FFFDF4' }, coordinate: { position: 'absolute', top: 38, fontSize: 9, color: '#17261F', backgroundColor: '#DBE2C7', paddingHorizontal: 2 },
+  symbol: { fontSize: 20, fontWeight: '900', color: '#17261F' }, light: { color: '#FFFDF4' }, coordinate: { position: 'absolute', top: 38, fontSize: 11, color: '#17261F', backgroundColor: '#DBE2C7', paddingHorizontal: 2 },
   message: { fontSize: 14, lineHeight: 21, color: '#33443A' }, error: { color: '#9C2020', fontSize: 14 }, tip: { padding: 12, backgroundColor: '#FFF8EA', borderRadius: 12, color: '#68502A', fontSize: 14, lineHeight: 21 },
 });

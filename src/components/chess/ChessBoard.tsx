@@ -69,7 +69,7 @@ export function ChessBoard({ game, view, size, bottom, selected, enabled, onSqua
             style={[styles.coordinate, styles.rank, dark && styles.coordinateOnDark]}>{square[1]}</Text>}
           {row === 7 && <Text accessible={false}
             style={[styles.coordinate, styles.file, dark && styles.coordinateOnDark]}>{square[0]}</Text>}
-          {piece && source !== square && <ChessPiece piece={piece} size={cell * .79} />}
+          {piece && source !== square && <ChessPiece piece={piece} size={cell * .86} />}
           {target && <View pointerEvents="none" testID={`chess-legal-${square}`}
             style={piece ? styles.captureRing : [styles.target, { width: cell * .29, height: cell * .29 }]} />}
           {active === square && <View pointerEvents="none" style={styles.selected} />}
@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
   lightLast: { backgroundColor: '#E7C867' },
   darkLast: { backgroundColor: '#C89244' },
   checked: { backgroundColor: '#AE4A41' },
-  coordinate: { position: 'absolute', color: '#583D2B', fontSize: 9, fontWeight: '900', lineHeight: 11 },
+  coordinate: { position: 'absolute', color: '#583D2B', fontSize: 11, fontWeight: '900', lineHeight: 13 },
   coordinateOnDark: { color: '#FFF4D8' },
   rank: { left: 2, top: 0 },
   file: { right: 2, bottom: 0 },

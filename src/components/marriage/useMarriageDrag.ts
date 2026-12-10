@@ -12,7 +12,7 @@ export type CardDragSource =
   | { pile: 'discard'; card: MarriageCard };
 type Drag = { source: CardDragSource; point: Point; root?: Bounds };
 
-export function useMarriageDrag(anchors: Map<string, CardAnchor>) {
+export function useMarriageDrag(anchors: Map<string, CardAnchor>, cardSize = { width: 50, height: 70 }) {
   const [source, setSource] = useState<CardDragSource>();
   const [position] = useState(() => new Animated.ValueXY());
   const vertical = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -38,7 +38,7 @@ export function useMarriageDrag(anchors: Map<string, CardAnchor>) {
   }, []);
 
   function moveGhost(drag: Drag) {
-    if (drag.root) position.setValue({ x: drag.point.x - drag.root.x - 25, y: drag.point.y - drag.root.y - 35 });
+    if (drag.root) position.setValue({ x: drag.point.x - drag.root.x - cardSize.width / 2, y: drag.point.y - drag.root.y - cardSize.height / 2 });
   }
 
   function move(card: CardDragSource, point: Point) {

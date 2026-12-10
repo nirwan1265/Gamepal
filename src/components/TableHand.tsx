@@ -1,9 +1,10 @@
-import { Children, isValidElement, useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { Children, isValidElement, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { cardAdvance, cardGridDropIndex, cardGridLayout, contains, fanDropIndex, placeInHand } from '@/src/games/handLayout';
 import { CardDragGesture, type CardDragPoint } from './CardDragGesture';
 import { measureAnchor } from './CardTransfer';
 import { CardFanContext, DENSE_CARD, SHORT_CARD } from './PlayingCard';
+import { CardHandRailHeight, useWidePlay } from './PlayColumns';
 import { TableSeatAvatar } from './TableSeatAvatar';
 
 type Reorder = {
@@ -47,6 +48,8 @@ export function TableHand({ seat, name, active, children, empty, trailing, reord
   dropActive?: boolean;
   fullTargets?: boolean;
 }) {
+  const { wide, short } = useWidePlay();
+  const centered = useContext(CardHandRailHeight) > 0;
   const [width, setWidth] = useState(0);
   const [preview, setPreview] = useState<Preview>();
   const [held, setHeld] = useState<number>();
@@ -54,7 +57,9 @@ export function TableHand({ seat, name, active, children, empty, trailing, reord
   const drag = useRef<Drag | undefined>(undefined);
   const version = useRef(0);
   const cards = Children.toArray(children);
+  const compactGrid = centered && short && !!fullTargets && cards.length > 0;
   const gap = cards.length > 2 ? -4 : 5;
+  const looseWidth = DENSE_CARD.width + Math.max(0, cards.length - 1) * (DENSE_CARD.width + gap);
   const advance = cardAdvance(width, DENSE_CARD.width, cards.length, gap);
   const grid = fullTargets ? cardGridLayout(width, cards.length, SHORT_CARD, 4) : undefined;
   const order = reorder && reorder.ids.length === cards.length && (cards.length > 1 || reorder.dropTarget)
@@ -124,11 +129,13 @@ export function TableHand({ seat, name, active, children, empty, trailing, reord
   }
 
   const companions = preview?.companions ?? [];
-  return <View ref={handRef} collapsable={false} style={[styles.hand, dropActive && styles.dropActive]} testID="table-hand">
-    <View accessible accessibilityLabel={`Your seat, ${name}`} style={styles.avatar}>
+  return <View ref={handRef} collapsable={false} style={[styles.hand, wide && styles.wideHand, centered && styles.centeredHand,
+    centered && !grid && styles.centeredLooseHand, compactGrid && styles.compactGridHand, dropActive && styles.dropActive]} testID="table-hand">
+    <View pointerEvents="none" accessible accessibilityLabel={`Your seat, ${name}`} style={[styles.avatar, wide && styles.railAvatar, compactGrid && styles.gridAvatar]}>
       <TableSeatAvatar seat={seat} active={active} compact />
     </View>
-    {cards.length > 0 ? <View ref={rail} collapsable={false} style={[styles.cards, grid && { height: grid.height + 12 }]} testID="table-hand-fan"
+    {cards.length > 0 ? <View ref={rail} collapsable={false} style={[styles.cards, centered && styles.centeredCards,
+      centered && !grid && { flexGrow: 0, flexShrink: 1, flexBasis: looseWidth }, grid && { height: grid.height + 12 }]} testID="table-hand-fan"
       onLayout={event => setWidth(event.nativeEvent.layout.width)}>
       {cards.map((card, index) => {
         const companionIndex = order ? companions.indexOf(order.ids[index]) : -1;
@@ -140,13 +147,13 @@ export function TableHand({ seat, name, active, children, empty, trailing, reord
         const slot = grid?.slots[index];
         return <View key={isValidElement(card) ? card.key : index}
           style={[styles.cardSlot, slot
-            ? { position: 'absolute', left: slot.x, top: slot.y + 8 }
+            ? { position: 'absolute', width: SHORT_CARD.width, left: slot.x, top: slot.y + 8 }
             : index > 0 && { marginLeft: advance - DENSE_CARD.width, zIndex: index },
             moving && { zIndex: cards.length + companions.length - offset, transform: [
               { translateX: moving.x + (moving.source - index) * advance - offset * 12 },
               { translateY: moving.y - offset * 4 },
             ] }]}>
-          <CardFanContext.Provider value={slot ? { nudge } : { advance, nudge }}>
+          <CardFanContext.Provider value={slot || advance >= DENSE_CARD.width ? { nudge } : { advance, nudge }}>
             {order ? <CardDragGesture enabled onTap={() => order.onTap?.(order.ids[index])}
               onPointerTap={slot || order.onPointerTap ? () => (order.onPointerTap ?? order.onTap)?.(order.ids[index]) : undefined}
               onContact={slot ? down => setHeld(down ? index : undefined) : undefined}
@@ -170,11 +177,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4, paddingHorizontal: 5,
     backgroundColor: '#193C32', borderRadius: 12, borderWidth: 1, borderColor: '#A77842', minHeight: 50,
   },
-  avatar: { width: 37, alignItems: 'center', flexShrink: 0 },
+  wideHand: { backgroundColor: 'transparent', borderColor: 'transparent' },
+  centeredHand: { marginTop: 0, paddingRight: 44 },
+  centeredLooseHand: { justifyContent: 'center' },
+  compactGridHand: { paddingHorizontal: 0 },
+  avatar: { width: 44, alignItems: 'center', flexShrink: 0 },
+  railAvatar: { backgroundColor: '#2E3328', borderWidth: 1, borderColor: '#967A56', borderRadius: 13, paddingVertical: 2 },
+  gridAvatar: { position: 'absolute', left: -48, top: '38%' },
   dropActive: { borderColor: '#FFD886', backgroundColor: '#295849' },
   cards: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', paddingTop: 8, paddingBottom: 4 },
+  centeredCards: { justifyContent: 'center' },
   cardSlot: { width: DENSE_CARD.width, flexShrink: 0 },
   targetOutline: { ...StyleSheet.absoluteFill, borderRadius: 7, borderWidth: 2, borderColor: '#FFD886' },
   dropMark: { position: 'absolute', top: 6, bottom: 3, width: 2, borderRadius: 1, backgroundColor: '#FFD886' },
-  empty: { flex: 1, color: '#FFF8EA', fontSize: 12, fontWeight: '700' },
+  empty: { flex: 1, color: '#FFF8EA', fontSize: 14, fontWeight: '700' },
 });
