@@ -4,7 +4,7 @@ import type { CardAnchor } from '@/src/components/CardTransfer';
 import { PlayingCard } from '@/src/components/PlayingCard';
 import type { ResultRow } from '@/src/games/flash/table';
 
-export type Wager = { name: string; amount: number; showFee: boolean; release?: { xFraction: number; y: number } };
+export type Wager = { name: string; amount: number; showFee: boolean; sideShow?: boolean; release?: { xFraction: number; y: number } };
 export const FLASH_CHIP_SIZE = { width: 32, height: 32 };
 
 const CHIP_TRAVEL_MS = 510;
@@ -16,12 +16,13 @@ export function FlashChip() {
   return <View style={s.chip}><View style={s.chipCenter}/></View>;
 }
 
-export function FlashPot({ amount, stake, wager, onPaid, potRef, dropActive }: {
+export function FlashPot({ amount, stake, wager, onPaid, potRef, compact, dropActive }: {
   amount: number;
   stake: number;
   wager?: Wager;
   onPaid: (wager: Wager) => void;
   potRef: Ref<CardAnchor>;
+  compact?: boolean;
   dropActive: boolean;
 }) {
   const [progress] = useState(() => new Animated.Value(0));
@@ -42,19 +43,21 @@ export function FlashPot({ amount, stake, wager, onPaid, potRef, dropActive }: {
     return () => { cancelled = true; animation.stop(); };
   }, [wager, progress, onPaid]);
 
+  const stackX = compact ? 50 : 80;
+  const stackY = compact ? 21 : 55;
   const startX = wager?.release ? wager.release.xFraction * 100 : 16;
-  const startY = wager?.release ? Math.max(0, wager.release.y - FLASH_CHIP_SIZE.height / 2) : 55;
-  return <View ref={potRef} collapsable={false} style={s.pot} testID="flash-pot">
+  const startY = wager?.release ? Math.max(0, wager.release.y - FLASH_CHIP_SIZE.height / 2) : stackY;
+  return <View ref={potRef} collapsable={false} style={[s.pot, compact && s.compactPot]} testID="flash-pot">
     {dropActive && <View pointerEvents="none" style={s.dropOutline} testID="flash-pot-highlight" />}
     <View accessibilityLiveRegion="polite" style={s.wager}>
-      <Text numberOfLines={1} style={s.label}>{wager ? `${wager.name} · ${wager.showFee ? 'Show fee' : 'Bet'}` : 'Stake'}</Text>
+      <Text numberOfLines={1} style={s.label}>{wager ? `${wager.name} · ${wager.sideShow ? 'Side show' : wager.showFee ? 'Show fee' : 'Bet'}` : 'Stake'}</Text>
       <Text style={s.chips}>{wager ? `+${wager.amount.toLocaleString()}` : stake.toLocaleString()} chips</Text>
     </View>
     <View style={s.total} accessibilityLiveRegion="polite">
       <Text style={s.label}>Pot</Text>
       <Text style={s.chips}>{amount.toLocaleString()} chips</Text>
     </View>
-    <View pointerEvents="none" style={s.stack}>{CHIP_OFFSETS.map(offset => (
+    <View pointerEvents="none" style={[s.stack, { top: stackY, left: `${stackX}%` }]}>{CHIP_OFFSETS.map(offset => (
       <View key={offset} style={{ position: 'absolute', top: -offset, left: 0 }}><FlashChip /></View>
     ))}</View>
     {wager && <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityLabel="Chips moving into the pot">
@@ -63,8 +66,8 @@ export function FlashPot({ amount, stake, wager, onPaid, potRef, dropActive }: {
         const end = start + .8;
         const path = [start, (start + end) / 2, end];
         return <Animated.View key={offset} style={[s.flight, {
-          left: progress.interpolate({ inputRange: path, outputRange: [`${startX}%`, `${(startX + 80) / 2 + 1}%`, '80%'], extrapolate: 'clamp' }),
-          top: progress.interpolate({ inputRange: path, outputRange: [startY - offset, (startY + 55) / 2 - 15 - offset, 55 - offset], extrapolate: 'clamp' }),
+          left: progress.interpolate({ inputRange: path, outputRange: [`${startX}%`, `${(startX + stackX) / 2 + 1}%`, `${stackX}%`], extrapolate: 'clamp' }),
+          top: progress.interpolate({ inputRange: path, outputRange: [startY - offset, (startY + stackY) / 2 - 15 - offset, stackY - offset], extrapolate: 'clamp' }),
           transform: [{
             rotate: progress.interpolate({ inputRange: path, outputRange: ['0deg', '25deg', '0deg'], extrapolate: 'clamp' }),
           }],
@@ -133,12 +136,13 @@ export function FlashShowdown({ hands, onComplete }: {
 
 const s = StyleSheet.create({
   pot: { width: '100%', maxWidth: 350, minHeight: 91, borderRadius: 14, backgroundColor: '#1C5546' },
+  compactPot: { maxWidth: 278, minHeight: 53 },
   dropOutline: { ...StyleSheet.absoluteFill, borderRadius: 14, borderWidth: 2, borderColor: '#FFD886' },
   wager: { position: 'absolute', top: 9, left: 12, maxWidth: '58%', gap: 2 },
   total: { position: 'absolute', top: 9, right: 12, alignItems: 'flex-end', gap: 2 },
   label: { fontSize: 14, fontWeight: '800', color: '#E3F2EB' },
   chips: { fontSize: 18, fontWeight: '900', color: '#FFF4D4' },
-  stack: { position: 'absolute', top: 55, left: '80%', marginLeft: -FLASH_CHIP_SIZE.width / 2 },
+  stack: { position: 'absolute', marginLeft: -FLASH_CHIP_SIZE.width / 2 },
   flight: { position: 'absolute', marginLeft: -FLASH_CHIP_SIZE.width / 2 },
   chip: { ...FLASH_CHIP_SIZE, borderRadius: FLASH_CHIP_SIZE.width / 2, borderWidth: 3, borderColor: '#F8D683', backgroundColor: '#AC352E', alignItems: 'center', justifyContent: 'center' },
   chipCenter: { width: 16, height: 16, borderRadius: 8, borderWidth: 1, borderColor: '#F8D683', backgroundColor: '#D25845' },

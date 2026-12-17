@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ResultPanel, TurnPanel } from '@/src/components/GamePanels';
 import { InBetweenFelt } from '@/src/components/InBetweenFelt';
-import { useWidePlay } from '@/src/components/PlayColumns';
+import { FeltChoices } from '@/src/components/FeltChoices';
 import { TableAction } from '@/src/components/TableAction';
 import { ScoreTable } from '@/src/components/ScoreTable';
 import { TableScenery } from '@/src/components/TableScenery';
@@ -17,7 +17,6 @@ import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 type WagerPlayback = { before: Table; after: Table; result: WagerResult };
 
 export default function InBetween() {
-  const { wide } = useWidePlay();
   const [count, setCount] = useState('4');
   const [boot, setBoot] = useState('5');
   const [doublePost, setDoublePost] = useState(false);
@@ -160,18 +159,7 @@ export default function InBetween() {
   const posts = table.posts[seat];
   const roundStatus = `Round ${table.round}/${preset.rounds} · Pot ${table.pot} chips`;
 
-  if (!table.ended && !ready && !botTurn) {
-    return <SafeAreaView style={s.page} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: 'In Between' }} />
-      <ScrollView contentContainerStyle={s.content}>
-        <Text style={s.title}>{solo ? 'Your turn' : `Pass to ${name}`}</Text>
-        <Text style={s.copy}>{roundStatus}</Text>
-        {button('Reveal my posts', () => setReady(true))}
-        {table.turn === 0 && button('End table & split pot', () => endTable(table))}
-      </ScrollView>
-    </SafeAreaView>;
-  }
-
+  const waitingForReveal = !table.ended && !ready && !botTurn;
   const turnName = botTurn
     ? `${name} · ${table.result ? 'Result' : error ? 'Paused' : playback ? 'Revealing' : dealt ? 'Choosing a wager…' : 'Dealing'}`
     : solo ? 'Your turn' : `${name}’s turn`;
@@ -188,27 +176,27 @@ export default function InBetween() {
       seats={table.names.map((player, id) => ({ id, name: player, cards: 2, status: 'Waiting' }))}
       balance={table.ledger[solo ? 0 : seat]} pot={table.pot} wager={playback?.result} result={table.result} settled={table.ended}
       betChip={canWager ? { amount: validWager ? amount : undefined, onBet: value => action(() => acceptWager(table, value)) } : undefined}
-      railStatus={table.ended ? undefined : error || table.result?.text || turnName}
-      railAction={canBet ? <TableAction rail label="Pass" hint={canWager ? 'Pass' : 'Pass this turn'} onPress={() => acceptWager(table, 0)} />
-        : table.result && !botTurn && !table.ended ? <TableAction rail label="Next" hint="Continue" emphasized onPress={() => nextTurn(table)} /> : undefined}
+      railStatus={table.ended ? undefined : error || table.result?.text || (canBet || waitingForReveal ? undefined : turnName)}
+      handoff={waitingForReveal ? <FeltChoices title={solo ? 'Your turn' : `Pass to ${name}`}>
+        <TableAction rail label="Reveal my posts" emphasized onPress={() => setReady(true)} />
+      </FeltChoices> : undefined}
+      feltActions={canBet ? <FeltChoices title={canWager ? `Wager ${table.boot}–${table.pot} chips`
+        : spreadOpen ? 'Pot below the minimum wager' : 'No rank between the posts'}>
+        {canWager && <>
+          <TextInput accessibilityLabel="Wager" style={s.wagerInput} keyboardType="number-pad" value={wager} onChangeText={setWager} />
+          <TableAction rail label="Bet" hint="Bet & reveal" emphasized disabled={!validWager} onPress={() => acceptWager(table, amount)} />
+          <TableAction rail label="Bet pot" hint="Bet the pot" onPress={() => acceptWager(table, table.pot)} />
+        </>}
+        <TableAction rail label="Pass" hint={canWager ? 'Pass' : 'Pass this turn'} onPress={() => acceptWager(table, 0)} />
+      </FeltChoices> : table.result && !botTurn && !table.ended
+        ? <FeltChoices><TableAction rail label="Continue" emphasized onPress={() => nextTurn(table)} /></FeltChoices> : undefined}
       onDealt={postsDealt} onSettled={completeWager}>
       {!table.ended && <TurnPanel player={turnName} instruction={`${roundStatus} · Post costs ${table.doublePost ? '2×' : '1×'}`}>
         {canBet && <Text style={s.copy}>Drag your posts to reorder.</Text>}
         {table.result && <>
           <Text accessibilityLiveRegion="polite" style={s.copy}>{table.result.text}</Text>
-          {!wide && !botTurn && button('Continue', () => nextTurn(table))}
         </>}
-        {canWager && <>
-          <Text>Wager: {table.boot}–{table.pot} whole chips</Text>
-          <TextInput accessibilityLabel="Wager" style={s.input} keyboardType="number-pad" value={wager} onChangeText={setWager} />
-          {button('Bet & reveal', () => acceptWager(table, amount))}
-          {button('Bet the pot', () => acceptWager(table, table.pot))}
-          {!wide && button('Pass', () => acceptWager(table, 0))}
-        </>}
-        {canBet && !canWager && <>
-          <Text style={s.copy}>{spreadOpen ? 'The pot is below the minimum wager.' : 'Equal or consecutive posts leave no rank between them.'}</Text>
-          {!wide && button('Pass this turn', () => acceptWager(table, 0))}
-        </>}
+        {waitingForReveal && table.turn === 0 && button('End table & split pot', () => endTable(table))}
         {!!error && <Text accessibilityRole="alert" style={s.copy}>{error}</Text>}
         {botTurn && error && button('Retry computer turn', () => setError(''))}
         {botTurn && !playback && button('End table & split pot', () => endTable(table))}
@@ -227,6 +215,8 @@ const s = StyleSheet.create({
   title: { fontSize: 25, fontWeight: '800', color: '#17261F' },
   copy: { fontSize: 15, lineHeight: 23, color: '#33443A' },
   input: { minHeight: 48, borderWidth: 1, borderColor: '#88765C', borderRadius: 10, padding: 12, backgroundColor: '#FFF8EA' },
+  wagerInput: { width: 64, minHeight: 44, paddingHorizontal: 6, borderRadius: 8, color: '#17261F',
+    backgroundColor: '#FFF8EA', fontWeight: '800', textAlign: 'center' },
   button: { minHeight: 48, padding: 14, backgroundColor: '#D5A94E', borderRadius: 12, alignItems: 'center' },
   buttonText: { color: '#17261F', fontWeight: '800' },
   row: { flexDirection: 'row', justifyContent: 'space-between', padding: 12, backgroundColor: '#FFF8EA', borderRadius: 8 },

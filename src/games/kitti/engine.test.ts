@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { FlashCard } from '../flash/engine';
 import type { MarriageRank, MarriageSuit } from '../marriage/deck';
-import { dealKitti, resolveKitti, splitCarriedPot, validateKittiGroups, type KittiGroups } from './engine';
+import { dealKitti, kittiShowingOrder, resolveKitti, splitCarriedPot, validateKittiGroups, type KittiGroups } from './engine';
 
 function card(rank: MarriageRank, suit: MarriageSuit): FlashCard {
   cardNumber += 1;
@@ -26,6 +26,18 @@ describe('Kitti dealing and arrangement', () => {
   it('requires strongest-to-weakest groups', () => {
     expect(validateKittiGroups([strong, middle, weak], 'akq-high')).toEqual({ valid: true });
     expect(validateKittiGroups([weak, middle, strong], 'akq-high')).toEqual({ valid: false, reason: 'Kitti groups must be strongest first, then middle, then weakest.' });
+  });
+
+  it('rotates the first card with the starting seat', () => {
+    const first = dealKitti(4, () => 0.25);
+    const next = dealKitti(4, () => 0.25, 1);
+    expect(next).toEqual([first[3], first[0], first[1], first[2]]);
+  });
+
+  it('starts showings from the deal starter and skips packed seats', () => {
+    expect(kittiShowingOrder([0, 1, 3], 1)).toEqual([1, 3, 0]);
+    expect(kittiShowingOrder([0, 1, 3], 2)).toEqual([3, 0, 1]);
+    expect(kittiShowingOrder([0, 1], 3)).toEqual([0, 1]);
   });
 });
 

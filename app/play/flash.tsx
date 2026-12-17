@@ -1,7 +1,9 @@
 import { TableResult, TableShowdown } from '@/src/components/TableResult';
 import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
+import { FeltChoices } from '@/src/components/FeltChoices';
 import { TableAction } from '@/src/components/TableAction';
 import { ScoreTable } from '@/src/components/ScoreTable';
+import { sortCardsBySuit } from '@/src/games/cardOrder';
 import { HandOrderControls } from '@/src/components/HandOrderControls';
 import { useHandOrder } from '@/src/hooks/useHandOrder';
 import { TableScenery } from '@/src/components/TableScenery';
@@ -16,34 +18,37 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { Animated, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { FlashPeekCard } from '@/src/components/flash/FlashPeekCard';
 import { PlayingCard } from '@/src/components/PlayingCard';
-import { CardDealMotion } from '@/src/components/CardDealMotion';
 import { CardDragGesture, type CardDragPoint } from '@/src/components/CardDragGesture';
 import type { CardAnchor } from '@/src/components/CardTransfer';
 import { FLASH_CHIP_SIZE, FlashChip, FlashPot, FlashShowdown, type Wager } from '@/src/components/flash/FlashMotion';
 import { flashHandLabels, legalBetRange, rankFlashHand, type FlashSequenceRule } from '@/src/games/flash/engine';
 
-import {createFlashRound, playFlash, findSeat, type FlashRound, type FlashAction} from '@/src/games/flash/table';
+import {createFlashRound, playFlash, findSeat, sideShowOpponent, type FlashRound, type FlashAction} from '@/src/games/flash/table';
 import {chooseFlashAction, observeFlash, type Difficulty} from '@/src/games/flash/computer';
 
+type PrivateReview = { seats: number[]; opened: boolean };
 type Playback = { before: FlashRound; after: FlashRound; wager: Wager };
 
 export default function FlashPlayScreen() {
-  const { wide } = useWidePlay();
+  const { wide, short } = useWidePlay();
   const [playerCount, setPlayerCount] = useState(4);
   const [names, setNames] = useState(Array.from({ length: 17 }, (_, index) => `Player ${index + 1}`));
   const [bootInput, setBootInput] = useState('10');
   const [sequenceRule, setSequenceRule] = useState<FlashSequenceRule>('a23-high');
   const [wallets, setWallets] = useState<number[]>([]);
-  const [round, setRound] = useState<FlashRound>();
+  const [playedRound, setRound] = useState<FlashRound>();
   const [betInput, setBetInput] = useState('');
   const [message, setMessage] = useState<string>();
+  const [sideReview, setSideReview] = useState<PrivateReview>();
 
   const initialSolo = useInitialSolo();
   const { cue } = useGameFeedback();
   const [solo,setSolo]=useState(initialSolo),[difficulty,setDifficulty]=useState<Difficulty>('easy');
   const [botError,setBotError]=useState(''),[retry,setRetry]=useState(0);
   const [dealing, setDealing] = useState<FlashRound>();
+  const round = dealing ?? playedRound;
   const dealRef = useRef<FlashRound | null>(null);
   const [playback, setPlayback] = useState<Playback>();
   const [showing, setShowing] = useState(false);
@@ -92,6 +97,7 @@ export default function FlashPlayScreen() {
     cancelChipDrag();
     finishDeal();
     finishPlayback();
+    setSideReview(previous => previous && { ...previous, opened: false });
   }, [cancelChipDrag, finishDeal, finishPlayback]));
 
   const accept = useCallback((before: FlashRound, action: FlashAction, release?: Wager['release']) => {
@@ -100,31 +106,37 @@ export default function FlashPlayScreen() {
     lastAccepted.current = before;
     cancelChipDrag();
     setMessage(undefined);
-    if (action.type === 'bet' || action.type === 'show') {
+    if (action.type === 'bet' || action.type === 'show' || action.type === 'side-show') {
       Keyboard.dismiss();
       cue('chip');
-      const wager = { name: before.players[before.currentPlayer].name, amount: after.pot - before.pot, showFee: action.type === 'show', release };
+      const wager = { name: before.players[before.currentPlayer].name, amount: after.pot - before.pot, showFee: action.type === 'show', sideShow: action.type === 'side-show', release };
       const pending = { before, after, wager };
       activePlayback.current = pending;
       setPlayback(pending);
     } else {
       cue('card');
       commit(before, after);
-      if (action.type === 'see' && (!solo || before.currentPlayer === 0)) setBetInput(String(after.currentStake * 2));
+      if (action.type === 'see' && before.players[before.currentPlayer].status === 'blind' && (!solo || before.currentPlayer === 0)) {
+        setBetInput(String(after.currentStake * 2));
+      }
+      if (action.type === 'answer-side-show' && action.accept && before.sideShow) {
+        const seats = [before.sideShow.target, before.sideShow.requester].filter(id => !solo || id === 0);
+        if (seats.length) setSideReview({ seats, opened: solo });
+      }
     }
   }, [cancelChipDrag, commit, sequenceRule, cue, solo]);
 
   useFocusEffect(useCallback(()=>{
-    if(!round||!botTurn||dealing||moving||botError)return;
+    if(!round||!botTurn||dealing||moving||botError||sideReview)return;
     const timer=setTimeout(()=>{try{
       accept(round, chooseFlashAction(observeFlash(round,sequenceRule),difficulty));
     }catch(e){setBotError((e as Error).message);}},650);
     return ()=>clearTimeout(timer);
-  },[round,botTurn,difficulty,sequenceRule,retry,accept,dealing,moving,botError]));
+  },[round,botTurn,difficulty,sequenceRule,retry,accept,dealing,moving,botError,sideReview]));
 
   const activePlayer = round?.players[round.currentPlayer];
   const viewer = solo ? round?.players[0] : activePlayer;
-  const handOrder = useHandOrder(viewer?.id, viewer?.hand);
+  const handOrder = useHandOrder(viewer?.id, viewer?.hand, true);
   const activePlayers = useMemo(() => round?.players.filter((player) => player.status === 'blind' || player.status === 'seen') ?? [], [round]);
   const betRange = round && activePlayer ? legalBetRange(round.currentStake, activePlayer.status === 'seen', Number.POSITIVE_INFINITY) : undefined;
   const betAmount = Math.floor(Number(betInput));
@@ -153,6 +165,7 @@ export default function FlashPlayScreen() {
     dealRef.current = next;
     setDealing(next);
     handOrder.resetDeal();
+    setSideReview(undefined);
     setBotError('');
     setBetInput(boot.toString());
     setMessage(undefined);
@@ -173,7 +186,7 @@ export default function FlashPlayScreen() {
     }
     catch(e) { setMessage((e as Error).message); }
   }
-  function seeCards(){act({type:'see'});}
+  function seeCard(id: string){act({type:'see', id});}
   function placeBet(){act({type:'bet',amount:betAmount});}
   async function releaseChip(point?: CardDragPoint) {
     const dropped = await dropChip(betAmount, point);
@@ -183,22 +196,17 @@ export default function FlashPlayScreen() {
   }
   function fold(){act({type:'fold'});}
   function requestShow(){act({type:'show'});}
+  function answerSideShow(accepted: boolean) {
+    if (!round?.sideShow || botTurn || moving || (!solo && !round.turnReady)) return;
+    try { accept(round, { type: 'answer-side-show', accept: accepted }); }
+    catch (error) { setMessage((error as Error).message); }
+  }
 
   function startNextDeal() {
     if (!round) return;
     const eligibleIds = round.players.map((player) => player.id);
     const nextDealer = findSeat(eligibleIds, round.dealer);
     beginRound(true, nextDealer);
-  }
-
-  if (dealing) {
-    return <SafeAreaView style={styles.resultSafeArea} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: 'Flash table' }}/>
-      <ScrollView contentContainerStyle={styles.motionPage}>
-        <CardDealMotion names={dealing.players.map(player => player.name)} cardsPerSeat={3}
-          firstSeat={dealing.currentPlayer} onComplete={finishDeal}/>
-      </ScrollView>
-    </SafeAreaView>;
   }
 
   let showdownOverlay;
@@ -273,17 +281,71 @@ export default function FlashPlayScreen() {
   }
 
   const seat = viewer!;
-  const turnReady = !showdownOverlay && !round.result && round.turnReady && !botTurn;
-  const handVisible = (turnReady || botTurn) && seat.status === 'seen';
+  const request = round.sideShow;
+  const lastSideShow = round.sideShowResult;
+  const sideOpponent = sideShowOpponent(round);
+  const sideNote = lastSideShow && (lastSideShow.loser === undefined
+    ? `${round.players[lastSideShow.target].name} declined the side show`
+    : `${round.players[lastSideShow.loser].name} packed after the side show`);
+  const turnReady = !showdownOverlay && !round.result && !request && !sideReview && round.turnReady && !botTurn;
+  const handVisible = (turnReady || botTurn) && !request && !sideReview && !round.result;
+  const revealedIds = seat.revealed ?? (seat.status === 'seen' ? seat.hand.map(card => card.id) : []);
+  const allRevealed = handVisible && revealedIds.length === seat.hand.length;
   const seated = seat.status !== 'folded' && seat.status !== 'out';
   const showChip = turnReady && seated && !!betRange;
   const canDragChip = showChip && validBetAmount && !moving;
-  const turnName = botTurn ? `${activePlayer?.name} · ${botError ? 'Paused' : moving ? 'Playing…' : 'Thinking…'}`
+  const turnName = request ? `${round.players[request.target].name} · Side show`
+    : botTurn ? `${activePlayer?.name} · ${botError ? 'Paused' : moving ? 'Playing…' : 'Thinking…'}`
     : !turnReady && !solo ? `Pass the phone to ${seat.name}` : solo ? 'Your turn' : `${seat.name}’s turn`;
 
   const opponent = activePlayers.length === 2 ? activePlayers.find((player) => player.id !== activePlayer?.id) : undefined;
   const showCost = activePlayer ? round.currentStake * (activePlayer.status === 'seen' ? 2 : 1) : 0;
   const canRequestShow = !!activePlayer && activePlayers.length === 2 && !(activePlayer.status === 'seen' && opponent?.status === 'blind');
+  const needsReveal = !turnReady && !botTurn && !request && !sideReview && !round.result && !showdownOverlay;
+  const betMode = seat.status === 'blind' ? 'Blind bet' : 'Seen bet';
+  const betControls = betRange && <>
+    <TextInput accessibilityLabel="Bet amount" editable={!moving} value={betInput} onChangeText={changeBetInput}
+      keyboardType="number-pad" style={styles.betInput} />
+    <TableAction rail label="Min" hint="Minimum bet" disabled={moving} onPress={() => changeBetInput(String(Math.ceil(betRange.min)))} />
+    <TableAction rail label="Max" hint="Maximum bet" disabled={moving} onPress={() => changeBetInput(betRange.max.toString())} />
+    <TableAction rail label="Bet" hint="Put chips in" emphasized disabled={moving || !validBetAmount} onPress={placeBet} />
+  </>;
+  const showControl = activePlayers.length === 2 && <TableAction rail label={`Show · ${showCost}`}
+    hint={canRequestShow ? `Pay ${formatChips(showCost)} for show` : 'Cannot show a blind player'}
+    disabled={moving || !canRequestShow} onPress={requestShow} />;
+  let sideOverlay;
+  if (request && !botTurn) {
+    const target = round.players[request.target];
+    const requester = round.players[request.requester];
+    sideOverlay = <TableShowdown label="Side show request">
+      <ResultPanel title="Side show" detail={round.turnReady || solo
+        ? `${requester.name} wants to compare hands with ${solo ? 'you' : target.name}.`
+        : `Pass the phone to ${target.name} to answer.`}>
+        {round.turnReady || solo ? <View style={styles.sideActions}>
+          <TableAction rail label="Decline" onPress={() => answerSideShow(false)} />
+          <TableAction rail label="Accept" emphasized onPress={() => answerSideShow(true)} />
+        </View> : <TableAction rail label={`Continue as ${target.name}`} emphasized onPress={beginTurn} />}
+      </ResultPanel>
+    </TableShowdown>;
+  } else if (sideReview && lastSideShow) {
+    sideOverlay = <TableShowdown label="Private side show">
+      <ResultPanel title="Private side show" detail={sideReview.opened ? sideNote ?? 'Comparison complete'
+        : `Pass the phone to ${round.players[sideReview.seats[0]].name} to see the comparison.`}>
+        {sideReview.opened ? <>
+          <View style={styles.sideActions}>
+            {[lastSideShow.requester, lastSideShow.target].map(id => <View key={id} style={styles.sideHand}>
+              <Text style={styles.handLabel}>{round.players[id].name}</Text>
+              <View style={styles.cards}>{round.players[id].hand.map(card => <PlayingCard key={card.id} card={card} mini />)}</View>
+            </View>)}
+          </View>
+          <TableAction rail label="Hide cards & continue" emphasized onPress={() => {
+            const seats = sideReview.seats.slice(1);
+            setSideReview(seats.length ? { seats, opened: false } : undefined);
+          }} />
+        </> : <TableAction rail label="View comparison" emphasized onPress={() => setSideReview({ ...sideReview, opened: true })} />}
+      </ResultPanel>
+    </TableShowdown>;
+  }
   const wagerChip = showChip && <CardDragGesture enabled={canDragChip} onTap={placeBet}
     onDrag={point => { if (!activePlayback.current) moveChip(betAmount, point); }} onEnd={point => void releaseChip(point)}>
     <Pressable accessibilityRole="button" accessibilityLabel={validBetAmount ? `Bet ${formatChips(betAmount)}` : 'Set a valid bet'}
@@ -299,23 +361,28 @@ export default function FlashPlayScreen() {
     <Stack.Screen options={{ title: 'Flash table' }} />
     <TableScenery />
     <View ref={tableRef} collapsable={false} style={styles.live}>
-      <PlayColumns cardTable contentStyle={styles.tablePage} locked={moving} railWidth={128} menuLabel={turnReady ? 'Bet size' : 'Options'}
+      <PlayColumns cardTable dealing={!!dealing} contentStyle={styles.tablePage} locked={moving} railWidth={128}
         controlsKey={`${round.currentPlayer}:${round.turnReady}:${moving}`}
-        railStatus={!round.result ? message || botError || (turnReady ? `${seat.status === 'blind' ? 'Blind' : 'Seen'} · ${turnName}` : turnName) : undefined}
+        railStatus={!round.result ? message || botError || (botTurn && !request ? turnName : undefined) : undefined}
         railStart={!round.result && !showdownOverlay && <>
-          {turnReady && seat.status === 'blind' && <TableAction rail label="Look" hint="Look at my cards" disabled={moving} onPress={seeCards} />}
+          {turnReady && sideOpponent && <TableAction rail label={`Side show · ${round.currentStake * 2}`} hint="Request side show"
+            disabled={moving} onPress={() => act({ type: 'side-show' })} />}
           {turnReady && <TableAction rail label="Fold" hint="Pack / fold" disabled={moving} onPress={fold} />}
-          {!turnReady && !botTurn && <TableAction rail label="Begin" hint="Begin my turn" emphasized onPress={beginTurn} />}
         </>} railEnd={wagerChip} hand={
         <TableHand seat={seat.id} name={seat.name} active={turnReady} empty="Packed"
           trailing={!wide && wagerChip}
-          reorder={handVisible && turnReady && !moving ? { ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder } : undefined}>
-          {seated && handOrder.ordered.map(card => (
-            <PlayingCard key={card.id} dense card={handVisible ? card : undefined} faceDown={!handVisible} />
-          ))}
+          reorder={turnReady && !moving ? { ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder,
+            onTap: id => { if (!revealedIds.includes(id)) seeCard(id); },
+          } : undefined}>
+          {seated && handOrder.ordered.map((card, index) => {
+            const visible = handVisible && revealedIds.includes(card.id);
+            return <FlashPeekCard key={card.id} card={visible ? card : undefined} position={index + 1}
+              onPeek={turnReady && !moving && !visible ? () => seeCard(card.id) : undefined} />;
+          })}
         </TableHand>
       } board={
-        <CardTable fill viewer={seat.id} current={round.winnerId ?? round.currentPlayer}
+        <CardTable deal={dealing && { cardsPerSeat: 3, firstSeat: dealing.currentPlayer, onComplete: finishDeal }}
+          fill viewer={seat.id} current={round.winnerId ?? round.currentPlayer}
           seats={round.players.map(player => ({
             id: player.id,
             name: player.name,
@@ -323,47 +390,41 @@ export default function FlashPlayScreen() {
             cards: player.status === 'folded' || player.status === 'out' ? 0 : player.hand.length,
           }))}>
           <FlashPot amount={round.pot} stake={round.currentStake} wager={showing ? undefined : playback?.wager} onPaid={onPaid}
-            potRef={potRef} dropActive={draggedAmount !== undefined && canDragChip} />
+            potRef={potRef} compact={short} dropActive={draggedAmount !== undefined && canDragChip} />
+          {needsReveal && <FeltChoices title={turnName}><TableAction rail label="Begin my turn" emphasized onPress={beginTurn} /></FeltChoices>}
+          {turnReady && <FeltChoices title={betRange
+            ? `${betMode} · ${Math.ceil(betRange.min).toLocaleString()}–${formatChips(betRange.max)}`
+            : 'No legal bet · Pack this hand'}>
+            {betControls}
+            {showControl}
+            {!wide && <TableAction rail label="Fold" hint="Pack / fold" disabled={moving} onPress={fold} />}
+          </FeltChoices>}
+          {!!sideNote && !round.result && !moving && <Text accessibilityLiveRegion="polite" style={styles.sideNote}>{sideNote}</Text>}
         </CardTable>
       }>
-        {!showdownOverlay && !round.result && <TurnPanel player={turnName}>
+        {!showdownOverlay && !round.result && !sideOverlay && <TurnPanel player={turnName}>
           <View style={styles.handArea}>
             <Text style={styles.handLabel}>
-              {!seated ? 'You packed' : handVisible ? flashHandLabels[rankFlashHand(seat.hand, sequenceRule).category] : 'Your hand · face down'}
+              {!seated ? 'You packed' : allRevealed ? flashHandLabels[rankFlashHand(seat.hand, sequenceRule).category]
+                : turnReady ? 'Tap a card to reveal it' : 'Your hand · face down'}
             </Text>
-            {!wide && turnReady && seat.status === 'blind' && <Pressable accessibilityRole="button" disabled={moving}
-              style={[styles.seeButton, moving && styles.disabled]} onPress={seeCards}><Text style={styles.seeButtonText}>Look at my cards</Text></Pressable>}
           </View>
-          {turnReady && handVisible && <HandOrderControls {...handOrder} disabled={moving} />}
+          {turnReady && allRevealed && <HandOrderControls disabled={moving}
+            resetSuit={() => handOrder.setOrder(sortCardsBySuit(seat.hand).map(card => card.id))} />}
           {turnReady ? <>
             <Text style={styles.betTitle}>{seat.status === 'blind' ? 'Blind bet · 1× to 2× stake' : 'Seen bet · 2× to 4× stake'}</Text>
-            {betRange ? <>
-              <Text style={styles.betRange}>Bet {Math.ceil(betRange.min).toLocaleString()}–{formatChips(betRange.max)}.</Text>
-              <View style={styles.betInputRow}>
-                <TextInput accessibilityLabel="Bet amount" editable={!moving} value={betInput} onChangeText={changeBetInput}
-                  keyboardType="number-pad" style={[styles.input, styles.betInput]} />
-                <Pressable disabled={moving} style={styles.quickButton} onPress={() => changeBetInput(String(Math.ceil(betRange.min)))}><Text style={styles.quickText}>Min</Text></Pressable>
-                <Pressable disabled={moving} style={styles.quickButton} onPress={() => changeBetInput(betRange.max.toString())}><Text style={styles.quickText}>Max</Text></Pressable>
-              </View>
-              <Pressable accessibilityRole="button" disabled={moving} style={[styles.goldButton, styles.betButton, moving && styles.disabled]}
-                onPress={placeBet}><Text style={styles.goldButtonText}>Put chips in</Text></Pressable>
-            </> : <Text style={styles.error}>The bet range is unavailable. You can pack this hand.</Text>}
             {!!message && <Text style={styles.message}>{message}</Text>}
-            {activePlayers.length === 2 && <Pressable accessibilityRole="button" disabled={moving || !canRequestShow}
-              style={[styles.showButton, (moving || !canRequestShow) && styles.disabled]} onPress={requestShow}>
-              <Text style={styles.showButtonText}>{canRequestShow ? `Pay ${formatChips(showCost)} for show` : 'Cannot show a blind player'}</Text>
+            {sideOpponent && <Pressable accessibilityRole="button" disabled={moving}
+              style={[styles.showButton, moving && styles.disabled]} onPress={() => act({ type: 'side-show' })}>
+              <Text style={styles.showButtonText}>Side show with {sideOpponent.name} · {formatChips(round.currentStake * 2)}</Text>
             </Pressable>}
-            {!wide && <Pressable accessibilityRole="button" disabled={moving} style={[styles.foldButton, moving && styles.disabled]}
-              onPress={fold}><Text style={styles.foldButtonText}>Pack / fold</Text></Pressable>}
           </> : botTurn ? <>
             {!!botError && <><Text style={styles.error}>{botError}</Text>
               <Pressable style={styles.goldButton} onPress={() => { setBotError(''); setRetry(n => n + 1); }}><Text style={styles.goldButtonText}>Retry computer turn</Text></Pressable></>}
             <Pressable disabled={moving} style={[styles.foldButton, moving && styles.disabled]} onPress={() => setRound(undefined)}>
               <Text style={styles.foldButtonText}>End practice · reset table</Text>
             </Pressable>
-          </> : !wide && <Pressable accessibilityRole="button" style={styles.goldButton} onPress={beginTurn}>
-            <Text style={styles.goldButtonText}>Begin my turn</Text>
-          </Pressable>}
+          </> : null}
         </TurnPanel>}
         <View style={styles.tableHeader}>
           <Stat label="Your ledger" value={formatSigned(seat.balance)} />
@@ -378,6 +439,7 @@ export default function FlashPlayScreen() {
     </View>
     {resultOverlay}
     {showdownOverlay}
+    {sideOverlay}
   </SafeAreaView>;
 }
 
@@ -400,7 +462,6 @@ function formatSigned(amount: number): string {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#F4ECDD' },
   live: { flex: 1 },
-  motionPage: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   setupPage: { padding: 20, paddingBottom: 48 },
   eyebrow: { color: '#D5A94E', fontSize: 11, fontWeight: '900', letterSpacing: 1.4, textAlign: 'center' },
   setupTitle: { color: '#17261F', fontSize: 34, fontWeight: '900', textAlign: 'center', marginTop: 7 },
@@ -425,20 +486,20 @@ const styles = StyleSheet.create({
   tableHeader: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   stat: { flexGrow: 1, minWidth: '23%', backgroundColor: '#17261F', borderRadius: 12, padding: 10 }, statLabel: { color: '#C8D3CC', fontSize: 12, fontWeight: '800', textTransform: 'uppercase' }, statValue: { color: '#FFF8EA', fontSize: 16, fontWeight: '900', marginTop: 3 },
   handArea: { backgroundColor: '#1C5546', borderRadius: 14, padding: 10, alignItems: 'center' }, handLabel: { color: '#FFF8EA', fontSize: 12, fontWeight: '900', marginBottom: 9 }, cards: { flexDirection: 'row', gap: 9 },
-  seeButton: { minHeight: 45, backgroundColor: '#FFF8EA', borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, marginTop: 8 }, seeButtonText: { color: '#17261F', fontWeight: '900' },
-  betTitle: { color: '#17261F', fontSize: 17, fontWeight: '900' }, betRange: { color: '#603B16', fontSize: 14, marginTop: 5 },
-  betButton: { marginTop: 0 },
+  betTitle: { color: '#17261F', fontSize: 17, fontWeight: '900' },
   betChip: { minHeight: 52, minWidth: 74, paddingHorizontal: 6, paddingVertical: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1C5546', borderRadius: 9 },
   railBetChip: { minHeight: 44, minWidth: 58, flexDirection: 'row', gap: 4, borderWidth: 1, borderColor: '#B29164' },
   betChipText: { color: '#FFF4D4', fontSize: 14, fontWeight: '900' },
   betChipHint: { color: '#E3F2EB', fontSize: 12, fontWeight: '700' },
   chipLifted: { opacity: 0 },
   chipPreview: { position: 'absolute', top: 0, left: 0, zIndex: 21 },
-  betInputRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, alignItems: 'center', marginTop: 2 }, betInput: { flex: 1, minWidth: 48, marginBottom: 0 }, quickButton: { minHeight: 48, minWidth: 44, backgroundColor: '#E7DDC9', borderRadius: 11, alignItems: 'center', justifyContent: 'center' }, quickText: { color: '#603B16', fontWeight: '900', fontSize: 12 },
+  betInput: { width: 66, minHeight: 44, borderRadius: 8, paddingHorizontal: 6, color: '#17261F', backgroundColor: '#FFF8EA', textAlign: 'center', fontWeight: '800' },
   message: { color: '#603B16', fontSize: 11, lineHeight: 17, textAlign: 'center', marginTop: 9 },
+  sideActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  sideHand: { alignItems: 'center', gap: 2 },
+  sideNote: { marginTop: 4, color: '#FFF4D4', fontSize: 13, fontWeight: '800', textAlign: 'center' },
   showButton: { minHeight: 48, backgroundColor: '#246B57', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 10 }, showButtonText: { color: '#FFF8EA', fontWeight: '900' },
   foldButton: { minHeight: 48, backgroundColor: '#A93831', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 9 }, foldButtonText: { color: '#FFF8EA', fontWeight: '900' }, disabled: { opacity: 0.4 },
-  resultSafeArea: { flex: 1, backgroundColor: '#17261F' },
   resultHand: { gap: 6, padding: 9, borderRadius: 9, backgroundColor: '#FFF8EA' },
   resultHandTitle: { color: '#17261F', fontWeight: '800' },
   resultCards: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },

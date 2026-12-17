@@ -1,12 +1,13 @@
+import { useCardSizes } from '@/src/components/TableScenery';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
-import { DENSE_CARD, PlayingCard } from '@/src/components/PlayingCard';
+import { PlayingCard } from '@/src/components/PlayingCard';
 import type { MarriageCard } from '@/src/games/marriage/deck';
 import { clearStockArea, discardPosition, discardSpotAt, firstDiscardSpot, type DiscardLanding, type DiscardSpot } from '@/src/games/marriage/discardLayout';
 import type { CardAnchor } from '../CardTransfer';
 import { CardDragGesture, type CardDragPoint } from '../CardDragGesture';
 
-export const MARRIAGE_HAND_OVERLAP = DENSE_CARD.height + 8;
+export const handOverlap = (cardHeight: number) => cardHeight + 8;
 
 export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, choosing, highlighting, onDraw, onDrag, onDrop, onPlace, cardRef, viewer, seats, wide }: {
   cards: MarriageCard[];
@@ -25,18 +26,21 @@ export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, ch
   seats: number;
   wide: boolean;
 }) {
+  const sizes = useCardSizes();
+  const cardSize = wide ? sizes.dense : sizes.compact;
+  const slot = { ...cardSize, marginLeft: -cardSize.width / 2, marginTop: -cardSize.height / 2 };
   const [size, setSize] = useState({ width: 0, height: 0 });
   function place(landing: DiscardLanding) {
     const projected = discardPosition(landing, viewer, seats, wide);
     const point = !wide && landing.recipient !== undefined && size.width > 0 ? clearStockArea(projected, size.width, size.height) : projected;
-    const openHeight = wide ? Math.max(1, size.height - MARRIAGE_HAND_OVERLAP) : size.height;
+    const openHeight = wide ? Math.max(1, size.height - handOverlap(cardSize.height)) : size.height;
     const spotInFelt = discardSpotAt({ x: 0, y: 0, width: size.width, height: openHeight }, {
       x: Math.max(0, Math.min(size.width, point.x * size.width)), y: Math.min(openHeight, point.y * size.height),
     });
     const spot = spotInFelt ? { x: spotInFelt.x, y: spotInFelt.y * openHeight / size.height } : point;
     const stockDistance = Math.abs(spot.y * size.height - openHeight / 2);
-    const overlapsStock = wide && size.width > 0 && Math.abs(spot.x - 0.5) * size.width < DENSE_CARD.width + 5 && stockDistance < DENSE_CARD.height + 12;
-    const x = overlapsStock ? 0.5 + (spot.x < 0.5 ? -1 : 1) * (DENSE_CARD.width + 7) / size.width : spot.x;
+    const overlapsStock = wide && size.width > 0 && Math.abs(spot.x - 0.5) * size.width < sizes.dense.width + 5 && stockDistance < sizes.dense.height + 12;
+    const x = overlapsStock ? 0.5 + (spot.x < 0.5 ? -1 : 1) * (sizes.dense.width + 7) / size.width : spot.x;
     return { left: `${x * 100}%` as const, top: `${spot.y * 100}%` as const };
   }
 
@@ -46,13 +50,13 @@ export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, ch
     {cards.map((card, index) => {
       const top = index === cards.length - 1;
       const landing = positions[card.id] ?? { point: firstDiscardSpot };
-      const style = [styles.slot, wide && styles.denseSlot, place(landing),
+      const style = [styles.slot, slot, place(landing),
         { transform: [{ rotate: `${landing.angle ?? 0}deg` }] }];
       return top ? <View key={card.id} ref={pending ? undefined : cardRef} collapsable={false}
         style={[...style, lifted && styles.hidden]}>
         <CardDragGesture enabled={drawEnabled && !choosing} onTap={onDraw} onDrag={point => onDrag(card, point)} onEnd={onDrop}>
           <Pressable accessibilityRole="button" accessibilityLabel={`Draw from discard, ${cards.length} cards, ${card.rank} of ${card.suit} on top`}
-            disabled={!drawEnabled || choosing} onPress={onDraw} style={wide ? DENSE_CARD : styles.card}>
+            disabled={!drawEnabled || choosing} onPress={onDraw} style={cardSize}>
             <PlayingCard card={card} compact dense={wide} highlighted />
           </Pressable>
         </CardDragGesture>
@@ -61,7 +65,7 @@ export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, ch
       </View>;
     })}
     {pending && <View ref={cardRef} collapsable={false} pointerEvents="none"
-      style={[styles.slot, wide && styles.denseSlot, place(pending)]} />}
+      style={[styles.slot, slot, place(pending)]} />}
     {choosing && <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Throw onto the table"
       onPress={event => {
         if (Platform.OS === 'web') {
@@ -77,9 +81,7 @@ export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, ch
 }
 
 const styles = StyleSheet.create({
-  card: { width: 50, height: 70 },
-  slot: { position: 'absolute', width: 50, height: 70, marginLeft: -25, marginTop: -35 },
-  denseSlot: { ...DENSE_CARD, marginLeft: -DENSE_CARD.width / 2, marginTop: -DENSE_CARD.height / 2 },
+  slot: { position: 'absolute' },
   hidden: { opacity: 0 },
   highlight: { ...StyleSheet.absoluteFill, borderWidth: 2, borderRadius: 30, borderColor: '#F8DB93', backgroundColor: '#296C5429' },
 });

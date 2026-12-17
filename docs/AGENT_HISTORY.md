@@ -2,6 +2,37 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-01T22:41:41-05:00 — Codex
+
+- Marriage now allows four-card same-rank final groups with distinct suits, including the owner's three sevens plus a maal joker example. The four-card trial is a house rule. Tested declaration from both 4+4+3 and 4+3+3 openings.
+- Solo players can reorder their hand and edit, undo, or redo private final groups while computers play. Pending bot moves preserve those edits and the open tray. Verified 276 tests, TypeScript, and Expo exports for web, iOS, and Android. Browser play checked a drag reorder, an edit during a bot draw animation, undo and redo, the subsequent declaration, and the local handoff at 568×320. Physical-phone checks remain open.
+
+### 2026-12-01T19:10:02-05:00 — Codex
+
+- Marriage can use a card from either draw pile in an opening group and reveal maal before ending the same turn. Both the Group button and the felt drop accept the draw. Computers follow the same timing.
+- Marriage shuffles the older discards back into stock once it runs out. The newest discard stays face-up, and the Tiplu stays reserved at the bottom of stock.
+- Verified 272 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser play covered grouping after a draw from either pile, revealing maal on the same turn, and drawing from the refilled stock after a five-player table used all 50 stock cards. Physical-phone checks remain open.
+
+### 2026-11-30T23:12:24-05:00 — Codex
+
+- Added 29 with local four-seat partnerships and solo Easy, Medium, or Hard opponents. The Nepali Games preset has two-stage dealing, a private trump, an optional reveal, the king-and-queen adjustment, and team scoring to ±6. The new table shares Call Break’s tap, drag, and trick collection UI.
+- Verified 265 tests, strict TypeScript, and Expo exports for web, iOS, and Android. At 568×320, browser play covered a full local deal, private handoffs, trump visibility, touch drag, settlement, the following deal, and a solo Hard auction. Next, verify the controls and privacy on physical phones.
+
+### 2026-11-30T22:46:40-05:00 — Codex
+
+- Added Chess with two local players, White or Black against three offline computer levels, tap and drag, legal move highlights, a move list, and promotion choices. The chess.js validator and Gamepal search share the untimed preset in `docs/CHESS_RULESET.md`. Added the catalog tile and license notice.
+- Verified 258 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser play covered phone-sized mouse and touch drags, invalid drops, board flipping, checkmate, rematch, all levels, and underpromotion. Next, try dragging and Hard opponent response time on a physical phone.
+
+### 2026-11-30T20:57:52-05:00 — Codex
+
+- Made the revealed Tiplu visible beside the private Marriage hand and its maal total in landscape, Spread, and portrait. The badge follows the viewer's reveal state through pass-and-play handoffs.
+- Verified 245 tests, TypeScript, and Expo exports for web, iOS, and Android. Browser play checked the badge with Groups open and closed, after a draw, and through a private handoff to a player who has yet to qualify. Physical-phone testing remains open.
+
+### 2026-11-30T14:02:29-05:00 — Codex
+
+- Made Call Break's 13-card hand fit one or two rows in landscape with separate 44-by-48-point touch targets. Tap, drag-to-play, and drag-to-reorder still work across rows. Added Marriage's private Spread and Fold controls, visible rank and suit marks in the folded hand, and a compact dock with Groups and Declare on the right.
+- Verified 245 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Browser play covered all 13 Call Break targets at 568×320 and 780×390, touch reordering and edge taps, and all 21 Marriage cards at 568×320 through reordering, grouping, and declaration. Also verified Marriage and Kitti undo and redo. Next, check both hands on physical phones with landscape safe-area insets.
+
 ### 2026-11-30T12:47:44-05:00 — Codex
 
 - Added one-step Redo beside Undo in Marriage and Kitti. Marriage restores final-group edits while preserving draws and private hand order. Kitti tracks staged additions, returns, and slot swaps. New edits replace redo. History ends at discard, declaration, commit, pack, or a fresh deal as applicable.

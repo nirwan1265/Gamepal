@@ -8,14 +8,22 @@ export type KittiResolution = {
   isSalami: boolean;
 };
 
-export function dealKitti(playerCount: number, random: () => number = Math.random): FlashCard[][] {
+export const kittiGroupNames = ['A', 'B', 'C'] as const;
+
+export function dealKitti(playerCount: number, random: () => number = Math.random, firstSeat = 0): FlashCard[][] {
   if (!Number.isInteger(playerCount) || playerCount < 2 || playerCount > 5) {
     throw new Error('Kitti supports between 2 and 5 players.');
   }
   const deck = shuffleFlashCards(createFlashDeck(), random);
   return Array.from({ length: playerCount }, (_, playerIndex) =>
-    Array.from({ length: 9 }, (_, cardIndex) => deck[playerIndex + cardIndex * playerCount]),
+    Array.from({ length: 9 }, (_, cardIndex) =>
+      deck[(playerIndex - firstSeat + playerCount) % playerCount + cardIndex * playerCount]),
   );
+}
+
+export function kittiShowingOrder(readySeats: number[], firstSeat: number): number[] {
+  const ascending = [...readySeats].sort((a, b) => a - b);
+  return [...ascending.filter(seat => seat >= firstSeat), ...ascending.filter(seat => seat < firstSeat)];
 }
 
 export function validateKittiGroups(groups: FlashCard[][], sequenceRule: FlashSequenceRule): { valid: true } | { valid: false; reason: string } {

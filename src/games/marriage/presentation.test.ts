@@ -43,7 +43,7 @@ describe('Marriage animation privacy', () => {
     const after = playMarriage(before, action);
     const hidden = describeTransfer(before, after, action, true);
     expect(hidden?.flights).toHaveLength(3);
-    expect(hidden?.flights.every(flight => flight.from === 'computer-hand' && flight.to === 'computer-groups' && flight.card === undefined)).toBe(true);
+    expect(hidden?.flights.every(flight => flight.from === 'computer-hand' && flight.to === 'group-stack:0:0' && flight.card === undefined)).toBe(true);
     expect(hidden?.movingIds).toBeUndefined();
 
     const open = { ...before, handVisible: true };
@@ -54,7 +54,7 @@ describe('Marriage animation privacy', () => {
     expect(visible?.movingIds).toEqual(action.ids);
   });
 
-  it('flies a dropped group from the felt to the Groups tab', () => {
+  it('flies a dropped group from the felt to the player’s own stack', () => {
     const before = { ...createRound(['A', 'B'], () => 0), handVisible: true };
     const cards = createMarriageDeck().filter(card => card.rank === '7' && card.suit === 'clubs');
     before.players[0].hand = cards;
@@ -64,7 +64,21 @@ describe('Marriage animation privacy', () => {
     const transfer = describeTransfer(before, after, action, true, undefined, release);
     expect(transfer?.movingIds).toEqual(action.ids);
     expect(transfer?.flights.map(({ card }) => card)).toEqual(cards);
-    expect(transfer?.flights.every(flight => flight.to === 'groups-tab' && flight.fromPoint === release)).toBe(true);
+    expect(transfer?.flights.every(flight => flight.to === 'group-stack:0:0' && flight.fromPoint === release)).toBe(true);
+  });
+
+  it('targets the next stack at each computer seat and keeps its cards private', () => {
+    for (const seat of [1, 2, 3, 4]) {
+      const before = createRound(['A', 'B', 'C', 'D', 'E'], () => 0, seat);
+      const deck = createMarriageDeck();
+      before.players[seat].hand = deck.filter(card => card.suit === 'hearts' && ['6', '9'].includes(card.rank));
+      const group = (rank: string) => ({ type: 'group' as const, ids: before.players[seat].hand.filter(c => c.rank === rank).map(c => c.id) });
+      const first = playMarriage(before, group('6'));
+      const second = playMarriage(first, group('9'));
+      const motion = describeTransfer(first, second, group('9'), false);
+      expect(motion?.flights.map(f => f.to)).toEqual(Array(3).fill(`group-stack:${seat}:1`));
+      expect(motion?.flights.every(f => !f.card)).toBe(true);
+    }
   });
 
   it('makes a computer discard travel face down until it is public on the table', () => {

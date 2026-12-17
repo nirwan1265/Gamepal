@@ -18,8 +18,8 @@ export function useWidePlay() {
   };
 }
 
-export function PlayColumns({ board, hand, children, contentStyle, locked, square, controlsRef, cardTable,
-  railStart, railEnd, railStatus, railWidth = 56, menuLabel = 'Options', controlsKey }: {
+export function PlayColumns({ board, hand, children, contentStyle, locked, square, controlsRef, cardTable, dealing,
+  railStart, railEnd, railStatus, railWidth = 56, menuLabel = 'Options', menuHint = 'Table controls', controlsKey }: {
   board?: ReactNode;
   hand?: ReactNode;
   children: ReactNode;
@@ -28,11 +28,13 @@ export function PlayColumns({ board, hand, children, contentStyle, locked, squar
   square?: boolean;
   controlsRef?: Ref<ComponentRef<typeof ScrollView>>;
   cardTable?: boolean;
+  dealing?: boolean;
   railStart?: ReactNode;
   railEnd?: ReactNode;
   railStatus?: string;
   railWidth?: number;
   menuLabel?: string;
+  menuHint?: string;
   controlsKey?: string | number;
 }) {
   const { wide } = useWidePlay();
@@ -42,7 +44,7 @@ export function PlayColumns({ board, hand, children, contentStyle, locked, squar
   const floatingControls = !!cardTable && wide && !!board && !!hand;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [railHeight, setRailHeight] = useState(65);
-  useLayoutEffect(() => setDrawerOpen(false), [controlsKey, floatingControls]);
+  useLayoutEffect(() => setDrawerOpen(false), [controlsKey, floatingControls, dealing]);
   useLayoutEffect(() => {
     if (!floatingControls) return;
     navigation.setOptions({ headerShown: false });
@@ -53,25 +55,25 @@ export function PlayColumns({ board, hand, children, contentStyle, locked, squar
     return <View style={[styles.layout, styles.fullCardLayout, { paddingTop: top }]}>
       <CardHandRailHeight.Provider value={railHeight}>
         <View style={styles.cardSurface}>{board}</View>
-        <View pointerEvents="box-none" style={styles.handRail} testID="card-hand-rail"
+        {!dealing && <View pointerEvents="box-none" style={styles.handRail} testID="card-hand-rail"
           onLayout={event => setRailHeight(event.nativeEvent.layout.height)}>
           <View pointerEvents="box-none" style={[styles.railSide, { width: railWidth }]}>{railStart}</View>
           <View pointerEvents="box-none" style={styles.railHand}>{hand}</View>
           <View pointerEvents="box-none" style={[styles.railSide, styles.railEnd, { width: railWidth }]}>
             {railEnd}
-            <TableAction rail label={drawerOpen ? 'Close' : menuLabel} hint={drawerOpen ? 'Close table controls' : 'Table controls'}
+            <TableAction rail label={drawerOpen ? 'Close' : menuLabel} hint={drawerOpen ? 'Close table controls' : menuHint}
               expanded={drawerOpen} active={drawerOpen} onPress={() => setDrawerOpen(open => !open)} />
           </View>
-        </View>
+        </View>}
       </CardHandRailHeight.Provider>
-      {!!railStatus && !drawerOpen && <View pointerEvents="none" style={[styles.railStatusPosition, { bottom: railHeight + 1 }]}>
+      {!dealing && !!railStatus && !drawerOpen && <View pointerEvents="none" style={[styles.railStatusPosition, { bottom: railHeight + 1 }]}>
         <Text accessibilityLiveRegion="polite" numberOfLines={2} style={styles.railStatus}>{railStatus}</Text>
       </View>}
-      <View style={[styles.drawer, { top: top + 46, bottom: railHeight + 8 }, !drawerOpen && styles.hidden]} testID="card-table-controls">
-        <ScrollView ref={controlsRef} keyboardShouldPersistTaps="handled" scrollEnabled={!locked} contentContainerStyle={contentStyle}>
+      {!dealing && <View pointerEvents="box-none" style={[styles.drawer, { top: top + 48, bottom: railHeight + 12 }, !drawerOpen && styles.hidden]} testID="card-table-controls">
+        <ScrollView ref={controlsRef} keyboardShouldPersistTaps="handled" scrollEnabled={!locked} style={styles.drawerPanel} contentContainerStyle={contentStyle}>
           <CompactCardControls.Provider value>{children}</CompactCardControls.Provider>
         </ScrollView>
-      </View>
+      </View>}
       <View pointerEvents="box-none" style={[styles.tableControls, { top: top + 2 }]}>
         <TableAction iconOnly icon="‹" label="Back" hint="Back to games" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
         <TableAction iconOnly icon={'⚙\uFE0E'} label="Settings" hint="Game settings" onPress={() => router.push('/settings')} />
@@ -86,11 +88,11 @@ export function PlayColumns({ board, hand, children, contentStyle, locked, squar
     contentContainerStyle={[styles.surface, wide && styles.wideSurface]}>{board}</ScrollView>;
   return <View style={styles.layout}>
     <View style={[styles.columns, wide && Boolean(board) && styles.wide]}>
-      {inlineHand ? <View style={boardStyle}>{table}{hand}</View> : table}
-      <ScrollView ref={controlsRef} keyboardShouldPersistTaps="handled" scrollEnabled={!locked} style={styles.controls}
-        contentContainerStyle={contentStyle}>{children}</ScrollView>
+      {inlineHand ? <View style={boardStyle}>{table}{!dealing && hand}</View> : table}
+      {!dealing && <ScrollView ref={controlsRef} keyboardShouldPersistTaps="handled" scrollEnabled={!locked} style={styles.controls}
+        contentContainerStyle={contentStyle}>{children}</ScrollView>}
     </View>
-    {fullWidthHand && <View style={styles.bottomHand}>{hand}</View>}
+    {!dealing && fullWidthHand && <View style={styles.bottomHand}>{hand}</View>}
   </View>;
 }
 
@@ -111,7 +113,8 @@ const styles = StyleSheet.create({
   railHand: { flex: 1, minWidth: 0 },
   railSide: { flexShrink: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 2 },
   railEnd: { justifyContent: 'flex-end' },
-  drawer: { position: 'absolute', right: '5%', width: '39%', maxWidth: 340, zIndex: 12,
+  drawer: { position: 'absolute', left: '12%', right: '12%', zIndex: 12, justifyContent: 'center', alignItems: 'center' },
+  drawerPanel: { flexGrow: 0, flexShrink: 1, width: '100%', maxWidth: 620,
     padding: 3, borderRadius: 12, borderWidth: 1, borderColor: '#AD8A58', backgroundColor: '#183E32' },
   hidden: { display: 'none' },
   railStatusPosition: { position: 'absolute', left: '24%', right: '24%', alignItems: 'center', zIndex: 7 },

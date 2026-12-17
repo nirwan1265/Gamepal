@@ -1,5 +1,6 @@
+import { useCardSizes } from '@/src/components/TableScenery';
 import { StyleSheet, Text, View } from 'react-native';
-import { DENSE_CARD, PlayingCard } from './PlayingCard';
+import { PlayingCard } from './PlayingCard';
 import { useWidePlay } from './PlayColumns';
 import type { CardAnchor } from './CardTransfer';
 import type { PlayedCallBreakCard } from '@/src/games/callbreak/engine';
@@ -34,16 +35,18 @@ export function TrickFelt({ trickNumber, cards, names, collecting, anchor, lastW
   heading?: string;
   testID?: string;
 }) {
+  const sizes = useCardSizes();
   const { short } = useWidePlay();
+  const card = short ? sizes.dense : sizes.compact;
   return <View ref={playArea} collapsable={false} style={[styles.felt, short && styles.shortFelt]} testID={testID}>
     {dropActive && <View pointerEvents="none" style={styles.dropOutline} testID="call-break-drop-highlight" />}
     <Text style={styles.heading}>{heading}</Text>
     <View style={[styles.trick, short && styles.shortTrick]}>
       {Array.from({ length: 4 }, (_, position) => {
         const entry = cards[position];
-        return <View key={position} style={[styles.slot, short && styles.shortSlot]}>
+        return <View key={position} style={[styles.slot, { width: card.width }]}>
           <Text numberOfLines={1} style={styles.playedBy}>{entry?.playerId !== undefined && !collecting ? names[entry.playerId] : ''}</Text>
-          <View ref={anchor(trickCardAnchor(position))} collapsable={false} style={[styles.card, short && DENSE_CARD]}>
+          <View ref={anchor(trickCardAnchor(position))} collapsable={false} style={[styles.card, card]}>
             {entry && !collecting && <PlayingCard card={entry.card} compact dense={short} />}
           </View>
         </View>;
@@ -60,10 +63,9 @@ const styles = StyleSheet.create({
   heading: { color: '#FFF7E5', fontWeight: '900', fontSize: 16 },
   trick: { flexDirection: 'row', justifyContent: 'center', gap: 5, marginTop: 6 },
   shortTrick: { marginTop: 3 },
-  slot: { width: 51, alignItems: 'center' },
-  shortSlot: { width: DENSE_CARD.width },
+  slot: { alignItems: 'center' },
   playedBy: { color: '#FFF8DF', minHeight: 15, fontWeight: '700', fontSize: 12, maxWidth: '100%' },
-  card: { width: 50, height: 70, backgroundColor: '#17503F', borderColor: '#538E78', borderRadius: 8, borderWidth: 1 },
+  card: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#17503F', borderColor: '#538E78', borderRadius: 8, borderWidth: 1 },
   status: { color: '#DCEDDE', fontSize: 13, fontWeight: '700', marginTop: 8, minHeight: 15 },
   shortStatus: { marginTop: 3, minHeight: 12 },
   pile: { minHeight: 39, minWidth: 52, justifyContent: 'flex-end', alignItems: 'center', borderWidth: 1, borderColor: 'transparent', borderRadius: 8 },

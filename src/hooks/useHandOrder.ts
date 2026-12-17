@@ -2,9 +2,9 @@ import { useState } from 'react';
 
 import { sortCardsBySuit, type OrderableCard } from '@/src/games/cardOrder';
 
-export function useHandOrder<T extends OrderableCard>(seat?: number, cards: readonly T[] = []) {
+export function useHandOrder<T extends OrderableCard>(seat?: number, cards: readonly T[] = [], keepDealOrder = false) {
   const [customOrders, setCustomOrders] = useState<Record<number, string[]>>({});
-  const sorted = sortCardsBySuit(cards);
+  const sorted = keepDealOrder ? cards : sortCardsBySuit(cards);
   const custom = seat === undefined ? undefined : customOrders[seat];
   const byId = new Map(sorted.map(card => [card.id, card]));
   const ordered = custom?.flatMap(id => {

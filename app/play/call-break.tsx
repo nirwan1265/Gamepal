@@ -1,6 +1,7 @@
 import { TableResult } from '@/src/components/TableResult';
 import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
 import { TableAction } from '@/src/components/TableAction';
+import { FeltChoices } from '@/src/components/FeltChoices';
 import { ScoreTable } from '@/src/components/ScoreTable';
 import { CardTransfer, measureAnchor, type CardAnchor } from '@/src/components/CardTransfer';
 import type { CardDragPoint } from '@/src/components/CardDragGesture';
@@ -45,6 +46,8 @@ export default function CallBreakScreen() {
   const [previousDeals, setPreviousDeals] = useState<NonNullable<Round['result']>[]>([]);
   const dealNumber = previousDeals.length + 1;
   const totals = previousDeals.at(-1)?.totals;
+  const [dealing, setDealing] = useState(false);
+  const finishDeal = useCallback(() => setDealing(false), []);
   const [round, setRound] = useState<Round>();
   const [message, setMessage] = useState<string>();
   const [draggingLegal, setDraggingLegal] = useState(false);
@@ -54,7 +57,6 @@ export default function CallBreakScreen() {
   const { cue } = useGameFeedback();
   const [solo,setSolo]=useState(initialSolo),[difficulty,setDifficulty]=useState<Difficulty>('easy');
   const [botError,setBotError]=useState(''),[retry,setRetry]=useState(0);
-  const [soloHandShown, setSoloHandShown] = useState(false);
   const [playback, setPlayback] = useState<Playback>();
   const [stage, setStage] = useState<Stage>('play');
   const pending = useRef<Playback | null>(null);
@@ -123,13 +125,13 @@ export default function CallBreakScreen() {
   }, [commit, totals, cue]);
 
   useFocusEffect(useCallback(() => {
-    if (!round || !botTurn || playback || botError) return;
+    if (dealing || !round || !botTurn || playback || botError) return;
     const timer = setTimeout(() => {
       try { accept(round, chooseCallBreakAction(observeCallBreak(round), difficulty), false); }
       catch (error) { setBotError((error as Error).message); }
     }, 650);
     return () => clearTimeout(timer);
-  }, [round, botTurn, playback, botError, difficulty, retry, accept]));
+  }, [dealing, round, botTurn, playback, botError, difficulty, retry, accept]));
 
   function startDeal(dealer = Math.floor(Math.random() * 4), reset = true) {
     if (reset) {
@@ -142,8 +144,8 @@ export default function CallBreakScreen() {
       setPreviousDeals([]);
     }
     setBotError('');
-    setSoloHandShown(false);
     cue('card');
+    setDealing(true);
     setRound(createCallBreakRound(names.map((name,id)=>solo?(id===0?'You':`Computer ${id}`):(name.trim()||`Player ${id+1}`)),dealer));
     handOrder.resetDeal();
     setMessage(undefined);
@@ -152,12 +154,11 @@ export default function CallBreakScreen() {
   function beginTurn() {
     if (!round || botTurn || playback) return;
     controls.current?.scrollTo({ y: 0, animated: false });
-    if (solo) setSoloHandShown(true);
     setRound({ ...round, privateReady: true });
   }
 
   function act(action: Action, fromPoint?: CardDragPoint) {
-    if (!round || botTurn || playback || (!round.privateReady && !(solo && soloHandShown))) return;
+    if (!round || botTurn || playback || (!round.privateReady && !solo)) return;
     try { accept(round, action, true, fromPoint); }
     catch (error) { setMessage((error as Error).message); }
   }
@@ -262,8 +263,8 @@ export default function CallBreakScreen() {
   }
 
   const bidding = round.phase === 'bidding';
-  const turnReady = !round.result && !botTurn && !playback && (round.privateReady || (solo && soloHandShown));
-  const showHand = !round.result && (solo ? soloHandShown : round.privateReady);
+  const showHand = !round.result && (solo || round.privateReady);
+  const turnReady = showHand && !botTurn && !playback;
   const lastTrick = round.history.at(-1);
   const lastWinner = lastTrick ? round.players[callBreakTrickWinner(lastTrick)].name : undefined;
   const trickCards = playback && stage !== 'play' ? playback.motion.cards : round.trick;
@@ -297,12 +298,12 @@ export default function CallBreakScreen() {
     <Stack.Screen options={{ title: 'Call Break table' }} />
     <TableScenery />
     <View ref={anchor('table')} collapsable={false} style={s.live}>
-      <PlayColumns cardTable contentStyle={s.play} controlsRef={controls} locked={!!playback}
-        menuLabel={turnReady && bidding ? 'Call' : 'Options'} controlsKey={`${round.current}:${round.phase}:${round.privateReady}`}
-        railStatus={!round.result ? message || botError || (turnReady && bidding ? 'Choose your call' : turnName) : undefined}
+      <PlayColumns cardTable dealing={dealing} contentStyle={s.play} controlsRef={controls} locked={!!playback}
+        menuLabel="Calls" menuHint="Review calls" controlsKey={`${dealNumber}:${round.phase}:${round.current}:${round.privateReady}`}
+        railStatus={!round.result ? message || botError || (!bidding ? turnName : undefined) : undefined}
         railStart={<>
           {ownTricks}
-          {!round.result && !showHand && !botTurn && <TableAction rail label="Reveal" hint={revealLabel} emphasized onPress={beginTurn} />}
+          {!bidding && !round.result && !showHand && !botTurn && <TableAction rail label="Reveal" hint={revealLabel} emphasized onPress={beginTurn} />}
         </>} hand={
         <TableHand seat={viewer!.id} name={viewer!.name} active={turnReady} fullTargets
           reorder={showHand && turnReady ? {
@@ -316,13 +317,14 @@ export default function CallBreakScreen() {
           {showHand && handOrder.ordered.map(card => (
             <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false}
               style={playback?.motion.played.card.id === card.id && s.lifted}>
-              <PlayingCard card={card} dense short showCopy={false} disabled={turnReady && !bidding && !legalIds.has(card.id)}
+              <PlayingCard card={card} dense short disabled={turnReady && !bidding && !legalIds.has(card.id)}
                 onPress={canPlayCard(card.id) ? () => playCard(card.id) : undefined} />
             </View>
           ))}
         </TableHand>
       } board={
-        <CardTable fill viewer={viewer!.id} current={round.current}
+        <CardTable deal={dealing ? { cardsPerSeat: 13, firstSeat: (round.dealer + 1) % 4, onComplete: finishDeal } : undefined}
+          fill viewer={viewer!.id} current={round.current}
           seats={round.players.map(player => ({
             id: player.id,
             name: player.name,
@@ -332,24 +334,28 @@ export default function CallBreakScreen() {
           currentCardsRef={botTurn ? anchor('hand') : undefined}
           renderSeatExtra={seat => <TrickPile compact count={round.players[seat.id].tricks} anchor={anchor(trickPileAnchor(seat.id))}
             receiving={receiver === seat.id} />}>
-          {bidding ? <View style={s.callStatus}><Text style={s.feltText}>Deal {dealNumber}/{DEALS_PER_MATCH} · Bidding · ♠ Trump</Text></View>
+          {bidding ? <FeltChoices title={`Deal ${dealNumber}/${DEALS_PER_MATCH} · ${turnReady ? 'Call 1 to 8 tricks' : turnName} · ♠ Trump`}>
+            {turnReady ? Array.from({ length: 8 }, (_, index) => index + 1).map(value => (
+              <Pressable key={value} accessibilityRole="button" style={s.bid} onPress={() => act({ type: 'bid', value })}>
+                <Text style={s.bidText}>{value}</Text>
+              </Pressable>
+            )) : !botTurn && <TableAction rail label={revealLabel} emphasized onPress={beginTurn} />}
+          </FeltChoices>
             : <TrickFelt trickNumber={round.trickNumber} cards={trickCards} names={round.players.map(player => player.name)}
               collecting={stage === 'collect' && Boolean(playback)} anchor={anchor} lastWinner={lastWinner}
               playArea={anchor('play-felt')} dropActive={turnReady && draggingLegal} />}
         </CardTable>
       }>
         {!round.result && <TurnPanel player={turnName} instruction={instruction}>
-          {viewer!.bid !== undefined && <Text style={s.copy}>Your call · {viewer!.bid}</Text>}
-          {!wide && !showHand && !botTurn && <Pressable accessibilityRole="button" style={s.gold} onPress={beginTurn}>
+          <View style={s.calls}>{round.players.map(player => <View key={player.id} style={s.callSeat}>
+            <Text style={s.callName}>{player.name}</Text>
+            <Text style={s.callDetail}>{player.bid === undefined ? 'No call yet' : `Call ${player.bid}`}</Text>
+            <Text style={s.callDetail}>{player.tricks} {player.tricks === 1 ? 'trick' : 'tricks'}</Text>
+          </View>)}</View>
+          {!wide && !bidding && !showHand && !botTurn && <Pressable accessibilityRole="button" style={s.gold} onPress={beginTurn}>
             <Text style={s.goldText}>{revealLabel}</Text>
           </Pressable>}
           {showHand && turnReady && <HandOrderControls {...handOrder} />}
-          {turnReady && bidding && <View style={s.bidGrid}>{[1, 2, 3, 4, 5, 6, 7, 8].map(value => (
-            <Pressable key={value} accessibilityRole="button"
-              style={s.bid} onPress={() => act({ type: 'bid', value })}>
-              <Text style={s.bidText}>{value}</Text>
-            </Pressable>
-          ))}</View>}
           {!!message && <Text style={s.message}>{message}</Text>}
           {!!botError && botTurn && <>
             <Text style={s.message}>{botError}</Text>
@@ -378,16 +384,17 @@ const s = StyleSheet.create({
   input: { minHeight: 48, backgroundColor: '#FFF8EA', borderWidth: 1, borderColor: '#DCCFB9', borderRadius: 12, paddingHorizontal: 13, color: '#17261F', fontSize: 15, marginBottom: 8 },
   gold: { minHeight: 50, backgroundColor: '#D5A94E', borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 12, paddingHorizontal: 18 },
   goldText: { color: '#17261F', fontSize: 14, fontWeight: '900' },
-  callStatus: { backgroundColor: '#205E4C', borderRadius: 14, padding: 14 },
-  feltText: { color: '#FFF8EA', fontWeight: '800', fontSize: 12, flexShrink: 1 },
   trickCards: { flexDirection: 'row', justifyContent: 'center', gap: 7, marginTop: 9, flexWrap: 'wrap' },
   lifted: { opacity: 0 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 10 },
   small: { flex: 1, minHeight: 44, backgroundColor: '#E7DDC9', borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   smallText: { color: '#603B16', fontSize: 11, fontWeight: '900' },
-  bidGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
-  bid: { width: '23%', minHeight: 48, backgroundColor: '#A93831', borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  bidText: { color: '#FFF8EA', fontSize: 18, fontWeight: '900' },
+  bid: { width: 52, minHeight: 44, backgroundColor: '#F4D490', borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  bidText: { color: '#17382E', fontSize: 18, fontWeight: '900' },
+  calls: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
+  callSeat: { flex: 1, minWidth: 76, padding: 5, borderRadius: 7, backgroundColor: '#F3E7CC' },
+  callName: { color: '#17261F', fontSize: 13, fontWeight: '800' },
+  callDetail: { color: '#3F5548', fontSize: 12, fontWeight: '600' },
   message: { color: '#8B3027', fontSize: 13, textAlign: 'center', marginTop: 8 },
   stakeHint: { color: '#425047', fontSize: 13, marginBottom: 8 },
 });

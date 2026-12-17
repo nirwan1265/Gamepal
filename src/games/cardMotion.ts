@@ -16,7 +16,7 @@ export type CardFlight = {
 export type CardMotion = {
   label: string;
   flights: CardFlight[];
-  groupIndex?: number;
+  flightGroupSize?: number;
 };
 
 export const handCardAnchor = (id: string) => `hand:${id}`;

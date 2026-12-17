@@ -1,3 +1,5 @@
+import { CardDealMotion, type TableDeal } from './CardDealMotion';
+import { dealers, useTableScenery } from './TableScenery';
 import { useContext, useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { TableSeatAvatar } from './TableSeatAvatar';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -21,7 +23,11 @@ type Props = {
   currentCardsRef?: (view: ComponentRef<typeof View> | null) => void;
   feltRef?: (view: ComponentRef<typeof View> | null) => void;
   feltOverlay?: ReactNode;
-  dealer?: ReactNode;
+  marriage?: boolean;
+  deal?: TableDeal;
+  dealContent?: ReactNode;
+  dealingPosts?: boolean;
+  dealerHandRef?: (view: ComponentRef<typeof View> | null) => void;
   fill?: boolean;
   children: ReactNode;
 };
@@ -37,13 +43,16 @@ const perimeter: Readonly<Record<number, readonly PerimeterSeat[]>> = {
 const RAIL_SEAT_WIDTH = 150;
 const PORTRAIT_SEAT_WIDTH = 101;
 
-export function CardTable({ seats, viewer, current, renderSeatExtra, currentCardsRef, feltRef, feltOverlay, dealer, fill, children }: Props) {
+export function CardTable({ seats, viewer, current, renderSeatExtra, currentCardsRef, feltRef, feltOverlay, marriage, deal, dealContent, dealingPosts, dealerHandRef, fill, children }: Props) {
   const { wide, short } = useWidePlay();
   const handRailHeight = useContext(CardHandRailHeight);
   const rail = useRef<ComponentRef<typeof ScrollView>>(null);
   const ownIndex = seats.findIndex(seat => seat.id === viewer);
   const opponents = [...seats.slice(ownIndex + 1), ...seats.slice(0, ownIndex)];
-  const fullTable = wide && !!dealer;
+  const fullTable = wide && marriage;
+  const { dealer } = useTableScenery();
+  const hand = useRef<ComponentRef<typeof View>>(null);
+  const targets = useRef(new Map<number, ComponentRef<typeof View>>());
   const railTable = wide && handRailHeight > 0;
   const overflow = opponents.length > 4;
   const across = wide && overflow ? opponents.slice(1, -1) : opponents;
@@ -57,12 +66,16 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
   }, [activeIndex, overflow, railSeatWidth]);
 
   function renderSeat(seat: TableSeat, position?: PerimeterSeat) {
-    const active = seat.id === current;
-    const extra = renderSeatExtra?.(seat);
-    const label = `${seat.name}, ${seat.status}${seat.balance !== undefined ? `, ${seat.balance} play money` : ''}${seat.seenMaal ? ', maal seen' : ''}${active ? ', current turn' : ''}`;
+    const active = !deal && seat.id === current;
+    const status = deal ? 'Dealing…' : seat.status;
+    const extra = !deal && renderSeatExtra?.(seat);
+    const label = `${seat.name}, ${status}${seat.balance !== undefined ? `, ${seat.balance} play money` : ''}${seat.seenMaal ? ', maal seen' : ''}${active ? ', current turn' : ''}`;
     const limit = wide && !fullTable ? 1 : 3;
-    const backs = <View ref={active ? currentCardsRef : undefined} collapsable={false} style={[styles.backs, wide && styles.wideBacks, limit === 1 && styles.singleBack]}>
-      {Array.from({ length: Math.min(seat.cards, limit) }, (_, card) => (
+    const backs = <View ref={deal ? node => {
+      if (node) targets.current.set(seat.id, node);
+      else targets.current.delete(seat.id);
+    } : active ? currentCardsRef : undefined} collapsable={false} style={[styles.backs, wide && styles.wideBacks, limit === 1 && styles.singleBack]}>
+      {Array.from({ length: deal ? 0 : Math.min(seat.cards, limit) }, (_, card) => (
         <View key={card} style={[styles.back, wide && styles.wideBack,
           { left: wide ? card * 4 : 4 + card * 8, transform: [{ rotate: `${(card - 1) * 9}deg` }] }]} />
       ))}
@@ -72,17 +85,19 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
       const lower = position === 'lowerLeft' || position === 'lowerRight';
       return <View key={seat.id} pointerEvents="none" testID={`card-table-seat-${seat.id}`}
         style={position ? [styles.perimeterSeat, styles[position], fullTable && (lower ? styles.fullLower : styles.fullUpper),
+          fullTable && short && lower && styles.shortLower,
+          fullTable && !lower && (onRight ? styles.insetRight : styles.insetLeft),
           !fullTable && overflow && styles.crowdedSide, onRight && styles.rightCorner] : styles.railSeat}>
-        <View accessible accessibilityLabel={label} style={[styles.cornerBadge, !fullTable && styles.compactBadge, active && styles.activeCorner, onRight && styles.rightBadge]}>
+        <View accessible accessibilityLabel={label} style={[styles.cornerBadge, (!fullTable || short) && styles.compactBadge, active && styles.activeCorner, onRight && styles.rightBadge]}>
           <TableSeatAvatar seat={seat.id} active={active} seen={seat.seenMaal} compact />
           <View style={styles.seatCopy}>
             <Text numberOfLines={1} style={[styles.name, onRight && styles.rightText]}>{seat.name}</Text>
             {seat.balance !== undefined && <Text numberOfLines={1} style={[styles.balance, onRight && styles.rightText]}>{seat.balance}</Text>}
-            <Text numberOfLines={1} style={[styles.status, active && styles.activeStatus, onRight && styles.rightText]}>{seat.status}</Text>
+            <Text numberOfLines={1} style={[styles.status, active && styles.activeStatus, onRight && styles.rightText]}>{status}</Text>
           </View>
           {backs}
         </View>
-        {extra && position && <View style={styles.cornerGroups}>{extra}</View>}
+        {extra && position && <View style={[styles.cornerGroups, fullTable && lower && styles.belowSeat]}>{extra}</View>}
       </View>;
     }
     return (
@@ -92,12 +107,34 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
         <TableSeatAvatar seat={seat.id} active={active} seen={seat.seenMaal} />
         <Text numberOfLines={1} style={styles.name}>{seat.name}</Text>
         {seat.balance !== undefined && <Text numberOfLines={1} style={styles.balance}>{seat.balance}</Text>}
-        <Text numberOfLines={1} style={[styles.status, active && styles.activeStatus]}>{active ? 'Playing' : seat.status}</Text>
+        <Text numberOfLines={1} style={[styles.status, active && styles.activeStatus]}>{active ? 'Playing' : status}</Text>
         {backs}
         {extra}
       </View>
     );
   }
+
+  const host = dealers[dealer];
+  const serving = !!deal || dealingPosts;
+  const station = <View pointerEvents="none" testID="card-table-dealer-recess"
+    style={wide ? [styles.dealer, overflow && styles.crowdedDealer] : styles.portraitDealer}>
+    <View style={styles.portrait}>
+      <Image source={serving ? host.deal : host.idle} resizeMode="contain" style={styles.railTexture}
+        accessibilityLabel={`${host.label} dealer${serving ? ' handing out cards' : ''}`} />
+      <View ref={node => { hand.current = node; dealerHandRef?.(node); }} collapsable={false} style={styles.fingers} />
+    </View>
+  </View>;
+  const distribution = deal && <>
+    <View pointerEvents="none" style={styles.recipient}>
+      <TableSeatAvatar seat={viewer} compact />
+      <Text style={styles.name}>{seats[ownIndex].name}</Text>
+      <View collapsable={false} style={styles.backs} ref={node => {
+        if (node) targets.current.set(viewer, node);
+        else targets.current.delete(viewer);
+      }} />
+    </View>
+    <CardDealMotion deal={deal} seats={seats.length} targets={targets.current} hand={hand} />
+  </>;
 
   if (wide) {
     return <View style={[styles.landscape, fullTable && styles.fullLandscape, fill && styles.fill, railTable && styles.railLandscape]} testID="card-table">
@@ -107,14 +144,10 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
       <View ref={feltRef} collapsable={false} testID="card-table-felt"
         style={[styles.playArea, short && styles.shortPlayArea, fullTable && styles.fullPlayArea, overflow && styles.crowdedPlayArea,
           fill && styles.fill, railTable && [styles.fullRailPlayArea, { marginTop: overflow ? 102 : 52, marginBottom: handRailHeight + 12 }]]}>
-        <View style={[styles.center, short && styles.shortCenter, fill && styles.fillCenter]}>{children}</View>
-        {feltOverlay}
+        <View style={[styles.center, short && styles.shortCenter, fill && styles.fillCenter]}>{deal ? dealContent : children}</View>
+        {!deal && feltOverlay}
       </View>
-      <View pointerEvents={fullTable ? 'box-none' : 'none'} style={[styles.dealer, (fullTable || railTable) && styles.fullDealer, overflow && styles.crowdedDealer]} testID="card-table-dealer-recess">
-        {dealer ?? <View accessible accessibilityLabel="Dealer seat" style={styles.dealerSeat}>
-          <TableSeatAvatar seat={0} compact />
-        </View>}
-      </View>
+      {station}
       {overflow ? <>
         <ScrollView ref={rail} horizontal style={styles.landscapeRail} contentContainerStyle={styles.railContent}
           accessibilityLabel="Opponent seats" showsHorizontalScrollIndicator>
@@ -123,6 +156,7 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
         {renderSeat(opponents[0], 'left')}
         {renderSeat(opponents[opponents.length - 1], 'right')}
       </> : opponents.map((seat, index) => renderSeat(seat, seat.corner ?? perimeter[opponents.length]?.[index]))}
+      {distribution}
     </View>;
   }
 
@@ -131,14 +165,16 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
     <Image pointerEvents="none" source={require('../../assets/boards/polished-maple.jpg')} resizeMode="cover" style={styles.grain} />
     <View ref={feltRef} collapsable={false} style={styles.table} testID="card-table-felt">
       <View pointerEvents="none" style={styles.feltLine} />
+      {station}
       {overflow ? (
         <ScrollView ref={rail} horizontal style={styles.rail} contentContainerStyle={styles.railContent}
           accessibilityLabel="Opponent seats" showsHorizontalScrollIndicator>
           {topSeats}
         </ScrollView>
       ) : across.length > 0 && <View style={styles.opponents}>{topSeats}</View>}
-      <View style={styles.center}>{children}</View>
-      {feltOverlay}
+      <View style={[styles.center, !!deal && styles.dealSpace]}>{deal ? dealContent : children}</View>
+      {distribution}
+      {!deal && feltOverlay}
     </View>
   </View>;
 }
@@ -173,10 +209,14 @@ const styles = StyleSheet.create({
   crowdedPlayArea: { marginTop: 68 },
   landscapeRail: { position: 'absolute', top: 0, left: 47, right: 47, height: 51 },
   railSeat: { width: RAIL_SEAT_WIDTH, paddingHorizontal: 2 },
-  dealer: { position: 'absolute', top: 2, left: '39%', right: '39%', alignItems: 'center' },
-  fullDealer: { top: 8 },
-  crowdedDealer: { top: 47 },
-  dealerSeat: { padding: 1, borderWidth: 1, borderColor: '#C69E6D', borderRadius: 14, backgroundColor: '#33291F' },
+  dealer: { position: 'absolute', top: 0, height: '22%', left: '39%', right: '39%', alignItems: 'center' },
+  crowdedDealer: { top: 47, height: '18%' },
+  dealSpace: { height: 160, paddingTop: 12 },
+  portraitDealer: { height: 72, alignItems: 'center' },
+  portrait: { height: '100%', aspectRatio: 1 },
+  fingers: { position: 'absolute', left: '42%', top: '90%', width: 2, height: 2 },
+  recipient: { position: 'absolute', bottom: 10, alignSelf: 'center', flexDirection: 'row', alignItems: 'center',
+    padding: 4, gap: 5, borderRadius: 10, backgroundColor: '#123F34' },
   perimeterSeat: { position: 'absolute', maxWidth: '29%', alignItems: 'flex-start', gap: 2 },
   upperLeft: { top: '19%', left: 3 },
   upperRight: { top: '19%', right: 3 },
@@ -185,8 +225,12 @@ const styles = StyleSheet.create({
   left: { top: '42%', left: 1 },
   right: { top: '42%', right: 1 },
   across: { top: 6, left: '14%', maxWidth: '26%' },
-  fullUpper: { top: 52, maxWidth: '30%' },
-  fullLower: { bottom: 138, maxWidth: '30%' },
+  fullUpper: { top: 6, maxWidth: '30%' },
+  insetRight: { right: 53 },
+  insetLeft: { left: 53 },
+  belowSeat: { position: 'absolute', top: '100%', marginTop: 2 },
+  shortLower: { bottom: 159 },
+  fullLower: { bottom: 154, flexDirection: 'column', maxWidth: '30%' },
   crowdedSide: { top: '56%' },
   rightCorner: { alignItems: 'flex-end' },
   cornerBadge: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 5, padding: 3, borderWidth: 1, borderColor: '#6C9887', borderRadius: 10, backgroundColor: '#123F34' },

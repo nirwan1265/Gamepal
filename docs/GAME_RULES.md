@@ -33,6 +33,8 @@ A natural Jhiplu–Tiplu–Poplu trio scores 15 when it was in a single pure ope
 
 Flash supports solo Easy/Medium/Hard opponents and local pass-and-play. The first playable Flash preset is defined in [`FLASH_RULESET.md`](./FLASH_RULESET.md). “Blind” and “seen” here refer to whether a player has looked at their three-card hand.
 
+In Gamepal, seeing any one card switches the player to seen. A side show with at least three active players compares only the requester and the previous bettor, with both seen. The previous bettor can decline and the requester loses ties. [Octro side-show rules](https://tpf2.octrocdn.com/learn-teen-patti/index.html), [Pagat tie rule](https://www.pagat.com/vying/teen_patti.html).
+
 The first playable Kitti preset is defined in [`KITTI_RULESET.md`](./KITTI_RULESET.md). A “kitti” is an undecided deal where nobody wins two showings consecutively; its pot carries forward.
 
 The first playable Call Break preset is defined in [`CALL_BREAK_RULESET.md`](./CALL_BREAK_RULESET.md). It follows Nepali Games’ clockwise forced-play rules and five-deal decimal scoring.

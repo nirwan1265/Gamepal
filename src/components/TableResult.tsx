@@ -12,8 +12,8 @@ const stars = Array.from({ length: 12 }, (_, index) => {
   };
 });
 
-export function TableShowdown({ children }: { children: ReactNode }) {
-  return <View style={styles.overlay} role="dialog" aria-modal accessibilityLabel="Showdown" accessibilityViewIsModal testID="table-showdown-overlay">
+export function TableShowdown({ children, label = 'Showdown' }: { children: ReactNode; label?: string }) {
+  return <View style={styles.overlay} role="dialog" aria-modal accessibilityLabel={label} accessibilityViewIsModal testID="table-showdown-overlay">
     <View pointerEvents="none" style={styles.scrim} />
     <ScrollView style={styles.scroll} contentContainerStyle={styles.center}>
       <View style={[styles.sheet, styles.content]}>{children}</View>

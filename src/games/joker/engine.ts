@@ -1,7 +1,8 @@
 import { createFlashDeck, shuffleFlashCards, type FlashCard } from '../flash/engine';
 
 export type JokerCard = FlashCard | { id: 'joker'; rank: 'JOKER'; suit: 'joker'; deck: 1 };
-export type PairRemoval = { hand: JokerCard[]; pairsRemoved: number };
+export type JokerPair = [FlashCard, FlashCard];
+export type PairRemoval = { hand: JokerCard[]; pairsRemoved: number; pairs: JokerPair[] };
 
 export function createJokerDeck(): JokerCard[] {
   return [...createFlashDeck(), { id: 'joker', rank: 'JOKER', suit: 'joker', deck: 1 }];
@@ -16,17 +17,19 @@ export function dealJoker(random: () => number = Math.random): PairRemoval[] {
 
 export function removeRankPairs(cards: JokerCard[]): PairRemoval {
   const kept: JokerCard[] = [];
-  let pairsRemoved = 0;
-  const byRank = new Map<string, JokerCard[]>();
+  const pairs: JokerPair[] = [];
+  const byRank = new Map<string, FlashCard[]>();
   cards.forEach((card) => {
     if (card.rank === 'JOKER') kept.push(card);
     else byRank.set(card.rank, [...(byRank.get(card.rank) ?? []), card]);
   });
   byRank.forEach((rankCards) => {
-    pairsRemoved += Math.floor(rankCards.length / 2);
+    for (let index = 0; index + 1 < rankCards.length; index += 2) {
+      pairs.push([rankCards[index], rankCards[index + 1]]);
+    }
     if (rankCards.length % 2) kept.push(rankCards[rankCards.length - 1]);
   });
-  return { hand: kept, pairsRemoved };
+  return { hand: kept, pairsRemoved: pairs.length, pairs };
 }
 
 export function shuffleJokerCards<T extends JokerCard>(cards: T[], random: () => number = Math.random): T[] {

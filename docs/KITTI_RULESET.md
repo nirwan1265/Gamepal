@@ -5,9 +5,10 @@ The first playable preset follows the core Nepali rules documented by [Nepali Ga
 Implemented:
 
 - Configurable boot and a running zero-sum play-chip ledger.
-- Private pass-and-play arrangement of nine cards into three groups of three.
-- **Undo** and **Redo** restore the latest staged-group addition, return, or slot swap, including the hand order. A new draft edit replaces the redo step. Committing or packing clears the history.
-- The app sorts the submitted groups strongest to weakest. Tied groups keep their relative draft order.
+- Select three cards and tap **Group** to bundle them in your private hand. Group A is strongest, B is next, and C is weakest. The labels update after each edit. Tied groups keep their relative draft order.
+- Tap a group or drag it back to the loose hand to ungroup it. **Undo** and **Redo** restore the latest group addition or return, including the hand order. A new edit replaces redo. Committing or packing clears the history.
+- After committing, drag the highlighted group onto the felt or tap it to play. Each showing starts with the first active seat to the dealer’s left, then continues around the table, skipping packed players. Local players reveal their own groups after the handoff. Solo players wait for the computer seats to play in order.
+- The first card and first private arrangement move one seat to the left on the next deal.
 - Players may pack before arranging and forfeit that deal’s boot.
 - Flash hand order: Trial, Pure Sequence, Sequence, Colour, Pair, High Card.
 - Configurable A-K-Q or A-2-3 as the highest run. Suits never break ties.
@@ -32,4 +33,4 @@ Solo setup offers one human and 1–4 computers, sharing an Easy/Medium/Hard dif
 
 Hard is a bounded practice strategy, not a guaranteed optimal player: its opponent model and sample count are approximate. Bots always arrange rather than pack; no additional stake is charged for arranging. Human packing remains available. All splits pass the existing ordering validator and use the existing comparison/settlement flow.
 
-`app/play/kitti.tsx` schedules automatic arrangements 650 ms apart, cancels pending work on blur/navigation, and offers retry on errors. Bot cards/groups are hidden until results. Rematches preserve mode/difficulty. Tests in `computer.test.ts` cover unique partitions, both run presets, card conservation, reproducibility, hidden-hand independence and repeated table settlements. Physical-phone performance and difficulty calibration remain for owner playtesting.
+`app/play/kitti.tsx` schedules computer arrangements and plays 650 ms apart, cancels pending work on blur/navigation, and offers retry on errors. Bot groups stay hidden until their showing. Rematches preserve mode/difficulty. Tests in `computer.test.ts` cover unique partitions, both run presets, card conservation, reproducibility, hidden-hand independence and repeated table settlements. Physical-phone performance and difficulty calibration remain for owner playtesting.

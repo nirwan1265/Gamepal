@@ -1,9 +1,47 @@
 import {describe,it,expect} from 'vitest';
-import {createFlashRound,playFlash} from './table';
+import {createFlashRound,playFlash,sideShowOpponent} from './table';
 import {chooseFlashAction,observeFlash,type Difficulty} from './computer';
 import {createFlashDeck} from './engine';
 function seeded(){let seed=71;return ()=>((seed=seed*16807%2147483647)-1)/2147483646;}
 describe('Flash solo',()=>{
+  it('switches to seen on the first peek while each other card stays concealed', () => {
+    const round = createFlashRound(['A', 'B'], 10);
+    const [first, second] = round.players[0].hand;
+    const peeked = playFlash(round, { type: 'see', id: first.id }, 'a23-high');
+    expect(peeked.players[0]).toMatchObject({ status: 'seen', revealed: [first.id] });
+    expect(peeked.currentPlayer).toBe(0);
+    expect(peeked.pot).toBe(round.pot);
+    expect(() => playFlash(peeked, { type: 'bet', amount: 10 }, 'a23-high')).toThrow('20');
+    expect(() => playFlash(peeked, { type: 'see', id: round.players[1].hand[0].id }, 'a23-high')).toThrow('your cards');
+    expect(playFlash(peeked, { type: 'see', id: second.id }, 'a23-high').players[0].revealed).toEqual([first.id, second.id]);
+  });
+
+  it.each([true, false])('charges the minimum seen wager once and resumes after a side show (accepted: %s)', accepted => {
+    const rule = 'a23-high';
+    const round = createFlashRound(['A', 'B', 'C'], 10);
+    const deck = createFlashDeck();
+    round.players[0].hand = deck.filter(card => card.suit === 'clubs').slice(0, 3);
+    round.players[1].hand = deck.filter(card => card.suit === 'hearts').slice(0, 3);
+    const aSeen = playFlash(round, { type: 'see' }, rule);
+    expect(sideShowOpponent(aSeen)).toBeUndefined();
+    const aBet = playFlash(aSeen, { type: 'bet', amount: 20 }, rule);
+    expect(() => playFlash(aBet, { type: 'side-show' }, rule)).toThrow('seen');
+    const bSeen = playFlash(aBet, { type: 'see', id: round.players[1].hand[0].id }, rule);
+    expect(sideShowOpponent(bSeen)?.id).toBe(0);
+    const asked = playFlash(bSeen, { type: 'side-show' }, rule);
+    expect(asked.currentPlayer).toBe(0);
+    expect(asked.pot - bSeen.pot).toBe(20);
+    expect(asked.currentStake).toBe(bSeen.currentStake);
+    expect(() => playFlash(asked, { type: 'fold' }, rule)).toThrow('Answer');
+    const after = playFlash(asked, { type: 'answer-side-show', accept: accepted }, rule);
+    expect(after.currentPlayer).toBe(2);
+    expect(after.players[1].status).toBe(accepted ? 'folded' : 'seen');
+    expect(after.sideShowResult).toEqual({ requester: 1, target: 0, loser: accepted ? 1 : undefined });
+    expect(after.result).toBeUndefined();
+    expect(after.pot).toBe(asked.pot);
+    expect(after.players.reduce((sum, player) => sum + player.balance, after.pot)).toBe(0);
+  });
+
   it('hides even the acting hand when blind and never reveals opponents',()=>{
     const g=createFlashRound(['A','B'],10),other={...g,players:g.players.map(p=>({...p,hand:[...p.hand].reverse()}))};
     other.players[0].hand=g.players[1].hand;other.players[1].hand=g.players[0].hand;

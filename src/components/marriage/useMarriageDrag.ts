@@ -12,7 +12,7 @@ export type CardDragSource =
   | { pile: 'discard'; card: MarriageCard };
 type Drag = { source: CardDragSource; point: Point; root?: Bounds };
 
-export function useMarriageDrag(anchors: Map<string, CardAnchor>, cardSize = { width: 50, height: 70 }) {
+export function useMarriageDrag(anchors: Map<string, CardAnchor>, cardSize: { width: number; height: number }) {
   const [source, setSource] = useState<CardDragSource>();
   const [position] = useState(() => new Animated.ValueXY());
   const vertical = useRef<ComponentRef<typeof ScrollView>>(null);

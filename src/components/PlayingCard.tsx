@@ -3,10 +3,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { MarriageCard } from '@/src/games/marriage/deck';
 
+import { cardSizes, type CardSize } from './cardSizes';
+import { useCardSizes } from './TableScenery';
+
 export const suitSymbols = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' } as const;
-export const DENSE_CARD = { width: 54, height: 72 };
-export const SHORT_CARD = { width: 44, height: 56 };
-export const MINI_CARD = { width: 40, height: 54 };
 type Nudge = (direction: -1 | 1) => void;
 export const CardFanContext = createContext<{ advance?: number; nudge?: Nudge } | undefined>(undefined);
 
@@ -18,28 +18,34 @@ type Props = {
   dense?: boolean;
   short?: boolean;
   mini?: boolean;
-  showCopy?: boolean;
+  previewSize?: CardSize;
   selected?: boolean;
   highlighted?: boolean;
   dropTarget?: boolean;
   disabled?: boolean;
   onPress?: () => void;
   onReorder?: (direction: -1 | 1) => void;
+  label?: string;
 };
 
 export const cardReorderActions = [{ name: 'earlier', label: 'Move earlier' }, { name: 'later', label: 'Move later' }];
 
-export function PlayingCard({ card, cardRef, faceDown, compact, dense, short, mini, showCopy = true, selected, highlighted, dropTarget, disabled, onPress, onReorder }: Props) {
+export function PlayingCard({ card, cardRef, faceDown, compact, dense, short, mini, previewSize, selected, highlighted, dropTarget, disabled, onPress, onReorder, label }: Props) {
   const fan = useContext(CardFanContext);
   const advance = fan?.advance;
   const nudge = onReorder ?? fan?.nudge;
   const muted = (advance !== undefined || short) && disabled;
   const isRed = card?.suit === 'diamonds' || card?.suit === 'hearts';
-  const width = compact ? 50 : 68;
-  const height = compact ? 70 : 96;
-  const cornerWidth = Math.max(0, (advance ?? DENSE_CARD.width) - 3);
-  const cornerRank = { fontSize: Math.max(9, Math.min(17, Math.floor(cornerWidth / (card?.rank === '10' ? 1.35 : 0.9)))) };
-  const cornerSuit = { fontSize: Math.max(11, Math.min(23, Math.floor(cornerWidth * 1.3))) };
+  const currentSizes = useCardSizes();
+  const sizes = previewSize ? cardSizes[previewSize] : currentSizes;
+  const size = mini ? sizes.mini : short ? sizes.short : dense ? sizes.dense : compact ? sizes.compact : sizes.regular;
+  const faceWidth = short ? sizes.shortFaceWidth : size.width;
+  // Keep the top index and suit visible along the uncovered edge of overlapping cards.
+  const narrowFan = advance !== undefined && advance < faceWidth * 0.8;
+  const exposed = Math.max(0, (advance ?? faceWidth) - 3);
+  const rank = Math.max(9, Math.min(19, Math.round(size.height * .25), Math.floor(exposed / (card?.rank === '10' ? 1.4 : .9))));
+  const suit = Math.max(11, Math.min(30, Math.round(size.height * .34), Math.floor(exposed * 1.25)));
+  const rankStyle = { fontSize: rank, lineHeight: rank + 1 };
   const ink = muted ? isRed ? styles.mutedRed : styles.mutedInk : isRed && styles.red;
 
   return (
@@ -47,7 +53,7 @@ export function PlayingCard({ card, cardRef, faceDown, compact, dense, short, mi
       ref={cardRef}
       collapsable={cardRef ? false : undefined}
       accessibilityRole={onPress || nudge ? 'button' : undefined}
-      accessibilityLabel={card ? `${card.rank} of ${card.suit}` : 'Face-down card'}
+      accessibilityLabel={label ?? (card ? `${card.rank} of ${card.suit}` : 'Face-down card')}
       accessibilityActions={nudge ? cardReorderActions : undefined}
       onAccessibilityAction={nudge ? event => {
         const action = event.nativeEvent.actionName;
@@ -55,76 +61,53 @@ export function PlayingCard({ card, cardRef, faceDown, compact, dense, short, mi
       } : undefined}
       disabled={(!onPress || disabled) && !nudge}
       onPress={disabled ? undefined : onPress}
-      style={({ pressed }) => [
-        styles.card,
-        mini ? MINI_CARD : short ? SHORT_CARD : dense ? DENSE_CARD : { width, height },
+      style={({ pressed }) => [size, styles.target, selected && !short && styles.raised, pressed && styles.pressed]}
+    >
+      <View pointerEvents="none" style={[
+        styles.card, { width: faceWidth, height: size.height },
         faceDown && styles.cardBack,
-        dense && styles.dense,
-        short && styles.short,
-        mini && styles.mini,
         highlighted && styles.highlighted,
         selected && styles.selected,
         short && selected && styles.shortSelected,
-        advance !== undefined && styles.fanCard,
-        advance !== undefined && selected && styles.fanSelected,
         dropTarget && styles.dropTarget,
         disabled && (muted ? styles.fanDisabled : styles.disabled),
-        pressed && styles.pressed,
-      ]}
-    >
-      {faceDown || !card ? (
-        <View style={styles.backInner}><Text style={[styles.backMark, mini && styles.miniBackMark]}>G</Text></View>
-      ) : short ? (
-        <>
-          <View style={styles.shortMarks}>
-            <Text style={[styles.rank, styles.shortRank, ink]}>{card.rank}</Text>
-            <Text style={[styles.suit, styles.shortSuit, ink]}>{suitSymbols[card.suit]}</Text>
-          </View>
-          {showCopy && <Text style={[styles.copy, ink]}>{card.deck}</Text>}
-        </>
-      ) : (
-        <>
-          <Text style={[styles.rank, (compact || dense) && styles.compactRank, dense && styles.denseRank,
-            mini && styles.miniRank, advance !== undefined && cornerRank, ink]}>{card.rank}</Text>
-          <Text style={[styles.suit, (compact || dense) && styles.compactSuit, dense && styles.denseSuit,
-            mini && styles.miniSuit, advance !== undefined && [styles.fanSuit, cornerSuit], ink]}>{suitSymbols[card.suit]}</Text>
-          {showCopy && <Text style={[styles.copy, ink]}>{card.deck}</Text>}
-        </>
-      )}
+      ]}>
+        {faceDown || !card ? (
+          <View style={styles.backInner}><Text style={[styles.backMark, size.height < 56 && styles.miniBackMark]}>G</Text></View>
+        ) : (
+          <>
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.1} style={[styles.rank, styles.upperRank, rankStyle, ink,
+              narrowFan && styles.fanRank]}>{card.rank}</Text>
+            <Text maxFontSizeMultiplier={1.1} style={[styles.suit, { fontSize: suit, lineHeight: suit + 1 },
+              narrowFan && styles.fanSuit, ink]}>{suitSymbols[card.suit]}</Text>
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.1} style={[styles.rank, rankStyle, styles.lowerRank, ink]}>{card.rank}</Text>
+          </>
+        )}
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#FFFDF8', borderRadius: 9, borderWidth: 1, borderColor: '#D7C9B2', padding: 7, justifyContent: 'space-between', shadowColor: '#101813', shadowOpacity: 0.16, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
+  target: { alignItems: 'center' },
+  card: { backgroundColor: '#FFFDF8', borderRadius: 7, borderWidth: 1, borderColor: '#D7C9B2', justifyContent: 'center', shadowColor: '#101813', shadowOpacity: 0.16, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
   cardBack: { backgroundColor: '#A93831', borderColor: '#7A211D', padding: 5 },
   backInner: { flex: 1, borderWidth: 2, borderColor: '#F1C76A', borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
   backMark: { color: '#FFF8EA', fontSize: 22, fontWeight: '900' },
   miniBackMark: { fontSize: 18 },
-  rank: { color: '#17261F', fontSize: 19, fontWeight: '900', lineHeight: 20 },
-  compactRank: { fontSize: 15, lineHeight: 16 },
-  suit: { color: '#17261F', fontSize: 29, alignSelf: 'center' },
-  compactSuit: { fontSize: 22 },
-  dense: { padding: 4, borderRadius: 7 },
-  short: { paddingHorizontal: 3, paddingVertical: 2 },
-  mini: { padding: 3, borderRadius: 5 },
-  miniRank: { fontSize: 15, lineHeight: 16 },
-  miniSuit: { fontSize: 20, lineHeight: 22 },
-  denseRank: { fontSize: 18, lineHeight: 20 },
-  denseSuit: { fontSize: 25, lineHeight: 27 },
-  shortMarks: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flex: 1 },
-  shortRank: { fontSize: 18 },
-  shortSuit: { fontSize: 18, lineHeight: 22 },
-  shortSelected: { borderWidth: 2, transform: [{ translateY: 0 }] },
-  fanCard: { paddingLeft: 1 },
-  fanSelected: { paddingLeft: 0 },
-  fanSuit: { alignSelf: 'flex-start' },
+  rank: { position: 'absolute', color: '#17261F', fontWeight: '900', includeFontPadding: false },
+  upperRank: { top: 1, left: 3 },
+  lowerRank: { bottom: 1, right: 3, transform: [{ rotate: '180deg' }] },
+  suit: { color: '#17261F', alignSelf: 'center', includeFontPadding: false },
+  shortSelected: { borderWidth: 2 },
+  fanRank: { left: 1 },
+  fanSuit: { alignSelf: 'flex-start', marginLeft: 1 },
   fanDisabled: { backgroundColor: '#E5E0D6', borderColor: '#C6C0B4' },
   mutedInk: { color: '#625D54' },
   mutedRed: { color: '#865150' },
-  copy: { color: '#786C5E', fontSize: 10, fontWeight: '700', alignSelf: 'flex-end' },
   red: { color: '#B4312D' },
-  selected: { borderColor: '#D5A94E', borderWidth: 3, transform: [{ translateY: -8 }] },
+  raised: { transform: [{ translateY: -8 }] },
+  selected: { borderColor: '#D5A94E', borderWidth: 3 },
   highlighted: { borderColor: '#2B7BBB', borderWidth: 3, shadowColor: '#2B7BBB', shadowOpacity: 0.55, shadowRadius: 8, elevation: 7 },
   dropTarget: { borderColor: '#276B54', borderWidth: 3 },
   disabled: { opacity: 0.42 },

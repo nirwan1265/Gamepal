@@ -1,12 +1,13 @@
 import { TableResult } from '@/src/components/TableResult';
 import { TableAction } from '@/src/components/TableAction';
-import { TableScenery } from '@/src/components/TableScenery';
+import { TableScenery, useCardSizes } from '@/src/components/TableScenery';
 import { TableSeatAvatar } from '@/src/components/TableSeatAvatar';
 import { useHandOrder } from '@/src/hooks/useHandOrder';
 import { useCardDoubleTap } from '@/src/hooks/useCardDoubleTap';
 import { CardDragGesture, type CardDragPoint } from '@/src/components/CardDragGesture';
 import { useMarriageDrag } from '@/src/components/marriage/useMarriageDrag';
-import { DiscardFelt, MARRIAGE_HAND_OVERLAP } from '@/src/components/marriage/DiscardFelt';
+import { DiscardFelt, handOverlap } from '@/src/components/marriage/DiscardFelt';
+import { FeltChoices } from '@/src/components/FeltChoices';
 import { ShownGroups } from '@/src/components/marriage/ShownGroups';
 import { discardSpotAt, marriageSeatCorner, tossToward, type DiscardLanding, type DiscardSpot } from '@/src/games/marriage/discardLayout';
 import { handPlacementAt } from '@/src/games/marriage/dragLayout';
@@ -22,12 +23,11 @@ import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { CardFanContext, DENSE_CARD, PlayingCard, SHORT_CARD } from '@/src/components/PlayingCard';
+import { CardFanContext, PlayingCard } from '@/src/components/PlayingCard';
 import { cardAdvance, contains, placeInHand } from '@/src/games/handLayout';
-import { CardDealMotion } from '@/src/components/CardDealMotion';
 import { CardTransfer, measureAnchor, type CardAnchor } from '@/src/components/CardTransfer';
 import type { MarriageCard } from '@/src/games/marriage/deck';
-import { describeTransfer, finalCardAnchor, groupCardAdvance, GROUP_CARD_GAP, GROUP_GAP, GROUP_INSET, GROUP_WIDTH, handCardAnchor, type MarriageTransfer } from '@/src/games/marriage/presentation';
+import { describeGroupTransfer, describeTransfer, finalCardAnchor, groupCardAdvance, GROUP_CARD_GAP, GROUP_GAP, GROUP_INSET, GROUP_WIDTH, handCardAnchor, type MarriageTransfer } from '@/src/games/marriage/presentation';
 import { DUBLI_TO_SEE, DUBLI_TO_WIN, finalGroupLabel, getMaalRole, maalRoleLabel, replaceFinalGroupCard, validateFinalGroup } from '@/src/games/marriage/rules';
 import {availableStockCount, canDeclareMarriage, createRound, drawableStockCount, editMarriageFinalGroups, isMarriageGroupAction, marriageMaalReady, nextMarriageSeat, playMarriage, restoreFinalGroupEdit, usesFinalGroups, type Round, type MarriageAction, type Player} from '@/src/games/marriage/engine';
 import {chooseMarriageAction, observeMarriage, type Difficulty} from '@/src/games/marriage/computer';
@@ -36,12 +36,6 @@ type Playback = { before: Round; after: Round; transfer: MarriageTransfer; landi
 type GroupEdit = { source: Round; target: Round; order?: string[]; action: 'undo' | 'redo' };
 const handFaceAnchor = (id: string) => `hand-face:${id}`;
 
-function shownGroups(player: Player) {
-  const groups = player.dubli && (player.dublis?.length ?? 0) >= DUBLI_TO_SEE
-    ? player.dublis! : usesFinalGroups(player) ? player.openingGroups.map(group => group.cards) : [];
-  return groups.length > 0 ? <ShownGroups name={player.name} groups={groups} /> : undefined;
-}
-
 export default function MarriagePlayScreen() {
   const router = useRouter();
   const [playerCount, setPlayerCount] = useState(2);
@@ -49,7 +43,7 @@ export default function MarriagePlayScreen() {
   const [startingBalanceInput, setStartingBalanceInput] = useState('1000');
   const [stakeInput, setStakeInput] = useState('1');
   const [wallets, setWallets] = useState<number[]>([]);
-  const [round, setRound] = useState<Round>();
+  const [playedRound, setRound] = useState<Round>();
   const [groupEdit, setGroupEdit] = useState<GroupEdit>();
   const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
   const [groupMessage, setGroupMessage] = useState<string>();
@@ -69,8 +63,12 @@ export default function MarriagePlayScreen() {
   const [botError,setBotError]=useState('');
   const [retry,setRetry]=useState(0);
   const [dealing, setDealing] = useState<Round>();
+  const round = dealing ?? playedRound;
   const dealRef = useRef<Round | null>(null);
   const [playback, setPlayback] = useState<Playback>();
+  // A private group may land while a computer is playing its own transfer.
+  const [privateGroup, setPrivateGroup] = useState<{ transfer: MarriageTransfer; hand: MarriageCard[]; player: Player }>();
+  const finishPrivateGroup = useCallback(() => setPrivateGroup(undefined), []);
   const currentRound = useRef(round);
   currentRound.current = round;
   const lastCustomCard = useRef<string | undefined>(undefined);
@@ -78,13 +76,16 @@ export default function MarriagePlayScreen() {
   const lastAccepted = useRef<Round | null>(null);
   const anchors = useRef(new Map<string, CardAnchor>());
   const { wide, short } = useWidePlay();
-  const drag = useMarriageDrag(anchors.current, wide ? DENSE_CARD : undefined);
+  const sizes = useCardSizes();
+  const tableCard = wide ? sizes.dense : sizes.compact;
+  const overlap = wide ? handOverlap(tableCard.height) : 0;
+  const drag = useMarriageDrag(anchors.current, tableCard);
   const discardTap = useCardDoubleTap();
   const stopDrag = drag.stop;
   const openingStrip = useRef<ComponentRef<typeof ScrollView>>(null);
-  const botTurn=!!round&&round.winnerId===undefined&&solo&&round.currentPlayer!==0;
+  const botTurn=!dealing&&!!round&&round.winnerId===undefined&&solo&&round.currentPlayer!==0;
   const moving = !!playback;
-  const privateHandMoving = moving && !botTurn;
+  const privateHandMoving = !!privateGroup || (moving && !botTurn);
   const activePlayer = round?.players[round.currentPlayer];
   const botPlayer = botTurn ? activePlayer : undefined;
 
@@ -139,6 +140,7 @@ export default function MarriagePlayScreen() {
   }, [commit]);
   useFocusEffect(useCallback(() => () => {
     stopDrag();
+    setPrivateGroup(undefined);
     finishDeal();
     finishMove();
   }, [finishDeal, finishMove, stopDrag]));
@@ -183,7 +185,7 @@ export default function MarriagePlayScreen() {
 
   const viewer = solo ? round?.players[0] : activePlayer;
   const handOrder = useHandOrder(viewer?.id, viewer?.hand);
-  const activeHand = handOrder.ordered;
+  const activeHand = privateGroup?.hand ?? handOrder.ordered;
   lastCustomCard.current = handOrder.isCustom ? activeHand.at(-1)?.id : undefined;
   const selectedCards = activeHand.filter((card) => selectedCardIds.includes(card.id));
   const heldCard = drag.source?.pile === undefined ? drag.source : undefined;
@@ -247,6 +249,10 @@ export default function MarriagePlayScreen() {
         ? editMarriageFinalGroups(before, seat, action) : accept(before, action, true, spot, direct, fromPoint);
       if (!after) return false;
       if (privateEdit) {
+        if (action.type === 'group') {
+          const player = before.players[seat];
+          setPrivateGroup({ player, hand: activeHand, transfer: describeGroupTransfer(player, after.players[seat], true, fromPoint) });
+        }
         cue('card');
         commitPrivateEdit(before, after);
       }
@@ -342,8 +348,8 @@ export default function MarriagePlayScreen() {
     if (dragged.cards && fromHand && !inHand) {
       const action = { type: 'group', ids: dragged.cards.map(card => card.id) } as const;
       if ((contains(bounds.get('groups-tab'), point) || (inTrayBody && !showOpeningGroups)) &&
-        act(action, undefined, true)) {
-        setGroupsOpen(!showsDubliPairs(dragged.cards.length));
+        act(action, undefined, false, point)) {
+        setGroupsOpen(false);
         setShowOpeningGroups(false);
       } else if (!inTray && onFelt) {
         if (act(action, undefined, false, point) && showsDubliPairs(dragged.cards.length)) setGroupsOpen(false);
@@ -405,15 +411,17 @@ export default function MarriagePlayScreen() {
     setGroupMessage(undefined);
   }
 
+  function shownGroups(seat: number, besideHand = false) {
+    if (!round) return null;
+    const current = round.players[seat];
+    const editing = privateGroup?.player.id === seat;
+    const player = editing ? privateGroup.player : current;
+    const pending = editing ? current : playback?.before.currentPlayer === seat ? playback.after.players[seat] : undefined;
+    return <ShownGroups player={player} pending={pending} anchor={anchor} besideHand={besideHand} />;
+  }
+
   const transferLayer = playback && <CardTransfer transfer={playback.transfer} anchors={anchors.current} onComplete={finishMove} dense={wide} />;
   const discardLifted = playback?.transfer.liftDiscard;
-
-  if (dealing) {
-    return <SafeAreaView style={styles.handoff} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: 'Marriage table', headerShown: !wide }} />
-      <CardDealMotion names={dealing.players.map(player => player.name)} cardsPerSeat={21} packetSize={3} firstSeat={dealing.firstPlayer} centerDeck onComplete={finishDeal}/>
-    </SafeAreaView>;
-  }
 
   if (!round) {
     return (
@@ -524,10 +532,10 @@ export default function MarriagePlayScreen() {
   const discardCaption = topDiscard && `${topDiscard.rank}${resultSuits[topDiscard.suit]} · ${lastDiscard?.card.id !== topDiscard.id ? 'Top discard'
     : lastDiscard.name === 'You' && solo ? 'You discarded' : `Discarded by ${lastDiscard.name}`}`;
   const settled = round.winnerId !== undefined;
-  const handReady = !settled && !botTurn && round.handVisible;
+  const handReady = !dealing && !settled && !botTurn && round.handVisible;
   const handShown = handReady || botTurn;
   const spread = wide && handShown && handSpread;
-  const canDraw = handReady && !moving && !heldCard && !round.hasDrawn;
+  const canDraw = handReady && !privateHandMoving && !heldCard && !round.hasDrawn;
   const stockCount = drawableStockCount(round);
   const availableStock = availableStockCount(round);
   const canDrawStock = canDraw && availableStock > 0;
@@ -556,7 +564,7 @@ export default function MarriagePlayScreen() {
   const canMoveHeldCard = heldCard && !bundle && round.maalCard && (heldGroup
     ? validateFinalGroup(heldGroup.cards.filter(card => card.id !== heldCard.card.id), round.maalCard).valid
     : !handReady || !round.hasDrawn || activeHand.length > 1);
-  const cardWidth = spread ? SHORT_CARD.width : wide ? DENSE_CARD.width : 50;
+  const cardWidth = spread ? sizes.short.width : tableCard.width;
   const handAdvance = cardAdvance(handWidth, cardWidth, activeHand.length, 2);
   const handSpacing = handAdvance - cardWidth;
   const previewCards = heldCard
@@ -573,7 +581,7 @@ export default function MarriagePlayScreen() {
     </Text>
   </View>;
   const ownBalance = formatMoney(wallets[viewer!.id] ?? 0);
-  const ownSeat = <View style={styles.handSeat} testID="marriage-own-seat">
+  const ownSeat = <><View style={styles.handSeat} testID="marriage-own-seat">
     <View style={styles.handSeatSummary}>
       <TableSeatAvatar seat={viewer!.id} active={handReady} seen={handShown && !!visibleTiplu} compact />
       {handShown && tipluBadge}
@@ -583,7 +591,7 @@ export default function MarriagePlayScreen() {
       <Text numberOfLines={1} style={styles.handBalance}>{ownBalance}</Text>
       {handShown && totalMaal !== undefined && <Text numberOfLines={1} style={styles.seatMaal}>{totalMaal} maal</Text>}
     </View>
-  </View>;
+  </View>{shownGroups(viewer!.id, true)}</>;
   const botStatus = botError ? 'Paused' : moving ? 'Playing…' : 'Thinking…';
   const peekPlayer = maalPeekSeat === undefined ? undefined : round.players[maalPeekSeat];
   const turnName = settled ? 'Round complete' : peekPlayer ? `${peekPlayer.name} · see maal` : botTurn ? `${activePlayer?.name} · ${botStatus}`
@@ -623,7 +631,7 @@ export default function MarriagePlayScreen() {
     onDrag={point => drag.move({ pile: 'stock' }, point)} onEnd={dropDraw}>
     <Pressable accessibilityRole="button" accessibilityLabel={`Draw from stock, ${availableStock} cards`}
       disabled={!canDrawStock} onPress={tapStock} style={[styles.pileButton, wide && styles.miniPileButton]}>
-      <View ref={anchor('stock')} collapsable={false} style={wide ? DENSE_CARD : styles.cardWell}>
+      <View ref={anchor('stock')} collapsable={false} style={tableCard}>
         {(stockCount > 0 || canDrawStock) && (pileDrag !== 'stock' || availableStock > 1) && <PlayingCard faceDown compact dense={wide} />}
       </View>
       <Text style={[styles.pileLabel, wide && styles.miniPileLabel]}>{!stockCount && canDrawStock ? 'Recycle stock' : `Stock · ${stockCount}`}</Text>
@@ -646,20 +654,16 @@ export default function MarriagePlayScreen() {
         <View ref={anchor('table-viewport')} collapsable={false} style={[styles.tabletop, wide && styles.wideTabletop, spread && styles.hidden]}>
           <ScrollView scrollEnabled={wide && !moving && !drag.source} style={wide && styles.feltScroll}
             contentContainerStyle={wide && styles.feltContent}>
-            <CardTable fill={wide} feltRef={anchor('table-felt')}
+            <CardTable deal={dealing && { cardsPerSeat: 21, packetSize: 3, firstSeat: dealing.firstPlayer, onComplete: finishDeal }}
+              fill={wide} feltRef={anchor('table-felt')}
               seats={round.players.map(player => ({ id: player.id, name: player.name, cards: player.hand.length, status: `${player.hand.length} cards`, seenMaal: player.hasSeenMaal,
                 balance: formatMoney(wallets[player.id] ?? 0), corner: marriageSeatCorner(player.id, viewer!.id, round.players.length) }))}
               viewer={viewer!.id} current={settled ? -1 : round.currentPlayer} currentCardsRef={botTurn ? anchor('computer-hand') : undefined}
-              dealer={wide && <View pointerEvents="none" testID="marriage-dealer" style={styles.dealerStation}>
-                <View pointerEvents="none" accessible accessibilityLabel="Dealer" style={styles.dealerSeat}>
-                  <TableSeatAvatar seat={0} compact />
-                  <Text style={styles.dealerLabel}>Dealer</Text>
-                </View>
-              </View>}
-              renderSeatExtra={seat => shownGroups(round.players[seat.id])}
+              marriage
+              renderSeatExtra={seat => shownGroups(seat.id)}
               feltOverlay={<>
                 <View pointerEvents={choosingDiscard ? 'none' : 'box-none'}
-                  style={[styles.stockStation, wide && styles.wideStockStation]} testID="marriage-stock-station">
+                  style={[styles.stockStation, { marginTop: -(tableCard.height + overlap) / 2 }]} testID="marriage-stock-station">
                   {stockControl}
                   {!wide && <View style={styles.dubliControl}>{dubliControl}</View>}
                 </View>
@@ -670,20 +674,26 @@ export default function MarriagePlayScreen() {
                   onDrag={(card, point) => drag.move({ pile: 'discard', card }, point)} onDrop={dropDraw}
                   onPlace={spot => throwCard(selectedCardIds.length === 1 ? selectedCardIds[0] : undefined, spot)}
                   cardRef={anchor('discard')} />
-                <View ref={anchor('dubli-show')} collapsable={false} pointerEvents="none" style={[styles.ownShownGroups, wide && styles.wideShownGroups]}>{shownGroups(viewer!)}</View>
-                {botTurn && <View ref={anchor('computer-groups')} collapsable={false} style={styles.groupLanding} />}
+                {!wide && <View pointerEvents="none" style={styles.ownShownGroups}>{shownGroups(viewer!.id)}</View>}
+                {wide && !settled && !handShown && <View pointerEvents="box-none" style={styles.feltPrompt}>
+                  {peekPlayer && round.maalCard ? <FeltChoices title={`Tiplu ${round.maalCard.rank}${resultSuits[round.maalCard.suit]}`}>
+                    <TableAction rail label="Hide maal & pass phone" emphasized onPress={() => setMaalPeekSeat(undefined)} />
+                  </FeltChoices> : <FeltChoices title={turnName}>
+                    <TableAction rail label="Reveal my hand" emphasized onPress={() => setRound({ ...round, handVisible: true })} />
+                  </FeltChoices>}
+                </View>}
               </>}>
               {!wide && <View style={styles.portraitFeltSpace} />}
             </CardTable>
-            {!wide && <View style={styles.discardNote} accessibilityLiveRegion="polite">
+            {!dealing && !wide && <View style={styles.discardNote} accessibilityLiveRegion="polite">
               <Text numberOfLines={1} style={styles.discardNoteText}>Discard · {round.discardPile.length}{discardCaption ? ` · ${discardCaption}` : ''}</Text>
             </View>}
           </ScrollView>
-          {!wide && <View style={styles.turn}>
+          {!dealing && !wide && <View style={styles.turn}>
             <Text accessibilityRole="header" style={styles.turnName}>{turnName}</Text>
             <Text accessibilityLiveRegion="polite" style={styles.turnHelp}>{instruction}</Text>
           </View>}
-          {handShown && groupsOpen && <View ref={anchor('groups-tray')} collapsable={false} style={[styles.groupTray, wide && styles.wideGroupTray]} testID="marriage-groups-tray">
+          {handShown && groupsOpen && <View ref={anchor('groups-tray')} collapsable={false} style={[styles.groupTray, wide && [styles.wideGroupTray, { bottom: tableCard.height + 69 }]]} testID="marriage-groups-tray">
             <View style={styles.trayToolbar}>
               {viewer?.hasSeenMaal && round.maalCard && <>
                 <Text accessibilityLabel={`Tiplu is ${round.maalCard.rank} of ${round.maalCard.suit}`} style={styles.tiplu}>
@@ -702,7 +712,7 @@ export default function MarriagePlayScreen() {
             <View ref={anchor('groups-tray-body')} collapsable={false} style={styles.trayScroll}>
               <ScrollView nestedScrollEnabled scrollEnabled={!privateHandMoving && !drag.source} contentContainerStyle={styles.trayContent}>
                 {dubli ? <View style={styles.groupPanel}>
-                  <View ref={anchor('groups')} collapsable={false} style={styles.openingHeader}>
+                  <View style={styles.openingHeader}>
                     <Text style={styles.openingTitle}>Dubli pairs {dublis.length}/{viewer?.hasSeenMaal || dublis.length === DUBLI_TO_WIN ? DUBLI_TO_WIN : DUBLI_TO_SEE}</Text>
                     <Text style={styles.openingHelp}>Same rank and suit</Text>
                   </View>
@@ -718,7 +728,7 @@ export default function MarriagePlayScreen() {
                   </ScrollView>
                 </View> : !finalGroupsReady || showOpeningGroups ? (
                   <View style={styles.groupPanel}>
-                    <View ref={finalGroupsReady ? undefined : anchor('groups')} collapsable={false} style={styles.openingHeader}>
+                    <View style={styles.openingHeader}>
                       <Text style={styles.openingTitle}>Opening groups {viewer?.openingGroups.length ?? 0}/3</Text>
                       <Text style={styles.openingHelp}>Pure sequence or tunnella</Text>
                     </View>
@@ -726,7 +736,7 @@ export default function MarriagePlayScreen() {
                       {viewer.openingGroups.map((group, groupIndex) => (
                         <View key={`group-${groupIndex}`} style={styles.openingGroup}>
                           <View style={styles.groupCards}>{group.cards.map((card, index) =>
-                            <View key={card.id} style={index > 0 && { marginLeft: groupCardAdvance(group.cards.length) - 50 - GROUP_CARD_GAP }}>
+                            <View key={card.id} style={index > 0 && { marginLeft: groupCardAdvance(group.cards.length) - sizes.compact.width - GROUP_CARD_GAP }}>
                               <PlayingCard card={card} compact highlighted={card.id === round.drawnCardId} />
                             </View>)}</View>
                           <View style={styles.groupMeta}><Text style={styles.groupKind}>{group.kind === 'tunnella' ? `Tunnella${group.isInitialTunnella ? ' · bonus' : ''}` : 'Pure sequence'}</Text><Text style={styles.committedText}>Committed</Text></View>
@@ -736,7 +746,7 @@ export default function MarriagePlayScreen() {
                   </View>
                 ) : round.maalCard ? (
                   <View style={styles.groupPanel}>
-                    <View ref={anchor('groups')} collapsable={false} style={styles.openingHeader}><Text style={styles.openingTitle}>Final groups · {viewer.finalGroups.length}</Text><Text style={styles.openingHelp}>{viewer.hand.length} loose cards</Text></View>
+                    <View style={styles.openingHeader}><Text style={styles.openingTitle}>Final groups · {viewer.finalGroups.length}</Text><Text style={styles.openingHelp}>{viewer.hand.length} loose cards</Text></View>
                     {showGroupDrop ? <View style={[styles.groupDrop, grouping && styles.groupDropActive]}>
                       <Text style={styles.groupDropLabel}>Drop selected cards to make a new group</Text>
                     </View> : <Text style={styles.groupEditHint}>{viewer.finalGroups.length
@@ -772,7 +782,7 @@ export default function MarriagePlayScreen() {
                                 (!heldGroup || validateFinalGroup(replaceFinalGroupCard(heldGroup.cards, heldCard.card.id, card), round.maalCard).valid) &&
                                 validateFinalGroup(replaceFinalGroupCard(group.cards, card.id, heldCard.card), round.maalCard).valid;
                               return <View key={card.id} ref={anchor(finalCardAnchor(card.id))} collapsable={false}
-                                style={[styles.groupCardSlot, index > 0 && { marginLeft: groupCardAdvance(group.cards.length) - 50 - GROUP_CARD_GAP }, returning && styles.cardLifted]} accessibilityElementsHidden={returning}
+                                style={[sizes.compact, index > 0 && { marginLeft: groupCardAdvance(group.cards.length) - sizes.compact.width - GROUP_CARD_GAP }, returning && styles.cardLifted]} accessibilityElementsHidden={returning}
                                 importantForAccessibility={returning ? 'no-hide-descendants' : 'auto'}>
                                 <CardDragGesture enabled={Boolean(canEditHand)} onTap={() => act({ type: 'return-final', groupIndex, cardId: card.id })}
                                   onDrag={point => drag.move({ card, groupIndex }, point)} onEnd={dropCard}>
@@ -792,14 +802,14 @@ export default function MarriagePlayScreen() {
             </View>
           </View>}
         </View>
-        <View ref={anchor('scroll-area')} collapsable={false}
-          style={[styles.scrollArea, wide && !spread && styles.wideHandArea, spread && styles.spreadArea]}>
+        {!dealing && <View ref={anchor('scroll-area')} collapsable={false} pointerEvents={wide && !handShown ? 'none' : 'auto'}
+          style={[styles.scrollArea, wide && !spread && [styles.wideHandArea, { height: tableCard.height + 20 }], spread && styles.spreadArea]}>
         <ScrollView ref={drag.vertical} testID={spread ? 'marriage-hand-spread' : undefined} scrollEnabled={(!wide || spread) && !privateHandMoving && !drag.source}
           contentContainerStyle={[styles.tableContent, wide && styles.wideHandContent, spread && styles.spreadContent]}
           scrollEventThrottle={16} onScroll={event => { drag.scroll.current.y = event.nativeEvent.contentOffset.y; }}
           onContentSizeChange={(_, height) => { drag.scroll.current.contentHeight = height; }}>
           {settled ? wide && <View style={styles.handHandoff}>{ownSeat}</View>
-          : (!handShown ? peekPlayer && round.maalCard ? <View style={styles.peekRow}>
+          : (!handShown ? wide ? <View style={styles.handHandoff}>{ownSeat}</View> : peekPlayer && round.maalCard ? <View style={styles.peekRow}>
             <Text style={styles.turnName} accessibilityLabel={`Maal card (Tiplu) is ${round.maalCard.rank} of ${round.maalCard.suit}`}>
               Tiplu {round.maalCard.rank}{resultSuits[round.maalCard.suit]}
             </Text>
@@ -807,11 +817,8 @@ export default function MarriagePlayScreen() {
               <Text style={styles.goldButtonText}>Hide maal & pass phone</Text>
             </Pressable>
           </View> : (
-            <View style={wide && styles.handHandoff}>
-              {wide && ownSeat}
-              <Pressable accessibilityRole="button" style={[styles.goldButton, styles.revealButton, wide && styles.wideRevealButton]}
-                onPress={() => setRound({ ...round, handVisible: true })}><Text style={styles.goldButtonText}>Reveal my hand</Text></Pressable>
-            </View>
+            <Pressable accessibilityRole="button" style={[styles.goldButton, styles.revealButton]}
+              onPress={() => setRound({ ...round, handVisible: true })}><Text style={styles.goldButtonText}>Reveal my hand</Text></Pressable>
           ) : <>
             <View ref={anchor('hand')} collapsable={false}
               style={[styles.handArea, wide && !spread && styles.wideHand, spread && styles.spreadHand]} testID="marriage-hand">
@@ -832,12 +839,12 @@ export default function MarriagePlayScreen() {
                 {activeHand.map((card, index) => {
                   const maalRole = visibleTiplu ? getMaalRole(card, visibleTiplu) : undefined;
                   const isNew = card.id === round.drawnCardId;
-                  const lifted = heldCard?.card.id === card.id || bundle?.some(item => item.id === card.id) ||
+                  const lifted = privateGroup?.transfer.movingIds?.includes(card.id) || heldCard?.card.id === card.id || bundle?.some(item => item.id === card.id) ||
                     playback?.transfer.movingIds?.includes(card.id);
                   const canSwap = heldCard && heldGroup && !bundle && round.maalCard &&
                     validateFinalGroup(replaceFinalGroupCard(heldGroup.cards, heldCard.card.id, card), round.maalCard).valid;
                   return <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false}
-                    style={[styles.cardSlot, spread && styles.spreadSlot, wide && !spread && index > 0 && { marginLeft: handSpacing }, lifted && styles.cardLifted]}>
+                    style={[styles.cardSlot, spread && { width: sizes.short.width, minHeight: sizes.short.height + 2, marginBottom: 0 }, wide && !spread && index > 0 && { marginLeft: handSpacing }, lifted && styles.cardLifted]}>
                     <CardDragGesture enabled={Boolean(canEditHand)} onTap={() => toggleCard(card.id)}
                       onPointerTap={(canDiscard || readyToWin) && !moving && !drag.source && !(dubli && selectedCards.length > 1) ? () => {
                         if (discardTap.isDoubleTap(card.id, round)) throwCard(card.id);
@@ -851,7 +858,7 @@ export default function MarriagePlayScreen() {
                             ? selectedCards : undefined,
                         }, point);
                       }} onEnd={dropCard} onNudge={direction => nudgeCard(card.id, direction)}>
-                      <CardFanContext.Provider value={wide && !spread && handSpacing < 0 ? { advance: handAdvance } : undefined}>
+                      <CardFanContext.Provider value={wide && !spread && index < activeHand.length - 1 && handSpacing < 0 ? { advance: handAdvance } : undefined}>
                         <PlayingCard card={card} cardRef={anchor(handFaceAnchor(card.id))} compact dense={wide} short={spread} disabled={privateHandMoving}
                           dropTarget={Boolean(canSwap)}
                           selected={selectedCardIds.includes(card.id)}
@@ -878,16 +885,16 @@ export default function MarriagePlayScreen() {
           <Text style={styles.resetButtonText}>End prototype round</Text>
         </Pressable>}
       </ScrollView>
-      </View>
+      </View>}
       {wide && <View pointerEvents="box-none" style={styles.navigationTools}>
         <TableAction iconOnly icon="‹" label="Back" hint="Back to games" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
         <TableAction iconOnly icon={'⚙\uFE0E'} label="Settings" hint="Game settings" onPress={() => router.push('/settings')} />
       </View>}
-      {wide && tableCue && <View pointerEvents="none" style={styles.cuePosition}>
+      {wide && handShown && tableCue && <View pointerEvents="none" style={styles.cuePosition}>
         <Text accessibilityLiveRegion="polite" accessibilityLabel={[tableCue, instruction, discardCaption].filter(Boolean).join('. ')}
           numberOfLines={2} style={[styles.tableCue, !!(groupMessage || botError) && styles.cueError]}>{botError || tableCue}</Text>
       </View>}
-      {(handShown || wide) && <View ref={wide ? anchor('table-tools') : undefined} collapsable={wide ? false : undefined} pointerEvents={wide ? 'box-none' : 'auto'}
+      {!dealing && (handShown || wide) && <View ref={wide ? anchor('table-tools') : undefined} collapsable={wide ? false : undefined} pointerEvents={wide ? 'box-none' : 'auto'}
         style={[wide ? styles.tableTools : styles.actionDock, !wide && viewer?.hasSeenMaal && styles.portraitEditDock]}>
         {wide && handShown && <TableAction iconOnly icon={spread ? '▥' : '▦'} label={spread ? 'Fold' : 'Spread'}
           hint={spread ? 'Fold hand' : 'Spread hand'} expanded={spread} active={spread}
@@ -925,7 +932,7 @@ export default function MarriagePlayScreen() {
                 if (!canGroup) return;
                 if (act({ type: 'group', ids: selectedCards.map(card => card.id) })) {
                   setHandSpread(false);
-                  setGroupsOpen(!showsDubliPairs(selectedCards.length));
+                  setGroupsOpen(false);
                   setShowOpeningGroups(false);
                 }
               }} />}
@@ -947,8 +954,9 @@ export default function MarriagePlayScreen() {
         </View>}
       </View>}
       {transferLayer}
+      {privateGroup && <CardTransfer transfer={privateGroup.transfer} anchors={anchors.current} onComplete={finishPrivateGroup} dense={wide} />}
       {previewCards && <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-        testID="marriage-drag-preview" style={[styles.dragCard, wide && DENSE_CARD, { transform: drag.position.getTranslateTransform() }]}>
+        testID="marriage-drag-preview" style={[styles.dragCard, tableCard, { transform: drag.position.getTranslateTransform() }]}>
         {previewCards.map((card, index) => {
           const offset = previewCards.length - index - 1;
           return <View key={card?.id ?? 'stock'} style={[styles.dragFanCard, { left: offset * 8, top: -offset * 5 }]}>
@@ -1011,7 +1019,6 @@ const styles = StyleSheet.create({
   primaryButton: { minHeight: 54, backgroundColor: '#A93831', borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, marginTop: 20 },
   primaryButtonText: { color: '#FFF', fontSize: 16, fontWeight: '900' },
   prototypeNote: { color: '#786C5E', fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 12 },
-  handoff: { flex: 1, backgroundColor: '#17261F', alignItems: 'center', justifyContent: 'center', padding: 28 },
   handoffName: { color: '#FFF8EA', fontSize: 36, fontWeight: '900', textAlign: 'center', marginTop: 8 },
   handoffText: { color: '#C8D3CC', fontSize: 15, lineHeight: 22, textAlign: 'center', maxWidth: 310, marginTop: 9 },
   goldButton: { minHeight: 54, alignSelf: 'stretch', backgroundColor: '#D5A94E', borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginTop: 30 },
@@ -1025,21 +1032,16 @@ const styles = StyleSheet.create({
   feltScroll: { flex: 1 },
   feltContent: { flexGrow: 1 },
   tableContent: { paddingHorizontal: 12, paddingBottom: 26 },
-  wideHandArea: { position: 'absolute', flex: 0, bottom: 43, left: '3%', right: '3%', height: DENSE_CARD.height + 20, zIndex: 8 },
+  wideHandArea: { position: 'absolute', flex: 0, bottom: 43, left: '3%', right: '3%', zIndex: 8 },
   wideHandContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 2, paddingBottom: 0 },
   spreadArea: { marginTop: 46, marginBottom: 46, borderRadius: 14, backgroundColor: '#F8F0E1' },
   spreadContent: { flexGrow: 1, justifyContent: 'center' },
   spreadHand: { padding: 5, backgroundColor: 'transparent', borderWidth: 0 },
   spreadHeader: { justifyContent: 'flex-start', marginBottom: 5, paddingHorizontal: 5, gap: 6 },
   spreadGrid: { alignItems: 'flex-start', justifyContent: 'center', gap: 4, marginTop: 5 },
-  spreadSlot: { width: SHORT_CARD.width, minHeight: SHORT_CARD.height + 2, marginBottom: 0 },
   portraitFeltSpace: { height: 225 },
-  dealerStation: { alignItems: 'center', gap: 4 },
-  dealerSeat: { alignItems: 'center', gap: 1, minWidth: 60, paddingHorizontal: 5, paddingVertical: 2,
-    borderWidth: 1, borderColor: '#987345', borderRadius: 18, backgroundColor: '#3D3328' },
-  dealerLabel: { color: '#F8D68E', fontSize: 12, fontWeight: '800' },
-  stockStation: { position: 'absolute', left: '50%', top: '50%', width: 88, marginLeft: -44, marginTop: -DENSE_CARD.height / 2 },
-  wideStockStation: { marginTop: -(DENSE_CARD.height + MARRIAGE_HAND_OVERLAP) / 2 },
+  stockStation: { position: 'absolute', left: '50%', top: '50%', width: 88, marginLeft: -44 },
+  feltPrompt: { ...StyleSheet.absoluteFill, bottom: 44, justifyContent: 'center', alignItems: 'center', zIndex: 4 },
   dubliControl: { position: 'absolute', right: '100%', top: 6 },
   dubliButton: { minWidth: 53, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: '#194D3E', borderColor: '#88AB96', borderWidth: 1 },
   dubliOn: { backgroundColor: '#735426', borderColor: '#FFE098' },
@@ -1049,29 +1051,25 @@ const styles = StyleSheet.create({
     borderColor: '#C8A66C', color: '#FFF2D0', fontSize: 24, lineHeight: 36, textAlign: 'center', fontWeight: '800' },
   dubliGroup: { backgroundColor: '#E9E0CD', borderRadius: 10, padding: 6, alignItems: 'center', gap: 3 },
   ownShownGroups: { position: 'absolute', bottom: 4, left: '24%', right: '24%', minHeight: 16 },
-  wideShownGroups: { bottom: DENSE_CARD.height + 12, left: '24%', right: '24%' },
   peekRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, paddingHorizontal: 8, backgroundColor: '#FFF5E6', borderRadius: 10 },
   peekButton: { marginTop: 0, minHeight: 44, alignSelf: 'center', paddingHorizontal: 10 },
   pileButton: { alignItems: 'center', minWidth: 61 },
   miniPileButton: { minWidth: 44 },
   pileLabel: { color: '#FFF8EA', fontSize: 11, fontWeight: '800', marginTop: 3 },
   miniPileLabel: { fontSize: 13, marginTop: 2 },
-  cardWell: { width: 50, height: 70, borderWidth: 0 },
   cardLifted: { opacity: 0 },
   scrollArea: { flex: 1, minHeight: 0 },
-  dragCard: { position: 'absolute', top: 0, left: 0, zIndex: 30, elevation: 9, opacity: 0.94, width: 50, height: 70 },
+  dragCard: { position: 'absolute', top: 0, left: 0, zIndex: 30, elevation: 9, opacity: 0.94 },
   dragFanCard: { position: 'absolute' },
   dragCount: { position: 'absolute', bottom: -6, right: -10, borderRadius: 12, paddingHorizontal: 7, paddingVertical: 3, overflow: 'hidden', color: '#FFF8EA', backgroundColor: '#17382E', fontSize: 12, fontWeight: '900' },
   dropOutline: { ...StyleSheet.absoluteFill, borderColor: '#326C53', borderWidth: 2, borderRadius: 13 },
   handDragHint: { color: '#645640', fontSize: 11, fontWeight: '700', marginBottom: 6 },
-  groupLanding: { position: 'absolute', right: 0, top: 0, width: 40, height: 45 },
   discardNote: { minHeight: 19, justifyContent: 'center', paddingHorizontal: 6 },
   discardNoteText: { color: '#F6E1AA', fontSize: 11, fontWeight: '700' },
   turn: { paddingVertical: 6, paddingHorizontal: 9, gap: 2, borderRadius: 10, backgroundColor: '#FFF5E6', marginTop: 5, marginBottom: 5 },
   turnName: { color: '#17261F', fontSize: 18, fontWeight: '900' },
   turnHelp: { color: '#43594D', fontSize: 13, fontWeight: '600' },
   revealButton: { marginTop: 8 },
-  wideRevealButton: { alignSelf: 'center', marginTop: 0, minHeight: 44, paddingHorizontal: 12, borderRadius: 10 },
   handHandoff: { flexDirection: 'row', alignItems: 'center', gap: 7, justifyContent: 'center' },
   maalTotal: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 },
   maalChip: { width: 21, height: 21 },
@@ -1107,7 +1105,7 @@ const styles = StyleSheet.create({
   groupTray: { position: 'absolute', top: 5, bottom: 4, left: 8, right: 8, zIndex: 6, elevation: 7,
     maxWidth: 760, backgroundColor: '#FFF8EA', borderWidth: 2, borderColor: '#BE9653',
     borderRadius: 16, overflow: 'hidden' },
-  wideGroupTray: { top: 47, bottom: DENSE_CARD.height + 69, left: 48, right: 48, alignSelf: 'center', width: '82%', borderRadius: 12 },
+  wideGroupTray: { top: 47, left: 48, right: 48, alignSelf: 'center', width: '82%', borderRadius: 12 },
   trayToolbar: { flexDirection: 'row', flexShrink: 0, gap: 6, paddingHorizontal: 8, alignItems: 'center', backgroundColor: '#F2E3C6' },
   trayScroll: { flex: 1, minHeight: 0 },
   trayContent: { paddingHorizontal: 9, paddingVertical: 4 },
@@ -1123,7 +1121,6 @@ const styles = StyleSheet.create({
   openingGroup: { width: GROUP_WIDTH, backgroundColor: '#E9E0CD', borderRadius: 13, padding: GROUP_INSET },
   groupCards: { flexDirection: 'row', gap: GROUP_CARD_GAP },
   groupMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
-  groupCardSlot: { width: 50, height: 70 },
   swapOutline: { ...StyleSheet.absoluteFill, borderColor: '#276B54', borderWidth: 3, borderRadius: 9 },
   groupEditHint: { color: '#786140', fontSize: 12, lineHeight: 17, marginTop: 3 },
   groupDrop: { marginTop: 7, padding: 8, minHeight: 38, justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: '#82947E', borderRadius: 8 },

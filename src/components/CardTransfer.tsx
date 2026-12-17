@@ -1,7 +1,8 @@
+import { useCardSizes } from '@/src/components/TableScenery';
 import { useEffect, useState, type ComponentRef } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { DENSE_CARD, PlayingCard } from '@/src/components/PlayingCard';
-import { GROUP_GAP, GROUP_INSET, GROUP_WIDTH } from '@/src/games/marriage/presentation';
+import { useWidePlay } from './PlayColumns';
+import { PlayingCard } from '@/src/components/PlayingCard';
 import type { CardFlight, CardMotion } from '@/src/games/cardMotion';
 
 export type CardAnchor = ComponentRef<typeof View>;
@@ -30,6 +31,8 @@ export function CardTransfer<T extends CardMotion>({ transfer, anchors, onComple
   onComplete: (transfer: T) => void;
   dense?: boolean;
 }) {
+  const sizes = useCardSizes();
+  const { wide } = useWidePlay();
   const [paths, setPaths] = useState<FlightPath[]>([]);
   const [progress] = useState(() => new Animated.Value(0));
   const dimensions = useWindowDimensions();
@@ -48,31 +51,26 @@ export function CardTransfer<T extends CardMotion>({ transfer, anchors, onComple
 
       const boxes = new Map(measured);
       const root = boxes.get('table') ?? { x: 0, y: 0, w: fallbackW, h: fallbackH };
-      const cardWidth = dense ? DENSE_CARD.width : 50;
-      const cardHeight = dense ? DENSE_CARD.height : 70;
-      function cardAt(x: number, y: number): Point {
+      const { width: cardWidth, height: cardHeight } = dense ? sizes.dense : sizes.compact;
+      function cardAt(x: number, y: number, scale = 1): Point {
+        const halfW = cardWidth * scale / 2;
+        const halfH = cardHeight * scale / 2;
         return {
-          x: Math.max(8, Math.min(root.w - cardWidth - 8, x - cardWidth / 2)),
-          y: Math.max(dense ? 4 : 36, Math.min(root.h - cardHeight - 10, y - cardHeight / 2)),
+          x: Math.max(halfW + 3, Math.min(root.w - halfW - 3, x)) - cardWidth / 2,
+          y: Math.max(halfH + 3, Math.min(root.h - halfH - 3, y)) - cardHeight / 2,
         };
       }
       // Offscreen sources and targets enter or leave through the nearest visible edge.
-      function place(key: string, spreadX = 0, spreadY = 0): Point {
+      function place(key: string, spreadX = 0, spreadY = 0, scale = 1): Point {
         const box = boxes.get(key);
-        let x = box ? box.x - root.x + box.w / 2 : root.w * (key === 'stock' ? .5 : key === 'discard' ? .64 : .42);
-        let y = box ? box.y - root.y + Math.min(box.h, 70) / 2 : root.h * (key === 'stock' ? .5 : key.startsWith('hand') ? .72 : .33);
-        if (box && key === 'groups' && transfer.groupIndex !== undefined) {
-          const slot = transfer.groupIndex * (GROUP_WIDTH + GROUP_GAP);
-          const scroll = Math.max(0, slot + GROUP_WIDTH + 5 - box.w);
-          x = box.x - root.x + slot - scroll + GROUP_INSET + 25;
-          y = box.y - root.y + box.h + 2 * GROUP_INSET + 35;
-        }
-        return cardAt(x + spreadX, y + spreadY);
+        const x = box ? box.x - root.x + box.w / 2 : root.w * (key === 'stock' ? .5 : key === 'discard' ? .64 : .42);
+        const y = box ? box.y - root.y + Math.min(box.h, cardHeight) / 2 : root.h * (key === 'stock' ? .5 : key.startsWith('hand') ? .72 : .33);
+        return cardAt(x + spreadX, y + spreadY, scale);
       }
       setPaths(transfer.flights.map(flight => ({
         ...flight,
         start: flight.fromPoint ? cardAt(flight.fromPoint.x - root.x, flight.fromPoint.y - root.y) : place(flight.from),
-        end: place(flight.to, flight.spreadX, flight.spreadY),
+        end: place(flight.to, flight.spreadX, flight.spreadY, flight.endScale),
       })));
       progress.setValue(0);
       animation = Animated.timing(progress, {
@@ -86,13 +84,15 @@ export function CardTransfer<T extends CardMotion>({ transfer, anchors, onComple
 
     void go();
     return () => { cancelled = true; animation?.stop(); };
-  }, [transfer, anchors, progress, onComplete, fallbackW, fallbackH, dense]);
+  }, [transfer, anchors, progress, onComplete, fallbackW, fallbackH, dense, sizes]);
 
+  const groupSize = transfer.flightGroupSize ?? 1;
+  const groups = Math.ceil(paths.length / groupSize);
   return <View pointerEvents="none" style={styles.layer}>
-    {!dense && <Text accessibilityLiveRegion="polite" style={styles.notice}>{transfer.label}</Text>}
+    {!dense && <Text accessibilityLiveRegion="polite" style={wide ? styles.hiddenNotice : styles.notice}>{transfer.label}</Text>}
     {paths.map(({ start, end, card, to, endScale = 1 }, index) => {
-      const stagger = paths.length > 1 ? index / (paths.length - 1) * 0.36 : 0;
-      const arrival = paths.length > 1 ? stagger + 0.64 : 1;
+      const stagger = groups > 1 ? Math.floor(index / groupSize) / (groups - 1) * 0.36 : 0;
+      const arrival = groups > 1 ? stagger + 0.64 : 1;
       const path = [stagger, (stagger + arrival) / 2, arrival];
       const arc = to === 'discard' ? 28 : 18;
       const tilt = to === 'discard' ? '15deg' : index % 2 ? '8deg' : '-8deg';
@@ -111,6 +111,7 @@ export function CardTransfer<T extends CardMotion>({ transfer, anchors, onComple
 
 const styles = StyleSheet.create({
   layer: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 20, alignItems: 'center' },
+  hiddenNotice: { position: 'absolute', width: 1, height: 1, opacity: 0 },
   notice: { marginTop: 5, backgroundColor: '#FFF8EA', color: '#17261F', borderRadius: 12, paddingVertical: 6, paddingHorizontal: 12, fontSize: 13, fontWeight: '800' },
   card: { position: 'absolute', left: 0, top: 0 },
 });

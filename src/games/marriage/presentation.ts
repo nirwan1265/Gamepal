@@ -1,6 +1,6 @@
 import { sortCardsBySuit } from '../cardOrder';
 import type { MarriageCard } from './deck';
-import { usesFinalGroups, type MarriageAction, type Round } from './engine';
+import { usesFinalGroups, type MarriageAction, type Player, type Round } from './engine';
 import { DUBLI_TO_SEE } from './rules';
 
 import { handCardAnchor, type CardFlight, type CardMotion } from '../cardMotion';
@@ -16,6 +16,7 @@ export const GROUP_WIDTH = 190;
 export const GROUP_GAP = 9;
 export const GROUP_INSET = 10;
 export const GROUP_CARD_GAP = 5;
+export const groupStackAnchor = (seat: number, index: number) => `group-stack:${seat}:${index}`;
 export const finalCardAnchor = (id: string) => `final:${id}`;
 export function groupCardAdvance(count: number) {
   return Math.min(50 + GROUP_CARD_GAP, (GROUP_WIDTH - 2 * GROUP_INSET - 50) / Math.max(1, count - 1));
@@ -25,7 +26,6 @@ export function describeTransfer(before: Round, after: Round, action: MarriageAc
   lastCustomCard?: string, fromPoint?: CardFlight['fromPoint']): MarriageTransfer | undefined {
   const visible = showHand && before.handVisible;
   const hand = visible ? 'hand' : 'computer-hand';
-  const groupsAnchor = visible ? 'groups' : 'computer-groups';
   const player = before.players[before.currentPlayer];
   const updated = after.players[before.currentPlayer];
   if (action.type === 'see-maal' || action.type === 'toggle-dubli' || action.type === 'return-dubli' || action.type === 'extend-final' || action.type === 'move-final' ||
@@ -63,31 +63,7 @@ export function describeTransfer(before: Round, after: Round, action: MarriageAc
     };
   }
 
-  if (action.type === 'group') {
-    const final = usesFinalGroups(player);
-    const groups = final ? updated.finalGroups : updated.openingGroups;
-    const newPairs = player.dubli ? updated.dublis?.slice(player.dublis?.length ?? 0) ?? [] : [];
-    const cards = player.dubli ? newPairs.flat() : groups.at(-1)?.cards ?? [];
-    const winningDubli = !!player.dubli && after.winnerId === player.id;
-    const showingDubli = visible && (winningDubli || (!!player.dubli && (player.dublis?.length ?? 0) < DUBLI_TO_SEE &&
-      (updated.dublis?.length ?? 0) >= DUBLI_TO_SEE));
-    const release = visible ? fromPoint : undefined;
-    return {
-      label: winningDubli ? 'Laying down the winning pairs…' : showingDubli ? 'Showing Dubli…'
-        : player.dubli ? 'Adding Dubli pairs…' : final ? 'Laying down a final group…' : 'Laying down an opening group…',
-      movingIds: visible ? cards.map(card => card.id) : undefined,
-      groupIndex: visible && !release && !showingDubli ? (player.dubli ? (updated.dublis?.length ?? 1) - 1 : groups.length - 1) : undefined,
-      flights: cards.map((card, index) => ({
-        from: visible ? handCardAnchor(card.id) : hand,
-        to: showingDubli ? 'dubli-show' : release ? 'groups-tab' : groupsAnchor,
-        card: visible || winningDubli ? card : undefined,
-        ...(release && { fromPoint: release }),
-        ...((release || showingDubli) && { endScale: 0.55 }),
-        spreadX: visible && !release && !showingDubli ? index * groupCardAdvance(cards.length)
-          : (index - (cards.length - 1) / 2) * Math.min(7, 25 / Math.max(1, cards.length - 1)),
-      })),
-    };
-  }
+  if (action.type === 'group') return describeGroupTransfer(player, updated, visible, fromPoint, after.winnerId);
 
   const discarded = after.discardPile.at(-1);
   return {
@@ -98,5 +74,32 @@ export function describeTransfer(before: Round, after: Round, action: MarriageAc
       to: 'discard',
       card: visible ? discarded : undefined,
     }],
+  };
+}
+
+export function describeGroupTransfer(player: Player, updated: Player, visible: boolean,
+  fromPoint?: CardFlight['fromPoint'], winnerId?: number): MarriageTransfer {
+  const final = usesFinalGroups(player);
+  const groups = final ? updated.finalGroups : updated.openingGroups;
+  const newPairs = player.dubli ? updated.dublis?.slice(player.dublis?.length ?? 0) ?? [] : [];
+  const cards = player.dubli ? newPairs.flat() : groups.at(-1)?.cards ?? [];
+  const winningDubli = !!player.dubli && winnerId === player.id;
+  const showingDubli = visible && (winningDubli || (!!player.dubli && (player.dublis?.length ?? 0) < DUBLI_TO_SEE &&
+    (updated.dublis?.length ?? 0) >= DUBLI_TO_SEE));
+  const release = visible ? fromPoint : undefined;
+  const firstStack = player.dubli ? player.dublis?.length ?? 0 : player.openingGroups.length + player.finalGroups.length;
+  const stackSize = player.dubli ? 2 : cards.length;
+  return {
+    label: winningDubli ? 'Laying down the winning pairs…' : showingDubli ? 'Showing Dubli…'
+      : player.dubli ? 'Adding Dubli pairs…' : final ? 'Laying down a final group…' : 'Laying down an opening group…',
+    movingIds: visible ? cards.map(card => card.id) : undefined,
+    flights: cards.map((card, index) => ({
+      from: visible ? handCardAnchor(card.id) : 'computer-hand',
+      to: groupStackAnchor(player.id, firstStack + Math.floor(index / stackSize)),
+      card: visible || winningDubli ? card : undefined,
+      ...(release && { fromPoint: release }),
+      endScale: .3,
+      spreadX: (index % stackSize - (stackSize - 1) / 2) * 5,
+    })),
   };
 }

@@ -108,7 +108,7 @@ describe('Marriage opening and Dubli routes', () => {
     expect(won.result![0].maalPoints).toBe(scorePlayerMaal(won.players[0], tiplu).total);
     expect(won.result![0].dubliPoints).toBe(DUBLI_WIN_BONUS);
     const motion = describeTransfer({ ...game, handVisible: true }, won, action, true);
-    expect(motion?.flights.map(flight => [flight.to, flight.card])).toEqual(pairs[7].map(card => ['dubli-show', card]));
+    expect(motion?.flights.map(flight => [flight.to, flight.card])).toEqual(pairs[7].map(card => ['group-stack:0:7', card]));
   });
 
   it('settles eight pairs at once and reveals Tiplu when the winner has yet to see maal', () => {
@@ -153,6 +153,8 @@ describe('Marriage opening and Dubli routes', () => {
     expect(round.players[0].hand).toHaveLength(22);
     expect(round.players[0].dublis).toBeUndefined();
     const grouped = playMarriage(round, { type: 'group', ids: selection });
+    const motion = describeTransfer({ ...round, handVisible: true }, grouped, { type: 'group', ids: selection }, true);
+    expect(motion?.flights.map(flight => flight.to)).toEqual(pairs.flatMap((pair, i) => pair.map(() => `group-stack:0:${i}`)));
     expect(grouped.players[0].dublis).toEqual(pairs);
     expect(grouped.players[0].hand).toHaveLength(8);
     expect(grouped.discardPile).toBe(round.discardPile);
