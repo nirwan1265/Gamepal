@@ -28,7 +28,7 @@ export function describeTransfer(before: Round, after: Round, action: MarriageAc
   const hand = visible ? 'hand' : 'computer-hand';
   const player = before.players[before.currentPlayer];
   const updated = after.players[before.currentPlayer];
-  if (action.type === 'see-maal' || action.type === 'toggle-dubli' || action.type === 'return-dubli' || action.type === 'extend-final' || action.type === 'move-final' ||
+  if (action.type === 'see-maal' || action.type === 'toggle-dubli' || action.type === 'return-opening' || action.type === 'return-dubli' || action.type === 'extend-final' || action.type === 'move-final' ||
     action.type === 'swap-final' || action.type === 'swap-hand-final') return;
 
   if (action.type === 'return-final') {

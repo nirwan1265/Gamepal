@@ -47,18 +47,18 @@ export function ResultDetails({ label, children }: { label: string; children: Re
 }
 
 const styles = StyleSheet.create({
-  turn: { backgroundColor: '#FFF8EA', borderRadius: 14, borderWidth: 1, borderColor: '#DCCFB9', padding: 12, gap: 6 },
+  turn: { backgroundColor: '#FFF8EA', borderRadius: 14, borderWidth: 1, borderColor: '#C7CCEE', padding: 12, gap: 6 },
   turnHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  player: { color: '#17261F', fontSize: 20, fontWeight: '900', flexShrink: 1 },
-  instruction: { color: '#3F5548', fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  player: { color: '#211A54', fontSize: 20, fontWeight: '900', flexShrink: 1 },
+  instruction: { color: '#40466D', fontSize: 14, lineHeight: 20, fontWeight: '600' },
   compactTurn: { padding: 7, gap: 4, borderRadius: 10 },
   compactPlayer: { fontSize: 17 },
   compactInstruction: { fontSize: 14, lineHeight: 19 },
-  result: { alignSelf: 'stretch', backgroundColor: '#243E32', borderColor: '#C49955', borderWidth: 1, borderRadius: 16, padding: 18, alignItems: 'center', gap: 8 },
+  result: { alignSelf: 'stretch', backgroundColor: '#29195A', borderColor: '#C49955', borderWidth: 1, borderRadius: 16, padding: 18, alignItems: 'center', gap: 8 },
   title: { color: '#FFF8EA', fontSize: 29, textAlign: 'center', fontWeight: '900' },
-  detail: { color: '#E0E9E1', fontSize: 15, lineHeight: 21, textAlign: 'center' },
+  detail: { color: '#E4E6FF', fontSize: 15, lineHeight: 21, textAlign: 'center' },
   score: { color: '#FFE19C', fontSize: 20, fontWeight: '900', textAlign: 'center' },
   details: { alignSelf: 'stretch', gap: 8 },
-  toggle: { minHeight: 46, marginTop: 8, paddingHorizontal: 14, borderRadius: 10, backgroundColor: '#F3E7CC', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  toggleText: { color: '#263B32', fontSize: 14, fontWeight: '800' },
+  toggle: { minHeight: 46, marginTop: 8, paddingHorizontal: 14, borderRadius: 10, backgroundColor: '#E7E6FF', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  toggleText: { color: '#312270', fontSize: 14, fontWeight: '800' },
 });

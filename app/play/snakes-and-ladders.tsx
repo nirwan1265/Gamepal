@@ -1,3 +1,4 @@
+import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult } from '@/src/components/TableResult';
 import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
 import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
@@ -183,6 +184,7 @@ export default function SnakesScreen() {
     }
     return { activeLinks, incomingHeads };
   }, [board, headStep]);
+  useCompletedGame('snakes-and-ladders', solo, game?.winner === undefined ? undefined : { won: game.winner === 0 });
   const computerTurn = solo && game !== undefined && game.current !== 0 && game.winner === undefined;
   useFocusEffect(useCallback(() => {
     if (!game || !computerTurn || playing || confirm) return;
@@ -348,16 +350,16 @@ export default function SnakesScreen() {
     </TableResult>}
   </SafeAreaView>;
 }
-const s=StyleSheet.create({page:{flex:1,backgroundColor:'#FFF8DE'},content:{padding:16,gap:12},title:{fontSize:25,fontWeight:'900',color:'#173B29'},copy:{fontSize:14,lineHeight:21,color:'#304437'},button:{minHeight:48,padding:12,alignItems:'center',justifyContent:'center',backgroundColor:'#E9BB42',borderRadius:12},buttonText:{fontWeight:'800',color:'#173B29'},selected:{backgroundColor:'#F7D56D',borderWidth:2,borderColor:'#173B29'},input:{minHeight:48,borderWidth:1,borderColor:'#8B7950',padding:12,borderRadius:10},options:{flexDirection:'row',flexWrap:'wrap',gap:8},viewport:{flexGrow:0,borderWidth:2,borderColor:'#9B7D2B',borderRadius:8},cell:{position:'absolute',width:CELL,height:CELL,padding:2},printedCell:{borderRightWidth:1,borderBottomWidth:1,borderColor:'#BD943B66'},number:{fontSize:13,fontWeight:'800',color:'#202719',alignSelf:'flex-start',backgroundColor:'#FFF8C9'},link:{fontSize:12,fontWeight:'800',color:'#173B29',alignSelf:'flex-end',backgroundColor:'#FFF8C9'},head:{position:'absolute',left:-11,top:-9},
+const s=StyleSheet.create({page:{flex:1,backgroundColor:'#FFF8DE'},content:{padding:16,gap:12},title:{fontSize:25,fontWeight:'900',color:'#22205A'},copy:{fontSize:14,lineHeight:21,color:'#304437'},button:{minHeight:48,padding:12,alignItems:'center',justifyContent:'center',backgroundColor:'#E9BB42',borderRadius:12},buttonText:{fontWeight:'800',color:'#22205A'},selected:{backgroundColor:'#F7D56D',borderWidth:2,borderColor:'#22205A'},input:{minHeight:48,borderWidth:1,borderColor:'#8B7950',padding:12,borderRadius:10},options:{flexDirection:'row',flexWrap:'wrap',gap:8},viewport:{flexGrow:0,borderWidth:2,borderColor:'#9B7D2B',borderRadius:8},cell:{position:'absolute',width:CELL,height:CELL,padding:2},printedCell:{borderRightWidth:1,borderBottomWidth:1,borderColor:'#BD943B66'},number:{fontSize:13,fontWeight:'800',color:'#202719',alignSelf:'flex-start',backgroundColor:'#FFF8C9'},link:{fontSize:12,fontWeight:'800',color:'#22205A',alignSelf:'flex-end',backgroundColor:'#FFF8C9'},head:{position:'absolute',left:-11,top:-9},
 neck:{position:'absolute',borderRadius:6,backgroundColor:'#458654'},
 landing:{borderWidth:3,borderColor:'#174B71',backgroundColor:'#64BDF04A',borderRadius:7},
 dragLayer:{...StyleSheet.absoluteFill,zIndex:4}, dragToken:{position:'absolute',top:0,left:0},
-snakeFace:{width:22,height:18,borderRadius:8,borderWidth:2,borderColor:'#205337',backgroundColor:'#3D7A4B',flexDirection:'row',alignItems:'center',justifyContent:'space-evenly'},
+snakeFace:{width:22,height:18,borderRadius:8,borderWidth:2,borderColor:'#453BAB',backgroundColor:'#3D7A4B',flexDirection:'row',alignItems:'center',justifyContent:'space-evenly'},
 eye:{width:5,height:5,borderWidth:1,borderColor:'#142C23',borderRadius:3,backgroundColor:'#FFFBE6'},
 endpoint:{position:'absolute',width:18,height:18,borderRadius:4,backgroundColor:'#205E87',borderColor:'#FFF9DE',borderWidth:1,alignItems:'center',justifyContent:'center'},
 endpointText:{color:'#FFF9DE',fontSize:13,fontWeight:'900',lineHeight:14},
-tail:{backgroundColor:'#205337'},
+tail:{backgroundColor:'#453BAB'},
 legend:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:10,padding:8,backgroundColor:'#FFF9E5',borderRadius:8},
 legendItem:{flexDirection:'row',alignItems:'center',gap:4},
-legendText:{color:'#205337',fontSize:12,fontWeight:'800'},
-ladderText:{color:'#205E87',fontSize:12,fontWeight:'800'},warningCell:{borderWidth:1,borderColor:'#B54730'},warning:{color:'#85321D'},startStrip:{position:'absolute',left:0,right:0,height:START_HEIGHT,backgroundColor:'#F8E8A1',justifyContent:'center',paddingLeft:54},startLabel:{fontSize:14,fontWeight:'800',color:'#173B29'},rollRow:{flexDirection:'row',gap:8,alignItems:'center'},rollInfo:{flex:1,minWidth:0,gap:6,alignItems:'flex-start'},disabled:{opacity:.55},player:{flexDirection:'row',justifyContent:'space-between',padding:10,backgroundColor:'#FFF'},notice:{fontSize:14,lineHeight:19,fontWeight:'700',color:'#173B29'}});
+legendText:{color:'#453BAB',fontSize:12,fontWeight:'800'},
+ladderText:{color:'#205E87',fontSize:12,fontWeight:'800'},warningCell:{borderWidth:1,borderColor:'#B54730'},warning:{color:'#85321D'},startStrip:{position:'absolute',left:0,right:0,height:START_HEIGHT,backgroundColor:'#F8E8A1',justifyContent:'center',paddingLeft:54},startLabel:{fontSize:14,fontWeight:'800',color:'#22205A'},rollRow:{flexDirection:'row',gap:8,alignItems:'center'},rollInfo:{flex:1,minWidth:0,gap:6,alignItems:'flex-start'},disabled:{opacity:.55},player:{flexDirection:'row',justifyContent:'space-between',padding:10,backgroundColor:'#FFF'},notice:{fontSize:14,lineHeight:19,fontWeight:'700',color:'#22205A'}});

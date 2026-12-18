@@ -1,0 +1,65 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { initialProgress, localDay, recordGame, type Completion, type Progress, type Result } from './progress';
+
+const key = 'gamepal.progress.v1';
+const ProgressContext = createContext({ data: initialProgress, ready: false, saveFailed: false });
+const RecordContext = createContext((_event: Completion) => {});
+
+export function ProgressProvider({ children }: { children: ReactNode }) {
+  const [data, setData] = useState<Progress>();
+  const [saveFailed, setSaveFailed] = useState(false);
+  const writes = useRef(Promise.resolve());
+  const pending = useRef<Completion[] | null>([]);
+  const original = useRef<Progress | undefined>(undefined);
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(key).then(value => {
+      const saved = value && JSON.parse(value);
+      return saved?.stats && saved.today ? saved as Progress : initialProgress;
+    }).catch(() => {
+      if (active) setSaveFailed(true);
+      return initialProgress;
+    }).then(saved => {
+      if (!active) return;
+      original.current = saved;
+      setData((pending.current ?? []).reduce(recordGame, saved));
+      pending.current = null;
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!data || data === original.current || saveFailed) return;
+    writes.current = writes.current.then(() => AsyncStorage.setItem(key, JSON.stringify(data)))
+      .catch(() => setSaveFailed(true));
+  }, [data, saveFailed]);
+
+  const ready = !!data;
+  const record = useCallback((event: Completion) => {
+    if (pending.current) pending.current.push(event);
+    else setData(old => recordGame(old ?? initialProgress, event));
+  }, []);
+
+  return <RecordContext.Provider value={record}>
+    <ProgressContext.Provider value={{ data: data ?? initialProgress, ready, saveFailed }}>
+      {children}
+    </ProgressContext.Provider>
+  </RecordContext.Provider>;
+}
+
+export const useProgress = () => useContext(ProgressContext);
+
+// Keep the latch on the game screen, so reopening the result overlay never adds a play.
+export function useCompletedGame(slug: string, solo: boolean, result?: Result) {
+  const record = useContext(RecordContext);
+  const recorded = useRef(false);
+  useEffect(() => {
+    if (!result) recorded.current = false;
+    else if (!recorded.current) {
+      recorded.current = true;
+      record({ ...result, slug, solo, day: localDay() });
+    }
+  }, [result, record, slug, solo]);
+}

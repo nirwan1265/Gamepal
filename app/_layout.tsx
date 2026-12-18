@@ -1,3 +1,6 @@
+import { useFonts } from 'expo-font';
+import { LilitaOne_400Regular } from '@expo-google-fonts/lilita-one';
+import { ProgressProvider } from '@/src/arcade/ProgressProvider';
 import { Stack, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { GameFeedback } from '@/src/components/GameFeedback';
@@ -6,7 +9,9 @@ import { AvatarProvider } from '@/src/components/AvatarProfile';
 import { StatusBar } from 'expo-status-bar';
 
 export default function RootLayout() {
-  return <GameFeedback><TableSceneryProvider><AvatarProvider><GameStack /></AvatarProvider></TableSceneryProvider></GameFeedback>;
+  const [loaded, error] = useFonts({ Lilita: LilitaOne_400Regular });
+  if (!loaded && !error) return null;
+  return <GameFeedback><TableSceneryProvider><AvatarProvider><ProgressProvider><GameStack /></ProgressProvider></AvatarProvider></TableSceneryProvider></GameFeedback>;
 }
 
 function GameStack() {
@@ -16,18 +21,18 @@ function GameStack() {
       <StatusBar style="light" />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: '#17261F' },
+          headerStyle: { backgroundColor: '#211A54' },
           headerTintColor: '#FFF8EA',
           headerTitleStyle: { fontWeight: '700' },
           headerRight: () => <Pressable accessibilityRole="button" accessibilityLabel="Game settings" onPress={() => router.push('/settings')} style={styles.settings}><Text style={styles.label}>Settings</Text></Pressable>,
-          contentStyle: { backgroundColor: '#F4ECDD' },
+          contentStyle: { backgroundColor: '#EEF2FF' },
         }}
       >
         <Stack.Screen name="settings" options={{ title: 'Settings', headerRight: () => null }} />
         <Stack.Screen name="play/dhumbal" options={{ title: 'Dhumbal' }} />
         <Stack.Screen name="play/jutpatti" options={{ title: 'Joot Paati' }} />
         <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="game/[slug]" options={{ title: 'How to play' }} />
+        <Stack.Screen name="game/[slug]" options={{ headerShown: false }} />
         <Stack.Screen name="play/marriage" options={{ title: 'Marriage table' }} />
         <Stack.Screen name="play/flash" options={{ title: 'Flash table' }} />
         <Stack.Screen name="play/kitti" options={{ title: 'Kitti table' }} />

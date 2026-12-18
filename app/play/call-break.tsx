@@ -1,3 +1,5 @@
+import { soleLeader } from '@/src/arcade/progress';
+import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult } from '@/src/components/TableResult';
 import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
 import { TableAction } from '@/src/components/TableAction';
@@ -62,6 +64,10 @@ export default function CallBreakScreen() {
   const pending = useRef<Playback | null>(null);
   const lastAccepted = useRef<Round | null>(null);
   const anchors = useRef(new Map<string, CardAnchor>());
+  useCompletedGame('call-break', solo, dealNumber === DEALS_PER_MATCH && round?.result ? {
+    won: soleLeader(round.result.totals),
+    change: chipsPerPoint > 0 ? settleCallBreakMatch(round.result.totals, chipsPerPoint).rows[0].chips : 0,
+  } : undefined);
   const botTurn = !!round && !round.result && solo && round.current !== 0;
   const active = round?.players[round.current];
   const viewer = solo ? round?.players[0] : active;
@@ -336,9 +342,7 @@ export default function CallBreakScreen() {
             receiving={receiver === seat.id} />}>
           {bidding ? <FeltChoices title={`Deal ${dealNumber}/${DEALS_PER_MATCH} · ${turnReady ? 'Call 1 to 8 tricks' : turnName} · ♠ Trump`}>
             {turnReady ? Array.from({ length: 8 }, (_, index) => index + 1).map(value => (
-              <Pressable key={value} accessibilityRole="button" style={s.bid} onPress={() => act({ type: 'bid', value })}>
-                <Text style={s.bidText}>{value}</Text>
-              </Pressable>
+              <TableAction key={value} rail numeric emphasized label={String(value)} onPress={() => act({ type: 'bid', value })} />
             )) : !botTurn && <TableAction rail label={revealLabel} emphasized onPress={beginTurn} />}
           </FeltChoices>
             : <TrickFelt trickNumber={round.trickNumber} cards={trickCards} names={round.players.map(player => player.name)}
@@ -373,28 +377,26 @@ export default function CallBreakScreen() {
 }
 
 const s = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F4ECDD' },
+  safe: { flex: 1, backgroundColor: '#EEF2FF' },
   setup: { padding: 20, paddingBottom: 45 },
   live: { flex: 1 },
   play: { paddingHorizontal: 9, paddingTop: 8, paddingBottom: 30 },
   eyebrow: { color: '#876027', fontSize: 10, fontWeight: '900', letterSpacing: 1.4, textAlign: 'center' },
-  title: { color: '#17261F', fontSize: 34, fontWeight: '900', textAlign: 'center', marginTop: 7 },
-  copy: { color: '#425047', fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 8, marginBottom: 16 },
-  label: { color: '#17261F', fontSize: 11, fontWeight: '900', marginTop: 14, marginBottom: 7 },
-  input: { minHeight: 48, backgroundColor: '#FFF8EA', borderWidth: 1, borderColor: '#DCCFB9', borderRadius: 12, paddingHorizontal: 13, color: '#17261F', fontSize: 15, marginBottom: 8 },
-  gold: { minHeight: 50, backgroundColor: '#D5A94E', borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 12, paddingHorizontal: 18 },
-  goldText: { color: '#17261F', fontSize: 14, fontWeight: '900' },
+  title: { color: '#211A54', fontSize: 34, fontWeight: '900', textAlign: 'center', marginTop: 7 },
+  copy: { color: '#44476B', fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 8, marginBottom: 16 },
+  label: { color: '#211A54', fontSize: 11, fontWeight: '900', marginTop: 14, marginBottom: 7 },
+  input: { minHeight: 48, backgroundColor: '#FFF8EA', borderWidth: 1, borderColor: '#C7CCEE', borderRadius: 12, paddingHorizontal: 13, color: '#211A54', fontSize: 15, marginBottom: 8 },
+  gold: { minHeight: 50, backgroundColor: '#FFBA36', borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 12, paddingHorizontal: 18 },
+  goldText: { color: '#211A54', fontSize: 14, fontWeight: '900' },
   trickCards: { flexDirection: 'row', justifyContent: 'center', gap: 7, marginTop: 9, flexWrap: 'wrap' },
   lifted: { opacity: 0 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  small: { flex: 1, minHeight: 44, backgroundColor: '#E7DDC9', borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  smallText: { color: '#603B16', fontSize: 11, fontWeight: '900' },
-  bid: { width: 52, minHeight: 44, backgroundColor: '#F4D490', borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  bidText: { color: '#17382E', fontSize: 18, fontWeight: '900' },
+  small: { flex: 1, minHeight: 44, backgroundColor: '#DADFFC', borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  smallText: { color: '#392764', fontSize: 11, fontWeight: '900' },
   calls: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
-  callSeat: { flex: 1, minWidth: 76, padding: 5, borderRadius: 7, backgroundColor: '#F3E7CC' },
-  callName: { color: '#17261F', fontSize: 13, fontWeight: '800' },
-  callDetail: { color: '#3F5548', fontSize: 12, fontWeight: '600' },
+  callSeat: { flex: 1, minWidth: 76, padding: 5, borderRadius: 7, backgroundColor: '#E7E6FF' },
+  callName: { color: '#211A54', fontSize: 13, fontWeight: '800' },
+  callDetail: { color: '#40466D', fontSize: 12, fontWeight: '600' },
   message: { color: '#8B3027', fontSize: 13, textAlign: 'center', marginTop: 8 },
-  stakeHint: { color: '#425047', fontSize: 13, marginBottom: 8 },
+  stakeHint: { color: '#44476B', fontSize: 13, marginBottom: 8 },
 });

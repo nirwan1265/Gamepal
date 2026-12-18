@@ -1,3 +1,5 @@
+import { soleLeader } from '@/src/arcade/progress';
+import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult, TableShowdown } from './TableResult';
 import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
 import { TableAction } from './TableAction';
@@ -70,6 +72,8 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
   const drawn = moving?.action.type === 'draw' ? moving.after.hands[moving.before.current].at(-1) : undefined;
   const hand = game?.hands[game.current];
   const handOrder = useHandOrder(game?.current, drawn && moving ? moving.after.hands[moving.before.current] : hand);
+  useCompletedGame(mode, solo, game?.winner !== undefined && (!dhumbal || round === 3)
+    ? { won: dhumbal ? soleLeader(scores) : game.winner === 0 } : undefined);
   const botTurn = !!game && game.winner === undefined && solo && game.current !== 0;
   const canDraw = !!game && game.winner === undefined && !game.drawn && visible && !botTurn && !playback;
   const { source: drawingSource, position: drawPosition, move: liftDraw, drop: dropDraw, cancel: cancelDraw } =
@@ -396,7 +400,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
 }
 
 const s = StyleSheet.create({
-  shell: { flex: 1, backgroundColor: '#F4ECDD' },
+  shell: { flex: 1, backgroundColor: '#EEF2FF' },
   live: { flex: 1 },
   page: { padding: 20, gap: 14, flexGrow: 1 },
   piles: { flexDirection: 'row', gap: 16, alignItems: 'center', marginTop: 3, marginBottom: 7 },
@@ -410,12 +414,12 @@ const s = StyleSheet.create({
   winningPairs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
   winningPair: { alignItems: 'center', gap: 4, backgroundColor: '#315649', borderRadius: 8, padding: 4 },
   pairCards: { flexDirection: 'row', gap: 4 },
-  title: { fontSize: 24, fontWeight: '800', color: '#17261F' },
-  bold: { fontWeight: '800', color: '#17261F' },
-  button: { minHeight: 48, padding: 14, backgroundColor: '#D5A94E', borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 24, fontWeight: '800', color: '#211A54' },
+  bold: { fontWeight: '800', color: '#211A54' },
+  button: { minHeight: 48, padding: 14, backgroundColor: '#FFBA36', borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.45 },
   cards: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  panel: { padding: 12, gap: 10, backgroundColor: '#FFFBF3', borderRadius: 12 },
+  panel: { padding: 12, gap: 10, backgroundColor: '#FFFFFF', borderRadius: 12 },
   input: { minHeight: 48, padding: 12, borderWidth: 1, borderRadius: 8 },
   error: { color: '#9C2020' },
 });

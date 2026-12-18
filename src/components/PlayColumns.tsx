@@ -9,17 +9,17 @@ export const CardHandRailHeight = createContext(0);
 
 export function useWidePlay() {
   const { width, height } = useWindowDimensions();
-  const { bottom } = useSafeAreaInsets();
+  const { left, right, top, bottom } = useSafeAreaInsets();
   const wide = width > height && width >= 520;
   return {
-    wide,
+    wide, availableWidth: width - left - right, availableHeight: height - top - bottom,
     short: wide && height - bottom < 355,
     boardSize: Math.max(230, Math.min(560, height - bottom - 88)),
   };
 }
 
 export function PlayColumns({ board, hand, children, contentStyle, locked, square, controlsRef, cardTable, dealing,
-  railStart, railEnd, railStatus, railWidth = 56, menuLabel = 'Options', menuHint = 'Table controls', controlsKey }: {
+  railStart, railEnd, wagerPanel, railStatus, railWidth = 56, menuLabel = 'Options', menuHint = 'Table controls', controlsKey }: {
   board?: ReactNode;
   hand?: ReactNode;
   children: ReactNode;
@@ -31,13 +31,14 @@ export function PlayColumns({ board, hand, children, contentStyle, locked, squar
   dealing?: boolean;
   railStart?: ReactNode;
   railEnd?: ReactNode;
+  wagerPanel?: ReactNode;
   railStatus?: string;
   railWidth?: number;
   menuLabel?: string;
   menuHint?: string;
   controlsKey?: string | number;
 }) {
-  const { wide } = useWidePlay();
+  const { wide, availableWidth } = useWidePlay();
   const { top } = useSafeAreaInsets();
   const navigation = useNavigation();
   const router = useRouter();
@@ -52,17 +53,26 @@ export function PlayColumns({ board, hand, children, contentStyle, locked, squar
   }, [floatingControls, navigation]);
 
   if (floatingControls) {
+    // Leave room for seven 44pt card targets in each short Call Break row.
+    const sideWidth = railWidth >= 90
+      ? Math.max(railWidth, availableWidth >= 1100 ? 216 : availableWidth >= 760 ? 172 : 0)
+      : Math.max(railWidth, Math.min(118, availableWidth * .125));
+    const wagerWidth = Math.min(456, Math.max(226, availableWidth * .39));
+    const chipWidth = Math.min(wagerWidth, Math.max(82, availableWidth * .96 - wagerWidth - 270));
+    const menu = <TableAction rail label={drawerOpen ? 'Close' : menuLabel} hint={drawerOpen ? 'Close table controls' : menuHint}
+      expanded={drawerOpen} active={drawerOpen} onPress={() => setDrawerOpen(open => !open)} />;
     return <View style={[styles.layout, styles.fullCardLayout, { paddingTop: top }]}>
       <CardHandRailHeight.Provider value={railHeight}>
         <View style={styles.cardSurface}>{board}</View>
-        {!dealing && <View pointerEvents="box-none" style={styles.handRail} testID="card-hand-rail"
+        {!dealing && <View pointerEvents="box-none" style={[styles.handRail, !!wagerPanel && styles.wagerRail]} testID="card-hand-rail"
           onLayout={event => setRailHeight(event.nativeEvent.layout.height)}>
-          <View pointerEvents="box-none" style={[styles.railSide, { width: railWidth }]}>{railStart}</View>
+          <View pointerEvents="box-none" style={[styles.railSide, { width: wagerPanel ? chipWidth : sideWidth }]}>
+            {railStart}
+            {!!wagerPanel && menu}
+          </View>
           <View pointerEvents="box-none" style={styles.railHand}>{hand}</View>
-          <View pointerEvents="box-none" style={[styles.railSide, styles.railEnd, { width: railWidth }]}>
-            {railEnd}
-            <TableAction rail label={drawerOpen ? 'Close' : menuLabel} hint={drawerOpen ? 'Close table controls' : menuHint}
-              expanded={drawerOpen} active={drawerOpen} onPress={() => setDrawerOpen(open => !open)} />
+          <View pointerEvents="box-none" style={[styles.railSide, styles.railEnd, { width: wagerPanel ? wagerWidth : sideWidth }]}>
+            {wagerPanel || <>{railEnd}{menu}</>}
           </View>
         </View>}
       </CardHandRailHeight.Provider>
@@ -110,15 +120,16 @@ const styles = StyleSheet.create({
   fullCardLayout: { maxWidth: '100%' },
   cardSurface: { flex: 1, minHeight: 0, paddingHorizontal: 3, paddingTop: 3 },
   handRail: { position: 'absolute', bottom: 4, left: '4%', right: '4%', flexDirection: 'row', alignItems: 'flex-end', gap: 3, zIndex: 8 },
+  wagerRail: { left: '1.5%', right: '1.5%', alignItems: 'center' },
   railHand: { flex: 1, minWidth: 0 },
-  railSide: { flexShrink: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 2 },
+  railSide: { flexShrink: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 5 },
   railEnd: { justifyContent: 'flex-end' },
   drawer: { position: 'absolute', left: '12%', right: '12%', zIndex: 12, justifyContent: 'center', alignItems: 'center' },
   drawerPanel: { flexGrow: 0, flexShrink: 1, width: '100%', maxWidth: 620,
-    padding: 3, borderRadius: 12, borderWidth: 1, borderColor: '#AD8A58', backgroundColor: '#183E32' },
+    padding: 3, borderRadius: 12, borderWidth: 1, borderColor: '#AD8A58', backgroundColor: '#32246D' },
   hidden: { display: 'none' },
   railStatusPosition: { position: 'absolute', left: '24%', right: '24%', alignItems: 'center', zIndex: 7 },
-  railStatus: { color: '#FFF4D5', backgroundColor: '#183E32', fontSize: 13, fontWeight: '700',
+  railStatus: { color: '#FFF4D5', backgroundColor: '#32246D', fontSize: 13, fontWeight: '700',
     paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6, overflow: 'hidden', textAlign: 'center' },
   tableControls: { position: 'absolute', left: 7, right: 7, flexDirection: 'row', justifyContent: 'space-between', zIndex: 9 },
 });

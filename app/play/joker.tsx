@@ -1,3 +1,4 @@
+import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult, TableShowdown } from '@/src/components/TableResult';
 import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
 import { FeltChoices } from '@/src/components/FeltChoices';
@@ -62,6 +63,7 @@ export default function JokerScreen() {
   const { source: draggedIndex, position: dragPosition, move: moveDraw, drop, cancel: cancelDrawDrag } =
     useTableDrag<number>(game, () => anchors.current.get('table'), handTarget, short ? sizes.short : sizes.dense);
   const { cue } = useGameFeedback();
+  useCompletedGame('joker', solo, game?.loserId === undefined ? undefined : { won: game.loserId !== 0 });
   const botTurn = !!game && game.loserId === undefined && solo && game.current !== 0;
   const active = game?.players[game.current];
   const privateSeat = solo ? game?.players[0] : active;
@@ -421,33 +423,34 @@ export default function JokerScreen() {
 }
 
 const s = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F4ECDD' },
+  safe: { flex: 1, backgroundColor: '#EEF2FF' },
   live: { flex: 1 },
   setup: { padding: 20, paddingBottom: 45 },
   play: { padding: 4, paddingBottom: 16, width: '100%', maxWidth: 650, alignSelf: 'center' },
-  eyebrow: { color: '#D5A94E', fontSize: 10, fontWeight: '900', letterSpacing: 1.4, textAlign: 'center' },
-  title: { color: '#17261F', fontSize: 34, fontWeight: '900', textAlign: 'center', marginTop: 7 },
-  copy: { color: '#425047', fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 8, marginBottom: 16 },
-  label: { color: '#17261F', fontSize: 11, fontWeight: '900', marginTop: 14, marginBottom: 7 },
-  input: { minHeight: 48, backgroundColor: '#FFF8EA', borderWidth: 1, borderColor: '#DCCFB9', borderRadius: 12, paddingHorizontal: 13, color: '#17261F', fontSize: 15, marginBottom: 8 },
-  gold: { minHeight: 52, backgroundColor: '#D5A94E', borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 15, paddingHorizontal: 18 },
-  goldText: { color: '#17261F', fontSize: 14, fontWeight: '900' },
+  eyebrow: { color: '#FFBA36', fontSize: 10, fontWeight: '900', letterSpacing: 1.4, textAlign: 'center' },
+  title: { color: '#211A54', fontSize: 34, fontWeight: '900', textAlign: 'center', marginTop: 7 },
+  copy: { color: '#44476B', fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 8, marginBottom: 16 },
+  label: { color: '#211A54', fontSize: 11, fontWeight: '900', marginTop: 14, marginBottom: 7 },
+  input: { minHeight: 48, backgroundColor: '#FFF8EA', borderWidth: 1, borderColor: '#C7CCEE', borderRadius: 12, paddingHorizontal: 13, color: '#211A54', fontSize: 15, marginBottom: 8 },
+  gold: { minHeight: 52, backgroundColor: '#FFBA36', borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 15, paddingHorizontal: 18 },
+  goldText: { color: '#211A54', fontSize: 14, fontWeight: '900' },
   felt: { width: '100%', maxWidth: 660, alignItems: 'center', paddingHorizontal: 5, gap: 7 },
   shortFelt: { maxWidth: 286, gap: 4 },
   centerLabel: { color: '#FFF7E5', fontWeight: '800', textAlign: 'center' },
   drawRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', maxWidth: '100%', gap: 8 },
   targetRail: { flexGrow: 0, flexShrink: 1 },
   targetCards: { flexDirection: 'row', gap: 5, paddingVertical: 4, paddingRight: 4 },
-  random: { minHeight: 44, backgroundColor: '#D5A94E', borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 13, marginTop: 8 },
+  random: { minHeight: 44, backgroundColor: '#FFBA36', borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 13, marginTop: 8 },
   discardArea: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   receipt: { flexDirection: 'row', gap: 5 },
   seatAnchor: { width: 12, height: 1 },
-  seatPairs: { color: '#D9E9DF', fontWeight: '600', fontSize: 13 },
-  panelTitle: { color: '#17261F', fontSize: 16, fontWeight: '900', flexShrink: 1 },
-  panelMessage: { color: '#3F5548', fontSize: 14, lineHeight: 20 },
+  seatPairs: { color: '#D9E9DF', fontWeight: '600', fontSize: 13, backgroundColor: '#15142AEF',
+    paddingHorizontal: 4, borderRadius: 6, overflow: 'hidden' },
+  panelTitle: { color: '#211A54', fontSize: 16, fontWeight: '900', flexShrink: 1 },
+  panelMessage: { color: '#40466D', fontSize: 14, lineHeight: 20 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 14 },
   small: { flex: 1, minHeight: 45, backgroundColor: '#FFF8EA', borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  smallText: { color: '#603B16', fontSize: 11, fontWeight: '900', textAlign: 'center' },
+  smallText: { color: '#392764', fontSize: 11, fontWeight: '900', textAlign: 'center' },
   disabled: { opacity: 0.45 },
   lifted: { opacity: 0 },
   dragPreview: { position: 'absolute', top: 0, left: 0, zIndex: 21 },

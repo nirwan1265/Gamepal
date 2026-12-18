@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createMarriageDeck, type MarriageRank, type MarriageSuit } from './deck';
-import { availableStockCount, createRound, drawableStockCount, editMarriageFinalGroups, nextMarriageSeat, playMarriage, restoreFinalGroupEdit, type Round } from './engine';
+import { availableStockCount, createRound, drawableStockCount, editMarriageGroups, nextMarriageSeat, playMarriage, restoreFinalGroupEdit, type Round } from './engine';
 import { describeTransfer } from './presentation';
 import { DUBLI_WIN_BONUS, scorePlayerMaal } from './scoring';
 
@@ -98,7 +98,7 @@ describe('Marriage opening and Dubli routes', () => {
       expect(() => playMarriage(game, { type: 'win' })).toThrow('Lay down eight Dubli pairs');
     }
     const action = { type: 'group', ids: pairs[7].map(card => card.id) } as const;
-    expect(() => editMarriageFinalGroups({ ...game, currentPlayer: 1 }, 0, action)).toThrow('Wait for your turn');
+    expect(() => editMarriageGroups({ ...game, currentPlayer: 1 }, 0, action)).toThrow('Wait for your turn');
     const won = playMarriage(game, action);
     expect(won.winnerId).toBe(0);
     expect(won.currentPlayer).toBe(0);
@@ -258,10 +258,10 @@ describe('editable Marriage final groups', () => {
   it('edits the private hand during a computer draw and restores the edit across later turns', () => {
     const before = playMarriage({ ...withFinalGroup(), currentPlayer: 1 }, { type: 'draw', source: 'stock' });
     const player = before.players[0];
-    const edited = editMarriageFinalGroups(before, 0, { type: 'return-final', groupIndex: 0 });
+    const edited = editMarriageGroups(before, 0, { type: 'return-final', groupIndex: 0 });
     expect(edited).toEqual({ ...before, players: [expect.objectContaining({ finalGroups: [] }), before.players[1]] });
     expect(scorePlayerMaal(edited.players[0], before.maalCard!)).toEqual(scorePlayerMaal(player, before.maalCard!));
-    expect(() => editMarriageFinalGroups(before, 1, { type: 'return-final', groupIndex: 0 })).toThrow('See maal');
+    expect(() => editMarriageGroups(before, 1, { type: 'return-final', groupIndex: 0 })).toThrow('See maal');
     const afterTurn = playMarriage(edited, { type: 'discard', id: before.drawnCardId! });
     const drawn = playMarriage(afterTurn, { type: 'draw', source: 'stock' });
     const restored = restoreFinalGroupEdit(drawn, before, edited, 0)!;
@@ -533,4 +533,33 @@ describe('editable Marriage final groups', () => {
     expect(won.winnerId).toBe(0);
     expect(won.discardPile.at(-1)).toBe(returned);
   });
+});
+
+it('prepares and returns opening groups during another seat’s draw without seeing maal', () => {
+  const game = createRound(['You', 'Bot'], () => 0, 1);
+  const sets = (['A', '2', '3'] as const).map(rank => [1, 2, 3].map(copy => card(rank, 'clubs', copy)));
+  const rest = deck.filter(c => !sets.flat().includes(c));
+  const hand = [...sets.flat(), ...rest.splice(0, 12)];
+  game.players[0] = { ...game.players[0], hand, dealtCardIds: hand.map(c => c.id) };
+  game.players[1].hand = rest.splice(0, 21);
+  game.players[1].dealtCardIds = game.players[1].hand.map(c => c.id);
+  game.discardPile = rest.splice(0, 1);
+  game.stock = rest;
+  const before = playMarriage(game, { type: 'draw', source: 'stock' });
+  let prepared = before;
+  for (const set of sets) prepared = editMarriageGroups(prepared, 0, { type: 'group', ids: set.map(c => c.id) });
+  expect(prepared.players[0].openingGroups.every(group => group.isInitialTunnella)).toBe(true);
+  expect(prepared.players[0].hasSeenMaal).toBe(false);
+  expect(prepared).toEqual({ ...before, players: [prepared.players[0], before.players[1]] });
+  const undone = editMarriageGroups(prepared, 0, { type: 'return-opening', groupIndex: 1 });
+  expect(undone.players[0].hand).toEqual([...hand.slice(9), ...sets[1]]);
+  const dubli = editMarriageGroups(undone, 0, { type: 'toggle-dubli' });
+  expect(dubli.players[0].hand).toHaveLength(21);
+  const pair = editMarriageGroups(dubli, 0, { type: 'group', ids: sets[0].slice(0, 2).map(c => c.id) });
+  expect(pair.players[0].dublis).toHaveLength(1);
+  expect(pair.players[1]).toBe(before.players[1]);
+  const next = playMarriage(prepared, { type: 'discard', id: before.drawnCardId! });
+  const shown = playMarriage(next, { type: 'see-maal' });
+  expect(shown.players[0].hasSeenMaal).toBe(true);
+  expect(() => playMarriage(shown, { type: 'return-opening', groupIndex: 0 })).toThrow('unshown');
 });

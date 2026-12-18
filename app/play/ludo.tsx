@@ -1,3 +1,4 @@
+import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult } from '@/src/components/TableResult';
 import { ResultDetails, ResultPanel } from '@/src/components/GamePanels';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
@@ -23,6 +24,7 @@ export default function LudoScreen() {
   const [error,setError]=useState('');
   const [game,setGame]=useState<Ludo>();
   const [confirmExit,setConfirmExit]=useState(false);
+  useCompletedGame('ludo', solo, game?.winner === undefined ? undefined : { won: game.winner === 0 });
   const bot=Boolean(game && solo && game.current!==0 && game.winner===undefined);
   const {lane,finish,safe}=boardRules(game?.boardSize ?? boardSize);
   const onSettled = useCallback((before: Ludo, after: Ludo) => {
@@ -91,4 +93,4 @@ export default function LudoScreen() {
     </TableResult>}
   </SafeAreaView>;
 }
-const s=StyleSheet.create({page:{flex:1,backgroundColor:'#F4ECDD'},content:{padding:16,gap:12,alignItems:'stretch'},matchContent:{width:'100%',maxWidth:614,alignSelf:'center',padding:8},title:{fontSize:25,fontWeight:'800',color:'#17261F'},copy:{fontSize:14,lineHeight:21,color:'#33443A'},input:{minHeight:48,padding:12,borderWidth:1,borderColor:'#88765C',borderRadius:10},button:{minHeight:48,justifyContent:'center',alignItems:'center',padding:12,borderRadius:12,backgroundColor:'#D5A94E'},buttonText:{fontWeight:'800',color:'#17261F'},disabled:{backgroundColor:'#DDD5C4'},actions:{flexDirection:'row',gap:8},grow:{flex:1},tokens:{flexDirection:'row',flexWrap:'wrap',gap:8},tokenOption:{flexBasis:'46%',flexGrow:1},score:{padding:12,gap:4,backgroundColor:'#FFF8EA',borderRadius:10}});
+const s=StyleSheet.create({page:{flex:1,backgroundColor:'#EEF2FF'},content:{padding:16,gap:12,alignItems:'stretch'},matchContent:{width:'100%',maxWidth:614,alignSelf:'center',padding:8},title:{fontSize:25,fontWeight:'800',color:'#211A54'},copy:{fontSize:14,lineHeight:21,color:'#393A77'},input:{minHeight:48,padding:12,borderWidth:1,borderColor:'#88765C',borderRadius:10},button:{minHeight:48,justifyContent:'center',alignItems:'center',padding:12,borderRadius:12,backgroundColor:'#FFBA36'},buttonText:{fontWeight:'800',color:'#211A54'},disabled:{backgroundColor:'#DDD5C4'},actions:{flexDirection:'row',gap:8},grow:{flex:1},tokens:{flexDirection:'row',flexWrap:'wrap',gap:8},tokenOption:{flexBasis:'46%',flexGrow:1},score:{padding:12,gap:4,backgroundColor:'#FFF8EA',borderRadius:10}});

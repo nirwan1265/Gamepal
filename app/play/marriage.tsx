@@ -1,5 +1,6 @@
+import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult } from '@/src/components/TableResult';
-import { TableAction } from '@/src/components/TableAction';
+import { TableAction, useTableButtonHeight } from '@/src/components/TableAction';
 import { TableScenery, useCardSizes } from '@/src/components/TableScenery';
 import { TableSeatAvatar } from '@/src/components/TableSeatAvatar';
 import { useHandOrder } from '@/src/hooks/useHandOrder';
@@ -29,7 +30,7 @@ import { CardTransfer, measureAnchor, type CardAnchor } from '@/src/components/C
 import type { MarriageCard } from '@/src/games/marriage/deck';
 import { describeGroupTransfer, describeTransfer, finalCardAnchor, groupCardAdvance, GROUP_CARD_GAP, GROUP_GAP, GROUP_INSET, GROUP_WIDTH, handCardAnchor, type MarriageTransfer } from '@/src/games/marriage/presentation';
 import { DUBLI_TO_SEE, DUBLI_TO_WIN, finalGroupLabel, getMaalRole, maalRoleLabel, replaceFinalGroupCard, validateFinalGroup } from '@/src/games/marriage/rules';
-import {availableStockCount, canDeclareMarriage, createRound, drawableStockCount, editMarriageFinalGroups, isMarriageGroupAction, marriageMaalReady, nextMarriageSeat, playMarriage, restoreFinalGroupEdit, usesFinalGroups, type Round, type MarriageAction, type Player} from '@/src/games/marriage/engine';
+import {availableStockCount, canDeclareMarriage, createRound, drawableStockCount, editMarriageGroups, isMarriageGroupAction, marriageMaalReady, nextMarriageSeat, playMarriage, restoreFinalGroupEdit, usesFinalGroups, type Round, type MarriageAction, type Player} from '@/src/games/marriage/engine';
 import {chooseMarriageAction, observeMarriage, type Difficulty} from '@/src/games/marriage/computer';
 
 type Playback = { before: Round; after: Round; transfer: MarriageTransfer; landing?: DiscardLanding };
@@ -75,7 +76,11 @@ export default function MarriagePlayScreen() {
   const moveRef = useRef<Playback | null>(null);
   const lastAccepted = useRef<Round | null>(null);
   const anchors = useRef(new Map<string, CardAnchor>());
-  const { wide, short } = useWidePlay();
+  const { wide, short, availableWidth } = useWidePlay();
+  const buttonHeight = useTableButtonHeight();
+  const toolsHeight = buttonHeight + 4;
+  const compactTools = availableWidth < 960;
+  const compactActions = availableWidth < 730;
   const sizes = useCardSizes();
   const tableCard = wide ? sizes.dense : sizes.compact;
   const overlap = wide ? handOverlap(tableCard.height) : 0;
@@ -83,6 +88,7 @@ export default function MarriagePlayScreen() {
   const discardTap = useCardDoubleTap();
   const stopDrag = drag.stop;
   const openingStrip = useRef<ComponentRef<typeof ScrollView>>(null);
+  useCompletedGame('marriage', solo, round?.result && { won: round.winnerId === 0, change: round.result.find(row => row.id === 0)?.change });
   const botTurn=!dealing&&!!round&&round.winnerId===undefined&&solo&&round.currentPlayer!==0;
   const moving = !!playback;
   const privateHandMoving = !!privateGroup || (moving && !botTurn);
@@ -246,7 +252,7 @@ export default function MarriagePlayScreen() {
     if (!privateEdit && (!before.handVisible || moveRef.current)) return false;
     try {
       const after = privateEdit && isMarriageGroupAction(action)
-        ? editMarriageFinalGroups(before, seat, action) : accept(before, action, true, spot, direct, fromPoint);
+        ? editMarriageGroups(before, seat, action) : accept(before, action, true, spot, direct, fromPoint);
       if (!after) return false;
       if (privateEdit) {
         if (action.type === 'group') {
@@ -555,8 +561,8 @@ export default function MarriagePlayScreen() {
   const showMaalControl = readyToSee && (!dubli || selectedCards.length < 2 || dublis.length >= DUBLI_TO_WIN);
   const canEditHand = handShown && !privateHandMoving && !pileDrag;
   const canRestoreGroupEdit = canEditHand && !drag.source;
-  const canArrangeGroups = canEditHand && (handReady || finalGroupsReady || (dubli && !!viewer?.hasSeenMaal));
-  const canBuildGroup = canArrangeGroups && (dubli ? dublis.length < DUBLI_TO_WIN : !maalReady);
+  const canArrangeGroups = canEditHand && !!viewer;
+  const canBuildGroup = canArrangeGroups && (dubli ? dublis.length < (botTurn ? DUBLI_TO_SEE : DUBLI_TO_WIN) : !marriageMaalReady(viewer));
   const canGroup = canBuildGroup && !drag.source && selectedCards.length >= minGroupSize;
   const showGroupDrop = finalGroupsReady && (selectedCards.length > 1 || grouping);
   const heldGroupIndex = heldCard?.groupIndex;
@@ -610,7 +616,7 @@ export default function MarriagePlayScreen() {
     : dubli && canBuildGroup && selectedCards.length >= 2 ? 'Drag the selected pairs onto the table or tap Show pairs.'
     : waitingForMaal ? round.hasDrawn ? 'Discard a card to see maal.' : 'Draw and discard a card to see maal.'
     : spread ? 'Tap to select cards or drag to arrange them.'
-    : botTurn ? viewer?.hasSeenMaal ? 'Reorder your hand or edit final groups.' : 'Drag to arrange your hand while the computer plays.'
+    : botTurn ? viewer?.hasSeenMaal ? 'Reorder your hand or edit final groups.' : 'Arrange your hand and group cards while the computer plays.'
     : canBuildGroup && selectedCards.length >= minGroupSize ? 'Drag the selected cards onto the felt to group them.'
     : dubli ? 'Lay down seven matching pairs to see maal and eight to win.'
     : round.hasDrawn ? finalGroupsReady
@@ -637,14 +643,10 @@ export default function MarriagePlayScreen() {
       <Text style={[styles.pileLabel, wide && styles.miniPileLabel]}>{!stockCount && canDrawStock ? 'Recycle stock' : `Stock · ${stockCount}`}</Text>
     </Pressable>
   </CardDragGesture>;
-  const dubliControl = handReady && <Pressable accessibilityRole="checkbox" accessibilityLabel="Play Dubli"
-    accessibilityState={{ checked: dubli, disabled: moving || !!drag.source }} disabled={moving || !!drag.source}
-    style={[styles.dubliButton, wide && styles.dubliIconButton, !wide && dubli && styles.dubliOn]}
-    onPress={() => { if (act({ type: 'toggle-dubli' })) { setGroupsOpen(false); setShowOpeningGroups(false); } }}>
-    <Text style={wide ? [styles.dubliIcon, dubli && styles.dubliOn] : styles.dubliLabel}>
-      {wide ? (dubli ? '♦' : '♢') : dubli ? '♦ Dubli' : '♢ Dubli'}
-    </Text>
-  </Pressable>;
+  const dubliControl = (handReady || (botTurn && !viewer?.hasSeenMaal)) && <TableAction rail
+    icon={dubli ? '♦' : '♢'} iconOnly={wide && compactTools} label="Dubli" hint="Play Dubli" checked={dubli}
+    emphasized={dubli} disabled={!canRestoreGroupEdit}
+    onPress={() => { if (act({ type: 'toggle-dubli' })) { setGroupsOpen(false); setShowOpeningGroups(false); } }} />;
 
   return (
     <SafeAreaView style={styles.table} edges={wide ? ['top', 'left', 'right', 'bottom'] : ['left', 'right', 'bottom']}>
@@ -693,7 +695,7 @@ export default function MarriagePlayScreen() {
             <Text accessibilityRole="header" style={styles.turnName}>{turnName}</Text>
             <Text accessibilityLiveRegion="polite" style={styles.turnHelp}>{instruction}</Text>
           </View>}
-          {handShown && groupsOpen && <View ref={anchor('groups-tray')} collapsable={false} style={[styles.groupTray, wide && [styles.wideGroupTray, { bottom: tableCard.height + 69 }]]} testID="marriage-groups-tray">
+          {handShown && groupsOpen && <View ref={anchor('groups-tray')} collapsable={false} style={[styles.groupTray, wide && [styles.wideGroupTray, { bottom: tableCard.height + toolsHeight + 26 }]]} testID="marriage-groups-tray">
             <View style={styles.trayToolbar}>
               {viewer?.hasSeenMaal && round.maalCard && <>
                 <Text accessibilityLabel={`Tiplu is ${round.maalCard.rank} of ${round.maalCard.suit}`} style={styles.tiplu}>
@@ -739,7 +741,13 @@ export default function MarriagePlayScreen() {
                             <View key={card.id} style={index > 0 && { marginLeft: groupCardAdvance(group.cards.length) - sizes.compact.width - GROUP_CARD_GAP }}>
                               <PlayingCard card={card} compact highlighted={card.id === round.drawnCardId} />
                             </View>)}</View>
-                          <View style={styles.groupMeta}><Text style={styles.groupKind}>{group.kind === 'tunnella' ? `Tunnella${group.isInitialTunnella ? ' · bonus' : ''}` : 'Pure sequence'}</Text><Text style={styles.committedText}>Committed</Text></View>
+                          <View style={styles.groupMeta}><Text style={styles.groupKind}>{group.kind === 'tunnella' ? `Tunnella${group.isInitialTunnella ? ' · bonus' : ''}` : 'Pure sequence'}</Text>{
+                            finalGroupsReady ? <Text style={styles.committedText}>Committed</Text> :
+                              <Pressable accessibilityRole="button" accessibilityLabel={`Return opening group ${groupIndex + 1}`}
+                                style={styles.returnGroup} disabled={!canRestoreGroupEdit}
+                                onPress={() => act({ type: 'return-opening', groupIndex })}>
+                                <Text style={styles.committedText}>Return</Text>
+                              </Pressable>}</View>
                         </View>
                       ))}
                     </ScrollView>}
@@ -803,7 +811,7 @@ export default function MarriagePlayScreen() {
           </View>}
         </View>
         {!dealing && <View ref={anchor('scroll-area')} collapsable={false} pointerEvents={wide && !handShown ? 'none' : 'auto'}
-          style={[styles.scrollArea, wide && !spread && [styles.wideHandArea, { height: tableCard.height + 20 }], spread && styles.spreadArea]}>
+          style={[styles.scrollArea, wide && !spread && [styles.wideHandArea, { bottom: toolsHeight, height: tableCard.height + 20 }], spread && [styles.spreadArea, { marginBottom: toolsHeight }]]}>
         <ScrollView ref={drag.vertical} testID={spread ? 'marriage-hand-spread' : undefined} scrollEnabled={(!wide || spread) && !privateHandMoving && !drag.source}
           contentContainerStyle={[styles.tableContent, wide && styles.wideHandContent, spread && styles.spreadContent]}
           scrollEventThrottle={16} onScroll={event => { drag.scroll.current.y = event.nativeEvent.contentOffset.y; }}
@@ -890,13 +898,9 @@ export default function MarriagePlayScreen() {
         <TableAction iconOnly icon="‹" label="Back" hint="Back to games" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
         <TableAction iconOnly icon={'⚙\uFE0E'} label="Settings" hint="Game settings" onPress={() => router.push('/settings')} />
       </View>}
-      {wide && handShown && tableCue && <View pointerEvents="none" style={styles.cuePosition}>
-        <Text accessibilityLiveRegion="polite" accessibilityLabel={[tableCue, instruction, discardCaption].filter(Boolean).join('. ')}
-          numberOfLines={2} style={[styles.tableCue, !!(groupMessage || botError) && styles.cueError]}>{botError || tableCue}</Text>
-      </View>}
       {!dealing && (handShown || wide) && <View ref={wide ? anchor('table-tools') : undefined} collapsable={wide ? false : undefined} pointerEvents={wide ? 'box-none' : 'auto'}
         style={[wide ? styles.tableTools : styles.actionDock, !wide && viewer?.hasSeenMaal && styles.portraitEditDock]}>
-        {wide && handShown && <TableAction iconOnly icon={spread ? '▥' : '▦'} label={spread ? 'Fold' : 'Spread'}
+        {wide && handShown && <TableAction rail iconOnly={compactTools} icon={spread ? '▥' : '▦'} label={spread ? 'Fold' : 'Spread'}
           hint={spread ? 'Fold hand' : 'Spread hand'} expanded={spread} active={spread}
           disabled={privateHandMoving || !!drag.source} onPress={() => {
             discardTap.reset();
@@ -905,14 +909,18 @@ export default function MarriagePlayScreen() {
             setHandSpread(!spread);
           }} />}
         {!wide && <Text accessibilityLiveRegion="polite" style={styles.dockNote}>{groupMessage ?? `${selectedCards.length} selected`}</Text>}
-        {wide && !settled && <TableAction iconOnly icon="×" label="End" hint="End prototype round" disabled={moving || !!drag.source}
+        {wide && !settled && <TableAction rail danger iconOnly={compactTools} icon="×" label="End" hint="End prototype round" disabled={moving || !!drag.source}
           onPress={() => setRound(undefined)} />}
         {wide && dubliControl}
         {wide && botTurn && !!botError && <TableAction iconOnly icon="↻" label="Retry computer turn" onPress={() => { setBotError(''); setRetry(n => n + 1); }} />}
+        {wide && handShown && tableCue && <View pointerEvents="none" style={styles.cuePosition}>
+          <Text accessibilityLiveRegion="polite" accessibilityLabel={[tableCue, instruction, discardCaption].filter(Boolean).join('. ')}
+            numberOfLines={2} style={[styles.tableCue, !!(groupMessage || botError) && styles.cueError]}>{botError || tableCue}</Text>
+        </View>}
         {handShown && <View pointerEvents={wide ? 'box-none' : 'auto'} style={[styles.actions, wide && styles.wideActions,
           !wide && viewer?.hasSeenMaal && styles.portraitEditActions]}>
           <View ref={anchor('groups-tab')} collapsable={false} style={grouping && styles.tabDrop}>
-            <TableAction iconOnly={wide} icon="▤" label={dubli ? `Pairs ${dublis.length}` : `Groups ${finalGroupsReady ? viewer!.finalGroups.length : `${viewer?.openingGroups.length ?? 0}/3`}`}
+            <TableAction rail={wide} iconOnly={wide && compactActions} icon="▤" label={dubli ? `Pairs ${dublis.length}` : `Groups ${finalGroupsReady ? viewer!.finalGroups.length : `${viewer?.openingGroups.length ?? 0}/3`}`}
               hint={groupsOpen ? 'Hide groups' : 'Open groups'} active={groupsOpen} expanded={groupsOpen}
               disabled={privateHandMoving || !!drag.source} onPress={() => {
                 setChoosingDiscard(false);
@@ -920,15 +928,15 @@ export default function MarriagePlayScreen() {
                 setGroupsOpen(open => !open);
               }} />
           </View>
-          {showMaalControl ? <TableAction iconOnly={wide} icon="M" emphasized label="See maal" hint={dubli ? "Show Dubli pairs & see maal" : "Show 3 groups & see maal"}
+          {showMaalControl ? <TableAction rail={wide} iconOnly={wide && compactActions} icon="M" emphasized label="See maal" hint={dubli ? "Show Dubli pairs & see maal" : "Show 3 groups & see maal"}
             disabled={!canArrangeGroups || !!drag.source} onPress={() => {
               if (act({ type: 'see-maal' })) {
                 setHandSpread(false);
                 setGroupsOpen(false);
               }
             }} />
-            : <TableAction iconOnly={wide} icon="+" label={dubli ? 'Show pairs' : 'Group'} hint={dubli ? 'Show selected Dubli pairs' : finalGroupsReady ? 'Add selected final group' : 'Add selected opening group'}
-              disabled={!canGroup} onPress={() => {
+            : <TableAction rail={wide} iconOnly={wide && compactActions} icon="+" label={dubli ? 'Show pairs' : 'Group'} hint={dubli ? 'Show selected Dubli pairs' : finalGroupsReady ? 'Add selected final group' : 'Add selected opening group'}
+              emphasized={wide && canGroup} disabled={!canGroup} onPress={() => {
                 if (!canGroup) return;
                 if (act({ type: 'group', ids: selectedCards.map(card => card.id) })) {
                   setHandSpread(false);
@@ -937,14 +945,14 @@ export default function MarriagePlayScreen() {
                 }
               }} />}
           {finalGroupsReady && <>
-            <TableAction iconOnly={wide} icon="↶" label="Undo" hint="Undo last group edit"
+            <TableAction rail={wide} iconOnly={wide && compactTools} icon="↶" label="Undo" hint="Undo last group edit"
               disabled={!canRestoreGroupEdit || groupEdit?.action !== 'undo'} onPress={() => applyGroupEdit('undo')} />
-            <TableAction iconOnly={wide} icon="↷" label="Redo" hint="Redo last group edit"
+            <TableAction rail={wide} iconOnly={wide && compactTools} icon="↷" label="Redo" hint="Redo last group edit"
               disabled={!canRestoreGroupEdit || groupEdit?.action !== 'redo'} onPress={() => applyGroupEdit('redo')} />
           </>}
-          <TableAction iconOnly={wide} icon={wide && choosingDiscard ? '×' : wide && readyToWin ? '★' : '↗'} label={choosingDiscard ? 'Cancel' : readyToWin ? 'Declare' : 'Discard'}
+          <TableAction rail={wide} iconOnly={wide && compactActions} icon={wide && choosingDiscard ? '×' : wide && readyToWin ? '★' : '↗'} label={choosingDiscard ? 'Cancel' : readyToWin ? 'Declare' : 'Discard'}
             hint={choosingDiscard ? 'Cancel throw' : readyToWin ? 'Declare game and discard' : 'Discard selected card'}
-            active={choosingDiscard} emphasized={readyToWin} disabled={moving || !!drag.source || (!readyToWin && (!canDiscard || selectedCards.length !== 1))}
+            active={choosingDiscard} emphasized={readyToWin || (wide && canDiscard && selectedCards.length === 1)} disabled={moving || !!drag.source || (!readyToWin && (!canDiscard || selectedCards.length !== 1))}
             onPress={() => {
               discardTap.reset();
               setHandSpread(false);
@@ -992,38 +1000,38 @@ const resultSuits = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠
 const styles = StyleSheet.create({
   winningGroups: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
   winningGroup: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, padding: 5, borderRadius: 6, backgroundColor: '#FFF8EA' },
-  winningCard: { color: '#17261F', fontWeight: '800' },
-  safeArea: { flex: 1, backgroundColor: '#F4ECDD' },
+  winningCard: { color: '#211A54', fontWeight: '800' },
+  safeArea: { flex: 1, backgroundColor: '#EEF2FF' },
   setup: { padding: 22, paddingBottom: 48 },
-  eyebrow: { color: '#A93831', fontSize: 11, fontWeight: '900', letterSpacing: 1.5 },
-  title: { color: '#17261F', fontSize: 38, fontWeight: '900', marginTop: 5 },
-  lead: { color: '#425047', fontSize: 16, lineHeight: 23, marginTop: 7 },
-  counterCard: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#17261F', borderRadius: 20, padding: 16, marginTop: 24 },
-  counterButton: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#2C4438', alignItems: 'center', justifyContent: 'center' },
+  eyebrow: { color: '#B51C50', fontSize: 11, fontWeight: '900', letterSpacing: 1.5 },
+  title: { color: '#211A54', fontSize: 38, fontWeight: '900', marginTop: 5 },
+  lead: { color: '#44476B', fontSize: 16, lineHeight: 23, marginTop: 7 },
+  counterCard: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#211A54', borderRadius: 20, padding: 16, marginTop: 24 },
+  counterButton: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#4939A0', alignItems: 'center', justifyContent: 'center' },
   counterButtonText: { color: '#FFF8EA', fontSize: 30, lineHeight: 32 },
   counterNumber: { color: '#FFF8EA', fontSize: 32, fontWeight: '900', textAlign: 'center' },
-  counterLabel: { color: '#D5A94E', fontSize: 9, fontWeight: '900', letterSpacing: 1.2 },
+  counterLabel: { color: '#FFBA36', fontSize: 9, fontWeight: '900', letterSpacing: 1.2 },
   nameList: { gap: 9, marginTop: 18 },
-  nameInput: { minHeight: 48, backgroundColor: '#FFFBF3', borderWidth: 1, borderColor: '#DCCFB9', borderRadius: 13, color: '#17261F', fontSize: 16, fontWeight: '700', paddingHorizontal: 15 },
+  nameInput: { minHeight: 48, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#C7CCEE', borderRadius: 13, color: '#211A54', fontSize: 16, fontWeight: '700', paddingHorizontal: 15 },
   moneySetup: { flexDirection: 'row', gap: 10, marginTop: 18 },
   moneyField: { flex: 1 },
-  moneyLabel: { color: '#786C5E', fontSize: 9, fontWeight: '900', letterSpacing: 0.8, marginBottom: 6 },
-  moneyInputRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48, backgroundColor: '#FFFBF3', borderWidth: 1, borderColor: '#DCCFB9', borderRadius: 13, paddingHorizontal: 13 },
-  moneyPrefix: { color: '#246B57', fontSize: 17, fontWeight: '900' },
-  moneyInput: { flex: 1, color: '#17261F', fontSize: 17, fontWeight: '900', paddingLeft: 4 },
-  playMoneyNote: { color: '#786C5E', fontSize: 10, lineHeight: 15, marginTop: 7 },
-  deckPreview: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#E7DDC9', borderRadius: 16, padding: 14, marginTop: 18 },
+  moneyLabel: { color: '#55577A', fontSize: 9, fontWeight: '900', letterSpacing: 0.8, marginBottom: 6 },
+  moneyInputRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#C7CCEE', borderRadius: 13, paddingHorizontal: 13 },
+  moneyPrefix: { color: '#4148B4', fontSize: 17, fontWeight: '900' },
+  moneyInput: { flex: 1, color: '#211A54', fontSize: 17, fontWeight: '900', paddingLeft: 4 },
+  playMoneyNote: { color: '#55577A', fontSize: 10, lineHeight: 15, marginTop: 7 },
+  deckPreview: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#DADFFC', borderRadius: 16, padding: 14, marginTop: 18 },
   deckCopy: { flex: 1, marginLeft: 14 },
-  deckTitle: { color: '#17261F', fontSize: 15, fontWeight: '800' },
+  deckTitle: { color: '#211A54', fontSize: 15, fontWeight: '800' },
   deckText: { color: '#5F6B63', fontSize: 12, lineHeight: 17, marginTop: 3 },
-  primaryButton: { minHeight: 54, backgroundColor: '#A93831', borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, marginTop: 20 },
+  primaryButton: { minHeight: 54, backgroundColor: '#B51C50', borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, marginTop: 20 },
   primaryButtonText: { color: '#FFF', fontSize: 16, fontWeight: '900' },
-  prototypeNote: { color: '#786C5E', fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 12 },
+  prototypeNote: { color: '#55577A', fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 12 },
   handoffName: { color: '#FFF8EA', fontSize: 36, fontWeight: '900', textAlign: 'center', marginTop: 8 },
-  handoffText: { color: '#C8D3CC', fontSize: 15, lineHeight: 22, textAlign: 'center', maxWidth: 310, marginTop: 9 },
-  goldButton: { minHeight: 54, alignSelf: 'stretch', backgroundColor: '#D5A94E', borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginTop: 30 },
-  goldButtonText: { color: '#17261F', fontSize: 16, fontWeight: '900' },
-  table: { flex: 1, backgroundColor: '#E9E0CD' },
+  handoffText: { color: '#D7DAFF', fontSize: 15, lineHeight: 22, textAlign: 'center', maxWidth: 310, marginTop: 9 },
+  goldButton: { minHeight: 54, alignSelf: 'stretch', backgroundColor: '#FFBA36', borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginTop: 30 },
+  goldButtonText: { color: '#211A54', fontSize: 16, fontWeight: '900' },
+  table: { flex: 1, backgroundColor: '#DCDFFF' },
   motionRoot: { flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' },
   wideMotionRoot: { maxWidth: '100%', paddingHorizontal: 3, paddingBottom: 3 },
   hidden: { display: 'none' },
@@ -1032,9 +1040,9 @@ const styles = StyleSheet.create({
   feltScroll: { flex: 1 },
   feltContent: { flexGrow: 1 },
   tableContent: { paddingHorizontal: 12, paddingBottom: 26 },
-  wideHandArea: { position: 'absolute', flex: 0, bottom: 43, left: '3%', right: '3%', zIndex: 8 },
+  wideHandArea: { position: 'absolute', flex: 0, left: '3%', right: '3%', zIndex: 8 },
   wideHandContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 2, paddingBottom: 0 },
-  spreadArea: { marginTop: 46, marginBottom: 46, borderRadius: 14, backgroundColor: '#F8F0E1' },
+  spreadArea: { marginTop: 46, borderRadius: 14, backgroundColor: '#F8F0E1' },
   spreadContent: { flexGrow: 1, justifyContent: 'center' },
   spreadHand: { padding: 5, backgroundColor: 'transparent', borderWidth: 0 },
   spreadHeader: { justifyContent: 'flex-start', marginBottom: 5, paddingHorizontal: 5, gap: 6 },
@@ -1043,13 +1051,7 @@ const styles = StyleSheet.create({
   stockStation: { position: 'absolute', left: '50%', top: '50%', width: 88, marginLeft: -44 },
   feltPrompt: { ...StyleSheet.absoluteFill, bottom: 44, justifyContent: 'center', alignItems: 'center', zIndex: 4 },
   dubliControl: { position: 'absolute', right: '100%', top: 6 },
-  dubliButton: { minWidth: 53, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: '#194D3E', borderColor: '#88AB96', borderWidth: 1 },
-  dubliOn: { backgroundColor: '#735426', borderColor: '#FFE098' },
-  dubliLabel: { color: '#FFF2D0', fontSize: 11, fontWeight: '900' },
-  dubliIconButton: { minWidth: 44, backgroundColor: 'transparent', borderWidth: 0 },
-  dubliIcon: { width: 40, height: 40, overflow: 'hidden', backgroundColor: '#14392F', borderRadius: 20, borderWidth: 1,
-    borderColor: '#C8A66C', color: '#FFF2D0', fontSize: 24, lineHeight: 36, textAlign: 'center', fontWeight: '800' },
-  dubliGroup: { backgroundColor: '#E9E0CD', borderRadius: 10, padding: 6, alignItems: 'center', gap: 3 },
+  dubliGroup: { backgroundColor: '#DCDFFF', borderRadius: 10, padding: 6, alignItems: 'center', gap: 3 },
   ownShownGroups: { position: 'absolute', bottom: 4, left: '24%', right: '24%', minHeight: 16 },
   peekRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, paddingHorizontal: 8, backgroundColor: '#FFF5E6', borderRadius: 10 },
   peekButton: { marginTop: 0, minHeight: 44, alignSelf: 'center', paddingHorizontal: 10 },
@@ -1061,13 +1063,13 @@ const styles = StyleSheet.create({
   scrollArea: { flex: 1, minHeight: 0 },
   dragCard: { position: 'absolute', top: 0, left: 0, zIndex: 30, elevation: 9, opacity: 0.94 },
   dragFanCard: { position: 'absolute' },
-  dragCount: { position: 'absolute', bottom: -6, right: -10, borderRadius: 12, paddingHorizontal: 7, paddingVertical: 3, overflow: 'hidden', color: '#FFF8EA', backgroundColor: '#17382E', fontSize: 12, fontWeight: '900' },
+  dragCount: { position: 'absolute', bottom: -6, right: -10, borderRadius: 12, paddingHorizontal: 7, paddingVertical: 3, overflow: 'hidden', color: '#FFF8EA', backgroundColor: '#291E64', fontSize: 12, fontWeight: '900' },
   dropOutline: { ...StyleSheet.absoluteFill, borderColor: '#326C53', borderWidth: 2, borderRadius: 13 },
   handDragHint: { color: '#645640', fontSize: 11, fontWeight: '700', marginBottom: 6 },
   discardNote: { minHeight: 19, justifyContent: 'center', paddingHorizontal: 6 },
   discardNoteText: { color: '#F6E1AA', fontSize: 11, fontWeight: '700' },
   turn: { paddingVertical: 6, paddingHorizontal: 9, gap: 2, borderRadius: 10, backgroundColor: '#FFF5E6', marginTop: 5, marginBottom: 5 },
-  turnName: { color: '#17261F', fontSize: 18, fontWeight: '900' },
+  turnName: { color: '#211A54', fontSize: 18, fontWeight: '900' },
   turnHelp: { color: '#43594D', fontSize: 13, fontWeight: '600' },
   revealButton: { marginTop: 8 },
   handHandoff: { flexDirection: 'row', alignItems: 'center', gap: 7, justifyContent: 'center' },
@@ -1076,30 +1078,30 @@ const styles = StyleSheet.create({
   actionDock: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 4,
     backgroundColor: '#F5E5C8', borderTopWidth: 1, borderColor: '#BB9566', gap: 8 },
   navigationTools: { position: 'absolute', top: 2, left: 7, right: 7, flexDirection: 'row', justifyContent: 'space-between', zIndex: 9 },
-  tableTools: { position: 'absolute', bottom: 2, left: 7, right: 7, zIndex: 10, flexDirection: 'row', alignItems: 'center' },
-  cuePosition: { position: 'absolute', bottom: 13, left: 137, right: 233, alignItems: 'center', zIndex: 8 },
-  tableCue: { backgroundColor: '#153F34', color: '#FDE8B0', borderRadius: 7, overflow: 'hidden', textAlign: 'center',
+  tableTools: { position: 'absolute', bottom: 2, left: 7, right: 7, zIndex: 10, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  cuePosition: { flex: 1, minWidth: 0, alignItems: 'center' },
+  tableCue: { backgroundColor: '#1A1746', color: '#FDE8B0', borderRadius: 7, overflow: 'hidden', textAlign: 'center',
     paddingVertical: 3, paddingHorizontal: 6, fontSize: 13, fontWeight: '700' },
   cueError: { backgroundColor: '#633027', color: '#FFF4D5' },
   actions: { flexDirection: 'row', gap: 9 },
-  wideActions: { gap: 0, marginLeft: 'auto', flexShrink: 0 },
+  wideActions: { gap: 4, marginLeft: 'auto', flexShrink: 0 },
   portraitEditDock: { flexDirection: 'column', alignItems: 'stretch' },
   portraitEditActions: { justifyContent: 'space-between', gap: 4 },
-  dockNote: { color: '#17382E', fontWeight: '800', fontSize: 13, flexShrink: 1 },
+  dockNote: { color: '#291E64', fontWeight: '800', fontSize: 13, flexShrink: 1 },
   tabDrop: { backgroundColor: '#EED08D', borderRadius: 8 },
   handArea: { backgroundColor: '#F8F0E1', borderWidth: 1, borderColor: '#D6CAB5', borderRadius: 14, padding: 8 },
   wideHand: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'transparent',
     borderWidth: 0, paddingHorizontal: 1, paddingTop: 4, paddingBottom: 0 },
   handSeat: { width: 103, maxWidth: '25%', flexShrink: 0, alignItems: 'center', justifyContent: 'center', gap: 2 },
   handSeatSummary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
-  handSeatValues: { maxWidth: '100%', alignItems: 'center', gap: 1, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 6, backgroundColor: '#17382E' },
+  handSeatValues: { maxWidth: '100%', alignItems: 'center', gap: 1, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 6, backgroundColor: '#291E64' },
   handBalance: { color: '#F7D99A', fontSize: 13, fontWeight: '900', fontVariant: ['tabular-nums'] },
   portraitBalance: { color: '#285240', fontSize: 11, fontWeight: '900', fontVariant: ['tabular-nums'] },
   seatMaal: { color: '#FFF4D5', fontSize: 12, fontWeight: '900' },
   handTiplu: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 5, paddingVertical: 1,
     borderRadius: 5, backgroundColor: '#F9DA96' },
   handTipluLabel: { color: '#513117', fontSize: 12, fontWeight: '800', lineHeight: 16 },
-  handTipluFace: { color: '#17261F', fontSize: 15, fontWeight: '900', lineHeight: 18 },
+  handTipluFace: { color: '#211A54', fontSize: 15, fontWeight: '900', lineHeight: 18 },
   handTipluRed: { color: '#A3312B' },
   handHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, gap: 4 },
   groupTray: { position: 'absolute', top: 5, bottom: 4, left: 8, right: 8, zIndex: 6, elevation: 7,
@@ -1112,13 +1114,13 @@ const styles = StyleSheet.create({
   trayButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
   trayButtonText: { fontSize: 12, fontWeight: '900', color: '#234C3F' },
   closeTray: { marginLeft: 'auto', minWidth: 44, alignItems: 'center' },
-  tiplu: { color: '#603B16', fontWeight: '900', fontSize: 12 },
+  tiplu: { color: '#392764', fontWeight: '900', fontSize: 12 },
   groupPanel: { minHeight: 60 },
   openingHeader: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
-  openingTitle: { color: '#17261F', fontSize: 19, fontWeight: '900', marginTop: 2 },
-  openingHelp: { color: '#786C5E', fontSize: 10, fontWeight: '700', textAlign: 'right' },
+  openingTitle: { color: '#211A54', fontSize: 19, fontWeight: '900', marginTop: 2 },
+  openingHelp: { color: '#55577A', fontSize: 10, fontWeight: '700', textAlign: 'right' },
   groupsStrip: { flexDirection: 'row', gap: GROUP_GAP, paddingTop: GROUP_INSET, paddingRight: 5 },
-  openingGroup: { width: GROUP_WIDTH, backgroundColor: '#E9E0CD', borderRadius: 13, padding: GROUP_INSET },
+  openingGroup: { width: GROUP_WIDTH, backgroundColor: '#DCDFFF', borderRadius: 13, padding: GROUP_INSET },
   groupCards: { flexDirection: 'row', gap: GROUP_CARD_GAP },
   groupMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   swapOutline: { ...StyleSheet.absoluteFill, borderColor: '#276B54', borderWidth: 3, borderRadius: 9 },
@@ -1129,46 +1131,46 @@ const styles = StyleSheet.create({
   finalGroupMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 },
   finalGroupKind: { flex: 1 },
   returnGroup: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7, borderRadius: 8, backgroundColor: '#FAF2DF' },
-  returnGroupText: { color: '#603B16', fontSize: 11, fontWeight: '800' },
-  groupKind: { color: '#246B57', fontSize: 12, fontWeight: '900' },
-  committedText: { color: '#786C5E', fontSize: 9, fontWeight: '800', textTransform: 'uppercase' },
-  secondaryButton: { minHeight: 46, backgroundColor: '#246B57', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+  returnGroupText: { color: '#392764', fontSize: 11, fontWeight: '800' },
+  groupKind: { flexShrink: 1, color: '#4148B4', fontSize: 12, fontWeight: '900' },
+  committedText: { color: '#55577A', fontSize: 11, fontWeight: '800', textTransform: 'uppercase' },
+  secondaryButton: { minHeight: 46, backgroundColor: '#4148B4', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
   secondaryButtonText: { color: '#FFF', fontSize: 14, fontWeight: '900' },
-  maalButton: { minHeight: 50, backgroundColor: '#D5A94E', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
-  maalButtonText: { color: '#17261F', fontSize: 14, fontWeight: '900' },
-  groupMessage: { color: '#603B16', fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 9 },
-  handTitle: { color: '#17261F', fontSize: 18, fontWeight: '900' },
-  handCount: { color: '#A93831' },
-  selectedCount: { color: '#786C5E', fontSize: 12 },
+  maalButton: { minHeight: 50, backgroundColor: '#FFBA36', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+  maalButtonText: { color: '#211A54', fontSize: 14, fontWeight: '900' },
+  groupMessage: { color: '#392764', fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 9 },
+  handTitle: { color: '#211A54', fontSize: 18, fontWeight: '900' },
+  handCount: { color: '#B51C50' },
+  selectedCount: { color: '#55577A', fontSize: 12 },
   handGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 8 },
   wideHandGrid: { flex: 1, minWidth: 0, flexWrap: 'nowrap', justifyContent: 'center', gap: 0, marginTop: 1 },
   wideTags: { flexDirection: 'row', gap: 2 },
   cardSlot: { alignItems: 'center', marginBottom: 5 },
-  maalTag: { color: '#FFF', backgroundColor: '#A93831', borderRadius: 5, overflow: 'hidden', fontSize: 10, fontWeight: '900', paddingHorizontal: 4, paddingVertical: 2, marginTop: 2 },
+  maalTag: { color: '#FFF', backgroundColor: '#B51C50', borderRadius: 5, overflow: 'hidden', fontSize: 10, fontWeight: '900', paddingHorizontal: 4, paddingVertical: 2, marginTop: 2 },
   newTag: { color: '#FFF', backgroundColor: '#2B7BBB', borderRadius: 5, overflow: 'hidden', fontSize: 10, fontWeight: '900', paddingHorizontal: 5, paddingVertical: 2, marginTop: 2 },
   buttonDisabled: { opacity: 0.42 },
   resetButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
   resetButtonText: { color: '#7A211D', fontSize: 13, fontWeight: '700' },
   ledger: { alignSelf: 'stretch', marginTop: 16, gap: 6 },
   ledgerTitle: { color: '#FFF8EA', fontSize: 18, fontWeight: '900' },
-  ledgerRate: { color: '#C8D3CC', fontSize: 12 },
+  ledgerRate: { color: '#D7DAFF', fontSize: 12 },
   scoreTable: { alignSelf: 'stretch', backgroundColor: '#FFF8EA', borderRadius: 16, overflow: 'hidden' },
-  scoreHeader: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#D5A94E', paddingVertical: 10, paddingHorizontal: 10 },
+  scoreHeader: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFBA36', paddingVertical: 10, paddingHorizontal: 10 },
   scoreEntry: { borderTopWidth: 1, borderTopColor: '#E3D7C2' },
   scoreRow: { flexDirection: 'row', alignItems: 'center', minHeight: 58, paddingVertical: 9, paddingHorizontal: 10 },
-  scoreCell: { flex: 1, color: '#17261F', fontSize: 11, fontWeight: '800', textAlign: 'right' },
+  scoreCell: { flex: 1, color: '#211A54', fontSize: 11, fontWeight: '800', textAlign: 'right' },
   scoreName: { flex: 1.5, minWidth: 0, textAlign: 'left' },
   maalColumn: { flex: 0.62 },
   winnerRow: { backgroundColor: '#FAEDCE' },
-  scorePlayer: { color: '#17261F', fontSize: 12, fontWeight: '900' },
-  scoreSeen: { color: '#786C5E', fontSize: 9, marginTop: 2 },
+  scorePlayer: { color: '#211A54', fontSize: 12, fontWeight: '900' },
+  scoreSeen: { color: '#55577A', fontSize: 9, marginTop: 2 },
   dubliResultBonus: { color: '#FFDF9A', fontSize: 14, textAlign: 'center', fontWeight: '800' },
-  breakdown: { gap: 3, backgroundColor: '#F4ECDD', paddingVertical: 8, paddingHorizontal: 10 },
-  breakdownText: { color: '#603B16', fontSize: 12, lineHeight: 17 },
+  breakdown: { gap: 3, backgroundColor: '#EEF2FF', paddingVertical: 8, paddingHorizontal: 10 },
+  breakdownText: { color: '#392764', fontSize: 12, lineHeight: 17 },
   breakdownPoints: { color: '#394D41', fontSize: 12, lineHeight: 17, fontWeight: '700' },
-  positive: { color: '#246B57' },
-  negative: { color: '#A93831' },
-  settlementNote: { color: '#C8D3CC', fontSize: 11, lineHeight: 17, alignSelf: 'center', textAlign: 'center', marginTop: 3, maxWidth: 460 },
+  positive: { color: '#4148B4' },
+  negative: { color: '#B51C50' },
+  settlementNote: { color: '#D7DAFF', fontSize: 11, lineHeight: 17, alignSelf: 'center', textAlign: 'center', marginTop: 3, maxWidth: 460 },
   newTableButton: { minHeight: 48, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   newTableText: { color: '#FFF8EA', fontSize: 13, fontWeight: '800' },
 });

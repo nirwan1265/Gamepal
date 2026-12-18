@@ -2,6 +2,22 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-05T22:16:42-05:00 — Codex
+
+- Added Opening Marriage scoring for the natural same-suit trio centered on Tiplu in one pure sequence shown before the player sees maal. A single opening Marriage scores 15 and a regular Marriage scores 10. Live scoring and settlement use the same breakdown, including the documented double and mixed values.
+- Verified 286 tests and TypeScript. A deterministic browser hand showed 15 maal for an opening 7♣–8♣–9♣ with 8♣ as Tiplu. Physical-phone checks remain open.
+
+### 2026-12-05T22:10:44-05:00 — Codex
+
+- Marriage accepts all seven selected Dubli pairs in one felt drop or through Show pairs. The whole selection validates before any card moves. An incomplete selection stays in the hand. Seven exact pairs remain face-up on the table and enable the existing first-turn or post-discard maal reveal.
+- Verified 282 tests and TypeScript. Browser play checked the seven-pair drop after drawing, the Show pairs button at 568×320, rejection without discarding, and the Tiplu reveal. Physical-phone gesture testing remains open.
+
+### 2026-12-05T21:29:54-05:00 — Codex
+
+- Marriage now reveals maal before discarding on a player's first turn, or after the qualifying discard on later turns. Local mode privately shows the Tiplu before passing the phone. Shown opening groups stay face-up by their seats. The first recipient and starter rotate left after each round.
+- Centered the stock and deal animation. The full felt accepts a throw. Double taps and computer discards use varied landings near the next player.
+- Added editable Dubli with seven exact pairs to qualify and eight to declare, returned cards when switching routes, and applied Pagat's five-point Dubli bonus. Verified 281 tests, TypeScript, and Expo exports for web, iOS, and Android. Browser play checked full-felt mouse and touch throws, including 568×320, early maal, late private maal and public groups, an eight-pair win, and both local and solo starter rotation. Physical-phone checks remain open.
+
 ### 2026-12-01T22:41:41-05:00 — Codex
 
 - Marriage now allows four-card same-rank final groups with distinct suits, including the owner's three sevens plus a maal joker example. The four-card trial is a house rule. Tested declaration from both 4+4+3 and 4+3+3 openings.

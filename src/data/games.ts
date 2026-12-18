@@ -1,4 +1,4 @@
-import { BAGHCHAL_HELP } from '@/src/games/baghchal/rules';
+import { BAGHCHAL_HELP } from '../games/baghchal/rules';
 
 export type Game = {
   slug: string;

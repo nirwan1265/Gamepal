@@ -1,3 +1,4 @@
+import { TableDesignPicker } from '@/src/components/TableDesignPicker';
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,6 +19,7 @@ export default function SettingsScreen() {
   return <ScrollView contentContainerStyle={[styles.page, {
     paddingLeft: 20 + left, paddingRight: 20 + right, paddingBottom: 40 + bottom,
   }]}>
+    <TableDesignPicker />
     <Text accessibilityRole="header" style={styles.title}>Card size</Text>
     <View accessibilityRole="radiogroup" accessibilityLabel="Card size" style={styles.choices}>
       {cardSizeOptions.map(size => {
@@ -103,31 +105,31 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   page: { padding: 20, paddingBottom: 40, gap: 16 },
-  title: { color: '#17261F', fontSize: 30, fontWeight: '900' },
+  title: { color: '#211A54', fontSize: 30, fontWeight: '900' },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   sizeChoice: { flex: 1, maxWidth: 190, alignItems: 'center', paddingVertical: 8, gap: 6, borderWidth: 2,
-    borderRadius: 12, borderColor: 'transparent', backgroundColor: '#245C49' },
-  selectedSize: { borderColor: '#E9B751', backgroundColor: '#163D32' },
+    borderRadius: 12, borderColor: 'transparent', backgroundColor: '#4930A7' },
+  selectedSize: { borderColor: '#E9B751', backgroundColor: '#252060' },
   sample: { height: 72, justifyContent: 'flex-end' },
   sizeLabel: { color: '#FFF8EA', fontSize: 14, fontWeight: '800' },
   seatPicker: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  seatButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#245C49' },
+  seatButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#4930A7' },
   seatButtonText: { color: '#FFF8EA', fontSize: 30, lineHeight: 34, fontWeight: '700' },
-  seatLabel: { color: '#17261F', fontSize: 18, fontWeight: '800', minWidth: 145, textAlign: 'center' },
-  avatarChoice: { minHeight: 124, flexGrow: 1, flexBasis: 120, maxWidth: 190, alignItems: 'center', justifyContent: 'center', padding: 10, borderWidth: 2, borderRadius: 12, borderColor: '#DCCDB6', backgroundColor: '#FFFBF3' },
-  dealerImage: { width: 96, height: 96 },
+  seatLabel: { color: '#211A54', fontSize: 18, fontWeight: '800', minWidth: 145, textAlign: 'center' },
+  avatarChoice: { minHeight: 124, flexGrow: 1, flexBasis: 120, maxWidth: 190, alignItems: 'center', justifyContent: 'center', padding: 10, borderWidth: 2, borderRadius: 12, borderColor: '#C7CCEE', backgroundColor: '#FFFFFF' },
+  dealerImage: { width: 96, height: 96, resizeMode: 'contain' },
   avatarImage: { width: 82, height: 82, borderRadius: 41 },
-  avatarLabel: { color: '#17261F', fontSize: 14, fontWeight: '800', textAlign: 'center' },
-  theme: { flexGrow: 1, flexBasis: 125, maxWidth: 230, overflow: 'hidden', borderWidth: 2, borderColor: '#DCCDB6', borderRadius: 12, backgroundColor: '#FFFBF3' },
-  active: { borderColor: '#245C49' },
+  avatarLabel: { color: '#211A54', fontSize: 14, fontWeight: '800', textAlign: 'center' },
+  theme: { flexGrow: 1, flexBasis: 125, maxWidth: 230, overflow: 'hidden', borderWidth: 2, borderColor: '#C7CCEE', borderRadius: 12, backgroundColor: '#FFFFFF' },
+  active: { borderColor: '#4930A7' },
   thumbnail: { width: '100%', height: 78 },
-  themeLabel: { color: '#17261F', fontWeight: '800', padding: 9 },
-  panel: { paddingHorizontal: 14, borderWidth: 1, borderColor: '#DCCDB6', backgroundColor: '#FFFBF3', borderRadius: 14 },
+  themeLabel: { color: '#211A54', fontWeight: '800', padding: 9 },
+  panel: { paddingHorizontal: 14, borderWidth: 1, borderColor: '#C7CCEE', backgroundColor: '#FFFFFF', borderRadius: 14 },
   row: { minHeight: 75, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8 },
   text: { flex: 1, gap: 4 },
-  label: { color: '#17261F', fontSize: 17, fontWeight: '800' },
-  detail: { color: '#4B5D53', fontSize: 14 },
-  preview: { minHeight: 48, backgroundColor: '#245C49', borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  label: { color: '#211A54', fontSize: 17, fontWeight: '800' },
+  detail: { color: '#434570', fontSize: 14 },
+  preview: { minHeight: 48, backgroundColor: '#4930A7', borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   previewText: { color: '#FFF8EA', fontWeight: '800' },
   disabled: { opacity: 0.45 },
 });

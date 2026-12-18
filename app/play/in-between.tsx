@@ -1,3 +1,5 @@
+import { soleLeader } from '@/src/arcade/progress';
+import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult } from '@/src/components/TableResult';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -7,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ResultPanel, TurnPanel } from '@/src/components/GamePanels';
 import { InBetweenFelt } from '@/src/components/InBetweenFelt';
 import { FeltChoices } from '@/src/components/FeltChoices';
+import { WagerDock } from '@/src/components/WagerDock';
 import { TableAction } from '@/src/components/TableAction';
 import { ScoreTable } from '@/src/components/ScoreTable';
 import { TableScenery } from '@/src/components/TableScenery';
@@ -23,6 +26,7 @@ export default function InBetween() {
   const [table, setTable] = useState<Table>();
   const [ready, setReady] = useState(false);
   const [dealt, setDealt] = useState(false);
+  const [wagered, setWagered] = useState(0);
   const [wager, setWager] = useState('5');
   const [error, setError] = useState('');
   const [solo, setSolo] = useState(useInitialSolo());
@@ -32,11 +36,14 @@ export default function InBetween() {
   const lastAccepted = useRef<Table | undefined>(undefined);
   const botTurn = !!table && !table.ended && solo && actor(table) !== 0;
 
+  useCompletedGame('in-between', solo, table?.ended && table.round === preset.rounds && table.turn === table.names.length - 1 && table.result
+    ? { won: soleLeader(table.ledger), change: table.ledger[0], wagered } : undefined);
   const postsDealt = useCallback(() => setDealt(true), []);
 
   const acceptWager = useCallback((before: Table, amount: number) => {
     if (pending.current || lastAccepted.current === before) return;
     const after = bet(before, amount);
+    if (actor(before) === 0) setWagered(total => total + amount);
     Keyboard.dismiss();
     lastAccepted.current = before;
     setError('');
@@ -103,6 +110,7 @@ export default function InBetween() {
       ? index === 0 ? 'You' : `Computer ${index}`
       : `Player ${index + 1}`);
     const next = start(names, Number(boot), doublePost);
+    setWagered(0);
     setTable(next);
     setWager(String(next.boot));
     setReady(false);
@@ -180,14 +188,14 @@ export default function InBetween() {
       handoff={waitingForReveal ? <FeltChoices title={solo ? 'Your turn' : `Pass to ${name}`}>
         <TableAction rail label="Reveal my posts" emphasized onPress={() => setReady(true)} />
       </FeltChoices> : undefined}
-      feltActions={canBet ? <FeltChoices title={canWager ? `Wager ${table.boot}–${table.pot} chips`
-        : spreadOpen ? 'Pot below the minimum wager' : 'No rank between the posts'}>
-        {canWager && <>
-          <TextInput accessibilityLabel="Wager" style={s.wagerInput} keyboardType="number-pad" value={wager} onChangeText={setWager} />
-          <TableAction rail label="Bet" hint="Bet & reveal" emphasized disabled={!validWager} onPress={() => acceptWager(table, amount)} />
-          <TableAction rail label="Bet pot" hint="Bet the pot" onPress={() => acceptWager(table, table.pot)} />
-        </>}
-        <TableAction rail label="Pass" hint={canWager ? 'Pass' : 'Pass this turn'} onPress={() => acceptWager(table, 0)} />
+      wagerPanel={canWager && <WagerDock label="Wager" min={table.boot} max={table.pot} value={wager} onChange={setWager}>
+        <TableAction rail stretch danger label="Pass" onPress={() => acceptWager(table, 0)} />
+        <TableAction rail stretch label="Bet pot" hint="Bet the pot" amount={table.pot} onPress={() => acceptWager(table, table.pot)} />
+        <TableAction rail stretch label="Bet" hint="Bet & reveal" amount={validWager ? amount : undefined}
+          emphasized disabled={!validWager} onPress={() => acceptWager(table, amount)} />
+      </WagerDock>}
+      feltActions={canBet && !canWager ? <FeltChoices title={spreadOpen ? 'Pot below the minimum wager' : 'No rank between the posts'}>
+        <TableAction rail label="Pass" hint="Pass this turn" onPress={() => acceptWager(table, 0)} />
       </FeltChoices> : table.result && !botTurn && !table.ended
         ? <FeltChoices><TableAction rail label="Continue" emphasized onPress={() => nextTurn(table)} /></FeltChoices> : undefined}
       onDealt={postsDealt} onSettled={completeWager}>
@@ -210,14 +218,13 @@ export default function InBetween() {
 }
 
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#F4ECDD' },
+  page: { flex: 1, backgroundColor: '#EEF2FF' },
   content: { padding: 20, gap: 12 },
-  title: { fontSize: 25, fontWeight: '800', color: '#17261F' },
-  copy: { fontSize: 15, lineHeight: 23, color: '#33443A' },
+  title: { fontSize: 25, fontWeight: '800', color: '#211A54' },
+  copy: { fontSize: 15, lineHeight: 23, color: '#393A77' },
   input: { minHeight: 48, borderWidth: 1, borderColor: '#88765C', borderRadius: 10, padding: 12, backgroundColor: '#FFF8EA' },
-  wagerInput: { width: 64, minHeight: 44, paddingHorizontal: 6, borderRadius: 8, color: '#17261F',
-    backgroundColor: '#FFF8EA', fontWeight: '800', textAlign: 'center' },
-  button: { minHeight: 48, padding: 14, backgroundColor: '#D5A94E', borderRadius: 12, alignItems: 'center' },
-  buttonText: { color: '#17261F', fontWeight: '800' },
+
+  button: { minHeight: 48, padding: 14, backgroundColor: '#FFBA36', borderRadius: 12, alignItems: 'center' },
+  buttonText: { color: '#211A54', fontWeight: '800' },
   row: { flexDirection: 'row', justifyContent: 'space-between', padding: 12, backgroundColor: '#FFF8EA', borderRadius: 8 },
 });

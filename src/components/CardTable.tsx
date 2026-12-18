@@ -1,5 +1,5 @@
 import { CardDealMotion, type TableDeal } from './CardDealMotion';
-import { dealers, useTableScenery } from './TableScenery';
+import { dealers, tableDesigns, useCardSizes, useTableScenery } from './TableScenery';
 import { useContext, useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { TableSeatAvatar } from './TableSeatAvatar';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -44,13 +44,16 @@ const RAIL_SEAT_WIDTH = 150;
 const PORTRAIT_SEAT_WIDTH = 101;
 
 export function CardTable({ seats, viewer, current, renderSeatExtra, currentCardsRef, feltRef, feltOverlay, marriage, deal, dealContent, dealingPosts, dealerHandRef, fill, children }: Props) {
-  const { wide, short } = useWidePlay();
+  const { wide, short, availableWidth, availableHeight } = useWidePlay();
+  const cardHeight = useCardSizes().dense.height;
   const handRailHeight = useContext(CardHandRailHeight);
   const rail = useRef<ComponentRef<typeof ScrollView>>(null);
   const ownIndex = seats.findIndex(seat => seat.id === viewer);
   const opponents = [...seats.slice(ownIndex + 1), ...seats.slice(0, ownIndex)];
   const fullTable = wide && marriage;
-  const { dealer } = useTableScenery();
+  const { dealer, design } = useTableScenery();
+  const surface = tableDesigns[design];
+  const seatColor = { backgroundColor: surface.seat };
   const hand = useRef<ComponentRef<typeof View>>(null);
   const targets = useRef(new Map<number, ComponentRef<typeof View>>());
   const railTable = wide && handRailHeight > 0;
@@ -64,6 +67,14 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
       rail.current?.scrollTo({ x: Math.max(0, activeIndex - 1) * railSeatWidth, animated: false });
     }
   }, [activeIndex, overflow, railSeatWidth]);
+
+  // The hexagon narrows faster than the oval at the two pairs of corner seats.
+  // Keep the badges on the rail, leaving the centre and the private hand clear.
+  const cornerRatio = { hex: .155, oval: .09, classic: .07 }[surface.shape];
+  const cornerInset = Math.max(4, Math.min(availableWidth * cornerRatio - 65, availableWidth * .26 - 155));
+  const upperSpace = Math.max(6, availableHeight * (availableWidth < 700 ? .13 : .22) - 25);
+  const lowerSpace = Math.max(availableHeight * .27 - 25,
+    fullTable ? cardHeight + 94 : handRailHeight + 10);
 
   function renderSeat(seat: TableSeat, position?: PerimeterSeat) {
     const active = !deal && seat.id === current;
@@ -83,12 +94,20 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
     if (wide) {
       const onRight = position === 'right' || position === 'upperRight' || position === 'lowerRight';
       const lower = position === 'lowerLeft' || position === 'lowerRight';
+      const side = position === 'left' || position === 'right';
+      const inset = side ? Math.max(2, availableWidth * .06 - 50)
+        : lower ? cornerInset : Math.max(53, cornerInset);
+      const placement = position === 'across'
+        ? { top: Math.max(6, availableHeight * .06 - 20), left: short ? '11%' as const : '20%' as const, maxWidth: '26%' as const }
+        : {
+          [onRight ? 'right' : 'left']: inset,
+          ...(side ? { top: overflow ? '49%' as const : '42%' as const }
+            : lower ? { bottom: lowerSpace }
+            : { top: Math.max(6, Math.min(upperSpace, availableHeight - lowerSpace - 149)) }),
+        };
       return <View key={seat.id} pointerEvents="none" testID={`card-table-seat-${seat.id}`}
-        style={position ? [styles.perimeterSeat, styles[position], fullTable && (lower ? styles.fullLower : styles.fullUpper),
-          fullTable && short && lower && styles.shortLower,
-          fullTable && !lower && (onRight ? styles.insetRight : styles.insetLeft),
-          !fullTable && overflow && styles.crowdedSide, onRight && styles.rightCorner] : styles.railSeat}>
-        <View accessible accessibilityLabel={label} style={[styles.cornerBadge, (!fullTable || short) && styles.compactBadge, active && styles.activeCorner, onRight && styles.rightBadge]}>
+        style={position ? [styles.perimeterSeat, placement, onRight && styles.rightCorner] : styles.railSeat}>
+        <View accessible accessibilityLabel={label} style={[styles.cornerBadge, seatColor, (!fullTable || short) && styles.compactBadge, active && styles.activeCorner, onRight && styles.rightBadge]}>
           <TableSeatAvatar seat={seat.id} active={active} seen={seat.seenMaal} compact />
           <View style={styles.seatCopy}>
             <Text numberOfLines={1} style={[styles.name, onRight && styles.rightText]}>{seat.name}</Text>
@@ -102,7 +121,7 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
     }
     return (
       <View key={seat.id} accessible accessibilityLabel={label}
-        style={[styles.seat, overflow && styles.portraitRailSeat,
+        style={[styles.seat, seatColor, overflow && styles.portraitRailSeat,
           !overflow && opponents.length > 2 && (seat === opponents[0] || seat === opponents.at(-1)) && styles.portraitOutsideSeat]}>
         <TableSeatAvatar seat={seat.id} active={active} seen={seat.seenMaal} />
         <Text numberOfLines={1} style={styles.name}>{seat.name}</Text>
@@ -114,14 +133,15 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
     );
   }
 
+  const artwork = <Image testID={`card-table-design-${design}`} source={surface.image} resizeMode="stretch" style={styles.railTexture} />;
   const host = dealers[dealer];
   const serving = !!deal || dealingPosts;
   const station = <View pointerEvents="none" testID="card-table-dealer-recess"
-    style={wide ? [styles.dealer, overflow && styles.crowdedDealer] : styles.portraitDealer}>
+    style={wide ? [styles.dealer, short && styles.shortDealer, overflow && styles.crowdedDealer] : styles.portraitDealer}>
     <View style={styles.portrait}>
       <Image source={serving ? host.deal : host.idle} resizeMode="contain" style={styles.railTexture}
         accessibilityLabel={`${host.label} dealer${serving ? ' handing out cards' : ''}`} />
-      <View ref={node => { hand.current = node; dealerHandRef?.(node); }} collapsable={false} style={styles.fingers} />
+      <View ref={node => { hand.current = node; dealerHandRef?.(node); }} collapsable={false} style={[styles.fingers, dealer === 'violet' && styles.violetFingers]} />
     </View>
   </View>;
   const distribution = deal && <>
@@ -139,7 +159,7 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
   if (wide) {
     return <View style={[styles.landscape, fullTable && styles.fullLandscape, fill && styles.fill, railTable && styles.railLandscape]} testID="card-table">
       <View pointerEvents="none" style={[styles.railArt, (fullTable || railTable) && styles.fullRailArt, overflow && styles.crowdedArt]} testID="card-table-rail">
-        <Image source={require('../../assets/boards/card-table-rail.png')} resizeMode="stretch" style={styles.railTexture} />
+        {artwork}
       </View>
       <View ref={feltRef} collapsable={false} testID="card-table-felt"
         style={[styles.playArea, short && styles.shortPlayArea, fullTable && styles.fullPlayArea, overflow && styles.crowdedPlayArea,
@@ -162,9 +182,8 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
 
   const topSeats = across.map(seat => renderSeat(seat));
   return <View style={styles.rim} testID="card-table">
-    <Image pointerEvents="none" source={require('../../assets/boards/polished-maple.jpg')} resizeMode="cover" style={styles.grain} />
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="card-table-rail">{artwork}</View>
     <View ref={feltRef} collapsable={false} style={styles.table} testID="card-table-felt">
-      <View pointerEvents="none" style={styles.feltLine} />
       {station}
       {overflow ? (
         <ScrollView ref={rail} horizontal style={styles.rail} contentContainerStyle={styles.railContent}
@@ -180,14 +199,12 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
 }
 
 const styles = StyleSheet.create({
-  rim: { borderRadius: 47, overflow: 'hidden', borderWidth: 3, borderColor: '#543824', padding: 6, backgroundColor: '#805438' },
-  grain: { position: 'absolute', width: '100%', height: '100%', opacity: 0.45 },
-  table: { borderRadius: 36, borderWidth: 2, borderColor: '#99663C', backgroundColor: '#16513F', paddingHorizontal: 5, paddingVertical: 6, overflow: 'hidden' },
-  feltLine: { ...StyleSheet.absoluteFill, margin: 4, borderWidth: 1, borderColor: '#53917B', borderRadius: 31 },
+  rim: { paddingHorizontal: 9, paddingBottom: 24 },
+  table: { paddingHorizontal: 7, paddingBottom: 20 },
   opponents: { flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'flex-start', gap: 3 },
   rail: { flexGrow: 0 },
   railContent: { paddingBottom: 2 },
-  seat: { flex: 1, maxWidth: 100, minWidth: 0, alignItems: 'center', paddingHorizontal: 1, gap: 1 },
+  seat: { flex: 1, maxWidth: 100, minWidth: 0, alignItems: 'center', paddingHorizontal: 1, paddingVertical: 4, borderRadius: 12, gap: 1 },
   portraitRailSeat: { width: PORTRAIT_SEAT_WIDTH, maxWidth: PORTRAIT_SEAT_WIDTH, flexGrow: 0, flexBasis: 'auto' },
   portraitOutsideSeat: { marginTop: 12 },
   seatCopy: { flexShrink: 1, minWidth: 0 },
@@ -210,31 +227,20 @@ const styles = StyleSheet.create({
   landscapeRail: { position: 'absolute', top: 0, left: 47, right: 47, height: 51 },
   railSeat: { width: RAIL_SEAT_WIDTH, paddingHorizontal: 2 },
   dealer: { position: 'absolute', top: 0, height: '22%', left: '39%', right: '39%', alignItems: 'center' },
+  shortDealer: { height: '19%' },
   crowdedDealer: { top: 47, height: '18%' },
   dealSpace: { height: 160, paddingTop: 12 },
   portraitDealer: { height: 72, alignItems: 'center' },
   portrait: { height: '100%', aspectRatio: 1 },
+  violetFingers: { left: '35%' },
   fingers: { position: 'absolute', left: '42%', top: '90%', width: 2, height: 2 },
   recipient: { position: 'absolute', bottom: 10, alignSelf: 'center', flexDirection: 'row', alignItems: 'center',
-    padding: 4, gap: 5, borderRadius: 10, backgroundColor: '#123F34' },
+    padding: 4, gap: 5, borderRadius: 10, backgroundColor: '#272056' },
   perimeterSeat: { position: 'absolute', maxWidth: '29%', alignItems: 'flex-start', gap: 2 },
-  upperLeft: { top: '19%', left: 3 },
-  upperRight: { top: '19%', right: 3 },
-  lowerLeft: { bottom: '14%', left: 3, flexDirection: 'column-reverse' },
-  lowerRight: { bottom: '14%', right: 3, flexDirection: 'column-reverse' },
-  left: { top: '42%', left: 1 },
-  right: { top: '42%', right: 1 },
-  across: { top: 6, left: '14%', maxWidth: '26%' },
-  fullUpper: { top: 6, maxWidth: '30%' },
-  insetRight: { right: 53 },
-  insetLeft: { left: 53 },
   belowSeat: { position: 'absolute', top: '100%', marginTop: 2 },
-  shortLower: { bottom: 159 },
-  fullLower: { bottom: 154, flexDirection: 'column', maxWidth: '30%' },
-  crowdedSide: { top: '56%' },
   rightCorner: { alignItems: 'flex-end' },
-  cornerBadge: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 5, padding: 3, borderWidth: 1, borderColor: '#6C9887', borderRadius: 10, backgroundColor: '#123F34' },
-  compactBadge: { padding: 2, gap: 2, borderColor: '#967A56', backgroundColor: '#25372E' },
+  cornerBadge: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 5, padding: 3, borderWidth: 1, borderColor: '#ffffff70', borderRadius: 10 },
+  compactBadge: { padding: 2, gap: 2 },
   activeCorner: { borderColor: '#F3CB7B' },
   rightBadge: { flexDirection: 'row-reverse' },
   rightText: { textAlign: 'right' },

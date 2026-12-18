@@ -2,9 +2,37 @@
 
 The catalog illustrations and board textures were generated with the built-in ImageGen tool. The atlases were split into individual JPEGs for the app.
 
-## Catalog art
+## Arcade catalog and Violet
 
-The tile images live in `assets/catalog/`. Filenames match the game route slugs. The artwork is decorative. The catalog and game engines define the player counts and rules.
+`assets/arcade/` contains 14 transparent game icons named by slug, a quest chest, a trophy and the football stadium. The built-in ImageGen tool produced the atlas, stadium and Violet poses. Jimp split the atlas at x = 314, 621, 936 and y = 314, 628, 943 and packaged the stadium as JPEG. The gloss and rays are reusable translucent shading textures. The app loads Lilita One through Expo Font. See `assets/licenses/Lilita-One.txt` for the font license.
+
+`assets/dealers/violet-idle.png` and `violet-deal.png` are 459×480 poses. The dealing card is at about 35% across and 90% down. Saved dealer choices take precedence over Violet.
+
+**Game icon atlas prompt**
+
+```text
+A single professional 2048x2048 square transparent sprite atlas for a fun premium casual mobile games lobby. EXACTLY 4 columns by 4 rows, sixteen individual separate game illustrations on a TRANSPARENT background, in precisely equal square cells with NO visible boxes. Every sprite centered in its own cell, each sprite occupies about 80 percent of its own cell. Wide clear transparent gaps. Art direction: gorgeous polished chunky dimensional cartoon game icons, vibrant candy colors, glossy edge highlights and deep purple rim shadows, playful sculpted rounded shapes, lively characters with joyful expressive faces and gestures, dramatic slightly tilted compositions. Consistent strong dark indigo silhouette outline and soft bright rim lighting. Legible at tiny sizes. No backgrounds behind the objects, no UI, no lettering, no captions. All original characters. Each icon a single tight cluster.
+ROW ONE left to right: 1. Marriage: romantic happy King and Queen of hearts playing-card royal couple at their wedding, two crowned faces nuzzling, white bridal veil and pink hearts. 2. Flash: fan of three aces rising from golden red lightning and fiery burst. 3. Kitti: a mischievous orange kitten holding a fan of playing cards. 4. Call Break: shiny black spade wearing a golden crown in front of a few cards with spades.
+ROW TWO left to right: 1. 29: giant gold numerals "29" with red heart playing cards. 2. Joker: original laughing playful red purple medieval jester in floppy bell hat bursting through a tilted white Joker playing card, no superhero. 3. In Between: two facing playing cards flanking a stack of colorful chips and gold coin. 4. Dhumbal: laughing chunky red panda wearing a red patterned Nepali topi holding cards.
+ROW THREE left to right: 1. Jutpatti: two matching red heart playing cards high-fiving like best friends. 2. Ludo: glossy colorful ludo pawns and tumbling white dice. 3. Carrom: small tilted maple square carrom board with black, white and red queen discs flying. 4. Snakes and Ladders: bright cute turquoise snake wrapped around a wooden ladder.
+ROW FOUR left to right: 1. Baghchal: cartoon orange tiger and a cheeky white goat face off. 2. Chess: white knight horse in front of black king and tiny chessboard. 3. Quests: purple and gold treasure chest bursting open with golden stars. 4. Stats: golden victory trophy with a star and blue ribbons. Equal 4x4 spacing, no cut-offs.
+```
+
+**Stadium prompt**
+
+```text
+Wide horizontal 16:9 sunny cartoon football (soccer) stadium landscape background illustration for a premium mobile game. Beautiful open airy, joyous, light and bright. Composition viewed from midfield across the pitch, wide angle, symmetric, low stands curving at sides, grass pitch in bottom third with crisp white center circle and halfway line visible in perspective. Midground empty cobalt and periwinkle blue stadium seats dotted with bright colorful confetti dots, two tall floodlight towers and little pennants at far left and right edges, a small goal at far end; distant soft lavender Himalayan snow peaks like Kathmandu valley. Vast bright cyan sky with soft fluffy ivory cartoon clouds, subtle sunbeams in the top half. Mint-aqua and light lime alternating grass stripes, blue dominates. Polished stylized 3D casual sports video game key art, soft bounce light, soft gradients with clean shapes, cheerful pastel lighting. The center should be quiet for game tiles to be added later. No people or characters, no prominent ball, no text, signs, logos, letters, UI or watermarks.
+```
+
+**Violet prompt**
+
+```text
+Transparent PNG sprite sheet, wide aspect ratio 2:1. EXACTLY TWO isolated matching comic book cutouts of the SAME original glamorous beautiful Nepali adult woman playing card dealer age 30, standing waist up. Left half is resting pose, right half is dealing. Each in its own perfectly equal square with transparent margins. The art style is hand-inked vintage American adventure comic illustration, confident black brush lines, solid black shadow shapes, flat vibrant CMYK color, small halftone dots, clear bold silhouette matching vintage comic book game avatars. No realism. Alluring confident smile, arched eyebrows, red lipstick, softly waved dark chin-length side parted brunette bob, tiny gold earrings. Fitted sexy deep violet tailored waistcoat with gold trim over a crisp white open-collar blouse, sleeves rolled up to elbows. Front-facing, leaning forward slightly. LEFT: smiling at viewer with BOTH hands resting spread apart on an invisible table edge at her waist, empty hands. RIGHT: same exact adult woman same outfit, leaning forward extending her right hand towards viewer offering a SINGLE RED BACKED CARD at the lower center of her own panel at waist height, other hand holding a small deck close to her chest. Show complete heads and hands. NO table, no scenery, no actual surface. No text, no watermark, no framing. Transparent background, transparent gap between cutouts. Both figures centered in their respective halves, the same scale and aligned to same baseline.
+```
+
+## Previous catalog art
+
+The previous tile images live in `assets/catalog/`. Filenames match the game route slugs. The artwork is decorative. The catalog and game engines define the player counts and rules.
 
 Chess uses a separate ImageGen tile at `assets/catalog/chess.jpg` with walnut and ivory pieces on a wooden board in warm window light.
 
@@ -30,7 +58,17 @@ Use case: product-mockup. Asset type: two background surfaces used behind markin
 
 `assets/backgrounds/mountains.jpg` and `assets/backgrounds/ocean.jpg` are original images made with the built-in ImageGen tool. Register new backgrounds in `src/components/TableScenery.tsx` so they appear in Settings. The Seen eye and maal chip remain in `assets/icons/`.
 
-`assets/boards/card-table-rail.png` is the shared landscape card-table surface. Its original outline combines a green felt inset, a wide rail textured from `polished-maple.jpg`, and a transparent dealer recess. `CardTable.tsx` places seats and measures the playable felt independently of the artwork.
+`assets/tables/` holds nine original transparent 1440 × 660 surfaces and their 360 × 165 picker previews. Classic Maple is the default. Walnut Hex, Prism Hex and Himalaya share a six-sided outline. The other designs are Black Onyx, Moonlit Pines, Neon Jazz, Koi Garden and Royal Velvet. The original flat rail remains at `assets/boards/card-table-rail.png` for reference.
+
+`tools/render-tables.cjs` draws the rails, grain, highlights, lights and illustrations offline. Run these commands from the repository root to rebuild the images without adding runtime dependencies.
+
+```sh
+tools_dir=$(mktemp -d)
+npm install --prefix "$tools_dir" --no-audit --no-fund --ignore-scripts @napi-rs/canvas@0.1.80 sharp@0.34.5
+NODE_PATH="$tools_dir/node_modules" node tools/render-tables.cjs
+```
+
+Keep the dealer recess centered on the upper edge. `CardTable.tsx` measures hands, seats and drop targets independently of the decorative surface. Register each surface and preview in `TableScenery.tsx` so `TableDesignPicker.tsx` can show it with the current background and dealer in Settings and card-game Shops. The device saves one choice across the nine games under `gamepal.table.design`.
 
 **Mountains prompt**
 
@@ -49,8 +87,8 @@ Original landscape game background, 16:9 wide, available as a full-bleed backdro
 The built-in ImageGen tool generated two sheets of original comic illustrations. The game bundles individual PNGs so it can load a single choice. The generated sheets were split and resized with macOS `sips`.
 
 - `assets/avatars/comic/` contains twelve 256×256 player portraits. Row order is topi, cholo, shawl, jacket, glasses, sari, beanie, ribbons, hoodie, denim, tika, cap. Each portrait uses the central 334×334 square of its panel.
-- `assets/dealers/` contains two male dealers, Navy and Burgundy. Each has transparent 320×320 idle and deal poses. Keep the outgoing card near 42% across and 90% down the dealing pose so the hand lines up with the flight origin in `CardTable.tsx`.
-- Settings stores the dealer independently from the 17 numbered seat choices. All six previous portrait IDs still work on card tables, Ludo seats and other board games’ turn panels. The first dealer is Navy by default.
+- `assets/dealers/` also contains Navy and Burgundy. Each has transparent 320×320 idle and deal poses. Keep the outgoing card near 42% across and 90% down the dealing pose so the hand lines up with the flight origin in `CardTable.tsx`.
+- Settings stores the dealer independently from the 17 numbered seat choices. All six previous portrait IDs still work on card tables, Ludo seats and other board games’ turn panels. Violet is the default for new installations.
 
 **Comic portrait sheet prompt**
 

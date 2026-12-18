@@ -1,123 +1,149 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TableDesignPicker } from '@/src/components/TableDesignPicker';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Image, ImageBackground, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Lettering, Popup, Raised, s } from '@/src/arcade/Arcade';
+import { art, rays, stadium } from '@/src/arcade/art';
+import { useProgress } from '@/src/arcade/ProgressProvider';
+import { emptyStats } from '@/src/arcade/progress';
+import { games, type Game } from '@/src/data/games';
 
-import { games } from '@/src/data/games';
+function Stats({ game }: { game: Game }) {
+  const { data, ready, saveFailed } = useProgress();
+  if (!ready) return <Text style={s.copy}>Loading stats…</Text>;
+  const { played, solo, wins, spent, net, wagered } = data.stats[game.slug] ?? emptyStats;
+  const counts: Record<string, string> = {
+    marriage: 'Rounds', flash: 'Deals', kitti: 'Deals', jutpatti: 'Rounds',
+    'call-break': 'Matches', 'twenty-nine': 'Matches', dhumbal: 'Matches',
+  };
+  const unit = counts[game.slug] ?? 'Games';
+  const money = game.slug === 'marriage';
+  const betting = ['flash','kitti','in-between'].includes(game.slug);
+  const amount = (value: number) => (money ? '$' : '') + value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  const rows = [
+    [unit + ' played', played], ['Solo wins', wins + ' / ' + solo], ['Local plays', played - solo],
+    ...(betting ? [['Chips wagered', amount(wagered)]] : []),
+    ...(money || betting || game.slug === 'call-break' ? [
+      [money ? 'Play money lost' : 'Chips lost', amount(spent)],
+      [money ? 'Net play money' : 'Net chips', amount(net)],
+    ] : []),
+  ];
+  return <>
+    <View style={s.line}>
+      <Image style={styles.smallArt} source={art.stats.image} />
+      <View style={styles.grow}>
+        <Text style={s.label}>{game.name}</Text>
+        <Text style={s.copy}>{played ? 'Completed on this device' : 'Finish a game to start tracking.'}</Text>
+      </View>
+    </View>
+    {rows.map(([label, value]) => <View key={label} style={[s.line, s.box]}>
+      <Text style={[s.copy, styles.grow]}>{label}</Text>
+      <Text style={s.label}>{value}</Text>
+    </View>)}
+    {rows.length > 3 && <Text style={s.copy}>Money and chips are for solo play only. Losses count what you paid out on losing results.</Text>}
+    {saveFailed && <Text style={s.copy}>Device storage unavailable. Progress is temporary.</Text>}
+  </>;
+}
 
-const playModes = {
-  dhumbal: {route:'/play/dhumbal',title:'Play Dhumbal / Jhyap',copy:'Lower your hand and call at five points or less. Three rounds for 2–6 seats, solo against computers or local friends.'},
-  jutpatti: {route:'/play/jutpatti',title:'Play Joot Paati / Jutpatti',copy:'Build three pairs with wild cards. A 2–6 seat table with solo computers or private local play.'},
-  baghchal: { route: '/play/baghchal', title: 'Play Baghchal · solo or with a friend', copy: 'Choose Tigers or Goats against an Easy, Medium, or Hard computer, or share the board with a friend. Legal moves stay highlighted as you learn.' },
-  chess: { route: '/play/chess', title: 'Play Chess · solo or with a friend', copy: 'Choose White or Black against an Easy, Medium, or Hard computer, or share the board with a friend. Tap or drag to a highlighted square.' },
-  carrom: { route: '/play/carrom', title: 'Play Carrom · solo, singles or doubles', copy: 'Choose Easy, Medium or Hard computers and either colour, or play locally. Aim with a goti direction preview, then pull the striker to shoot.' },
-  'snakes-and-ladders': { route: '/play/snakes-and-ladders', title: 'Race to 100, 250, 500, or 1,000', copy: 'Pick a random Easy, Medium, or Hard board and race computers or friends. Snake heads move on Hard.' },
-  ludo: { route: '/play/ludo', title: 'Play Ludo solo or with 2–6 players', copy: 'Choose Easy, Medium or Hard computers, or local play. Race on a classic or six-arm board with protected stars.' },
-  'in-between': { route: '/play/in-between', title: 'Play In Between', copy: 'Play solo against Easy, Medium, or Hard computers, or locally with friends. Bet against the pot over five rounds.' },
-  marriage: { route: '/play/marriage', title: 'Play Marriage · solo or with friends', copy: 'Practice against Easy, Medium, or Hard computers, or play locally with 2–5 players.' },
-  flash: { route: '/play/flash', title: 'Play Flash · solo or with friends', copy: 'Choose a boot and play blind or seen against Easy, Medium, or Hard computers, or share a local table.' },
-  kitti: { route: '/play/kitti', title: 'Play Kitti · solo or with friends', copy: 'Build three ordered hands against Easy, Medium, or Hard computers, or play locally. Undecided pots carry into the next deal.' },
-  'call-break': { route: '/play/call-break', title: 'Play a five-deal Call Break match', copy: 'Practice against Easy, Medium, or Hard computers, or play locally. Call tricks and score across five deals.' },
-  'twenty-nine': { route: '/play/twenty-nine', title: 'Play 29 · solo or with friends', copy: 'Bid, pick a hidden trump, and collect points with the teammate across from you.' },
-  joker: { route: '/play/joker', title: 'Avoid the final Joker', copy: 'Play solo against three computers or locally with friends. Discard rank pairs and avoid holding the final Joker.' },
-} as const;
+function Rules({ game }: { game: Game }) {
+  return <>
+    <Text style={s.label}>{game.name} · {game.players} players · {game.duration}</Text>
+    <Text style={s.copy}>{game.summary}</Text>
+    {game.needsValidation && <Text style={[s.box, s.copy]}>{game.needsValidation}</Text>}
+    {[{ title: 'What you need', items: game.equipment }, { title: 'Goal', items: [game.goal] },
+      { title: 'How to play', items: game.rules }, { title: 'House rules', items: game.houseRules }]
+      .filter(section => section.items.length).map(section =>
+        <View key={section.title} style={[s.box, styles.rules]}>
+          <Text style={s.label}>{section.title}</Text>
+          {section.items.map((text, i) => <Text key={i} style={s.copy}>{section.items.length > 1 && `${i + 1}. `}{text}</Text>)}
+        </View>)}
+  </>;
+}
+
+type Panel = 'Play' | 'Shop' | 'Stats' | 'Rules';
 
 export default function GameScreen() {
-  const { left, right, bottom } = useSafeAreaInsets();
   const router = useRouter();
   const { slug } = useLocalSearchParams<{ slug: string }>();
-  const game = games.find((candidate) => candidate.slug === slug);
+  const [panel, setPanel] = useState<Panel>();
+  const game = games.find(candidate => candidate.slug === slug);
+  const { width, height, fontScale } = useWindowDimensions();
+  const { top, bottom, left, right } = useSafeAreaInsets();
+  const wide = width - left - right > 490 && width > height && fontScale < 1.4;
+  const space = height - top - bottom;
+  const size = wide ? Math.min(295, space * .42, width * .32) : Math.min(width * .63, space * .31, 276);
+  const back = () => router.canGoBack() ? router.back() : router.replace('/');
+  if (!game) return <SafeAreaView><Raised label="Back to games" color="#5738dd" onPress={back}><Text style={s.copy}>Game not found · Back to games</Text></Raised></SafeAreaView>;
 
-  if (!game) {
-    return <View style={styles.missing}><Text style={styles.title}>Game not found</Text></View>;
-  }
-  const playMode = playModes[game.slug as keyof typeof playModes];
-
-  return (
-    <ScrollView contentContainerStyle={[styles.page, {
-      paddingLeft: 22 + left, paddingRight: 22 + right, paddingBottom: 50 + bottom,
-    }]}>
-      <Stack.Screen options={{ title: game.name }} />
-      <Text style={styles.nepaliName}>{game.nepaliName}</Text>
-      <Text style={styles.title}>{game.name}</Text>
-      <Text style={styles.summary}>{game.summary}</Text>
-
-      <View style={styles.facts}>
-        <Fact label="Players" value={game.players} />
-        <Fact label="Time" value={game.duration} />
-        <Fact label="Type" value={game.kind} />
+  const { image, color } = art[game.slug];
+  const title = game.name.split(' / ')[0];
+  const short = wide && space < 415;
+  const titleSize = Math.min(short ? 38 : 59, (wide ? width * .45 : width * .9) / (Math.min(11, title.length) * .53));
+  return <ImageBackground source={stadium} imageStyle={s.fill} resizeMode={width > height ? "stretch" : "cover"} style={styles.screen}>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: color + 'a6' }]} />
+    <SafeAreaView style={styles.grow}>
+      <View style={styles.top}>
+        <Raised label="Back to games" color="#2979df" onPress={back} style={s.square}><Text style={s.icon}>‹</Text></Raised>
+        <Raised label="How to play" color="#5234bb" onPress={() => setPanel('Rules')} style={styles.help}>
+          <Lettering size={18}>How to play</Lettering>
+        </Raised>
       </View>
-
-      {game.needsValidation && (
-        <View style={styles.notice}>
-          <Text style={styles.noticeTitle}>Community check needed</Text>
-          <Text style={styles.noticeText}>{game.needsValidation}</Text>
+      <ScrollView contentContainerStyle={[styles.content, wide && styles.wide]}>
+        <View style={[styles.hero, wide && styles.grow]}>
+          <Image source={rays} style={{ position: 'absolute', width: size * 1.95, height: size * 1.95 }} />
+          <Image source={image} resizeMode="contain" style={{ width: size, height: size }} />
+          <View style={styles.title}><Lettering size={titleSize} color="#ffe05a">{title}</Lettering></View>
+          <Text style={styles.meta}>{game.nepaliName} · {game.players} players</Text>
         </View>
-      )}
-
-      <Section title="What you need" items={game.equipment} />
-      <Section title="Goal" items={[game.goal]} />
-      <Section title="How to play" items={game.rules} numbered />
-      {game.houseRules.length > 0 && <Section title="Agree before playing" items={game.houseRules} />}
-
-      {playMode ? (
-        <View style={styles.playCard}>
-          <Text style={styles.placeholderEyebrow}>PLAYABLE PROTOTYPE</Text>
-          <Text style={styles.placeholderTitle}>{playMode.title}</Text>
-          <Text style={styles.placeholderText}>{playMode.copy}</Text>
-          <Pressable style={styles.playButton} onPress={() => router.push(playMode.route)}><Text style={styles.playButtonText}>Play {game.name.split(' / ')[0]}</Text></Pressable>
+        <View style={[styles.actions, wide && styles.grow, short && styles.smallGap]}>
+          {(['Play', 'Shop', 'Stats'] as const).map((item, index) =>
+            <Raised key={item} label={item} color={['#eb393a', '#7130cf', '#1965d9'][index]}
+              style={[styles.button, !index && styles.play, short && styles.short]} onPress={() => setPanel(item)}>
+              <Lettering size={short ? (index ? 24 : 33) : (index ? 30 : 42)}>{item}</Lettering>
+            </Raised>)}
         </View>
-      ) : (
-        <View style={styles.placeholder}>
-          <Text style={styles.placeholderEyebrow}>PLAY MODE</Text>
-          <Text style={styles.placeholderTitle}>Coming in a later milestone</Text>
-          <Text style={styles.placeholderText}>This game’s engine will follow in a later milestone.</Text>
-        </View>
-      )}
-    </ScrollView>
-  );
-}
-
-function Fact({ label, value }: { label: string; value: string }) {
-  return <View style={styles.fact}><Text style={styles.factLabel}>{label}</Text><Text style={styles.factValue}>{value}</Text></View>;
-}
-
-function Section({ title, items, numbered = false }: { title: string; items: string[]; numbered?: boolean }) {
-  return (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      {items.map((item, index) => (
-        <View key={`${title}-${index}`} style={styles.ruleRow}>
-          <Text style={styles.ruleMarker}>{numbered ? `${index + 1}.` : '•'}</Text>
-          <Text style={styles.ruleText}>{item}</Text>
-        </View>
-      ))}
-    </View>
-  );
+      </ScrollView>
+      {panel && <Popup title={panel === 'Play' ? 'Play ' + title : panel} close={() => setPanel(undefined)}>
+        {panel === 'Play' ? <>
+          <Text style={s.copy}>{game.summary}</Text>
+          {(['solo', 'local'] as const).map(mode =>
+            <Raised key={mode} color={mode === 'solo' ? '#d92a64' : '#246adc'} label={mode === 'solo' ? 'Solo' : 'Local players'}
+              style={styles.mode} onPress={() => {
+                setPanel(undefined);
+                router.push({ pathname: `/play/${game.slug}`, params: { mode } });
+              }}>
+              <Lettering size={24}>{mode === 'solo' ? 'Solo' : 'Local players'}</Lettering>
+            </Raised>)}
+        </> : panel === 'Stats' ? <Stats game={game} /> : panel === 'Rules' ? <Rules game={game} /> :
+          game.kind === 'Card' ? <TableDesignPicker shop /> :
+          <View style={styles.hero}>
+            <Image source={art.quests.image} style={styles.shopArt} />
+            <Text style={s.label}>{title} skins</Text>
+            <Text style={s.copy}>Coming soon</Text>
+          </View>}
+      </Popup>}
+    </SafeAreaView>
+  </ImageBackground>;
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 22, paddingBottom: 50, backgroundColor: '#F4ECDD' },
-  missing: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F4ECDD' },
-  nepaliName: { color: '#A93831', fontSize: 15, fontWeight: '700' },
-  title: { color: '#17261F', fontSize: 38, fontWeight: '900', marginTop: 3 },
-  summary: { color: '#425047', fontSize: 17, lineHeight: 25, marginTop: 8 },
-  facts: { flexDirection: 'row', gap: 8, marginTop: 22 },
-  fact: { flex: 1, backgroundColor: '#FFF8EA', padding: 12, borderRadius: 14 },
-  factLabel: { color: '#8A7460', fontSize: 10, fontWeight: '700', textTransform: 'uppercase' },
-  factValue: { color: '#17261F', fontSize: 13, fontWeight: '800', marginTop: 4 },
-  notice: { backgroundColor: '#F4DCA6', borderRadius: 14, padding: 15, marginTop: 18, borderLeftWidth: 4, borderLeftColor: '#A93831' },
-  noticeTitle: { color: '#603B16', fontSize: 14, fontWeight: '800' },
-  noticeText: { color: '#603B16', fontSize: 13, lineHeight: 19, marginTop: 4 },
-  section: { marginTop: 28 },
-  sectionTitle: { color: '#17261F', fontSize: 21, fontWeight: '900', marginBottom: 10 },
-  ruleRow: { flexDirection: 'row', marginBottom: 10 },
-  ruleMarker: { width: 27, color: '#A93831', fontSize: 15, fontWeight: '800' },
-  ruleText: { flex: 1, color: '#33443A', fontSize: 15, lineHeight: 22 },
-  placeholder: { backgroundColor: '#17261F', borderRadius: 20, padding: 20, marginTop: 25 },
-  playCard: { backgroundColor: '#246B57', borderRadius: 20, padding: 20, marginTop: 25 },
-  placeholderEyebrow: { color: '#D5A94E', fontSize: 10, fontWeight: '800', letterSpacing: 1.4 },
-  placeholderTitle: { color: '#FFF8EA', fontSize: 20, fontWeight: '800', marginTop: 5 },
-  placeholderText: { color: '#C8D3CC', fontSize: 14, lineHeight: 21, marginTop: 7 },
-  playButton: { minHeight: 50, backgroundColor: '#D5A94E', borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 17 },
-  playButtonText: { color: '#17261F', fontSize: 15, fontWeight: '900' },
+  screen: { flex: 1, backgroundColor: '#3469d1' },
+  grow: { flex: 1 },
+  top: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingTop: 8 },
+  help: { paddingHorizontal: 14 },
+  content: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 30, paddingHorizontal: 14, paddingBottom: 22, overflow: 'hidden' },
+  wide: { flexDirection: 'row', maxWidth: 920, width: '100%', alignSelf: 'center', paddingBottom: 10, gap: 12 },
+  hero: { justifyContent: 'center', alignItems: 'center', gap: 8 },
+  title: { marginTop: -18, transform: [{ rotate: '-4deg' }] },
+  meta: { marginTop: 4, paddingHorizontal: 14, paddingVertical: 5, backgroundColor: '#221349df', borderRadius: 16, color: 'white', fontWeight: '800', fontSize: 15, textAlign: 'center' },
+  actions: { width: '100%', maxWidth: 320, alignItems: 'center', gap: 13 },
+  smallGap: { gap: 8 },
+  button: { width: '82%', minHeight: 60, paddingVertical: 5 },
+  play: { width: '97%', minHeight: 76 },
+  short: { minHeight: 50, paddingVertical: 4 },
+  mode: { minHeight: 54 },
+  smallArt: { width: 64, height: 64 },
+  shopArt: { width: 112, height: 112 },
+  rules: { gap: 8 },
 });

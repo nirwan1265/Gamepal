@@ -75,5 +75,6 @@ const styles = StyleSheet.create({
   compactStack: { width: 19, height: 19 },
   back: { position: 'absolute', width: 21, height: 21, borderRadius: 3, borderWidth: 1, borderColor: '#F3CF85', backgroundColor: '#98372D' },
   compactBack: { width: 13, height: 13 },
-  count: { color: '#FFF0CE', fontSize: 13, fontWeight: '800' },
+  count: { color: '#FFF0CE', fontSize: 13, fontWeight: '800', backgroundColor: '#15142AEF',
+    paddingHorizontal: 4, borderRadius: 6, overflow: 'hidden' },
 });

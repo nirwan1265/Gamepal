@@ -1,3 +1,4 @@
+import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult } from '@/src/components/TableResult';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
@@ -43,6 +44,7 @@ export default function ChessScreen() {
   const available = Math.min(1220, width - left - right);
   const size = Math.floor(Math.min(boardSize, wide ? (available - 24) / 2 - 12 : available - 28));
   const view = useMemo(() => game && chessView(game), [game]);
+  useCompletedGame('chess', solo, game?.result && { won: game.result.winner === human });
   const botTurn = !!view && !game?.result && solo && view.turn !== human;
   const enabled = !!game && !game.result && !botTurn && !promotion && !ending;
 
@@ -201,10 +203,10 @@ export default function ChessScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#F4ECDD' },
+  page: { flex: 1, backgroundColor: '#EEF2FF' },
   setup: { width: '100%', maxWidth: 660, alignSelf: 'center', padding: 18, gap: 9 },
   nepali: { color: '#86572E', fontWeight: '800', fontSize: 15 },
-  title: { color: '#17261F', fontSize: 36, fontWeight: '900' },
+  title: { color: '#211A54', fontSize: 36, fontWeight: '900' },
   controls: { padding: 8, gap: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   moveList: { marginTop: 8 },
@@ -214,7 +216,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#E9DEC7', borderRadius: 9, borderWidth: 1, borderColor: '#D0B99D' },
   active: { backgroundColor: '#225443', borderColor: '#225443' },
   primary: { alignSelf: 'stretch', backgroundColor: '#DDB362', borderColor: '#B78D43' },
-  actionText: { color: '#17261F', fontWeight: '800', fontSize: 15 },
+  actionText: { color: '#211A54', fontWeight: '800', fontSize: 15 },
   activeText: { color: '#FFF7E6' },
   scrim: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#152019A6', padding: 10 },
   promotion: { alignItems: 'center', backgroundColor: '#FFF8EA', borderRadius: 15, padding: 14, gap: 9 },

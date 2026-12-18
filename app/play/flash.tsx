@@ -1,6 +1,8 @@
+import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult, TableShowdown } from '@/src/components/TableResult';
 import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
 import { FeltChoices } from '@/src/components/FeltChoices';
+import { WagerDock } from '@/src/components/WagerDock';
 import { TableAction } from '@/src/components/TableAction';
 import { ScoreTable } from '@/src/components/ScoreTable';
 import { sortCardsBySuit } from '@/src/games/cardOrder';
@@ -59,6 +61,8 @@ export default function FlashPlayScreen() {
   const { source: draggedAmount, position: dragPosition, move: moveChip, drop: dropChip, cancel: cancelChipDrag } =
     useTableDrag<number>(round, () => tableRef.current ?? undefined, potRef, FLASH_CHIP_SIZE);
   const moving = !!playback;
+  useCompletedGame('flash', solo, round?.result && { won: round.winnerId === 0,
+    change: round.result[0].change, wagered: round.result[0].contribution });
   const botTurn=!!round&&!round.result&&solo&&round.currentPlayer!==0;
 
   const finishDeal = useCallback(() => {
@@ -139,8 +143,8 @@ export default function FlashPlayScreen() {
   const handOrder = useHandOrder(viewer?.id, viewer?.hand, true);
   const activePlayers = useMemo(() => round?.players.filter((player) => player.status === 'blind' || player.status === 'seen') ?? [], [round]);
   const betRange = round && activePlayer ? legalBetRange(round.currentStake, activePlayer.status === 'seen', Number.POSITIVE_INFINITY) : undefined;
-  const betAmount = Math.floor(Number(betInput));
-  const validBetAmount = !!betRange && Number.isFinite(betAmount) && betAmount >= betRange.min && betAmount <= betRange.max;
+  const betAmount = Number(betInput);
+  const validBetAmount = !!betRange && Number.isInteger(betAmount) && betAmount >= betRange.min && betAmount <= betRange.max;
 
   function changeBetInput(value: string) {
     cancelChipDrag();
@@ -303,13 +307,15 @@ export default function FlashPlayScreen() {
   const canRequestShow = !!activePlayer && activePlayers.length === 2 && !(activePlayer.status === 'seen' && opponent?.status === 'blind');
   const needsReveal = !turnReady && !botTurn && !request && !sideReview && !round.result && !showdownOverlay;
   const betMode = seat.status === 'blind' ? 'Blind bet' : 'Seen bet';
-  const betControls = betRange && <>
-    <TextInput accessibilityLabel="Bet amount" editable={!moving} value={betInput} onChangeText={changeBetInput}
-      keyboardType="number-pad" style={styles.betInput} />
-    <TableAction rail label="Min" hint="Minimum bet" disabled={moving} onPress={() => changeBetInput(String(Math.ceil(betRange.min)))} />
-    <TableAction rail label="Max" hint="Maximum bet" disabled={moving} onPress={() => changeBetInput(betRange.max.toString())} />
-    <TableAction rail label="Bet" hint="Put chips in" emphasized disabled={moving || !validBetAmount} onPress={placeBet} />
-  </>;
+  const callAmount = Math.ceil(betRange?.min ?? 0);
+  const betControls = turnReady && betRange && <WagerDock label="Bet amount" min={callAmount}
+    max={Math.floor(betRange.max)} value={betInput} onChange={changeBetInput} disabled={moving}>
+    <TableAction rail stretch danger label="Fold" hint="Pack / fold" disabled={moving} onPress={fold} />
+    <TableAction rail stretch label="Call" amount={callAmount} hint={`Call ${formatChips(callAmount)}`}
+      disabled={moving} onPress={() => act({ type: 'bet', amount: callAmount })} />
+    <TableAction rail stretch emphasized label="Raise" amount={validBetAmount && betAmount > callAmount ? betAmount : undefined}
+      hint="Put chips in" disabled={moving || !validBetAmount || betAmount <= callAmount} onPress={placeBet} />
+  </WagerDock>;
   const showControl = activePlayers.length === 2 && <TableAction rail label={`Show · ${showCost}`}
     hint={canRequestShow ? `Pay ${formatChips(showCost)} for show` : 'Cannot show a blind player'}
     disabled={moving || !canRequestShow} onPress={requestShow} />;
@@ -364,11 +370,7 @@ export default function FlashPlayScreen() {
       <PlayColumns cardTable dealing={!!dealing} contentStyle={styles.tablePage} locked={moving} railWidth={128}
         controlsKey={`${round.currentPlayer}:${round.turnReady}:${moving}`}
         railStatus={!round.result ? message || botError || (botTurn && !request ? turnName : undefined) : undefined}
-        railStart={!round.result && !showdownOverlay && <>
-          {turnReady && sideOpponent && <TableAction rail label={`Side show · ${round.currentStake * 2}`} hint="Request side show"
-            disabled={moving} onPress={() => act({ type: 'side-show' })} />}
-          {turnReady && <TableAction rail label="Fold" hint="Pack / fold" disabled={moving} onPress={fold} />}
-        </>} railEnd={wagerChip} hand={
+        railStart={wagerChip} wagerPanel={betControls} hand={
         <TableHand seat={seat.id} name={seat.name} active={turnReady} empty="Packed"
           trailing={!wide && wagerChip}
           reorder={turnReady && !moving ? { ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder,
@@ -392,13 +394,14 @@ export default function FlashPlayScreen() {
           <FlashPot amount={round.pot} stake={round.currentStake} wager={showing ? undefined : playback?.wager} onPaid={onPaid}
             potRef={potRef} compact={short} dropActive={draggedAmount !== undefined && canDragChip} />
           {needsReveal && <FeltChoices title={turnName}><TableAction rail label="Begin my turn" emphasized onPress={beginTurn} /></FeltChoices>}
-          {turnReady && <FeltChoices title={betRange
-            ? `${betMode} · ${Math.ceil(betRange.min).toLocaleString()}–${formatChips(betRange.max)}`
-            : 'No legal bet · Pack this hand'}>
-            {betControls}
+          {turnReady && <View style={styles.betInfo}>
+            <Text style={styles.betCaption}>{betRange ? betMode : 'No legal bet'}</Text>
             {showControl}
-            {!wide && <TableAction rail label="Fold" hint="Pack / fold" disabled={moving} onPress={fold} />}
-          </FeltChoices>}
+            {sideOpponent && <TableAction rail label={`Side show · ${round.currentStake * 2}`} hint="Request side show"
+              disabled={moving} onPress={() => act({ type: 'side-show' })} />}
+            {!betRange && <TableAction rail danger label="Fold" hint="Pack / fold" disabled={moving} onPress={fold} />}
+          </View>}
+          {!wide && betControls}
           {!!sideNote && !round.result && !moving && <Text accessibilityLiveRegion="polite" style={styles.sideNote}>{sideNote}</Text>}
         </CardTable>
       }>
@@ -460,49 +463,50 @@ function formatSigned(amount: number): string {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#F4ECDD' },
+  safeArea: { flex: 1, backgroundColor: '#EEF2FF' },
   live: { flex: 1 },
   setupPage: { padding: 20, paddingBottom: 48 },
-  eyebrow: { color: '#D5A94E', fontSize: 11, fontWeight: '900', letterSpacing: 1.4, textAlign: 'center' },
-  setupTitle: { color: '#17261F', fontSize: 34, fontWeight: '900', textAlign: 'center', marginTop: 7 },
-  setupText: { color: '#425047', fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 8, marginBottom: 18 },
-  label: { color: '#17261F', fontSize: 12, fontWeight: '900', marginTop: 14, marginBottom: 7, textTransform: 'uppercase', letterSpacing: 0.6 },
-  hint: { color: '#786C5E', fontSize: 11, lineHeight: 16, marginTop: 7 },
-  stepper: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', backgroundColor: '#FFF8EA', borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: '#DCCFB9' },
-  stepButton: { width: 54, minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E7DDC9' },
-  stepText: { color: '#17261F', fontSize: 25, fontWeight: '800' },
-  stepValue: { color: '#17261F', width: 58, textAlign: 'center', fontSize: 19, fontWeight: '900' },
+  eyebrow: { color: '#FFBA36', fontSize: 11, fontWeight: '900', letterSpacing: 1.4, textAlign: 'center' },
+  setupTitle: { color: '#211A54', fontSize: 34, fontWeight: '900', textAlign: 'center', marginTop: 7 },
+  setupText: { color: '#44476B', fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 8, marginBottom: 18 },
+  label: { color: '#211A54', fontSize: 12, fontWeight: '900', marginTop: 14, marginBottom: 7, textTransform: 'uppercase', letterSpacing: 0.6 },
+  hint: { color: '#55577A', fontSize: 11, lineHeight: 16, marginTop: 7 },
+  stepper: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', backgroundColor: '#FFF8EA', borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: '#C7CCEE' },
+  stepButton: { width: 54, minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: '#DADFFC' },
+  stepText: { color: '#211A54', fontSize: 25, fontWeight: '800' },
+  stepValue: { color: '#211A54', width: 58, textAlign: 'center', fontSize: 19, fontWeight: '900' },
   inputRow: { flexDirection: 'row', gap: 10 }, inputHalf: { flex: 1 },
-  input: { minHeight: 48, backgroundColor: '#FFF8EA', borderWidth: 1, borderColor: '#DCCFB9', borderRadius: 12, paddingHorizontal: 13, color: '#17261F', fontSize: 15, marginBottom: 8 },
+  input: { minHeight: 48, backgroundColor: '#FFF8EA', borderWidth: 1, borderColor: '#C7CCEE', borderRadius: 12, paddingHorizontal: 13, color: '#211A54', fontSize: 15, marginBottom: 8 },
   choiceRow: { flexDirection: 'row', gap: 9 },
-  choice: { flex: 1, minHeight: 48, backgroundColor: '#E7DDC9', borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' },
-  choiceSelected: { backgroundColor: '#F4DCA6', borderColor: '#D5A94E' }, choiceText: { color: '#603B16', fontWeight: '800' }, choiceTextSelected: { color: '#17261F' },
-  goldButton: { minHeight: 52, backgroundColor: '#D5A94E', borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 16, paddingHorizontal: 15 },
-  goldButtonText: { color: '#17261F', fontSize: 15, fontWeight: '900' },
-  playMoney: { color: '#786C5E', fontSize: 10, textAlign: 'center', marginTop: 10 },
-  error: { color: '#A93831', fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 10, fontWeight: '700' },
-  handoffText: { color: '#C8D3CC', fontSize: 15, lineHeight: 23, maxWidth: 360, textAlign: 'center', marginTop: 10 },
+  choice: { flex: 1, minHeight: 48, backgroundColor: '#DADFFC', borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' },
+  choiceSelected: { backgroundColor: '#FFDC7A', borderColor: '#FFBA36' }, choiceText: { color: '#392764', fontWeight: '800' }, choiceTextSelected: { color: '#211A54' },
+  goldButton: { minHeight: 52, backgroundColor: '#FFBA36', borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 16, paddingHorizontal: 15 },
+  goldButtonText: { color: '#211A54', fontSize: 15, fontWeight: '900' },
+  playMoney: { color: '#55577A', fontSize: 10, textAlign: 'center', marginTop: 10 },
+  error: { color: '#B51C50', fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 10, fontWeight: '700' },
+  handoffText: { color: '#D7DAFF', fontSize: 15, lineHeight: 23, maxWidth: 360, textAlign: 'center', marginTop: 10 },
   tablePage: { padding: 4, paddingBottom: 16, gap: 10, width: '100%', maxWidth: 720, alignSelf: 'center' },
   tableHeader: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  stat: { flexGrow: 1, minWidth: '23%', backgroundColor: '#17261F', borderRadius: 12, padding: 10 }, statLabel: { color: '#C8D3CC', fontSize: 12, fontWeight: '800', textTransform: 'uppercase' }, statValue: { color: '#FFF8EA', fontSize: 16, fontWeight: '900', marginTop: 3 },
+  stat: { flexGrow: 1, minWidth: '23%', backgroundColor: '#211A54', borderRadius: 12, padding: 10 }, statLabel: { color: '#D7DAFF', fontSize: 12, fontWeight: '800', textTransform: 'uppercase' }, statValue: { color: '#FFF8EA', fontSize: 16, fontWeight: '900', marginTop: 3 },
   handArea: { backgroundColor: '#1C5546', borderRadius: 14, padding: 10, alignItems: 'center' }, handLabel: { color: '#FFF8EA', fontSize: 12, fontWeight: '900', marginBottom: 9 }, cards: { flexDirection: 'row', gap: 9 },
-  betTitle: { color: '#17261F', fontSize: 17, fontWeight: '900' },
+  betTitle: { color: '#211A54', fontSize: 17, fontWeight: '900' },
   betChip: { minHeight: 52, minWidth: 74, paddingHorizontal: 6, paddingVertical: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1C5546', borderRadius: 9 },
   railBetChip: { minHeight: 44, minWidth: 58, flexDirection: 'row', gap: 4, borderWidth: 1, borderColor: '#B29164' },
   betChipText: { color: '#FFF4D4', fontSize: 14, fontWeight: '900' },
   betChipHint: { color: '#E3F2EB', fontSize: 12, fontWeight: '700' },
   chipLifted: { opacity: 0 },
   chipPreview: { position: 'absolute', top: 0, left: 0, zIndex: 21 },
-  betInput: { width: 66, minHeight: 44, borderRadius: 8, paddingHorizontal: 6, color: '#17261F', backgroundColor: '#FFF8EA', textAlign: 'center', fontWeight: '800' },
-  message: { color: '#603B16', fontSize: 11, lineHeight: 17, textAlign: 'center', marginTop: 9 },
+  betInfo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 4 },
+  betCaption: { fontWeight: '800', color: '#FFF2B9', backgroundColor: '#15142AF2', borderRadius: 10, overflow: 'hidden', padding: 6 },
+  message: { color: '#392764', fontSize: 11, lineHeight: 17, textAlign: 'center', marginTop: 9 },
   sideActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
   sideHand: { alignItems: 'center', gap: 2 },
   sideNote: { marginTop: 4, color: '#FFF4D4', fontSize: 13, fontWeight: '800', textAlign: 'center' },
-  showButton: { minHeight: 48, backgroundColor: '#246B57', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 10 }, showButtonText: { color: '#FFF8EA', fontWeight: '900' },
-  foldButton: { minHeight: 48, backgroundColor: '#A93831', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 9 }, foldButtonText: { color: '#FFF8EA', fontWeight: '900' }, disabled: { opacity: 0.4 },
+  showButton: { minHeight: 48, backgroundColor: '#4148B4', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 10 }, showButtonText: { color: '#FFF8EA', fontWeight: '900' },
+  foldButton: { minHeight: 48, backgroundColor: '#B51C50', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 9 }, foldButtonText: { color: '#FFF8EA', fontWeight: '900' }, disabled: { opacity: 0.4 },
   resultHand: { gap: 6, padding: 9, borderRadius: 9, backgroundColor: '#FFF8EA' },
-  resultHandTitle: { color: '#17261F', fontWeight: '800' },
+  resultHandTitle: { color: '#211A54', fontWeight: '800' },
   resultCards: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
 
-  linkButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 8 }, linkText: { color: '#D5A94E', fontWeight: '900' },
+  linkButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 8 }, linkText: { color: '#FFBA36', fontWeight: '900' },
 });

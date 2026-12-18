@@ -50,7 +50,7 @@ export function TableHand({ seat, name, active, children, empty, leading, traili
   dropActive?: boolean;
   fullTargets?: boolean;
 }) {
-  const { wide, short } = useWidePlay();
+  const { wide, short, availableWidth } = useWidePlay();
   const sizes = useCardSizes();
   const centered = useContext(CardHandRailHeight) > 0;
   const [width, setWidth] = useState(0);
@@ -60,7 +60,7 @@ export function TableHand({ seat, name, active, children, empty, leading, traili
   const drag = useRef<Drag | undefined>(undefined);
   const version = useRef(0);
   const cards = Children.toArray(children);
-  const compactGrid = centered && short && !!fullTargets && cards.length > 0;
+  const compactGrid = centered && (short || availableWidth < 660) && !!fullTargets && cards.length > 0;
   const gap = cards.length > 2 ? Math.max(-4, 44 - sizes.dense.width) : 5;
   const looseWidth = sizes.dense.width + Math.max(0, cards.length - 1) * (sizes.dense.width + gap);
   const advance = cardAdvance(width, sizes.dense.width, cards.length, gap);
@@ -132,8 +132,8 @@ export function TableHand({ seat, name, active, children, empty, leading, traili
   }
 
   const companions = preview?.companions ?? [];
-  return <View ref={handRef} collapsable={false} style={[styles.hand, wide && styles.wideHand, centered && (leading ? styles.centeredWithLeading : styles.centeredHand),
-    centered && !grid && styles.centeredLooseHand, compactGrid && styles.compactGridHand, dropActive && styles.dropActive]} testID="table-hand">
+  return <View ref={handRef} collapsable={false} style={[styles.hand, wide && styles.wideHand, centered && (leading || trailing || (availableWidth < 620 && !grid) ? styles.centeredWithLeading : styles.centeredHand),
+    centered && (!grid || !cards.length) && styles.centeredLooseHand, compactGrid && styles.compactGridHand, dropActive && styles.dropActive]} testID="table-hand">
     <View pointerEvents="none" accessible accessibilityLabel={`Your seat, ${name}`} style={[styles.avatar, wide && styles.railAvatar, compactGrid && styles.gridAvatar]}>
       <TableSeatAvatar seat={seat} active={active} compact />
     </View>
@@ -171,7 +171,7 @@ export function TableHand({ seat, name, active, children, empty, leading, traili
       })}
       {!grid && preview?.insertion !== undefined && order && <View pointerEvents="none"
         style={[styles.dropMark, { left: preview.insertion * advance, zIndex: cards.length + 1 }]} />}
-    </View> : empty && <Text style={styles.empty}>{empty}</Text>}
+    </View> : empty && <Text style={[styles.empty, centered && grid && styles.emptyGrid]}>{empty}</Text>}
     {trailing}
   </View>;
 }
@@ -185,10 +185,10 @@ const styles = StyleSheet.create({
   centeredHand: { marginTop: 0, paddingRight: 44 },
   centeredWithLeading: { marginTop: 0 },
   centeredLooseHand: { justifyContent: 'center' },
-  compactGridHand: { paddingHorizontal: 0 },
+  compactGridHand: { paddingLeft: 0, paddingRight: 0 },
   avatar: { width: 44, alignItems: 'center', flexShrink: 0 },
   railAvatar: { backgroundColor: '#2E3328', borderWidth: 1, borderColor: '#967A56', borderRadius: 13, paddingVertical: 2 },
-  gridAvatar: { position: 'absolute', left: -48, top: '38%' },
+  gridAvatar: { position: 'absolute', left: -48, bottom: 48 },
   dropActive: { borderColor: '#FFD886', backgroundColor: '#295849' },
   cards: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', paddingTop: 8, paddingBottom: 4 },
   centeredCards: { justifyContent: 'center' },
@@ -196,4 +196,5 @@ const styles = StyleSheet.create({
   targetOutline: { ...StyleSheet.absoluteFill, borderRadius: 7, borderWidth: 2, borderColor: '#FFD886' },
   dropMark: { position: 'absolute', top: 6, bottom: 3, width: 2, borderRadius: 1, backgroundColor: '#FFD886' },
   empty: { flex: 1, color: '#FFF8EA', fontSize: 14, fontWeight: '700' },
+  emptyGrid: { flex: 0, flexShrink: 1 },
 });

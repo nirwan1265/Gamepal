@@ -1,3 +1,4 @@
+import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult } from '@/src/components/TableResult';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
@@ -60,6 +61,7 @@ export default function TwentyNineScreen() {
   const anchors = useRef(new Map<string, CardAnchor>());
   const controls = useRef<ComponentRef<typeof ScrollView>>(null);
   const { cue } = useGameFeedback();
+  useCompletedGame('twenty-nine', solo, round?.result?.matchWinner === undefined ? undefined : { won: round.result.matchWinner === teamOf(0) });
   const bot = !!round && round.phase !== 'result' && solo && round.current !== 0;
   const viewer = round?.players[solo ? 0 : round.current];
   const handOrder = useHandOrder(viewer?.id, viewer?.hand);
@@ -262,17 +264,17 @@ export default function TwentyNineScreen() {
             : <FeltChoices title={round.phase === 'bid'
               ? bot ? `${active.name} · Bidding` : showHand ? 'Raise the bid or pass' : `Pass to ${active.name}`
               : bot ? `${active.name} · Choosing trump` : showHand ? 'Choose your hidden trump' : `Pass to ${active.name}`}>
-              {!showHand && !playback && !ending && <Button primary label="Reveal my hand" press={revealHand} />}
+              {!showHand && !playback && !ending && <TableAction rail emphasized label="Reveal my hand" onPress={revealHand} />}
               {turnReady && round.phase === 'bid' && <>
                 {currentBid <= RULES_29.maxBid && <>
-                  {bid > currentBid && <Button label="Lower bid" press={() => setSelectedBid(bid - 1)} />}
-                  <Button primary label={`Bid ${bid}`} press={() => act({ type: 'bid', value: bid })} />
-                  {bid < RULES_29.maxBid && <Button label="Raise bid" press={() => setSelectedBid(bid + 1)} />}
+                  {bid > currentBid && <TableAction rail label="Lower bid" onPress={() => setSelectedBid(bid - 1)} />}
+                  <TableAction rail emphasized label={`Bid ${bid}`} onPress={() => act({ type: 'bid', value: bid })} />
+                  {bid < RULES_29.maxBid && <TableAction rail label="Raise bid" onPress={() => setSelectedBid(bid + 1)} />}
                 </>}
-                <Button label="Pass" press={() => act({ type: 'pass' })} />
+                <TableAction rail danger label="Pass" onPress={() => act({ type: 'pass' })} />
               </>}
               {turnReady && round.phase === 'trump' && SUITS_29.map(suit =>
-                <Button key={suit} label={`${suitSymbols[suit]} ${suit}`} press={() => act({ type: 'trump', suit })} />)}
+                <TableAction rail key={suit} label={`${suitSymbols[suit]} ${suit}`} onPress={() => act({ type: 'trump', suit })} />)}
             </FeltChoices>}
         </CardTable>
       }>
@@ -306,18 +308,18 @@ export default function TwentyNineScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#F4ECDD' },
+  page: { flex: 1, backgroundColor: '#EEF2FF' },
   live: { flex: 1 },
   setup: { width: '100%', maxWidth: 660, alignSelf: 'center', padding: 18, gap: 10 },
-  title: { color: '#17261F', fontSize: 36, fontWeight: '900' },
+  title: { color: '#211A54', fontSize: 36, fontWeight: '900' },
   controls: { gap: 8, padding: 3 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   copy: { color: '#415648', fontSize: 13, fontWeight: '700' },
   button: { minHeight: 44, paddingHorizontal: 11, paddingVertical: 5, borderRadius: 9,
     justifyContent: 'center', alignItems: 'center', backgroundColor: '#EBDEC4' },
-  primary: { backgroundColor: '#D5A94E' },
+  primary: { backgroundColor: '#FFBA36' },
   selected: { backgroundColor: '#205A48' },
-  buttonText: { color: '#17261F', fontWeight: '900', fontSize: 13 },
+  buttonText: { color: '#211A54', fontWeight: '900', fontSize: 13 },
   selectedText: { color: '#FFF8EA' },
   lifted: { opacity: 0 },
 });

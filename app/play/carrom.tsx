@@ -1,3 +1,4 @@
+import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult } from '@/src/components/TableResult';
 import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
 import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
@@ -25,6 +26,7 @@ export default function CarromScreen() {
   const busy=playing!==undefined;
   const initialSolo = useInitialSolo();
   const [solo,setSolo]=useState(initialSolo),[difficulty,setDifficulty]=useState<Difficulty>('medium'),[humanSeat,setHumanSeat]=useState(0);
+  useCompletedGame('carrom', solo, game?.winner === undefined ? undefined : { won: game.winner === humanSeat });
   const bot=Boolean(game && solo && game.current!==humanSeat && game.winner===undefined);
   const [extraControls,setExtraControls]=useState(false);
   const [strikerHeld, setStrikerHeld] = useState(false);

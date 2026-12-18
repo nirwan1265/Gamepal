@@ -1,3 +1,4 @@
+import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult, TableShowdown } from '@/src/components/TableResult';
 import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
 import { FeltChoices } from '@/src/components/FeltChoices';
@@ -69,6 +70,8 @@ export default function KittiPlayScreen() {
   const { cue } = useGameFeedback();
   const [solo,setSolo]=useState(initialSolo),[difficulty,setDifficulty]=useState<Difficulty>('easy');
   const [botError,setBotError]=useState(''),[retry,setRetry]=useState(0);
+  useCompletedGame('kitti', solo, round?.result && { won: round.result.resolution.winnerId === 0,
+    change: (round.result.resolution.winnerId === 0 ? round.pot : 0) - round.boot, wagered: round.boot });
   const botTurn=!!round&&!round.result&&solo&&round.currentPlayer!==0;
   const activePlayer = round?.players[round.currentPlayer];
   const draft = activePlayer?.draft ?? [];
@@ -596,34 +599,34 @@ function formatSigned(value: number) { return `${value >= 0 ? '+' : ''}${value.t
 
 const styles = StyleSheet.create({
   winningTypes: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
-  winningType: { backgroundColor: '#F3E7CC', borderRadius: 8, padding: 6, gap: 4 },
-  winningTypeLabel: { textAlign: 'center', color: '#263B32', fontSize: 12, fontWeight: '800' },
-  safeArea: { flex: 1, backgroundColor: '#F4ECDD' },
-  setupPage: { padding: 20, paddingBottom: 45 }, eyebrow: { color: '#D5A94E', fontSize: 10, fontWeight: '900', letterSpacing: 1.4, textAlign: 'center' }, setupTitle: { color: '#17261F', fontSize: 34, fontWeight: '900', textAlign: 'center', marginTop: 7 }, setupCopy: { color: '#425047', fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 8, marginBottom: 15 },
-  label: { color: '#17261F', fontSize: 11, fontWeight: '900', marginTop: 14, marginBottom: 7, letterSpacing: 0.7 }, hint: { color: '#786C5E', fontSize: 11, lineHeight: 16, marginTop: 7 }, hintCenter: { color: '#786C5E', fontSize: 10, textAlign: 'center', marginTop: 9 },
-  stepper: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', backgroundColor: '#FFF8EA', borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: '#DCCFB9' }, stepButton: { width: 54, minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E7DDC9' }, stepText: { fontSize: 25, fontWeight: '800', color: '#17261F' }, stepValue: { width: 58, textAlign: 'center', fontSize: 19, fontWeight: '900', color: '#17261F' },
-  input: { minHeight: 48, backgroundColor: '#FFF8EA', borderWidth: 1, borderColor: '#DCCFB9', borderRadius: 12, paddingHorizontal: 13, color: '#17261F', fontSize: 15, marginBottom: 8 }, choiceRow: { flexDirection: 'row', gap: 9 }, choice: { flex: 1, minHeight: 48, backgroundColor: '#E7DDC9', borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' }, choiceSelected: { backgroundColor: '#F4DCA6', borderColor: '#D5A94E' }, choiceText: { color: '#603B16', fontWeight: '800' }, choiceTextSelected: { color: '#17261F' },
-  goldButton: { minHeight: 52, backgroundColor: '#D5A94E', borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 14, paddingHorizontal: 18 }, goldText: { color: '#17261F', fontSize: 14, fontWeight: '900' },
+  winningType: { backgroundColor: '#E7E6FF', borderRadius: 8, padding: 6, gap: 4 },
+  winningTypeLabel: { textAlign: 'center', color: '#312270', fontSize: 12, fontWeight: '800' },
+  safeArea: { flex: 1, backgroundColor: '#EEF2FF' },
+  setupPage: { padding: 20, paddingBottom: 45 }, eyebrow: { color: '#FFBA36', fontSize: 10, fontWeight: '900', letterSpacing: 1.4, textAlign: 'center' }, setupTitle: { color: '#211A54', fontSize: 34, fontWeight: '900', textAlign: 'center', marginTop: 7 }, setupCopy: { color: '#44476B', fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 8, marginBottom: 15 },
+  label: { color: '#211A54', fontSize: 11, fontWeight: '900', marginTop: 14, marginBottom: 7, letterSpacing: 0.7 }, hint: { color: '#55577A', fontSize: 11, lineHeight: 16, marginTop: 7 }, hintCenter: { color: '#55577A', fontSize: 10, textAlign: 'center', marginTop: 9 },
+  stepper: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', backgroundColor: '#FFF8EA', borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: '#C7CCEE' }, stepButton: { width: 54, minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: '#DADFFC' }, stepText: { fontSize: 25, fontWeight: '800', color: '#211A54' }, stepValue: { width: 58, textAlign: 'center', fontSize: 19, fontWeight: '900', color: '#211A54' },
+  input: { minHeight: 48, backgroundColor: '#FFF8EA', borderWidth: 1, borderColor: '#C7CCEE', borderRadius: 12, paddingHorizontal: 13, color: '#211A54', fontSize: 15, marginBottom: 8 }, choiceRow: { flexDirection: 'row', gap: 9 }, choice: { flex: 1, minHeight: 48, backgroundColor: '#DADFFC', borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' }, choiceSelected: { backgroundColor: '#FFDC7A', borderColor: '#FFBA36' }, choiceText: { color: '#392764', fontWeight: '800' }, choiceTextSelected: { color: '#211A54' },
+  goldButton: { minHeight: 52, backgroundColor: '#FFBA36', borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 14, paddingHorizontal: 18 }, goldText: { color: '#211A54', fontSize: 14, fontWeight: '900' },
   liveTable: { flex: 1, minHeight: 0 },
-  arrangePage: { padding: 4, paddingBottom: 16 }, potBar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 5, width: '100%', backgroundColor: '#17261F', borderRadius: 14, padding: 13 }, potLabel: { color: '#C8D3CC', fontSize: 12, fontWeight: '800' }, potValue: { color: '#FFF8EA', fontSize: 16, fontWeight: '900', marginTop: 3 },
+  arrangePage: { padding: 4, paddingBottom: 16 }, potBar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 5, width: '100%', backgroundColor: '#211A54', borderRadius: 14, padding: 13 }, potLabel: { color: '#D7DAFF', fontSize: 12, fontWeight: '800' }, potValue: { color: '#FFF8EA', fontSize: 16, fontWeight: '900', marginTop: 3 },
   groupStrip: { flexDirection: 'row', flexShrink: 0, gap: 3 },
   railPotBar: { maxWidth: 370, paddingVertical: 5, paddingHorizontal: 9, borderRadius: 8 },
   shortFeltPanel: { maxWidth: 264 },
-  stagedGroup: { width: 65, minHeight: 68, justifyContent: 'center', backgroundColor: '#F3E7CC', borderRadius: 8,
+  stagedGroup: { width: 65, minHeight: 68, justifyContent: 'center', backgroundColor: '#E7E6FF', borderRadius: 8,
     borderWidth: 2, borderColor: '#AE9B7C', padding: 2, gap: 2 },
   groupIndex: { color: '#712E27', fontSize: 12, fontWeight: '900', textAlign: 'center' },
   groupCards: { flexDirection: 'row', justifyContent: 'center', gap: 1 },
   groupCard: { flex: 1, minWidth: 0, minHeight: 38, justifyContent: 'center', backgroundColor: '#FFFDF8', borderRadius: 3 },
   emptyCard: { backgroundColor: 'transparent', borderWidth: 1, borderStyle: 'dashed', borderColor: '#8DAF9D' },
-  cardFace: { color: '#17261F', textAlign: 'center', fontSize: 13, lineHeight: 15, fontWeight: '900' },
+  cardFace: { color: '#211A54', textAlign: 'center', fontSize: 13, lineHeight: 15, fontWeight: '900' },
   smallCardFace: { fontSize: 11 },
   tinyCards: { flexDirection: 'row', gap: 3, marginTop: 5 },
   redInk: { color: '#A3312B' },
   groupKind: { color: '#1C5746', fontSize: 12, fontWeight: '800', textAlign: 'center' },
-  addButton: { minHeight: 50, backgroundColor: '#246B57', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 15 }, addText: { color: '#FFF8EA', fontWeight: '900' }, packButton: { minHeight: 48, backgroundColor: '#A93831', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 9 }, packText: { color: '#FFF8EA', fontWeight: '900' }, disabled: { opacity: 0.4 }, error: { color: '#A93831', fontSize: 12, fontWeight: '700', textAlign: 'center', marginTop: 10 },
+  addButton: { minHeight: 50, backgroundColor: '#4148B4', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 15 }, addText: { color: '#FFF8EA', fontWeight: '900' }, packButton: { minHeight: 48, backgroundColor: '#B51C50', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 9 }, packText: { color: '#FFF8EA', fontWeight: '900' }, disabled: { opacity: 0.4 }, error: { color: '#B51C50', fontSize: 12, fontWeight: '700', textAlign: 'center', marginTop: 10 },
   historyRow: { flexDirection: 'row', gap: 6, marginTop: 6 },
   historyButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: '#E9DFC9' },
-  historyText: { color: '#17382E', fontWeight: '800' },
+  historyText: { color: '#291E64', fontWeight: '800' },
   showing: { width: '100%', maxWidth: 530, padding: 4, marginTop: 4, gap: 3, borderRadius: 10,
     backgroundColor: '#154C3B', borderWidth: 2, borderColor: '#9EBEAA' },
   playedGroups: { flexDirection: 'row', justifyContent: 'center', gap: 3 },
@@ -637,6 +640,6 @@ const styles = StyleSheet.create({
   dragLayer: { ...StyleSheet.absoluteFill, zIndex: 20 },
   returnPreview: { position: 'absolute', top: 0, left: 0, ...GROUP_PREVIEW },
   previewCard: { position: 'absolute' },
-  roundWins: { flexDirection: 'row', gap: 7, marginTop: 18 }, roundWin: { flex: 1, backgroundColor: '#246B57', borderRadius: 12, padding: 10 }, roundNumber: { color: '#C8D3CC', fontSize: 7, fontWeight: '900' }, roundWinner: { color: '#FFF8EA', fontSize: 11, fontWeight: '900', marginTop: 4 }, playerResult: { borderTopWidth: 1, borderTopColor: '#E3D7C2', padding: 10 }, playerResultName: { color: '#17261F', fontSize: 12, fontWeight: '900' }, groupResultRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 8 }, resultGroup: { backgroundColor: '#F4ECDD', borderRadius: 9, padding: 6 }, packed: { color: '#A93831', fontSize: 10, marginTop: 5 }, quitButton: { minHeight: 49, borderWidth: 1, borderColor: '#D5A94E', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 9 }, quitText: { color: '#D5A94E', fontWeight: '900' },
+  roundWins: { flexDirection: 'row', gap: 7, marginTop: 18 }, roundWin: { flex: 1, backgroundColor: '#4148B4', borderRadius: 12, padding: 10 }, roundNumber: { color: '#D7DAFF', fontSize: 7, fontWeight: '900' }, roundWinner: { color: '#FFF8EA', fontSize: 11, fontWeight: '900', marginTop: 4 }, playerResult: { borderTopWidth: 1, borderTopColor: '#E3D7C2', padding: 10 }, playerResultName: { color: '#211A54', fontSize: 12, fontWeight: '900' }, groupResultRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 8 }, resultGroup: { backgroundColor: '#EEF2FF', borderRadius: 9, padding: 6 }, packed: { color: '#B51C50', fontSize: 10, marginTop: 5 }, quitButton: { minHeight: 49, borderWidth: 1, borderColor: '#FFBA36', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 9 }, quitText: { color: '#FFBA36', fontWeight: '900' },
 
 });

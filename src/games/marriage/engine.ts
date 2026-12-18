@@ -7,6 +7,8 @@ export type Player={id:number;name:string;hand:Card[];dealtCardIds:string[];open
 export type Round={players:Player[];stock:Card[];discardPile:Card[];currentPlayer:number;firstPlayer?:number;handVisible:boolean;hasDrawn:boolean;drawnCardId?:string;maalCard?:Card;winnerId?:number;result?:SettlementRow[]};
 type PlayOptions = { randomIndex?: (length: number) => number; random?: () => number; balances?: number[]; stake?: number };
 export type MarriageGroupAction =
+  | { type: 'toggle-dubli' }
+  | { type: 'return-opening'; groupIndex: number }
   | { type: 'group'; ids: string[] }
   | { type: 'extend-final'; groupIndex: number; cardId: string }
   | { type: 'swap-hand-final'; groupIndex: number; cardId: string; targetCardId: string }
@@ -18,7 +20,6 @@ export type MarriageAction = MarriageGroupAction
   | { type: 'see-maal' }
   | { type: 'draw'; source: 'stock' | 'discard' }
   | { type: 'discard'; id: string }
-  | { type: 'toggle-dubli' }
   | { type: 'win'; id?: string };
 export function createRound(names:string[],random=Math.random, firstPlayer=0):Round{
   const deal=dealMarriage(names.length,random,firstPlayer);
@@ -86,17 +87,16 @@ function replenishStock(round: Round, random?: () => number): Round {
 }
 
 export function isMarriageGroupAction(action: MarriageAction): action is MarriageGroupAction {
-  return action.type === 'group' || action.type === 'extend-final' || action.type === 'swap-hand-final' ||
+  return action.type === 'return-opening' || action.type === 'toggle-dubli' || action.type === 'group' || action.type === 'extend-final' || action.type === 'swap-hand-final' ||
     action.type === 'move-final' || action.type === 'swap-final' || action.type === 'return-final' || action.type === 'return-dubli';
 }
 
-// Private arrangements can be prepared between turns after the player has seen maal.
-export function editMarriageFinalGroups(round: Round, seat: number, action: MarriageGroupAction): Round {
+// Private edits never draw, reveal maal or settle a round.
+export function editMarriageGroups(round: Round, seat: number, action: MarriageGroupAction): Round {
   if (round.winnerId !== undefined) throw Error('Round finished.');
   const player = round.players[seat];
-  if (!player || (!usesFinalGroups(player) && !(player.dubli && player.hasSeenMaal)) || !round.maalCard) {
-    throw Error('See maal before editing groups between turns.');
-  }
+  if (!player) throw Error('Choose a player.');
+  if (action.type === 'toggle-dubli' && player.hasSeenMaal) throw Error('Wait for your turn to change routes.');
   const arranged = arrangeGroups(round, seat, action);
   if (player.dubli && action.type === 'group' && arranged.players[seat].dublis?.length === DUBLI_TO_WIN) {
     throw Error('Wait for your turn to lay down the winning Dubli pair.');
@@ -108,6 +108,18 @@ function arrangeGroups(g: Round, seat: number, a: MarriageGroupAction): Round {
   const p = g.players[seat];
   const hasDrawn = g.currentPlayer === seat && g.hasDrawn;
   const replace = (player: Player) => g.players.map((other, index) => index === seat ? player : other);
+  if (a.type === 'toggle-dubli') {
+    const hand = [...p.hand, ...p.openingGroups.flatMap(group => group.cards),
+      ...p.finalGroups.flatMap(group => group.cards), ...(p.dublis ?? []).flat()];
+    return { ...g, players: replace({ ...p, hand, dubli: !p.dubli, dublis: [],
+      openingGroups: [], finalGroups: [], openingNeedsShow: p.hasSeenMaal }) };
+  }
+  if (a.type === 'return-opening') {
+    const group = p.openingGroups[a.groupIndex];
+    if (!group || usesFinalGroups(p)) throw Error('Choose an unshown opening group.');
+    return { ...g, players: replace({ ...p, hand: [...p.hand, ...group.cards],
+      openingGroups: p.openingGroups.filter((_, index) => index !== a.groupIndex) }) };
+  }
   if (a.type === 'return-dubli') {
     const pair = p.dublis?.[a.groupIndex];
     if (!p.dubli || !pair) throw Error('Choose a Dubli pair to return.');
@@ -234,12 +246,6 @@ export function playMarriage(g:Round,a:MarriageAction,options:PlayOptions={}):Ro
     const arranged = arrangeGroups(g, g.currentPlayer, a);
     if (a.type !== 'group' || !p.dubli || arranged.players[g.currentPlayer].dublis?.length !== DUBLI_TO_WIN) return arranged;
     return finishRound(p.hasSeenMaal ? arranged : revealMaal(arranged, g.currentPlayer, options), options);
-  }
-  if (a.type === 'toggle-dubli') {
-    const hand = [...p.hand, ...p.openingGroups.flatMap(group => group.cards),
-      ...p.finalGroups.flatMap(group => group.cards), ...(p.dublis ?? []).flat()];
-    return { ...g, players: replace({ ...p, hand, dubli: !p.dubli, dublis: [],
-      openingGroups: [], finalGroups: [], openingNeedsShow: p.hasSeenMaal }) };
   }
   if(a.type==='see-maal'){
     if (!marriageMaalReady(p)) throw Error(p.dubli ? 'Show seven Dubli pairs to see maal.' : 'Show three opening groups to see maal.');

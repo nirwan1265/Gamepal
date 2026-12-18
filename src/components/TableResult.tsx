@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(10, 21, 17, 0.52)' },
   scroll: { flex: 1 },
   center: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 8 },
-  sheet: { width: '94%', maxWidth: 740, backgroundColor: '#172D24', borderColor: '#E1B764', borderWidth: 1, borderRadius: 17, padding: 8, gap: 5 },
+  sheet: { width: '94%', maxWidth: 740, backgroundColor: '#1D134A', borderColor: '#E1B764', borderWidth: 1, borderRadius: 17, padding: 8, gap: 5 },
   landscapeSheet: { width: '84%' },
   bar: { minHeight: 44, paddingHorizontal: 3, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   content: { gap: 8 },

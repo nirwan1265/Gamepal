@@ -1,123 +1,140 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-
+import { useEffect, useState } from 'react';
+import { Image, ImageBackground, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { art, rays, stadium } from '@/src/arcade/art';
+import { Lettering, Popup, Raised, s } from '@/src/arcade/Arcade';
+import { useProgress } from '@/src/arcade/ProgressProvider';
+import { localDay, questsFor } from '@/src/arcade/progress';
 import { games } from '@/src/data/games';
 
-const art: Partial<Record<string, number>> = {
-  marriage: require('../assets/catalog/marriage.jpg'),
-  flash: require('../assets/catalog/flash.jpg'),
-  kitti: require('../assets/catalog/kitti.jpg'),
-  'call-break': require('../assets/catalog/call-break.jpg'),
-  joker: require('../assets/catalog/joker.jpg'),
-  'in-between': require('../assets/catalog/in-between.jpg'),
-  dhumbal: require('../assets/catalog/dhumbal.jpg'),
-  jutpatti: require('../assets/catalog/jutpatti.jpg'),
-  baghchal: require('../assets/catalog/baghchal.jpg'),
-  ludo: require('../assets/catalog/ludo.jpg'),
-  carrom: require('../assets/catalog/carrom.jpg'),
-  'snakes-and-ladders': require('../assets/catalog/snakes-and-ladders.jpg'),
-  chess: require('../assets/catalog/chess.jpg'),
-  'twenty-nine': require('../assets/catalog/twenty-nine.jpg'),
-};
+function Quests({ close }: { close: () => void }) {
+  const { data, ready, saveFailed } = useProgress();
+  const [day, setDay] = useState(localDay);
+  useEffect(() => {
+    const timer = setInterval(() => setDay(localDay()), 15000);
+    return () => clearInterval(timer);
+  }, []);
+  const quests = questsFor(data, day);
+  const done = quests.filter(q => q.count >= q.target).length;
+  return <Popup title="Daily quests" close={close}>
+    {!ready ? <Text style={s.copy}>Loading quests…</Text> : <>
+      <View style={s.line}>
+        <Image source={art.quests.image} style={styles.chest} />
+        <View style={styles.grow}>
+          <Text style={s.label}>{done === quests.length ? 'All quests complete!' : `${done} of ${quests.length} complete`}</Text>
+          <Text style={s.copy}>Resets at midnight</Text>
+        </View>
+      </View>
+      {quests.map(q => {
+        const count = Math.min(q.count, q.target);
+        return <View key={q.label} style={[s.box, s.line]}>
+          <Image source={art[q.art].image} style={styles.questArt} />
+          <View style={styles.grow}>
+            <Text style={s.copy}>{q.label}</Text>
+            <View accessibilityRole="progressbar" accessibilityLabel={q.label}
+              accessibilityValue={{ now: count, min: 0, max: q.target }} style={styles.track}>
+              <View style={[styles.bar, { width: `${100 * count / q.target}%` }]} />
+            </View>
+          </View>
+          <Text style={s.label}>{count === q.target ? '✓' : `${count}/${q.target}`}</Text>
+        </View>;
+      })}
+      {saveFailed && <Text style={s.copy}>Device storage unavailable. Progress is temporary.</Text>}
+    </>}
+  </Popup>;
+}
 
 export default function HomeScreen() {
   const router = useRouter();
   const [filter, setFilter] = useState<'All' | 'Card' | 'Board'>('All');
-  const { width, fontScale } = useWindowDimensions();
-  const contentWidth = Math.min(width, 1100);
-  const columns = fontScale > 1.35 || contentWidth < 370 ? 1 : contentWidth >= 930 ? 4 : contentWidth >= 680 ? 3 : 2;
-  const tileWidth = (contentWidth - 32 - (columns - 1) * 12) / columns;
-
-  return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.hero}>
-          <View style={styles.heroInner}>
-            <View style={styles.heroTop}>
-              <Text accessibilityRole="header" style={styles.title}>Gamepal</Text>
-              <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} style={styles.settings}>
-                <Text style={styles.settingsText}>Settings</Text>
-              </Pressable>
-            </View>
-            <Text style={styles.subtitle}>Nepali games and tabletop classics</Text>
-            <View style={styles.shortcuts}>
-              {(['All', 'Card', 'Board'] as const).map(kind => (
-                <Pressable key={kind} accessibilityRole="button" accessibilityState={{ selected: filter === kind }}
-                  onPress={() => setFilter(kind)} style={[styles.shortcut, filter === kind && styles.shortcutSelected]}>
-                  <Text style={[styles.settingsText, filter === kind && styles.shortcutSelectedText]}>{kind} games</Text>
-                </Pressable>
-              ))}
-            </View>
+  const [quests, setQuests] = useState(false);
+  const { width, height, fontScale } = useWindowDimensions();
+  const { left, right } = useSafeAreaInsets();
+  const usable = Math.min(width - left - right, 1120);
+  const compact = usable < 560 || fontScale > 1.12;
+  const small = usable < 710;
+  const gap = small ? 12 : 18;
+  const columns = fontScale > 1.4 || usable < 318 ? 1 : usable >= 990 ? 4 : usable >= 660 ? 3 : 2;
+  const tile = Math.floor((usable - (columns + 1) * gap) / columns);
+  const vertical = tile < 200 || fontScale > 1.2;
+  const size = vertical ? Math.min(108, tile * .56) : Math.min(tile * .45, height < 400 ? 84 : 126);
+  const filters = <View style={styles.filters}>
+    {(['All', 'Card', 'Board'] as const).map(kind =>
+      <Pressable accessibilityRole="button" key={kind} accessibilityLabel={kind + ' games'} accessibilityState={{ selected: filter === kind }}
+        onPress={() => setFilter(kind)} style={[styles.tab, small && !compact && styles.slim, kind === filter && styles.active]}>
+        <Text style={[s.type, styles.tabText, filter === kind && styles.activeText]}>{kind === 'All' ? 'All games' : kind + 's'}</Text>
+      </Pressable>)}
+  </View>;
+  return <ImageBackground source={stadium} imageStyle={s.fill} resizeMode={width > height ? "stretch" : "cover"} style={styles.screen}>
+    <SafeAreaView style={styles.safe}>
+      <ScrollView key={filter} contentContainerStyle={[styles.scroll, { width: usable, paddingHorizontal: gap }]}>
+        <View style={[styles.top, compact && styles.narrow]}>
+          <View accessibilityRole="header" accessibilityLabel="Gamepal" style={styles.logo}>
+            <Lettering size={small ? 35 : 46}>Game</Lettering>
+            <Lettering color="#ffdc39" size={small ? 35 : 46}>pal</Lettering>
+          </View>
+          {!compact && filters}
+          <View style={styles.buttons}>
+            <Raised color="#8534db" label="Daily quests" onPress={() => setQuests(true)} style={styles.questButton}>
+              <Image source={art.quests.image} style={styles.questIcon} />
+              <Lettering size={18}>Quests</Lettering>
+            </Raised>
+            <Raised color="#2374de" label="Settings" onPress={() => router.push('/settings')} style={s.square}>
+              <Text style={s.icon}>⚙︎</Text>
+            </Raised>
           </View>
         </View>
-        <View style={styles.catalog}>
-          {(['Card', 'Board'] as const).filter(kind => filter === 'All' || kind === filter).map(kind => (
-            <View key={kind} style={styles.section}>
-              <Text accessibilityRole="header" style={styles.sectionTitle}>{kind} games</Text>
-              <View style={styles.grid}>
-                {games.filter(game => game.kind === kind).map(game => (
-                  <View key={game.slug} style={[styles.tile, { width: tileWidth }]}>
-                    <Pressable accessibilityRole="button" accessibilityLabel={`How to play ${game.name}`}
-                      onPress={() => router.push(`/game/${game.slug}`)} style={({ pressed }) => pressed && styles.pressed}>
-                      <Image source={art[game.slug]} resizeMode="cover" style={[styles.art, { height: tileWidth - 2 }]} />
-                      <View style={styles.info}>
-                        <Text style={styles.nepali}>{game.nepaliName}</Text>
-                        <Text style={styles.name}>{game.name}</Text>
-                        <Text style={styles.players}>{game.players} players <Text style={styles.rule}>· Rules ›</Text></Text>
-                      </View>
-                    </Pressable>
-                    <View style={styles.modes}>
-                      {(['solo', 'local'] as const).map(mode => (
-                        <Pressable key={mode} accessibilityRole="button" accessibilityLabel={`Play ${game.name} ${mode}`}
-                          onPress={() => router.push({ pathname: `/play/${game.slug}`, params: { mode } })}
-                          style={({ pressed }) => [styles.mode, mode === 'solo' ? styles.solo : styles.local, pressed && styles.pressed]}>
-                          <Text style={[styles.modeText, mode === 'solo' && styles.soloText]}>{mode === 'solo' ? 'Solo' : 'Local'}</Text>
-                        </Pressable>
-                      ))}
-                    </View>
-                  </View>
-                ))}
+        {compact && filters}
+        <View style={[styles.grid, { columnGap: gap, rowGap: vertical ? 28 : 26 }]}>
+          {games.filter(game => filter === 'All' || game.kind === filter).map(game => {
+            const { image, color } = art[game.slug];
+            const name = game.name.split(' / ')[0];
+            return <Raised key={game.slug} label={game.name} color={color}
+              style={[styles.tile, { width: tile, minHeight: size * .89 }, vertical && styles.vertical]}
+              onPress={() => router.push(`/game/${game.slug}`)}>
+              <View pointerEvents="none" style={styles.light}>
+                <Image source={rays} style={{ width: size * 2, height: size * 2, marginLeft: vertical ? 0 : size - tile + 12 }} />
               </View>
-            </View>
-          ))}
+              <Image source={image} resizeMode="contain" style={{ width: size, height: size, marginTop: vertical ? -22 : -16 }} />
+              <View style={[styles.caption, !vertical && styles.grow]}>
+                <Lettering size={name.length > 11 ? 18 : vertical || tile < 235 ? 20 : 23}>{name}</Lettering>
+                <Text style={styles.players}>{game.players} players</Text>
+              </View>
+            </Raised>;
+          })}
         </View>
       </ScrollView>
+      {quests && <Quests close={() => setQuests(false)} />}
     </SafeAreaView>
-  );
+  </ImageBackground>;
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#17261F' },
-  scroll: { flexGrow: 1, backgroundColor: '#F4ECDD' },
-  hero: { backgroundColor: '#17261F', borderBottomWidth: 3, borderBottomColor: '#C79B49' },
-  heroInner: { width: '100%', maxWidth: 1100, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 12, paddingBottom: 23 },
-  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  title: { color: '#FFF8EA', fontSize: 42, fontWeight: '900', flexShrink: 1 },
-  subtitle: { color: '#D6E1D9', fontSize: 15, marginTop: 4 },
-  settings: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, backgroundColor: '#293D34', borderRadius: 10 },
-  shortcuts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  shortcut: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: '#526858' },
-  shortcutSelected: { backgroundColor: '#E6C57F', borderColor: '#E6C57F' },
-  shortcutSelectedText: { color: '#18261F' },
-  settingsText: { color: '#FFF8EA', fontWeight: '700' },
-  catalog: { maxWidth: 1100, width: '100%', alignSelf: 'center', paddingHorizontal: 16, paddingTop: 22, paddingBottom: 32, gap: 28 },
-  section: { gap: 12 },
-  sectionTitle: { color: '#17261F', fontSize: 24, fontWeight: '900' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  tile: { backgroundColor: '#FFFBF3', borderRadius: 12, borderWidth: 1, borderColor: '#DCCDB6', overflow: 'hidden', justifyContent: 'space-between' },
-  art: { width: '100%', backgroundColor: '#263C33' },
-  info: { paddingHorizontal: 10, paddingTop: 9, gap: 2 },
-  nepali: { color: '#785025', fontSize: 13, fontWeight: '700' },
-  name: { color: '#17261F', fontSize: 18, fontWeight: '900' },
-  players: { color: '#4B5D53', fontSize: 12, marginTop: 3 },
-  rule: { color: '#235E4A', fontWeight: '800' },
-  modes: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: 8 },
-  mode: { minHeight: 44, minWidth: 44, flexGrow: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 7, paddingHorizontal: 7 },
-  solo: { backgroundColor: '#245C49' },
-  local: { backgroundColor: '#EAE1CE' },
-  modeText: { color: '#253832', fontWeight: '800', fontSize: 13 },
-  soloText: { color: '#FFF8EA' },
-  pressed: { opacity: 0.7 },
+  screen: { flex: 1, backgroundColor: '#76caff' },
+  safe: { flex: 1, alignItems: 'center' },
+  grow: { flex: 1 },
+  scroll: { alignItems: 'center', paddingBottom: 34, paddingTop: 12 },
+  top: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' },
+  narrow: { marginBottom: 12 },
+  logo: { flexDirection: 'row', transform: [{ rotate: '-5deg' }], paddingLeft: 3 },
+  buttons: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  questButton: { flexDirection: 'row', paddingRight: 10, gap: 3 },
+  questIcon: { marginLeft: -7, width: 47, height: 47, marginTop: -7 },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', borderRadius: 19, padding: 3, backgroundColor: '#271b63', boxShadow: '0px 3px 0px #34227760' },
+  tab: { minHeight: 44, borderRadius: 16, paddingHorizontal: 14, justifyContent: 'center' },
+  slim: { paddingHorizontal: 8 },
+  tabText: { fontSize: 17 },
+  activeText: { color: '#331c56' },
+  active: { backgroundColor: '#ffda47', borderBottomColor: '#f49820', borderBottomWidth: 3 },
+  grid: { marginTop: 35, flexDirection: 'row', flexWrap: 'wrap', alignSelf: 'stretch', justifyContent: 'center' },
+  tile: { flexDirection: 'row', paddingHorizontal: 4 },
+  vertical: { flexDirection: 'column', paddingBottom: 9 },
+  caption: { alignItems: 'center', paddingHorizontal: 2, paddingVertical: 4, gap: 7 },
+  players: { color: '#fff', fontWeight: '800', fontSize: 12, backgroundColor: '#1a124d85', borderRadius: 10, paddingVertical: 2, paddingHorizontal: 9 },
+  light: { ...StyleSheet.absoluteFill, borderRadius: 17, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', opacity: .7 },
+  track: { backgroundColor: '#160e43', height: 12, borderRadius: 12, marginTop: 7, overflow: 'hidden' },
+  bar: { backgroundColor: '#ffcc38', height: '100%', borderRadius: 12 },
+  chest: { width: 80, height: 80 },
+  questArt: { width: 44, height: 44 },
 });
