@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { characterKey, readLook, type Look } from '@/src/character/catalog';
+import { Portrait } from '@/src/character/Stage';
+import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { randomUUID } from 'expo-crypto';
@@ -77,9 +80,26 @@ function Overview() {
 
 export default function PlayerProfile() {
   const store = useSaveStore();
+  const router = useRouter();
   const { session, status } = useAccount();
   const { avatarForSeat, equip, ready } = useAvatars();
   const { xp, level } = totals(useProgress().data);
+  const [character, setCharacter] = useState<Look>();
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      store
+        .getItem(characterKey)
+        .then((raw) => {
+          if (active && raw) setCharacter(readLook(raw));
+        })
+        .catch(() => {});
+      return () => {
+        active = false;
+        setCharacter(undefined);
+      };
+    }, [store]),
+  );
   const [profile, setProfile] = useState<Profile>();
   const [draft, setDraft] = useState<Profile>();
   const [tab, setTab] = useState('Overview');
@@ -122,7 +142,18 @@ export default function PlayerProfile() {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <View style={[ui.card, styles.hero]}>
           <View style={ui.row}>
-            <Image source={avatar.image} style={styles.portrait} />
+            {character && !draft ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Edit 3D character"
+                style={[styles.portrait, { overflow: 'hidden', backgroundColor: '#6362c4' }]}
+                onPress={() => router.push('/character')}
+              >
+                <Portrait look={character} />
+              </Pressable>
+            ) : (
+              <Image source={avatar.image} style={styles.portrait} />
+            )}
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={ui.note}>
                 {session ? 'Test account' : 'Guest · This device only'}
@@ -159,6 +190,7 @@ export default function PlayerProfile() {
               }
             />
           </View>
+          <Button label="3D character studio" onPress={() => router.push('/character')} />
           {!!notice && (
             <Text accessibilityLiveRegion="polite" style={ui.note}>
               {notice}
@@ -188,7 +220,7 @@ export default function PlayerProfile() {
                 primary
                 onPress={() => update(draft)}
               />
-              <Text style={ui.text}>Tap a portrait to equip it instantly.</Text>
+              <Text style={ui.text}>Tap a comic portrait to equip it in board and card games.</Text>
               <View style={ui.row}>
                 {avatars.map((a) => (
                   <Pressable

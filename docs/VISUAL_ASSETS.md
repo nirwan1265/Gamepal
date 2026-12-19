@@ -2,6 +2,12 @@
 
 The catalog illustrations and board textures were generated with the built-in ImageGen tool. The atlases were split into individual JPEGs for the app.
 
+## Character studio
+
+The profile opens `app/character.tsx`. Under `src/character/`, `catalog.ts` defines presets, palettes and the saved look. `geometry.ts`, `head.ts` and `model.ts` build original triangle meshes. `render.ts` shades the model and animates blinking and breathing. `Stage.tsx` handles rotation, camera framing and Reduce Motion. The guest or test account stores one editable look under `gamepal.character.v1`. Comic portraits are still used during games.
+
+After changing presets or geometry, run `node tools/render-character.cjs` from the repository root with Chrome installed and Playwright and esbuild available to Node. Those are offline tooling requirements only. The script renders 160×160 PNGs in `assets/character/` and rewrites `src/character/previews.ts` with static asset imports so the selection grid needs no additional GL contexts. Each outfit uses the first starter wearing it, or falls back to fitting it on the first female starter.
+
 ## Arcade catalog and Violet
 
 `assets/arcade/` contains 14 transparent game icons named by slug, a quest chest, a trophy and the football stadium. The built-in ImageGen tool produced the atlas, stadium and Violet poses. Jimp split the atlas at x = 314, 621, 936 and y = 314, 628, 943 and packaged the stadium as JPEG. The gloss and rays are reusable translucent shading textures. The app loads Lilita One through Expo Font. See `assets/licenses/Lilita-One.txt` for the font license.

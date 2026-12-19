@@ -83,6 +83,11 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 ## Handoff log
 
+### 2026-12-19T00:29:52-05:00 — Codex
+
+- Added a profile character studio with 12 editable presets, a rotatable expo-gl model, appearance and outfit controls, and one saved look per player through the existing save store. Card and board games retain their comic seats. See docs/VISUAL_ASSETS.md for thumbnail generation.
+- Verified TypeScript, 319 tests, all three platform exports and 49 generated thumbnails. Chrome checks covered phone and desktop layouts, rotation, save, reload, reset and unsaved exit. Next, check frame rate and garment fit on physical iOS and Android devices. Purchases and outdoor game integration remain future work.
+
 ### 2026-12-19T00:01:25-05:00 — Codex
 
 - Enabled GitHub Pages and added a guest-only workflow for pushes to main. The README links to https://nirwan1265.github.io/Gamepal/. The Pages export sets the /Gamepal base path and copies the app shell to 404.html for nested links. Emulator accounts and remote play remain local development features.
@@ -177,8 +182,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 - Added a stadium catalog, illustrated game menus, device stats, daily quests and Violet’s two comic dealer poses. Solo Marriage supports preparing and returning opening groups during computer turns. Skins and purchases remain out of scope.
 - Verified TypeScript, 299 tests and Expo exports for web, Android and iOS. Chrome checks covered all fourteen menus, a local chess win advancing quests, a Faras loss recorded once across results and reload, and grouping and returning cards during a five-seat Marriage computer turn. Next, check touch targets and dealer scale on physical phones.
-
-### 2026-12-16T23:48:48-05:00 — Codex
-
-- Added twelve comic portraits and two selectable dealers with resting and dealing poses. Archived the six previous portraits in `assets/avatars/not-used/portraits/`. All nine card games deal on the live table. Marriage groups fly to individual stacks at the owning seat, including private edits during computer play.
-- Verified TypeScript, 296 tests and Expo exports for web, Android and iOS. Browser checks covered all nine tables at 568×320, dealer persistence, five-seat Marriage including simultaneous group transfers, a 17-seat Faras deal, both 29 deals, portrait Kitti and 844×390 Marriage. Next, check motion timing and stack spacing on physical phones.

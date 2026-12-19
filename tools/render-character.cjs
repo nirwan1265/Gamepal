@@ -1,0 +1,73 @@
+// Offline thumbnail renderer. See docs/VISUAL_ASSETS.md for setup.
+const { chromium } = require('playwright');
+const fs = require('node:fs');
+const esbuild = require('esbuild');
+
+const code = esbuild.buildSync({
+  stdin: {
+    contents: `
+      import { presets, choices } from './src/character/catalog';
+      import { renderer } from './src/character/render';
+      import { buildModel } from './src/character/model';
+      const canvas = document.querySelector('canvas');
+      const gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true });
+      const scene = renderer(gl);
+      window.catalog = { presets, choices };
+      window.renderPreview = ({ look, focus, angle }) => {
+        scene.upload(buildModel(look));
+        scene.draw(angle, focus, 0);
+        return canvas.toDataURL();
+      };
+    `,
+    resolveDir: process.cwd(),
+  },
+  bundle: true,
+  write: false,
+}).outputFiles[0].text;
+
+(async () => {
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-swiftshader'] });
+  try {
+    const page = await browser.newPage();
+    await page.setContent('<canvas width="160" height="160"></canvas>');
+    await page.addScriptTag({ content: code });
+    const { presets, choices } = await page.evaluate(() => window.catalog);
+    const female = presets.find((p) => p.look.frame === 'Female').look;
+    const male = presets.find((p) => p.look.frame === 'Male').look;
+    const map = [
+      "import type { ImageSourcePropType } from 'react-native';",
+      '// Still renders of the starter models. Keep a single live GL context in the editor.',
+      'export const previews: Record<string, ImageSourcePropType> = {',
+    ];
+    const files = new Set();
+    fs.mkdirSync('assets/character', { recursive: true });
+    async function render(key, look, focus = 'Face', angle = -0.209) {
+      const data = await page.evaluate((args) => window.renderPreview(args), { look, focus, angle });
+      const file = key.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.png';
+      if (files.has(file)) throw Error('Duplicate preview ' + file);
+      files.add(file);
+      fs.writeFileSync('assets/character/' + file, Buffer.from(data.split(',')[1], 'base64'));
+      const prop = /^[a-zA-Z]+$/.test(key) ? key : "'" + key.replaceAll("'", "\\'") + "'";
+      map.push("  " + prop + ": require('../../assets/character/" + file + "'),");
+    }
+    for (const p of presets) await render(p.name, p.look);
+    for (const hair of choices.hair) {
+      const angle = ['Braid', 'Ponytail'].includes(hair) ? -1.34 : -0.32;
+      await render(hair, { ...female, hair, hairColor: '#643435' }, 'Face', angle);
+    }
+    for (const outfit of choices.outfit) {
+      const look = presets.find((p) => p.look.outfit === outfit)?.look ?? { ...female, outfit };
+      await render(outfit, look, 'Full');
+    }
+    for (const face of choices.face) {
+      for (const look of [male, female]) {
+        await render(look.frame + face, { ...look, face, hair: 'Buzz' }, 'Face', -0.1);
+      }
+    }
+    for (const beard of choices.beard) await render('beard' + beard, { ...male, beard }, 'Face', -0.1);
+    fs.writeFileSync('src/character/previews.ts', map.join('\n') + '\n};\n');
+    console.log('Rendered', files.size, 'character thumbnails');
+  } finally {
+    await browser.close();
+  }
+})();

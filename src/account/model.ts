@@ -1,8 +1,10 @@
+import { characterKey } from '../character/catalog';
 import type { ChessGame, ChessMove } from '../games/chess/engine';
 import type { Progress } from '../arcade/progress';
 
 export const profileKey = 'gamepal.profile.v1';
 export const saveKeys = [
+  characterKey,
   profileKey,
   'gamepal.progress.v1',
   'gamepal.wallet.v1',

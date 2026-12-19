@@ -1,0 +1,237 @@
+export const characterKey = 'gamepal.character.v1';
+export const choices = {
+  frame: ['Female', 'Male'],
+  face: ['Oval', 'Round', 'Angular', 'Heart', 'Square', 'Long'],
+  build: ['Petite', 'Regular', 'Athletic', 'Muscular', 'Full'],
+  hair: [
+    'Sweep',
+    'Quiff',
+    'Curls',
+    'High bun',
+    'Bob',
+    'Pigtails',
+    'Waves',
+    'Ponytail',
+    'Braid',
+    'Mohawk',
+    'Buzz',
+    'Bald',
+  ],
+  beard: ['None', 'Moustache', 'Goatee', 'Boxed', 'Full'],
+  eyes: ['Open', 'Almond', 'Round', 'Lifted'],
+  lashes: ['Natural', 'Mascara', 'Winged'],
+  lips: ['Smile', 'Full', 'Thin', 'Bow'],
+  outfit: ['Jersey', 'Hoodie', 'Track suit', 'Daura', 'Haku Patasi', 'Chuba', 'Knight', 'Gala'],
+  tattoo: ['None', 'Peaks', 'Sun', 'Bands', 'Bolt'],
+  hat: ['None', 'Topi', 'Crown', 'Headband'],
+} as const;
+export const palettes = {
+  skin: ['#ffe0c5', '#fcc39e', '#f4ab79', '#d48853', '#b9683f', '#9b5032', '#733921', '#502a23'],
+  hairColor: [
+    '#241930',
+    '#502d27',
+    '#88442b',
+    '#e09a50',
+    '#d9d7ed',
+    '#a01c3d',
+    '#7328bc',
+    '#175fb6',
+    '#218882',
+    '#f0549a',
+  ],
+  iris: ['#46231e', '#a15120', '#cd9126', '#378d67', '#297acd', '#804cbf', '#6f8293'],
+  lipstick: ['Natural', '#e58377', '#da3554', '#951b38', '#ad387a', '#784039', '#522443'],
+  fabric: [
+    '#1561cd',
+    '#12a08f',
+    '#802dda',
+    '#ee3458',
+    '#ff7639',
+    '#ffbd34',
+    '#27304a',
+    '#f8f4ec',
+    '#881636',
+    '#15202d',
+  ],
+  trim: ['#fff4cc', '#ffce39', '#fc3c42', '#ff84ae', '#53f0ea', '#4082ff', '#712dba', '#161531'],
+} as const;
+export type Look = { [K in keyof typeof choices]: (typeof choices)[K][number] } & {
+  [K in keyof typeof palettes]: string;
+} & { height: number };
+const base: Look = {
+  frame: 'Female',
+  face: 'Heart',
+  build: 'Regular',
+  height: 170,
+  hair: 'High bun',
+  beard: 'None',
+  eyes: 'Open',
+  lashes: 'Mascara',
+  lips: 'Smile',
+  outfit: 'Jersey',
+  tattoo: 'None',
+  hat: 'None',
+  skin: '#d48853',
+  hairColor: '#241930',
+  iris: '#46231e',
+  lipstick: '#951b38',
+  fabric: '#1561cd',
+  trim: '#ffce39',
+};
+function preset(name: string, frame: Look['frame'], look: Partial<Look>) {
+  return {
+    name,
+    look: {
+      ...base,
+      ...(frame === 'Male' ? ({ lashes: 'Natural', lipstick: 'Natural' } as const) : {}),
+      frame,
+      ...look,
+    },
+  };
+}
+export const presets = [
+  preset('Maya', 'Female', {}),
+  preset('Tara', 'Female', {
+    hair: 'Waves',
+    face: 'Oval',
+    outfit: 'Haku Patasi',
+    fabric: '#15202d',
+    trim: '#fc3c42',
+    eyes: 'Almond',
+    skin: '#f4ab79',
+  }),
+  preset('Nisha', 'Female', {
+    hair: 'Bob',
+    face: 'Round',
+    build: 'Full',
+    outfit: 'Hoodie',
+    fabric: '#ee3458',
+    trim: '#fff4cc',
+    iris: '#378d67',
+    lashes: 'Winged',
+    height: 160,
+  }),
+  preset('Kiran', 'Female', {
+    hair: 'Braid',
+    face: 'Angular',
+    outfit: 'Knight',
+    build: 'Muscular',
+    hairColor: '#7328bc',
+    fabric: '#27304a',
+    iris: '#297acd',
+    height: 185,
+  }),
+  preset('Anu', 'Female', {
+    hair: 'Pigtails',
+    face: 'Square',
+    eyes: 'Round',
+    skin: '#9b5032',
+    outfit: 'Track suit',
+    fabric: '#12a08f',
+    trim: '#fff4cc',
+    build: 'Athletic',
+  }),
+  preset('Rani', 'Female', {
+    hair: 'Sweep',
+    face: 'Long',
+    hat: 'Crown',
+    skin: '#b9683f',
+    lips: 'Bow',
+    outfit: 'Gala',
+    hairColor: '#502d27',
+    fabric: '#881636',
+    build: 'Petite',
+  }),
+  preset('Aarav', 'Male', {
+    hair: 'Quiff',
+    face: 'Square',
+    outfit: 'Hoodie',
+    build: 'Athletic',
+    fabric: '#ff7639',
+    trim: '#161531',
+    height: 180,
+  }),
+  preset('Bikash', 'Male', {
+    hair: 'Buzz',
+    hat: 'Topi',
+    face: 'Long',
+    outfit: 'Daura',
+    fabric: '#f8f4ec',
+    trim: '#161531',
+    beard: 'Moustache',
+  }),
+  preset('Samir', 'Male', {
+    hair: 'Curls',
+    face: 'Round',
+    eyes: 'Round',
+    skin: '#9b5032',
+    outfit: 'Jersey',
+    fabric: '#ee3458',
+    trim: '#fff4cc',
+    tattoo: 'Bands',
+    build: 'Muscular',
+    height: 190,
+  }),
+  preset('Nima', 'Male', {
+    hair: 'Sweep',
+    face: 'Oval',
+    eyes: 'Almond',
+    outfit: 'Chuba',
+    fabric: '#881636',
+    build: 'Full',
+    beard: 'Goatee',
+  }),
+  preset('Rohan', 'Male', {
+    hair: 'Mohawk',
+    hairColor: '#a01c3d',
+    face: 'Angular',
+    eyes: 'Lifted',
+    skin: '#b9683f',
+    outfit: 'Track suit',
+    fabric: '#15202d',
+    beard: 'Boxed',
+  }),
+  preset('Dev', 'Male', {
+    hair: 'High bun',
+    face: 'Heart',
+    eyes: 'Almond',
+    beard: 'Full',
+    outfit: 'Knight',
+    hairColor: '#502d27',
+    fabric: '#27304a',
+    iris: '#378d67',
+    build: 'Petite',
+    height: 160,
+  }),
+];
+export function readLook(raw: string | null): Look {
+  const look = { ...base };
+  try {
+    const data = JSON.parse(raw ?? 'null');
+    if (data && typeof data === 'object') {
+      for (const [key, options] of Object.entries({ ...choices, ...palettes })) {
+        if ((options as readonly string[]).includes(data[key])) Object.assign(look, { [key]: data[key] });
+      }
+      if (Number.isInteger(data.height) && data.height >= 145 && data.height <= 200) look.height = data.height;
+    }
+  } catch {
+    /* A damaged save should never block editing. */
+  }
+  return look;
+}
+export function shuffleLook(frame: Look['frame']): Look {
+  const pick = <T>(items: readonly T[]) => items[Math.floor(Math.random() * items.length)];
+  const start = pick(presets.filter((p) => p.look.frame === frame)).look;
+  return {
+    ...start,
+    hair: pick(choices.hair),
+    face: pick(choices.face),
+    skin: pick(palettes.skin),
+    iris: pick(palettes.iris),
+    hairColor: pick(palettes.hairColor),
+    fabric: pick(palettes.fabric),
+    trim: pick(palettes.trim),
+    build: pick(choices.build),
+    height: 145 + Math.floor(Math.random() * 12) * 5,
+  };
+}

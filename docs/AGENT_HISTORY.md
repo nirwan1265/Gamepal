@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-16T23:48:48-05:00 — Codex
+
+- Added twelve comic portraits and two selectable dealers with resting and dealing poses. Archived the six previous portraits in `assets/avatars/not-used/portraits/`. All nine card games deal on the live table. Marriage groups fly to individual stacks at the owning seat, including private edits during computer play.
+- Verified TypeScript, 296 tests and Expo exports for web, Android and iOS. Browser checks covered all nine tables at 568×320, dealer persistence, five-seat Marriage including simultaneous group transfers, a 17-seat Faras deal, both 29 deals, portrait Kitti and 844×390 Marriage. Next, check motion timing and stack spacing on physical phones.
+
 ### 2026-12-16T23:07:58-05:00 — Codex
 
 - Added a saved Small, Medium, or Large card size with Settings previews across the nine card games. Cards show the rank in both corners. Six new Nepali-inspired portraits preserve the four existing avatar IDs. See `docs/VISUAL_ASSETS.md` for the prompt.
