@@ -12,7 +12,9 @@ Run `node tools/render-volleyball.cjs` with `@napi-rs/canvas` available to gener
 
 ## Character studio
 
-The profile opens `app/character.tsx`. Under `src/character/`, `catalog.ts` defines presets, palettes and the saved look. `geometry.ts`, `head.ts`, `wardrobe.ts` and `model.ts` build original triangle meshes for the character, facial hair, outfits and jewelry. `render.ts` shades the model and animates blinking and breathing. `Stage.tsx` handles rotation, camera framing and Reduce Motion. The guest or test account stores one editable look under `gamepal.character.v1`. Comic portraits are still used during games.
+The profile opens `app/character.tsx`. Under `src/character/`, `catalog.ts` defines presets, palettes and the saved look. `geometry.ts`, `head.ts`, `wardrobe.ts` and `model.ts` build original triangle meshes for the character, facial hair, outfits and jewelry. `render.ts` shades the model and animates blinking and breathing. `Stage.tsx` handles rotation, camera framing and Reduce Motion. The guest or test account stores one editable look under `gamepal.character.v1`. The profile, home and first player seat use the saved studio character. Other seats use rendered studio presets.
+
+The Body and Face tabs share a frame selector that preserves other edits. The head uses its own 90–110% scale. `head.ts` blends blush and eye shadow into the mesh in head-local coordinates, adds separate upper and lower lashes, and applies glitter and lip finishes. `haircuts.ts` builds the layered cuts, including the mullet, two block and comma. Older saves load with a 100% head, bare lower lashes and satin lips.
 
 After changing presets or geometry, run `node tools/render-character.cjs` from the repository root with Chrome installed and Playwright and esbuild available to Node. Those are offline tooling requirements only. The script renders 160×160 PNGs in `assets/character/` and rewrites `src/character/previews.ts` with static asset imports so the selection grid needs no additional GL contexts. Each outfit uses the first starter wearing it, or falls back to fitting it on the first female starter.
 

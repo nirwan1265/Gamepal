@@ -49,6 +49,7 @@ function ChessTable({ online }: { online?: OnlineMatch }) {
   const [localGame, setGame] = useState<ChessGame>();
   const human = online?.side ?? localHuman;
   const solo = !online && localSolo;
+  const profileSide = online || solo ? human : 'w';
   const game = online?.match.game ?? localGame;
   const menu = useGameMenu(!!game);
   const [bottom, setBottom] = useState<Color>(online?.side ?? 'w');
@@ -159,7 +160,7 @@ function ChessTable({ online }: { online?: OnlineMatch }) {
     <PlayColumns square contentStyle={styles.controls} board={<ChessBoard key={bottom} game={game} view={view}
       size={size} bottom={bottom} selected={selected} enabled={enabled} onSquare={tap} onMove={move} />}>
       {game.result ? null : <>
-        <TurnPanel side={view.turn === 'w' ? 'white' : 'black'} seat={view.turn === (online?.side ?? 'w') ? 0 : 1} player={turnName} instruction={instruction}>
+        <TurnPanel side={view.turn === 'w' ? 'white' : 'black'} seat={view.turn === profileSide ? 0 : 1} player={turnName} instruction={instruction}>
           {online && <Text style={styles.copy}>You play {COLOR_NAMES[human]}</Text>}
           {solo && <Text style={styles.copy}>{COLOR_NAMES[view.turn]} to move</Text>}
           {game.lastMove && <Text style={styles.copy}>Last move · {game.lastMove.san}</Text>}
@@ -177,7 +178,7 @@ function ChessTable({ online }: { online?: OnlineMatch }) {
       </>}
     </PlayColumns>
     {game.result && <TableResult surface="board" celebrate={winner !== 'draw'}
-      winnerSeat={winner === 'draw' ? undefined : winner === (online?.side ?? 'w') ? 0 : 1}>
+      winnerSeat={winner === 'draw' ? undefined : winner === profileSide ? 0 : 1}>
         <ResultPanel title={resultTitle} detail={game.result.reason} />
         {online ? <Action label="Back to profile" primary onPress={() => router.canGoBack() ? router.back() : router.replace('/profile')} /> : <>
           <Action label="Play again" primary onPress={start} />

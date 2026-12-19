@@ -92,6 +92,7 @@ export default function BaghchalScreen() {
   const highlighted = dragged ?? pressed ?? selected;
   const destinations = moves.filter(move => move.from === (placing ? null : highlighted));
   const dragSide = dragged === null ? 'goats' : dragged !== undefined ? game?.board[dragged] : undefined;
+  const profileSide = mode === 'computer' ? humanSide : 'goats';
   const name = (side: Side) => mode === 'computer' ? side === humanSide ? 'You' : 'Computer' : names[side].trim() || (side === 'goats' ? 'Player 1' : 'Player 2');
 
   const acceptMove = useCallback((before: Baghchal, move: Move) => {
@@ -269,7 +270,7 @@ export default function BaghchalScreen() {
         </View>
     )}>
         {game.result ? null
-        : <TurnPanel side={game.turn} seat={game.turn === 'goats' ? 0 : 1} player={`${name(game.turn)} · ${game.turn === 'goats' ? 'Goats' : 'Tigers'}`}
+        : <TurnPanel side={game.turn} seat={game.turn === profileSide ? 0 : 1} player={`${name(game.turn)} · ${game.turn === 'goats' ? 'Goats' : 'Tigers'}`}
           instruction={menu.paused ? 'Game paused.' : animating ? animating.capturedAt !== undefined
             ? `Tiger jumps over the goat at ${pointName(animating.capturedAt)}.` : `Moving to ${pointName(animating.to)}…`
             : computerTurn ? botFailed ? 'Retry the computer move below.' : 'Computer is thinking…'
@@ -301,7 +302,7 @@ export default function BaghchalScreen() {
       </Animated.View>}
     </View>
     {game?.result && <TableResult surface="board" celebrate={game.result.winner !== 'draw'}
-      winnerSeat={game.result.winner === 'draw' ? undefined : game.result.winner === 'goats' ? 0 : 1}>
+      winnerSeat={game.result.winner === 'draw' ? undefined : game.result.winner === profileSide ? 0 : 1}>
       <ResultPanel
           title={game.result.winner === 'draw' ? 'Game drawn' : name(game.result.winner) === 'You' ? 'You win!' : `${name(game.result.winner)} wins!`}
           detail={game.lastMove ? `${game.result.reason} Last move to ${pointName(game.lastMove.to)}.` : game.result.reason}

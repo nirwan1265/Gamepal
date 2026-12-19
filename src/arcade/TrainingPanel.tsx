@@ -4,27 +4,96 @@ import { useProgress } from './ProgressProvider';
 import { type Skill, skillKeys, cost, skills, tier, starPacks } from './training';
 import { s, Raised, Lettering } from './Arcade';
 
+import { useWallet } from './WalletProvider';
+import { exchangePacks, type Currency } from './shop';
+
 export function StarPacks() {
-  const {
-    data: { training },
-    ready,
-  } = useProgress();
+  const { wallet, exchange, ready, busy } = useWallet();
+  const { saveFailed } = useProgress();
+  const [choice, choose] = useState<{ pack: (typeof exchangePacks)[number]; currency: Currency }>();
+  const [notice, setNotice] = useState('');
+  const num = (n: number) => n.toLocaleString('en-US');
+  if (choice) {
+    const { currency, pack } = choice;
+    const price = pack[currency];
+    return (
+      <View style={s.box}>
+        <Text style={s.label}>
+          Exchange {num(price)} {currency} for {pack.stars} stars?
+        </Text>
+        <Text style={s.copy}>
+          Remaining balance · {num(wallet[currency] - price)} {currency}
+        </Text>
+        <View style={t.packs}>
+          <Pressable accessibilityRole="button" disabled={busy} style={t.buy} onPress={() => choose(undefined)}>
+            <Text style={t.price}>Cancel</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy || saveFailed}
+            style={t.buy}
+            onPress={async () => {
+              if (await exchange(currency, pack.stars)) {
+                setNotice('★ ' + pack.stars + ' stars added');
+                choose(undefined);
+              }
+            }}
+          >
+            <Text style={t.price}>{busy ? 'Saving…' : 'Confirm exchange'}</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
   return (
     <>
-      <Text style={s.label}>★ {ready ? training.stars : '…'} stars</Text>
-      <Text style={s.copy}>
-        Train your Volleyball skills with stars from outdoor matches. Earn 25 per win and 10 per loss.
+      <Text style={s.label}>Exchange coins or cash</Text>
+      <Text accessibilityLiveRegion="polite" style={s.copy}>
+        {saveFailed
+          ? 'Saving unavailable. Exchanges paused.'
+          : notice || 'Earn 25 stars per outdoor win or 10 per loss. Spend them in Volleyball Skills.'}
       </Text>
+      {exchangePacks.map((pack) => (
+        <View key={pack.stars} style={t.offer}>
+          <Text style={[s.label, { color: '#ffda49', flex: 1 }]}>★ {pack.stars}</Text>
+          {(['coins', 'cash'] as const).map((currency) => {
+            const locked = !ready || busy || saveFailed || wallet[currency] < pack[currency];
+            return (
+              <Pressable
+                key={currency}
+                accessibilityRole="button"
+                disabled={locked}
+                accessibilityLabel={pack.stars + ' stars for ' + num(pack[currency]) + ' ' + currency}
+                accessibilityState={{ disabled: locked }}
+                style={[
+                  t.buy,
+                  t.pay,
+                  currency === 'cash' && { backgroundColor: '#67ffca' },
+                  locked && t.locked,
+                ]}
+                onPress={() => {
+                  setNotice('');
+                  choose({ pack, currency });
+                }}
+              >
+                <Text style={[t.price, locked && { color: '#cbc6e8' }]}>
+                  {num(pack[currency])} {currency}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
+      <Text style={s.label}>Dollar packs · Preview only</Text>
+      <Text style={s.copy}>Real-money purchases aren’t available yet.</Text>
       <View style={t.packs}>
         {starPacks.map((p) => (
           <View key={p.usd} style={[s.box, t.pack]}>
-            <Text style={t.star}>★</Text>
-            <Text style={s.label}>{p.stars.toLocaleString()}</Text>
+            <Text style={[s.label, { color: '#ffda49' }]}>★ {num(p.stars)}</Text>
             <Text style={s.copy}>${p.usd} USD</Text>
           </View>
         ))}
       </View>
-      <Text style={s.copy}>Preview only. Star purchases aren’t available yet.</Text>
     </>
   );
 }
@@ -149,11 +218,14 @@ const t = StyleSheet.create({
   locked: { backgroundColor: '#271952' },
   packs: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' },
   pack: { flexGrow: 1, alignItems: 'center', minWidth: 116 },
-  star: {
-    fontSize: 48,
-    color: '#ffcd39',
-    textShadowColor: '#b56815',
-    textShadowOffset: { width: 0, height: 4 },
-    textShadowRadius: 1,
+  price: { color: '#241353', textAlign: 'center', fontWeight: '900', fontSize: 15 },
+  offer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#33266c',
+    padding: 7,
+    borderRadius: 15,
   },
+  pay: { flex: 1.5, paddingHorizontal: 3 },
 });

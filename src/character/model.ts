@@ -25,11 +25,14 @@ export function buildModel(l: Look) {
     Athletic: [1.07, 1.12, 0.96],
     Muscular: [1.25, 1.24, 1.09],
     Full: [1.24, 1.09, 1.42],
+    Hourglass: [1.13, 1.08, 0.84],
+    Powerhouse: [1.36, 1.39, 1.13],
   }[build];
   m.height = l.height / 170;
+  const muscular = build === 'Powerhouse' || build === 'Muscular';
   const chest = (male ? 0.563 : 0.5) * shoulders + (hood ? 0.056 : 0);
   const hip = (male ? 0.432 : 0.495) * bulk,
-    mid = (male ? 0.43 : 0.383) * waist + (hood ? 0.066 : 0);
+    mid = (male ? 0.43 : 0.365) * waist + (hood ? 0.066 : 0);
   const depth = 0.335 * (0.7 + 0.3 * waist) + (hood ? 0.046 : 0);
   const pants =
       o === 'Ripped denim' ? '#294a77' : o === 'Ogre' ? '#493235' : daura ? '#f4eadc' : track ? c : '#242342',
@@ -41,7 +44,9 @@ export function buildModel(l: Look) {
     [bottom, 0.001, 0.001],
     [bottom, hip + 0.053, 0.364 * bulk],
     [1.928, hip + 0.036, 0.36 * bulk],
+    [2.122, mid + (hip + 0.036 - mid) * 0.228, depth + 0.01],
     [2.228, mid, depth],
+    [2.37, mid + (chest - mid) * 0.14, depth + 0.021, 0.007],
     [2.55, (mid + chest) / 2, depth + 0.046, 0.017],
     [2.84, chest, depth + 0.068, 0.023],
     [3.053, chest + 0.013, depth],
@@ -209,7 +214,7 @@ export function buildModel(l: Look) {
     const armStart = m.vertices.length / 11;
     m.limbs.push({ first: legStart, end: armStart, side: s, arm: false, pivot: x });
     // Arms taper from the shoulder and turn forward at the wrist.
-    const r = 0.181 * bulk,
+    const r = (muscular ? 0.204 : 0.181) * bulk,
       arm = chest + 0.153 + Math.max(0, mid - chest);
     const sx = s * chest,
       ax = s * arm,
@@ -219,6 +224,7 @@ export function buildModel(l: Look) {
       [1.851, r * 0.747, r * 0.765, 0.091, hand],
       [2.137, r * 0.923, r * 0.96, 0.024, ax + s * 0.044],
       [2.298, r * 0.777, r * 0.822, 0, ax],
+      [2.51, r * (muscular ? 1.1 : 0.94), r * (muscular && !hood ? 1.14 : 0.94), 0.027, ax - s * 0.03],
       [2.635, r, r, 0.012, ax - s * 0.048],
       [2.932, r, r, 0, sx],
       [3.047, 0.08, 0.096, 0, sx],
@@ -342,7 +348,20 @@ export function buildModel(l: Look) {
   if ((jersey || armor) && l.necklace === 'None')
     m.ball(gold, 0, 2.406, depth + 0.047, 0.083, 0.106, 0.043, 0, 10, 0.4);
   details(m, l, { bulk, hip, mid, depth, chest });
-  m.offset = 3.345 * m.height + 0.84;
+  // Shape the clothed torso and its trim together, including pendants and jacket details.
+  if (!armor && (!male || muscular)) {
+    const fullness = male ? 0.061 : build === 'Hourglass' ? 0.154 : 0.092;
+    for (let i = 0; i < m.vertices.length; i += 11) {
+      const x = Math.abs(m.vertices[i]) / chest;
+      const y = m.vertices[i + 1] / m.height;
+      if (x > 1 || y < 2.32 || y > 3.2 || m.vertices[i + 2] <= 0) continue;
+      const rise = Math.sin((Math.PI * (y - 2.32)) / 0.88) ** 2;
+      const contour = (1 - x * x) * (0.78 + 0.39 * Math.sin(x * Math.PI) ** 2);
+      m.vertices[i + 2] += fullness * rise * contour * Math.min(1, m.vertices[i + 2] / depth);
+    }
+  }
+  m.scale = l.headSize / 100;
+  m.offset = 3.345 * m.height + 0.84 * m.scale;
   head(m, l);
   return m;
 }

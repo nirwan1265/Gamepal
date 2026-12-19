@@ -1,8 +1,10 @@
-import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
 import Svg, { Circle, Defs, Ellipse, RadialGradient, Rect, Stop } from 'react-native-svg';
-import type { Look } from './catalog';
+import { characterKey, readLook, type Look } from './catalog';
+import { useFocusEffect } from 'expo-router';
+import { useSaveStore } from '../account/AccountProvider';
 import { buildModel } from './model';
 import { renderer, type Focus } from './render';
 
@@ -20,7 +22,7 @@ class PreviewBoundary extends Component<{ children: ReactNode }> {
   }
 }
 
-function LiveModel({ look, focus, spin }: { look: Look; focus: Focus; spin: { current: number } }) {
+function LiveModel({ look, focus, spin, still }: { still?: boolean; look: Look; focus: Focus; spin: { current: number } }) {
   const [gl, connect] = useState<ExpoWebGLRenderingContext>();
   const [reduced, setReduced] = useState(false);
   const scene = useRef<ReturnType<typeof renderer> | null>(null);
@@ -58,11 +60,11 @@ function LiveModel({ look, focus, spin }: { look: Look; focus: Focus; spin: { cu
         previous !== spin.current ||
         w !== gl!.drawingBufferWidth ||
         h !== gl!.drawingBufferHeight;
-      if (changed || (!reduced && time - last >= 40)) {
+      if (changed || (!still && !reduced && time - last >= 40)) {
         w = gl!.drawingBufferWidth;
         h = gl!.drawingBufferHeight;
         previous = spin.current;
-        r.draw(previous, focus, reduced ? 0 : time / 1000);
+        r.draw(previous, focus, still || reduced ? 0 : time / 1000);
         dirty.current = false;
         last = time;
       }
@@ -70,16 +72,38 @@ function LiveModel({ look, focus, spin }: { look: Look; focus: Focus; spin: { cu
     }
     id = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(id);
-  }, [gl, reduced, focus, spin]);
+  }, [gl, reduced, focus, spin, still]);
   return <GLView style={StyleSheet.absoluteFill} onContextCreate={connect} />;
 }
 
-export function Portrait({ look }: { look: Look }) {
+export function Portrait({ still = false }: { still?: boolean }) {
+  const store = useSaveStore();
+  const [character, setCharacter] = useState<Look>();
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      store
+        .getItem(characterKey)
+        .then((raw) => {
+          if (active) setCharacter(readLook(raw));
+        })
+        .catch(() => { if (active) setCharacter(readLook(null)); });
+      return () => {
+        active = false;
+        setCharacter(undefined);
+      };
+    }, [store]),
+  );
+
   const spin = useRef(-0.17);
   return (
-    <PreviewBoundary>
-      <LiveModel look={look} focus="Face" spin={spin} />
-    </PreviewBoundary>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {character && (
+        <PreviewBoundary>
+          <LiveModel look={character} focus="Face" spin={spin} still={still} />
+        </PreviewBoundary>
+      )}
+    </View>
   );
 }
 

@@ -4,6 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useSaveStore } from '@/src/account/AccountProvider';
 import {
+  buildForFrame,
+  buildsFor,
   characterKey,
   choices,
   palettes,
@@ -16,12 +18,13 @@ import { previews } from '@/src/character/previews';
 import { Stage } from '@/src/character/Stage';
 import type { Focus } from '@/src/character/render';
 
-const tabs = ['Looks', 'Body', 'Face', 'Hair', 'Style', 'Gear', 'Ink'] as const;
+const tabs = ['Looks', 'Body', 'Face', 'Makeup', 'Hair', 'Style', 'Gear', 'Ink'] as const;
 type Tab = (typeof tabs)[number];
 const focusFor: Record<Tab, Focus> = {
   Looks: 'Full',
   Body: 'Full',
   Face: 'Face',
+  Makeup: 'Face',
   Hair: 'Face',
   Style: 'Full',
   Gear: 'Detail',
@@ -35,7 +38,15 @@ const labels: Record<keyof Look, string> = {
   skin: 'Skin tone',
   eyes: 'Eye shape',
   iris: 'Eye color',
-  lashes: 'Lashes',
+  headSize: 'Head size',
+  lashes: 'Upper lashes',
+  lowerLashes: 'Lower lashes',
+  density: 'Lash density',
+  mascara: 'Mascara color',
+  shadow: 'Eye shadow',
+  glitter: 'Eye glitter',
+  blush: 'Cheek blush',
+  finish: 'Lip finish',
   lips: 'Lip shape',
   lipstick: 'Lipstick',
   hair: 'Hairstyle',
@@ -54,7 +65,25 @@ const names: Record<keyof typeof palettes, string[]> = {
   skin: ['Porcelain', 'Sand', 'Honey', 'Caramel', 'Amber', 'Bronze', 'Chestnut', 'Espresso'],
   hairColor: ['Black', 'Espresso', 'Auburn', 'Blond', 'Silver', 'Cherry', 'Violet', 'Blue', 'Teal', 'Pink'],
   iris: ['Brown', 'Amber', 'Honey', 'Green', 'Blue', 'Violet', 'Gray'],
-  lipstick: ['Natural', 'Coral', 'Rose', 'Berry', 'Plum', 'Cocoa', 'Wine'],
+  lipstick: [
+    'Natural',
+    'Coral',
+    'Rose',
+    'Berry',
+    'Plum',
+    'Cocoa',
+    'Wine',
+    'Brick',
+    'Pink',
+    'Poppy',
+    'Mauve',
+    'Nude',
+    'Garnet',
+  ],
+  mascara: ['Black', 'Brown', 'Indigo', 'Purple', 'Teal', 'Berry'],
+  shadow: ['None', 'Copper', 'Rose', 'Violet', 'Ocean', 'Jade', 'Smoky', 'Bronze'],
+  glitter: ['None', 'Gold', 'Silver', 'Pink', 'Lilac', 'Mint'],
+  blush: ['None', 'Rose', 'Peach', 'Berry', 'Clay', 'Orchid'],
   fabric: ['Blue', 'Teal', 'Purple', 'Cherry', 'Orange', 'Yellow', 'Slate', 'Ivory', 'Burgundy', 'Black'],
   trim: ['Cream', 'Gold', 'Red', 'Pink', 'Mint', 'Blue', 'Purple', 'Black'],
 };
@@ -125,33 +154,30 @@ export default function Character() {
     }
   }
   function select(key: keyof Look, value: string | number) {
-    if (key === 'frame' && look.frame !== value) {
-      const starter = presets.find((p) => p.look.frame === value)!.look;
-      setLook({
-        ...look,
-        frame: starter.frame,
-        face: starter.face,
-        hair: starter.hair,
-        beard: starter.beard,
-        lipstick: starter.lipstick,
-        lashes: starter.lashes,
-      });
-    } else if (key === 'hair' && look.hat === 'Topi')
-      setLook({ ...look, hair: value as Look['hair'], hat: 'None' });
+    if (key === 'frame' && (value === 'Male' || value === 'Female'))
+      setLook({ ...look, frame: value, build: buildForFrame(value, look.build) });
+    else if (key === 'hair' && look.hat === 'Topi') setLook({ ...look, hair: value as Look['hair'], hat: 'None' });
+    else if (
+      (key === 'density' || key === 'mascara') &&
+      look.lashes === 'Natural' &&
+      look.lowerLashes === 'Bare'
+    )
+      setLook({ ...look, lashes: 'Mascara', [key]: value });
     else setLook({ ...look, [key]: value });
     if (key === 'hat' || key === 'earrings') setFocus('Face');
     if (key === 'necklace' || key === 'bangles') setFocus('Detail');
     if (key === 'outfit' || key === 'fabric' || key === 'trim') setFocus('Full');
   }
   function row(key: keyof typeof choices, showTitle = true) {
+    const options = key === 'build' ? buildsFor(look.frame) : choices[key];
     return (
       <View style={s.section}>
         {showTitle && <Title>{labels[key]}</Title>}
         <View style={s.grid}>
-          {choices[key].map((label) => (
+          {options.map((label) => (
             <Tile
               key={label}
-              label={label}
+              label={key === 'build' && look.frame === 'Male' && label === 'Petite' ? 'Lean' : label}
               selected={look[key] === label}
               onPress={() => select(key, label)}
               image={
@@ -189,7 +215,13 @@ export default function Character() {
                 onPress={() => select(key, color)}
                 style={[s.swatch, active && s.selectedSwatch]}
               >
-                <View style={[s.pigment, { backgroundColor: color === 'Natural' ? look.skin : color }]}>
+                <View
+                  style={[
+                    s.pigment,
+                    { backgroundColor: color === 'None' ? '#373262' : color === 'Natural' ? look.skin : color },
+                  ]}
+                >
+                  {color === 'None' && <View style={s.slash} />}
                   {active && <Text style={s.tick}>✓</Text>}
                 </View>
               </Pressable>
@@ -210,6 +242,34 @@ export default function Character() {
       <Text style={[s.name, primary && s.dark]}>{icon}</Text>
     </Pressable>
   );
+  function adjust(key: 'headSize' | 'density', min: number, max: number, step: number) {
+    const value = look[key];
+    return (
+      <View style={[s.between, { flexWrap: 'wrap' }]}>
+        <Title>{labels[key]}</Title>
+        <View style={s.header}>
+          {action(
+            'Decrease ' + labels[key],
+            () => select(key, Math.max(min, value - step)),
+            '−',
+            false,
+            value <= min,
+          )}
+          <Text style={[s.name, { minWidth: 46 }]}>
+            {value}
+            {key === 'headSize' ? '%' : ' / 5'}
+          </Text>
+          {action(
+            'Increase ' + labels[key],
+            () => select(key, Math.min(max, value + step)),
+            '+',
+            false,
+            value >= max,
+          )}
+        </View>
+      </View>
+    );
+  }
   const changeHeight = (step: number) => select('height', Math.max(145, Math.min(200, look.height + step)));
   return (
     <SafeAreaView style={s.screen}>
@@ -244,9 +304,23 @@ export default function Character() {
                       setTab(item);
                       setFocus(focusFor[item]);
                     }}
-                    style={[s.tab, item === tab && s.active]}
+                    style={[
+                      s.tab,
+                      (wide ? width < 838 : width < 444) && { flexBasis: '25%' },
+                      item === tab && s.active,
+                    ]}
                   >
-                    <Text style={[s.tabText, item === tab && s.dark]}>{item}</Text>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      style={[
+                        s.tabText,
+                        (wide ? width < 970 : width < 500) && { fontSize: 13 },
+                        item === tab && s.dark,
+                      ]}
+                    >
+                      {item}
+                    </Text>
                   </Pressable>
                 ))}
               </View>
@@ -278,6 +352,7 @@ export default function Character() {
                 )}
                 {tab === 'Body' && (
                   <>
+                    {row('frame', false)}
                     {row('build')}
                     <View style={s.between}>
                       <Title>Height</Title>
@@ -293,11 +368,23 @@ export default function Character() {
                 {tab === 'Face' && (
                   <>
                     {row('frame', false)}
+                    {adjust('headSize', 90, 110, 2)}
                     {row('face')}
                     {row('eyes')}
                     {colors('iris')}
-                    {row('lashes')}
                     {row('lips')}
+                  </>
+                )}
+                {tab === 'Makeup' && (
+                  <>
+                    {row('lashes')}
+                    {row('lowerLashes')}
+                    {adjust('density', 1, 5, 1)}
+                    {colors('mascara')}
+                    {colors('shadow')}
+                    {colors('glitter')}
+                    {colors('blush')}
+                    {row('finish')}
                     {colors('lipstick')}
                   </>
                 )}
@@ -371,7 +458,7 @@ const s = StyleSheet.create({
   tab: {
     minWidth: 44,
     flex: 1,
-    flexBasis: '14%',
+    flexBasis: '12.5%',
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
@@ -420,6 +507,13 @@ const s = StyleSheet.create({
     flexWrap: 'wrap',
   },
   hint: { color: '#c6c3f4', fontSize: 14, lineHeight: 20 },
+  slash: {
+    position: 'absolute',
+    height: 2,
+    width: 30,
+    backgroundColor: '#ff868c',
+    transform: [{ rotate: '-45deg' }],
+  },
   swatch: { width: 45, height: 45, padding: 2, borderWidth: 2, borderColor: 'transparent', borderRadius: 27 },
   selectedSwatch: { borderColor: '#ffcf40' },
   pigment: {

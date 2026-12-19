@@ -6,6 +6,7 @@ export type Completion = Result & { slug: string; solo: boolean; day: string };
 export const emptyStats = { played: 0, solo: 0, wins: 0, spent: 0, net: 0, wagered: 0 };
 export type Progress = {
   training: Training;
+  creditedStars?: number;
   stats: Record<string, typeof emptyStats>;
   questCash: number;
   week: string;
@@ -34,6 +35,7 @@ export function recordGame(state: Progress, { slug, solo, won, day, change = 0, 
   };
   const sports = solo && (slug === 'volleyball' || slug === 'table-tennis');
   const next = {
+    ...state,
     training: sports ? { ...state.training, stars: state.training.stars + reward(won) } : state.training,
     day, today: { ...today, [slug]: (today[slug] ?? 0) + 1 },
     week, weekly: { ...weekly, [slug]: (weekly[slug] ?? 0) + 1 },
@@ -91,4 +93,10 @@ export function restoreProgress(saved: Progress | null, day: string): Progress {
 
 export function soleLeader(scores: number[]) {
   return scores.slice(1).every(score => score < scores[0]);
+}
+
+export function creditStars(state: Progress, purchased: number): Progress {
+  const delta = purchased - (state.creditedStars ?? 0);
+  if (delta <= 0) return state;
+  return { ...state, creditedStars: purchased, training: { ...state.training, stars: state.training.stars + delta } };
 }

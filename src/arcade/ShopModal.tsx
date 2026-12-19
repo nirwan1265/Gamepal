@@ -1,3 +1,4 @@
+import { useProgress } from './ProgressProvider';
 import { StarPacks } from './TrainingPanel';
 import { useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -15,16 +16,19 @@ const num = (v: number) => v.toLocaleString('en-US');
 const gold = '#ffda49';
 const mint = '#67ffca';
 
-export function Balances({ open, small }: { open: (tab: Currency) => void; small?: boolean }) {
+export function Balances({ open, small }: { open: (tab: Currency | 'stars') => void; small?: boolean }) {
   const { wallet, ready } = useWallet();
-  return <View style={styles.balances}>
-    {(['coins', 'cash'] as const).map(kind => {
-      const value = ready ? num(wallet[kind]) : '…';
+  const tiny = useWindowDimensions().width < 460;
+  const { data: { training } } = useProgress();
+  return <View style={[styles.balances, tiny && { gap: 3 }]}>
+    {(['coins', 'cash', 'stars'] as const).map(kind => {
+      const value = ready ? num(kind === 'stars' ? training.stars : wallet[kind]) : '…';
       return <Pressable key={kind} accessibilityRole="button" accessibilityLabel={tabs[kind] + ' ' + value + ', add ' + kind}
-        style={({ pressed }) => [styles.balance, pressed && s.pressed]} onPress={() => open(kind)}>
-        <Image source={icons[kind]} resizeMode="contain" style={small ? styles.smallIcon : styles.icon} />
-        <Text style={[s.type, { fontSize: small ? 17 : 20 }]}>{value}</Text>
-        <View style={[styles.plus, kind === 'cash' && styles.cashPlus]}>
+        style={({ pressed }) => [styles.balance, tiny && { gap: 2 }, pressed && s.pressed]} onPress={() => open(kind)}>
+        {kind === 'stars' ? <Text style={{ fontSize: tiny ? 20 : small ? 26 : 32, color: gold, marginLeft: 3 }}>★</Text>
+          : <Image source={icons[kind]} resizeMode="contain" style={tiny ? {width: 23, height: 23} : small ? styles.smallIcon : styles.icon} />}
+        <Text style={[s.type, { fontSize: tiny ? 14 : small ? 17 : 20 }]}>{value}</Text>
+        <View style={[styles.plus, tiny && {width:22}, kind === 'cash' && styles.cashPlus, kind === 'stars' && { backgroundColor: '#c7acff', borderBottomColor: '#9165e8' }]}>
           <Text style={styles.sign}>+</Text>
         </View>
       </Pressable>;

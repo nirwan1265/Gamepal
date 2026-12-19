@@ -12,7 +12,7 @@ export default function GameSettings({ children }: { children?: ReactNode }) {
   const { left, right, bottom } = useSafeAreaInsets();
   const { sound, vibration, ready, setPreference, cue } = useGameFeedback();
   const { avatarForSeat, equip, ready: avatarsReady } = useAvatars();
-  const [seat, setSeat] = useState(0);
+  const [seat, setSeat] = useState(1);
 
   const { dealer, selectDealer, theme, loading, selectTheme, cardSize, selectCardSize } = useTableScenery();
 
@@ -46,13 +46,13 @@ export default function GameSettings({ children }: { children?: ReactNode }) {
         </Pressable>
       ))}
     </View>
-    <Text accessibilityRole="header" style={styles.title}>Player avatars</Text>
+    <Text accessibilityRole="header" style={styles.title}>Other player avatars</Text>
     <View style={styles.seatPicker}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Previous player seat" disabled={seat === 0}
-        onPress={() => setSeat(value => value - 1)} style={[styles.seatButton, seat === 0 && styles.disabled]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Previous player seat" disabled={seat === 1}
+        onPress={() => setSeat(value => value - 1)} style={[styles.seatButton, seat === 1 && styles.disabled]}>
         <Text style={styles.seatButtonText}>‹</Text>
       </Pressable>
-      <Text style={styles.seatLabel}>Player seat {seat + 1}</Text>
+      <Text style={styles.seatLabel}>Other player {seat}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel="Next player seat" disabled={seat === 16}
         onPress={() => setSeat(value => value + 1)} style={[styles.seatButton, seat === 16 && styles.disabled]}>
         <Text style={styles.seatButtonText}>›</Text>
@@ -61,7 +61,7 @@ export default function GameSettings({ children }: { children?: ReactNode }) {
     <View style={styles.choices}>
       {avatars.map(avatar => {
         const selected = avatarForSeat(seat).id === avatar.id;
-        return <Pressable key={avatar.id} accessibilityRole="button" accessibilityLabel={`Equip ${avatar.label} for player seat ${seat + 1}`}
+        return <Pressable key={avatar.id} accessibilityRole="button" accessibilityLabel={`Equip ${avatar.label} for other player ${seat}`}
           aria-pressed={selected} accessibilityState={{ selected, disabled: !avatarsReady }} disabled={!avatarsReady}
           onPress={() => equip(seat, avatar.id)} style={[styles.avatarChoice, selected && styles.active]}>
           <Image source={avatar.image} style={styles.avatarImage} />

@@ -1,7 +1,6 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { characterKey, readLook, type Look } from '@/src/character/catalog';
+import { useRouter } from 'expo-router';
 import { Portrait } from '@/src/character/Stage';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { randomUUID } from 'expo-crypto';
@@ -15,7 +14,6 @@ import { useProgress } from '@/src/arcade/ProgressProvider';
 import { useWallet } from '@/src/arcade/WalletProvider';
 import { skins } from '@/src/arcade/shop';
 import { icons } from '@/src/arcade/shopArt';
-import { avatars, useAvatars } from '@/src/components/AvatarProfile';
 import { games } from '@/src/data/games';
 
 function Overview() {
@@ -82,24 +80,7 @@ export default function PlayerProfile() {
   const store = useSaveStore();
   const router = useRouter();
   const { session, status } = useAccount();
-  const { avatarForSeat, equip, ready } = useAvatars();
   const { xp, level } = totals(useProgress().data);
-  const [character, setCharacter] = useState<Look>();
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      store
-        .getItem(characterKey)
-        .then((raw) => {
-          if (active && raw) setCharacter(readLook(raw));
-        })
-        .catch(() => {});
-      return () => {
-        active = false;
-        setCharacter(undefined);
-      };
-    }, [store]),
-  );
   const [profile, setProfile] = useState<Profile>();
   const [draft, setDraft] = useState<Profile>();
   const [tab, setTab] = useState('Overview');
@@ -125,7 +106,6 @@ export default function PlayerProfile() {
     };
   }, [store]);
   const id = session?.id ?? profile?.guestId;
-  const avatar = avatarForSeat(0);
   async function update(player: Profile) {
     const next = { ...player, name: player.name.trim(), country: player.country.trim() };
     try {
@@ -142,18 +122,14 @@ export default function PlayerProfile() {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <View style={[ui.card, styles.hero]}>
           <View style={ui.row}>
-            {character && !draft ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Edit 3D character"
-                style={[styles.portrait, { overflow: 'hidden', backgroundColor: '#6362c4' }]}
-                onPress={() => router.push('/character')}
-              >
-                <Portrait look={character} />
-              </Pressable>
-            ) : (
-              <Image source={avatar.image} style={styles.portrait} />
-            )}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Edit 3D character"
+              style={styles.portrait}
+              onPress={() => router.push('/character')}
+            >
+              <Portrait />
+            </Pressable>
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={ui.note}>
                 {session ? 'Test account' : 'Guest · This device only'}
@@ -220,27 +196,6 @@ export default function PlayerProfile() {
                 primary
                 onPress={() => update(draft)}
               />
-              <Text style={ui.text}>Tap a comic portrait to equip it in board and card games.</Text>
-              <View style={ui.row}>
-                {avatars.map((a) => (
-                  <Pressable
-                    key={a.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={a.label}
-                    disabled={!ready}
-                    accessibilityState={{ selected: a.id === avatar.id }}
-                    onPress={() => equip(0, a.id)}
-                  >
-                    <Image
-                      source={a.image}
-                      style={[
-                        styles.portrait,
-                        { width: 52, height: 52, borderColor: a.id === avatar.id ? '#ffcf38' : '#241c51' },
-                      ]}
-                    />
-                  </Pressable>
-                ))}
-              </View>
             </>
           )}
         </View>
@@ -258,7 +213,7 @@ export default function PlayerProfile() {
 const styles = StyleSheet.create({
   content: { width: '100%', alignSelf: 'center', maxWidth: 640, padding: 14, gap: 12, paddingBottom: 36 },
   hero: { backgroundColor: '#493394', borderColor: '#8166de' },
-  portrait: { height: 84, width: 84, borderWidth: 3, borderRadius: 44, borderColor: '#ffd551' },
+  portrait: { overflow: 'hidden', backgroundColor: '#6362c4', height: 84, width: 84, borderWidth: 3, borderRadius: 44, borderColor: '#ffd551' },
   track: { backgroundColor: '#21184b', borderRadius: 8, overflow: 'hidden' },
   yellow: { color: '#ffe188' },
   stat: {

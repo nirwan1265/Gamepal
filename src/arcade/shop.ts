@@ -24,6 +24,7 @@ export type Wallet = {
   coins: number;
   cash: number;
   credited?: number;
+  purchasedStars?: number;
   owned: SkinId[];
   back: keyof typeof backs;
   board: keyof typeof boards;
@@ -38,6 +39,7 @@ export function readWallet(raw: string | null): Wallet {
   if (raw === null) return initialWallet;
   const w = JSON.parse(raw);
   if (!Number.isSafeInteger(w?.coins) || w.coins < 0 || !Number.isSafeInteger(w.cash) || w.cash < 0 ||
+      (w.purchasedStars !== undefined && (!Number.isSafeInteger(w.purchasedStars) || w.purchasedStars < 0)) ||
       (w.credited !== undefined && (!Number.isSafeInteger(w.credited) || w.credited < 0)) ||
       !Array.isArray(w.owned) || !w.owned.every((id: unknown) => typeof id === 'string' && Object.hasOwn(skins, id)) ||
       !Object.hasOwn(backs, w.back) || !Object.hasOwn(boards, w.board) ||
@@ -57,4 +59,15 @@ export function equip(w: Wallet, id: SkinId): Wallet {
 export function withRewards(wallet: Wallet, earned: number): Wallet {
   const delta = earned - (wallet.credited ?? 0);
   return delta > 0 ? { ...wallet, credited: earned, cash: wallet.cash + delta } : wallet;
+}
+
+// Save the debit and lifetime grant together. Progress can replay a missed credit on reload.
+export const exchangePacks = [10, 20, 50, 100, 250].map(stars => ({
+  stars, coins: stars * 100, cash: stars / 2,
+}));
+
+export function exchangeStars(wallet: Wallet, currency: Currency, stars: number): Wallet {
+  const pack = exchangePacks.find(item => item.stars === stars);
+  if (!pack || wallet[currency] < pack[currency]) return wallet;
+  return { ...wallet, [currency]: wallet[currency] - pack[currency], purchasedStars: (wallet.purchasedStars ?? 0) + stars };
 }

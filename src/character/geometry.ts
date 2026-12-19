@@ -33,6 +33,7 @@ export class Model {
   offset = 0;
   blink = 0;
   height = 1;
+  scale = 1;
   surface(color: string, steps: number, point: (angle: number, index: number) => Point, n = 24, gloss = 0.09) {
     const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255);
     const start = this.vertices.length / 11;
@@ -50,9 +51,9 @@ export class Model {
         );
         const [x, y, z] = grid[j][i];
         this.vertices.push(
-          x,
-          this.offset + y * (this.offset ? 1 : this.height),
-          z,
+          x * this.scale,
+          this.offset + y * (this.offset ? this.scale : this.height),
+          z * this.scale,
           ...normal,
           ...rgb,
           gloss,

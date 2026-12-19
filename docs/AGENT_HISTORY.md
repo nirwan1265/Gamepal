@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-18T16:54:43-05:00 — Codex
+
+- Added the home wallet, Shop and currency shortcuts. One local profile starts with 10,000 coins and 20 cash. Card backs and chessboards can be bought with play currency and re-equipped for free. All existing tables stay free. Dollar packs are previews only.
+- Verified TypeScript, 302 tests and Expo exports for web, iOS and Android. Chrome checks covered both pack menus, cancellation, spending, insufficient cash, reload, re-equipping, Flash, Chess, free tables and Quests. Next, review provisional prices and check shop controls on physical phones.
+
 ### 2026-12-18T16:35:31-05:00 — Codex
 
 - Enlarged card-table actions and moved opposing seats toward the rails across nine games while retaining portrait sizes. Flash and In Between share a wager slider, numeric entry and shortcuts. Marriage shows labels where space allows.

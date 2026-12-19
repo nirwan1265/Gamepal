@@ -39,7 +39,7 @@ export function LudoArena({ game, frame, lastFace, canRoll, movableTokens, onRol
       return <View key={color} accessible
         accessibilityLabel={`${player.name}, ${COLORS[color]}, ${home} of 4 home${active ? ', current turn' : ''}`}
         style={[s.seatSlot, s.seat, game.boardSize === 6 && s.sixSeat, active && s.activeSeat]}>
-        <TableSeatAvatar seat={color} compact active={active} />
+        <TableSeatAvatar seat={game.players.indexOf(player)} compact active={active} />
         <View style={game.boardSize === 6 ? s.sixSeatText : s.seatText}>
           <Text numberOfLines={1} style={[s.name, nameBadge, playerHighlight[COLORS[color]]]}>{player.name}</Text>
           <Text numberOfLines={1} style={[s.progress, active && s.turnTag]}>

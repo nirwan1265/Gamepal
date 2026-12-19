@@ -1,10 +1,10 @@
 import { upgrade, type Skill } from './training';
 import { useSaveStore } from '@/src/account/AccountProvider';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { initialProgress, localDay, recordGame, restoreProgress, type Completion, type Progress, type Result } from './progress';
+import { creditStars, initialProgress, localDay, recordGame, restoreProgress, type Completion, type Progress, type Result } from './progress';
 
 const key = 'gamepal.progress.v1';
-const ProgressContext = createContext({ data: initialProgress, train: (_skill: Skill) => {}, ready: false, saveFailed: false });
+const ProgressContext = createContext({ data: initialProgress, credit: (_total: number) => {}, train: (_skill: Skill) => {}, ready: false, saveFailed: false });
 const RecordContext = createContext((_event: Completion) => {});
 
 export function ProgressProvider({ children }: { children: ReactNode }) {
@@ -47,6 +47,9 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     else setData(old => recordGame(old ?? initialProgress, event));
   }, []);
 
+  const credit = useCallback((total: number) => {
+    setData(old => old && creditStars(old, total));
+  }, []);
   const train = (key: Skill) => {
     if (!ready || saveFailed) return;
     setData(old => {
@@ -56,7 +59,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     });
   };
   return <RecordContext.Provider value={record}>
-    <ProgressContext.Provider value={{ data: data ?? initialProgress, train, ready, saveFailed }}>
+    <ProgressContext.Provider value={{ data: data ?? initialProgress, credit, train, ready, saveFailed }}>
       {children}
     </ProgressContext.Provider>
   </RecordContext.Provider>;

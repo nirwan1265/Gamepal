@@ -1,21 +1,9 @@
 import { useSaveStore } from '@/src/account/AccountProvider';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { ImageSourcePropType } from 'react-native';
+import { presets } from '@/src/character/catalog';
+import { previews } from '@/src/character/previews';
 
-export const avatars = [
-  { id: 'topi', label: 'Dhaka topi', image: require('../../assets/avatars/comic/topi.png') },
-  { id: 'cholo', label: 'Gunyu cholo', image: require('../../assets/avatars/comic/cholo.png') },
-  { id: 'shawl', label: 'Patterned shawl', image: require('../../assets/avatars/comic/shawl.png') },
-  { id: 'jacket', label: 'Mountain jacket', image: require('../../assets/avatars/comic/jacket.png') },
-  { id: 'glasses', label: 'Brass glasses', image: require('../../assets/avatars/comic/glasses.png') },
-  { id: 'sari', label: 'Green sari', image: require('../../assets/avatars/comic/sari.png') },
-  { id: 'beanie', label: 'Blue beanie', image: require('../../assets/avatars/comic/beanie.png') },
-  { id: 'ribbons', label: 'Red ribbons', image: require('../../assets/avatars/comic/ribbons.png') },
-  { id: 'hoodie', label: 'Orange hoodie', image: require('../../assets/avatars/comic/hoodie.png') },
-  { id: 'denim', label: 'Denim jacket', image: require('../../assets/avatars/comic/denim.png') },
-  { id: 'tika', label: 'Red tika', image: require('../../assets/avatars/comic/tika.png') },
-  { id: 'cap', label: 'Maroon cap', image: require('../../assets/avatars/comic/cap.png') },
-] as const satisfies readonly { id: string; label: string; image: ImageSourcePropType }[];
+export const avatars = presets.map(({ name }) => ({ id: name, label: name, image: previews[name] }));
 
 type AvatarId = typeof avatars[number]['id'];
 const storageKey = 'gamepal.avatars.seats.v1';

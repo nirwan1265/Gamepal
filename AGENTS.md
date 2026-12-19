@@ -51,7 +51,7 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 - The stadium home screen opens a menu for each of the sixteen games with Play, Shop, Stats and How to play. Home and game menus share `src/arcade/ShopModal.tsx`. Settings also offers the free table picker. `WalletProvider.tsx` saves play balances, inventory and active skins together under `gamepal.wallet.v1`. Prices are in `src/arcade/shop.ts`. Keep this wallet independent of match ledgers and real money. The device stores completed results through `src/arcade/ProgressProvider.tsx`. Local games count as plays. Wins and play-money totals are solo only. Daily quests reset at local midnight and weekly quests on Mondays. Progress stores cumulative quest cash. The wallet applies new earnings since the last purchase via withRewards. The mode parameter initializes Solo or Local through `src/hooks/useInitialSolo.ts`. `src/components/GamePanels.tsx` provides shared turn and results UI. See `docs/VISUAL_ASSETS.md` for asset locations and generation prompts.
 - `src/components/TableResult.tsx` overlays results on the live table or board in all fourteen games. It plays a one-time star burst after settlement and honors Reduce Motion. View table or View board dismisses the overlay until Show results. `TableShowdown` keeps card reveals and chip transfers over the same table before settlement. The overlay uses existing seat icons and preserves game-specific scores and replay controls.
-- `src/components/AvatarProfile.tsx` loads twelve comic portraits from `assets/avatars/comic/` and stores each seat’s selection on the device. Settings equips portraits for card tables, Ludo seats, and other board games’ turn panels.
+- `TableSeatAvatar.tsx` uses the saved studio character for the profile seat (0). `AvatarProfile.tsx` supplies studio presets for other players. Map selectable sides to the profile seat in turn and result panels.
 - `src/components/GameFeedback.tsx` loads local WAV cues, uses Expo Audio and Haptics, and stores two independent device preferences with AsyncStorage. Both default off. Settings is available from the catalog and game headers.
 - Open/pull this repository and read this file, then the relevant `docs/*RULESET*.md`. The durable handoff is the Git repository; do not assume access to the previous account’s chat.
 - Snakes & Ladders uses `gamepal-nine-boards-v3`. `src/games/snakes/engine.ts` loads fixed routes from `layouts.ts` and resolves each turn into bites, a landing, and an optional jump. `src/games/snakes/paths.ts` shares the board geometry with playback. `src/components/snakes/useTurnPlayback.ts` controls the animation sequence and pauses a manual turn on its rolled landing square before any slide or climb. `app/play/snakes-and-ladders.tsx` validates drops and pans to offscreen targets. Token taps, valid drops and Auto-move use the same playback, and computer turns bypass the pause. See `docs/SNAKES_AND_LADDERS_RULESET.md`.
@@ -82,6 +82,11 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Older handoff entries are in `docs/AGENT_HISTORY.md`. Preserve the owner’s Git identity above and inspect diffs before committing.
 
 ## Handoff log
+
+### 2026-12-19T09:18:10-05:00 — Codex
+
+- Added Hourglass and Powerhouse builds, frame switching without losing edits, three face shapes, head sizing, seven hairstyles and a Makeup tab with lashes, shadow, glitter, blush and lip finishes. Scoped Hourglass to Female and Powerhouse to Male across editing, saved looks and shuffle. Regenerated the studio thumbnails. Updated seat portraits, Carrom layout and star exchanges. Existing saved characters load with defaults for new fields.
+- Verified TypeScript, 348 tests and web export. iOS and Android exports passed before the frame-specific filter. Chrome checks covered editing, saving, reloading and phone-sized portrait and landscape layouts. Next, check lash visibility and hair framing on physical phones.
 
 ### 2026-12-19T01:45:21-05:00 — Codex
 
@@ -177,8 +182,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 - Added three daily and three weekly quests with automatic play cash rewards. The latest saved daily counts seed the first week. Quest earnings remain available after each reset.
 - Verified TypeScript, 305 tests and web, Android and iOS exports. Chrome checks covered five chess completions, daily and weekly payouts, switching tabs and a saved reward on reload. Next, review reward amounts against skin prices and check phone readability.
-
-### 2026-12-18T16:54:43-05:00 — Codex
-
-- Added the home wallet, Shop and currency shortcuts. One local profile starts with 10,000 coins and 20 cash. Card backs and chessboards can be bought with play currency and re-equipped for free. All existing tables stay free. Dollar packs are previews only.
-- Verified TypeScript, 302 tests and Expo exports for web, iOS and Android. Chrome checks covered both pack menus, cancellation, spending, insufficient cash, reload, re-equipping, Flash, Chess, free tables and Quests. Next, review provisional prices and check shop controls on physical phones.

@@ -35,6 +35,6 @@ Both [Table Tennis](./TABLE_TENNIS_RULESET.md) and Volleyball award 25 stars for
 | Receiving | Precision Set | 0.30 extra pass reach and 0.21 extra height, with set depth error removed |
 | Serving | Curve Serve | Angled float serves bend more, with the curve factor rising from 1.15 to 2.45 |
 
-The tiers are Rookie (1–49), Average (50–59), Skilled (60–69), Advanced (70–84), Expert (85–99) and Elite (100). Bonuses scale linearly from the baseline and apply only to your Volleyball player. All computers stay at 50. Stars and ratings use the current profile's progress save. The USD packs are previews only.
+The tiers are Rookie (1–49), Average (50–59), Skilled (60–69), Advanced (70–84), Expert (85–99) and Elite (100). Bonuses scale linearly from the baseline and apply only to your Volleyball player. All computers stay at 50. Stars and ratings use the current profile's progress save. Use the star + button to exchange 1,000 coins or 5 cash for every 10 stars. The USD packs preview 25 stars per dollar. Payments are disabled.
 
 The saved studio character supplies your head, hair, build and accessories. Teams use standard match heights and jerseys. Clothing has no effect on skills. The game uses seeded decisions and 1/120 second steps. Settings and quit confirmation pause play.

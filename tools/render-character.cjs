@@ -52,8 +52,9 @@ const code = esbuild.buildSync({
     }
     for (const p of presets) await render(p.name, p.look);
     for (const hair of choices.hair) {
-      const angle = ['Braid', 'Ponytail'].includes(hair) ? -1.34 : -0.32;
-      await render(hair, { ...female, hair, hairColor: '#643435' }, 'Face', angle);
+      const angle = ['Braid', 'Ponytail'].includes(hair) ? -1.34 : hair === 'Mullet' ? -1.06 : -0.32;
+      const model = ['Mullet','Two block','Curtains','Comma','French crop','Wolf cut','Slick back'].includes(hair) ? male : female;
+      await render(hair, { ...model, hair, hairColor: '#643435' }, 'Face', angle);
     }
     for (const outfit of choices.outfit) {
       const look = presets.find((p) => p.look.outfit === outfit)?.look ?? { ...female, outfit };

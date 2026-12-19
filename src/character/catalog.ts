@@ -1,8 +1,8 @@
 export const characterKey = 'gamepal.character.v1';
 export const choices = {
   frame: ['Female', 'Male'],
-  face: ['Oval', 'Round', 'Angular', 'Heart', 'Square', 'Long'],
-  build: ['Petite', 'Regular', 'Athletic', 'Muscular', 'Full'],
+  face: ['Oval', 'Round', 'Angular', 'Heart', 'Square', 'Long', 'Diamond', 'Pear', 'Oblong'],
+  build: ['Petite', 'Regular', 'Athletic', 'Muscular', 'Full', 'Hourglass', 'Powerhouse'],
   hair: [
     'Sweep',
     'Quiff',
@@ -16,6 +16,13 @@ export const choices = {
     'Mohawk',
     'Buzz',
     'Bald',
+    'Mullet',
+    'Two block',
+    'Curtains',
+    'Comma',
+    'French crop',
+    'Wolf cut',
+    'Slick back',
   ],
   beard: [
     'None',
@@ -32,6 +39,8 @@ export const choices = {
   ],
   eyes: ['Open', 'Almond', 'Round', 'Lifted'],
   lashes: ['Natural', 'Mascara', 'Winged'],
+  lowerLashes: ['Bare', 'Defined', 'Dramatic'],
+  finish: ['Matte', 'Satin', 'Gloss', 'Shimmer'],
   lips: ['Smile', 'Full', 'Thin', 'Bow'],
   outfit: [
     'Jersey',
@@ -72,7 +81,25 @@ export const palettes = {
     '#f0549a',
   ],
   iris: ['#46231e', '#a15120', '#cd9126', '#378d67', '#297acd', '#804cbf', '#6f8293'],
-  lipstick: ['Natural', '#e58377', '#da3554', '#951b38', '#ad387a', '#784039', '#522443'],
+  lipstick: [
+    'Natural',
+    '#e58377',
+    '#da3554',
+    '#951b38',
+    '#ad387a',
+    '#784039',
+    '#522443',
+    '#ba4633',
+    '#fd86ac',
+    '#fb554b',
+    '#833c58',
+    '#bb7266',
+    '#68212d',
+  ],
+  mascara: ['#231623', '#5f372f', '#2b4192', '#8e359a', '#087977', '#c03272'],
+  shadow: ['None', '#9d513c', '#de7686', '#81489c', '#356bad', '#0a8a80', '#58364b', '#bd7a33'],
+  glitter: ['None', '#ffca47', '#c3e0ff', '#ff85b8', '#c8a5ff', '#62efdd'],
+  blush: ['None', '#f46176', '#ff905d', '#bb3756', '#bd5947', '#c54588'],
   fabric: [
     '#1561cd',
     '#12a08f',
@@ -89,11 +116,28 @@ export const palettes = {
 } as const;
 export type Look = { [K in keyof typeof choices]: (typeof choices)[K][number] } & {
   [K in keyof typeof palettes]: string;
-} & { height: number };
+} & { height: number; headSize: number; density: number };
+export function buildForFrame(frame: Look['frame'], build: Look['build']): Look['build'] {
+  if (build === 'Hourglass' || build === 'Powerhouse') return frame === 'Female' ? 'Hourglass' : 'Powerhouse';
+  return build;
+}
+
+export function buildsFor(frame: Look['frame']) {
+  return choices.build.filter((build) => buildForFrame(frame, build) === build);
+}
+
 const base: Look = {
   frame: 'Female',
   face: 'Heart',
   build: 'Regular',
+  headSize: 100,
+  density: 2,
+  lowerLashes: 'Bare',
+  mascara: '#231623',
+  shadow: 'None',
+  glitter: 'None',
+  blush: 'None',
+  finish: 'Satin',
   height: 170,
   hair: 'High bun',
   beard: 'None',
@@ -249,11 +293,15 @@ export function readLook(raw: string | null): Look {
       }
       if (data.earrings === undefined && look.frame === 'Male' && look.outfit !== 'Gala')
         look.earrings = 'None';
+      if (Number.isInteger(data.headSize) && data.headSize >= 90 && data.headSize <= 110)
+        look.headSize = data.headSize;
+      if (Number.isInteger(data.density) && data.density >= 1 && data.density <= 5) look.density = data.density;
       if (Number.isInteger(data.height) && data.height >= 145 && data.height <= 200) look.height = data.height;
     }
   } catch {
     /* A damaged save should never block editing. */
   }
+  look.build = buildForFrame(look.frame, look.build);
   return look;
 }
 export function shuffleLook(frame: Look['frame']): Look {
@@ -272,7 +320,7 @@ export function shuffleLook(frame: Look['frame']): Look {
     hairColor: pick(palettes.hairColor),
     fabric: pick(palettes.fabric),
     trim: pick(palettes.trim),
-    build: pick(choices.build),
+    build: pick(buildsFor(frame)),
     height: 145 + Math.floor(Math.random() * 12) * 5,
   };
 }

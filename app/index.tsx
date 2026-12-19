@@ -1,4 +1,4 @@
-import { useAvatars } from '@/src/components/AvatarProfile';
+import { Portrait } from '@/src/character/Stage';
 import { Balances, Shop, type ShopTab } from '@/src/arcade/ShopModal';
 import { icons, shopIcon } from '@/src/arcade/shopArt';
 import { useRouter } from 'expo-router';
@@ -67,16 +67,15 @@ function Quests({ close }: { close: () => void }) {
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { avatarForSeat } = useAvatars();
   const [filter, setFilter] = useState<'All' | 'Card' | 'Board' | 'Outdoor'>('All');
   const [shop, setShop] = useState<ShopTab>();
   const [quests, setQuests] = useState(false);
   const { width, height, fontScale } = useWindowDimensions();
   const { left, right } = useSafeAreaInsets();
-  const usable = Math.min(width - left - right, 1120);
-  const compact = usable < 980 * fontScale;
-  const iconsOnly = usable < 1080 * fontScale;
-  const stack = usable < 590 * fontScale;
+  const usable = Math.min(width - left - right, 1300);
+  const compact = usable < 1080 * fontScale;
+  const iconsOnly = usable < 1290 * fontScale;
+  const stack = usable < 775 * fontScale;
   const small = usable < 710;
   const gap = small ? 12 : 18;
   const columns = fontScale > 1.4 || usable < 318 ? 1 : usable >= 990 ? 4 : usable >= 660 ? 3 : 2;
@@ -96,7 +95,7 @@ export default function HomeScreen() {
         <View style={[styles.top, compact && styles.narrow]}>
           <View style={styles.buttons}>
             <Pressable accessibilityRole="button" accessibilityLabel="Player profile" onPress={() => router.push('/profile')}>
-              <Image source={avatarForSeat(0).image} style={styles.portrait} />
+              <View style={styles.portrait}><Portrait still /></View>
             </Pressable>
             <View accessibilityRole="header" accessibilityLabel="Gamepal" style={styles.logo}>
               <Lettering size={iconsOnly ? 32 : 42}>Game</Lettering>
@@ -157,7 +156,7 @@ const styles = StyleSheet.create({
   narrow: { marginBottom: 8 },
   lower: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8 },
   smallIcon: { width: 42, height: 42 },
-  portrait: { width: 47, height: 47, borderRadius: 24, borderColor: '#ffdc59', borderWidth: 3, backgroundColor: '#271b63', boxShadow: '0px 3px 0px #342277' },
+  portrait: { overflow: 'hidden', width: 47, height: 47, borderRadius: 24, borderColor: '#ffdc59', borderWidth: 3, backgroundColor: '#271b63', boxShadow: '0px 3px 0px #342277' },
   logo: { flexDirection: 'row', transform: [{ rotate: '-5deg' }], paddingLeft: 3 },
   buttons: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   questButton: { flexDirection: 'row', paddingRight: 10, gap: 3 },

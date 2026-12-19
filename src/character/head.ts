@@ -1,8 +1,79 @@
+import { haircut } from './haircuts';
 import type { Look } from './catalog';
 import { Model, tone, tau, type Ring } from './geometry';
 
 const ink = '#231623',
   gold = '#ffbc38';
+function eyeShape(l: Look) {
+  return {
+    Open: [0.21, 0.162, 0.065],
+    Almond: [0.217, 0.116, 0.115],
+    Round: [0.194, 0.185, 0],
+    Lifted: [0.208, 0.137, 0.23],
+  }[l.eyes];
+}
+
+// Blend cosmetics into the skin vertices so the edges stay soft at any camera angle.
+function paintFace(m: Model, l: Look, rows: Ring[], width: number) {
+  if (l.blush === 'None' && l.shadow === 'None') {
+    m.rings(l.skin, rows, 56, 0.045);
+    return;
+  }
+  // Keep the original lighting normals when subdividing for the color gradients.
+  const coarse = new Model();
+  coarse.rings(l.skin, rows, 56);
+  const levels: number[] = [];
+  const dense: Ring[] = [];
+  for (let i = 1; i < rows.length; i++) {
+    const a = rows[i - 1],
+      b = rows[i];
+    const steps = a[0] < 0.36 && b[0] > -0.52 ? 8 : 1;
+    for (let k = 0; k < steps; k++) {
+      const mix = (j: number) => (a[j] ?? 0) + (((b[j] ?? 0) - (a[j] ?? 0)) * k) / steps;
+      levels.push(i - 1 + k / steps);
+      dense.push([mix(0), mix(1), mix(2), mix(3)]);
+    }
+  }
+  dense.push(rows[rows.length - 1]);
+  levels.push(rows.length - 1);
+  const start = m.vertices.length;
+  m.rings(l.skin, dense, 112, 0.045);
+  const [ex, ey, tilt] = eyeShape(l);
+  const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
+  const blush = rgb(l.blush),
+    shadow = rgb(l.shadow);
+  const v = m.vertices;
+  for (let i = start; i < v.length; i += 11) {
+    const index = (i - start) / 11;
+    const level = levels[Math.floor(index / 112)];
+    const row = Math.floor(level),
+      angle = (index % 112) / 2;
+    for (let k = 3; k <= 5; k++) {
+      const normal = (r: number) => {
+        const at = (a: number) => coarse.vertices[(r * 56 + (a % 56)) * 11 + k];
+        return (at(Math.floor(angle)) + at(Math.ceil(angle))) * 0.5;
+      };
+      const t = level - row;
+      v[i + k] = normal(row) * (1 - t) + normal(Math.ceil(level)) * t;
+    }
+    if (v[i + 2] <= 0) continue;
+    const x = Math.abs(v[i]) / m.scale,
+      y = (v[i + 1] - m.offset) / m.scale,
+      dx = x - width * 0.406;
+    const cheek = ((x - width * 0.586) / 0.236) ** 2 + ((y + 0.299 - 0.17 * dx) / 0.133) ** 2;
+    const lid = (dx / (ex + 0.08)) ** 2 + ((y + 0.064 - dx * tilt) / (ey + 0.105)) ** 2;
+    const rose = l.blush === 'None' ? 0 : 0.78 * Math.max(0, 1 - cheek) ** 2;
+    const shade =
+      l.shadow === 'None' || y < -0.07
+        ? 0
+        : Math.min(0.9, Math.max(0, (1 - lid) * 2.05)) * Math.min(1, Math.max(0, (y + 0.07) / 0.055));
+    for (let k = 0; k < 3; k++) {
+      if (rose) v[i + 6 + k] += rose * (blush[k] - v[i + 6 + k]);
+      if (shade) v[i + 6 + k] += shade * (shadow[k] - v[i + 6 + k]);
+    }
+  }
+}
+
 export function head(m: Model, l: Look) {
   const { skin, beard, face, hairColor: h } = l;
   const male = l.frame === 'Male';
@@ -13,6 +84,9 @@ export function head(m: Model, l: Look) {
     Heart: [0.83, 0.55, 0.78],
     Square: [0.84, 0.703, 0.85],
     Long: [0.75, 0.59, 0.94],
+    Diamond: [0.858, 0.5, 0.85],
+    Pear: [0.763, 0.735, 0.817],
+    Oblong: [0.783, 0.676, 0.973],
   }[face];
   const j = jaw + (male ? 0.026 : 0);
   const rows: Ring[] = [
@@ -22,7 +96,7 @@ export function head(m: Model, l: Look) {
     [-chin + 0.146, j * 0.826, 0.517, 0.144],
     [-chin + 0.236, j * 0.961, 0.595, 0.095],
     [-0.38, (j + w) * 0.5, 0.69, 0.035],
-    [-0.23, w * 0.985, 0.752, 0.008],
+    [-0.23, w * (face === 'Diamond' ? 1.005 : 0.985), 0.752, 0.008],
     [-0.05, w, 0.774],
     [0.16, w, 0.785],
     [0.36, w * 0.98, 0.78],
@@ -31,7 +105,7 @@ export function head(m: Model, l: Look) {
     [0.92, w * 0.47, 0.37],
     [1, 0.01, 0.01],
   ];
-  m.rings(skin, rows, 56, 0.045);
+  paintFace(m, l, rows, w);
   const mouthY = -chin * 0.603;
   function front(x: number, y: number) {
     const i = rows.findIndex((r) => r[0] > y);
@@ -82,12 +156,7 @@ export function head(m: Model, l: Look) {
           );
       }
     }
-    const [ex, ey, tilt] = {
-      Open: [0.21, 0.162, 0.065],
-      Almond: [0.217, 0.116, 0.115],
-      Round: [0.194, 0.185, 0],
-      Lifted: [0.208, 0.137, 0.23],
-    }[l.eyes];
+    const [ex, ey, tilt] = eyeShape(l);
     const x = s * eyeX,
       y = -0.066;
     // A domed eye, inset along the curve of the cheek.
@@ -150,18 +219,48 @@ export function head(m: Model, l: Look) {
           front(x + s * (ex + (l.lashes === 'Winged' ? 0.105 : 0.063)), y + 0.09),
           0.001,
         ]);
-      m.stroke(upper ? ink : blush, line);
-    }
-    if (bold)
-      for (let i = 0; i < 3; i++) {
-        const dx = s * (0.124 + i * 0.031),
-          dy = ey * Math.sqrt(1 - (dx / ex) ** 2) + dx * tilt * s;
-        m.stroke(ink, [
-          [x + dx, y + dy, front(x + dx, y + dy) + 0.02, 0.014],
-          [x + dx + s * 0.064, y + dy + 0.062, front(x + dx + s * 0.064, y + dy + 0.062) + 0.03, 0.001],
-        ]);
+      const applied = upper ? bold : l.lowerLashes !== 'Bare';
+      m.stroke(applied ? l.mascara : upper ? ink : blush, line);
+      if (!applied) continue;
+      const strength = upper ? 1 : l.lowerLashes === 'Dramatic' ? 0.82 : 0.52;
+      const count = (upper ? 3 : 2) + l.density * 2;
+      for (let i = 0; i < count; i++) {
+        const f = i / (count - 1);
+        const a = 0.34 + f * 1.05;
+        const dx = s * ex * Math.sin(a);
+        const dy = (upper ? 1 : -1) * ey * Math.cos(a) + dx * tilt * s;
+        const len = (0.044 + 0.015 * l.density) * strength * (0.66 + 0.34 * f);
+        const tx = x + dx + s * len * (0.15 + 0.65 * f);
+        const ty = y + dy + (upper ? 1 : -1) * len * (1 - 0.31 * f);
+        const r = (0.008 + l.density * 0.0016) * strength;
+        m.stroke(
+          l.mascara,
+          [
+            [x + dx, y + dy, front(x + dx, y + dy) + 0.021, r],
+            [
+              (x + dx + tx) / 2,
+              (y + dy + ty) / 2,
+              front((x + dx + tx) / 2, (y + dy + ty) / 2) + 0.038,
+              r * 0.63,
+            ],
+            [tx, ty, front(tx, ty) + 0.035, 0.0006],
+          ],
+          6,
+        );
       }
+    }
     m.blink = 0;
+    if (l.glitter !== 'None') {
+      for (let i = 0; i < 13; i++) {
+        const a = 0.35 + i * 0.192;
+        const px = x + s * (ex + 0.042) * Math.cos(a);
+        const py = y + (ey + 0.049) * Math.sin(a) + s * (px - x) * tilt + (i % 3) * 0.011;
+        const r = i % 4 === 0 ? 0.018 : 0.01;
+        const z = front(px, py) + 0.011;
+        m.ball(l.glitter, px, py, z, r, r, 0.009, 0, 7, 0.72);
+        if (i % 4 === 0) m.ball('#fffbe3', px, py, z + 0.009, r * 0.32, r * 0.88, 0.003, 0, 6);
+      }
+    }
     const brow = male ? 0.042 : 0.029;
     m.stroke(tone(h, 0.73), [
       [0.134 * s, 0.199, 0.772, 0.008],
@@ -210,7 +309,32 @@ export function head(m: Model, l: Look) {
         0.004 + f * (layer === 0 ? 0.009 : full * (layer > 0 ? 0.023 : 0.031)),
       ]);
     }
-    m.stroke(layer === 0 ? '#501f24' : layer === 1 ? tone(color, 0.84) : color, line);
+    const shine = { Matte: 0, Satin: 0.08, Gloss: 0.76, Shimmer: 0.47 }[l.finish];
+    m.stroke(
+      layer === 0 ? '#501f24' : layer === 1 ? tone(color, 0.84) : color,
+      line,
+      10,
+      layer === 0 ? 0 : shine,
+    );
+    if (layer === -1 && shine > 0.1) {
+      for (let i = 2; i <= 10; i++) {
+        const [x, y, z, r] = line[i];
+        if (l.finish === 'Gloss' && (i < 4 || i > 7)) continue;
+        const spark = l.finish === 'Shimmer';
+        m.ball(
+          spark ? '#ffd79a' : '#ffe9e5',
+          x,
+          y,
+          z + r,
+          spark ? 0.005 : 0.016,
+          spark ? 0.005 : 0.004,
+          0.003,
+          0,
+          8,
+          0.6,
+        );
+      }
+    }
   };
   lips(-1);
   lips(1);
@@ -307,24 +431,32 @@ export function head(m: Model, l: Look) {
         0.178,
       );
   }
-  hair(m, l, w);
+  hair(m, l, w, rows);
 }
-function hair(m: Model, l: Look, w: number) {
+function hair(m: Model, l: Look, w: number, rows: Ring[]) {
   const { hair, hat, hairColor: c } = l;
   const cropped = hat === 'Topi';
   if (hair !== 'Bald') {
-    const lift = hair === 'Buzz' || cropped ? 0.025 : 0.089;
+    const lift = hair === 'Buzz' || cropped ? 0.053 : 0.089;
     m.surface(
       c,
       16,
       (a, k) => {
         const start = 0.34 * Math.cos(a) + 0.195 * Math.cos(2 * a) - 0.057;
         const angle = start + ((Math.PI / 2 - start) * k) / 16;
-        return [
-          (w + lift) * Math.cos(angle) * Math.sin(a),
-          0.05 + (1 + lift) * Math.sin(angle),
-          (0.83 + lift) * Math.cos(angle) * Math.cos(a) - 0.028,
-        ];
+        const y = 0.012 + (1 + lift) * Math.sin(angle);
+        let rx = (w + lift) * Math.cos(angle),
+          rz = (0.83 + lift) * Math.cos(angle);
+        // Fit closely cropped hair to the forehead, including the wider face presets.
+        const row = rows.findIndex((r) => r[0] > y);
+        if (row > 0) {
+          const lo = rows[row - 1],
+            hi = rows[row];
+          const t = (y - lo[0]) / (hi[0] - lo[0]);
+          rx = Math.max(rx, lo[1] * (1 - t) + hi[1] * t + 0.025);
+          rz = Math.max(rz, lo[2] * (1 - t) + hi[2] * t + 0.052);
+        }
+        return [rx * Math.sin(a), y, rz * Math.cos(a) - 0.028];
       },
       48,
     );
@@ -412,7 +544,7 @@ function hair(m: Model, l: Look, w: number) {
           );
         m.ball(l.trim, 0, -1.58, -0.54, 0.117, 0.061, 0.1);
       }
-      if (!cropped && !['Buzz', 'Mohawk', 'Curls'].includes(hair)) {
+      if (!cropped && !haircut(m, l, w) && !['Buzz', 'Mohawk', 'Curls'].includes(hair)) {
         const big = hair === 'Quiff';
         for (let i = 0; i < 5; i++) {
           const y = i * 0.109;

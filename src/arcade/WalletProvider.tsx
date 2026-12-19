@@ -1,16 +1,16 @@
 import { useProgress } from './ProgressProvider';
 import { useSaveStore } from '@/src/account/AccountProvider';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { equip, withRewards, initialWallet, readWallet, type SkinId } from './shop';
+import { exchangeStars, type Currency, type Wallet, equip, withRewards, initialWallet, readWallet, type SkinId } from './shop';
 
 const key = 'gamepal.wallet.v1';
 const WalletContext = createContext({
-  wallet: initialWallet, ready: false, busy: false, failed: false, select: (_id: SkinId) => {},
+  wallet: initialWallet, exchange: async (_currency: Currency, _stars: number) => false, ready: false, busy: false, failed: false, select: (_id: SkinId) => {},
 });
 
 export function WalletProvider({ children }: { children: ReactNode }) {
   const storage = useSaveStore();
-  const { data, ready: progressReady } = useProgress();
+  const { data, credit, saveFailed, ready: progressReady } = useProgress();
   const [savedWallet, setWallet] = useState(initialWallet);
   const wallet = withRewards(savedWallet, data.questCash);
   const [loaded, setReady] = useState(false);
@@ -26,24 +26,31 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     return () => { mounted = false; };
   }, []);
 
-  async function select(id: SkinId) {
-    if (!ready || saving.current) return;
-    const next = equip(wallet, id);
-    if (next === wallet) return;
+  useEffect(() => {
+    if (ready && wallet.purchasedStars) credit(wallet.purchasedStars);
+  }, [ready, credit, wallet.purchasedStars]);
+
+  async function save(next: Wallet) {
+    if (!ready || saving.current || next === wallet) return false;
     saving.current = true;
     setBusy(true);
     try {
       await storage.setItem(key, JSON.stringify(next));
       setWallet(next);
       setFailed(false);
+      return true;
     } catch {
       setFailed(true);
+      return false;
     } finally {
       saving.current = false;
       setBusy(false);
     }
   }
 
-  return <WalletContext.Provider value={{ wallet, ready, busy, failed, select }}>{children}</WalletContext.Provider>;
+  const select = (id: SkinId) => save(equip(wallet, id));
+  const exchange = async (currency: Currency, stars: number) =>
+    !saveFailed && save(exchangeStars(wallet, currency, stars));
+  return <WalletContext.Provider value={{ wallet, ready, busy, failed, select, exchange }}>{children}</WalletContext.Provider>;
 }
 export const useWallet = () => useContext(WalletContext);

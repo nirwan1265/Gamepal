@@ -73,13 +73,15 @@ export function renderer(gl: ExpoWebGLRenderingContext) {
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(0, 0, 0, 0);
   let count = 0,
-    head = 0;
+    head = 0,
+    headScale = 1;
   return {
     upload(m: Model) {
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.vertices), gl.STATIC_DRAW);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(m.indices), gl.STATIC_DRAW);
       count = m.indices.length;
       head = m.offset;
+      headScale = m.scale;
     },
     draw(angle: number, focus: Focus, seconds: number) {
       const w = gl.drawingBufferWidth,
@@ -87,8 +89,14 @@ export function renderer(gl: ExpoWebGLRenderingContext) {
       if (!w || !h || !count) return;
       const portrait = focus === 'Face',
         full = focus === 'Full';
-      const height = Math.max(full ? 6.53 : portrait ? 2.87 : 3.96, ((full ? 3.4 : 2.73) * h) / w);
-      const center = full ? height * 0.461 : portrait ? head + 0.11 : head - 1.23;
+      // Leave room for high hair on tall builds while preserving the apparent head size.
+      const fullHeight = Math.max(6.53, (head + 1.52 * headScale) / 0.961);
+      const height = Math.max(full ? fullHeight : portrait ? 2.87 : 3.96, ((full ? 3.4 : 2.73) * h) / w);
+      const center = full
+        ? height * 0.461
+        : portrait
+          ? head + 0.11 + Math.max(0, headScale - 1) * 1.35
+          : head - 1.23;
       gl.viewport(0, 0, w, h);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.uniform4f(camera, angle, 0.051, center, head);

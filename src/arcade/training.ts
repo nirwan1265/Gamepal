@@ -13,12 +13,7 @@ export const baseline = { power: 50, jump: 50, speed: 50, blocking: 50, receivin
 export type Ratings = typeof baseline;
 export const starter = { stars: 0, ratings: baseline };
 export type Training = typeof starter;
-export const starPacks = [
-  { usd: 1, stars: 100 },
-  { usd: 5, stars: 550 },
-  { usd: 10, stars: 1200 },
-  { usd: 25, stars: 3250 },
-];
+export const starPacks = [1, 5, 10, 25, 50, 100].map(usd => ({ usd, stars: usd * 25 }));
 export const reward = (won: boolean) => (won ? 25 : 10);
 export const cost = (level: number) => 100 + Math.max(0, level - 50) * 10;
 export const tier = (level: number) =>

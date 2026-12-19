@@ -35,3 +35,24 @@ it('spends earned cash without re-crediting it on reload', () => {
   expect(withRewards(saved, 4).cash).toBe(1);
   expect(withRewards(saved, 9).cash).toBe(6);
 });
+
+import { exchangeStars } from './shop';
+import { creditStars, initialProgress, recordGame } from './progress';
+import { starPacks, upgrade } from './training';
+
+it('charges one currency and reconciles exchanged stars once across games and upgrades', () => {
+  const coins = exchangeStars(initialWallet, 'coins', 10);
+  expect(coins).toMatchObject({ coins: 9000, cash: 20, purchasedStars: 10 });
+  const both = readWallet(JSON.stringify(exchangeStars(coins, 'cash', 10)));
+  expect(both).toMatchObject({coins: 9000, cash: 15, purchasedStars: 20});
+  expect(exchangeStars(both, 'cash', 50)).toBe(both);
+  expect(exchangeStars(both, 'coins', -10)).toBe(both);
+  const wallet = exchangeStars(both, 'coins', 100);
+  expect(wallet).toBe(both);
+  const credit = creditStars(initialProgress, both.purchasedStars!);
+  const played = recordGame(credit, {slug:'volleyball', solo:true, won:true, day:'2026-12-19'});
+  const more = creditStars(played, 120);
+  const spent = {...more, training:upgrade(more.training, 'power')};
+  expect(creditStars(spent, 120).training.stars).toBe(45);
+  expect(starPacks.every(pack => pack.stars === pack.usd * 25)).toBe(true);
+});
