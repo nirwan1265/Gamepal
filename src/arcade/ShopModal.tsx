@@ -1,3 +1,5 @@
+import { GameShop } from './GameShop';
+import type { Game } from '../data/games';
 import { useProgress } from './ProgressProvider';
 import { StarPacks } from './TrainingPanel';
 import { useState } from 'react';
@@ -10,7 +12,7 @@ import { backs, boards, packs, skins, type Currency, type SkinId } from './shop'
 import { cardBacks, icons, packArt, shopIcon } from './shopArt';
 import { useWallet } from './WalletProvider';
 
-const tabs = { skins: 'Skins', tables: 'Tables', coins: 'Coins', cash: 'Cash', stars: 'Stars' };
+const tabs = { games:'Games', skins: 'Skins', tables: 'Tables', coins: 'Coins', cash: 'Cash', stars: 'Stars' };
 export type ShopTab = keyof typeof tabs;
 const num = (v: number) => v.toLocaleString('en-US');
 const gold = '#ffda49';
@@ -56,7 +58,8 @@ function Preview({ id }: { id: SkinId }) {
 
 type Detail = { skin: SkinId } | { currency: Currency; index: number };
 
-export function Shop({ initial, close }: { initial: ShopTab; close: () => void }) {
+export function Shop({ initial, game, close }: { initial: ShopTab; game?:Game; close: () => void }) {
+  const [selectedGame,chooseGame] = useState(game);
   const { wallet, ready, failed, busy, select } = useWallet();
   const [tab, setTab] = useState(initial);
   const [detail, setDetail] = useState<Detail>();
@@ -68,7 +71,7 @@ export function Shop({ initial, close }: { initial: ShopTab; close: () => void }
   const columns = space >= 740 * fontScale ? 6 : space >= 370 * fontScale ? 3 : space >= 260 * fontScale ? 2 : 1;
   const itemWidth = Math.floor((space - 30 - 8 * (columns - 1)) / columns);
   const change = (next: ShopTab) => { setDetail(undefined); setTab(next); };
-  const dismiss = () => detail ? setDetail(undefined) : close();
+  const dismiss = () => detail ? setDetail(undefined) : tab==='games' && selectedGame && !game ? chooseGame(undefined) : close();
 
   function item(id: SkinId) {
     const { name, cost, currency } = skins[id];
@@ -119,7 +122,7 @@ export function Shop({ initial, close }: { initial: ShopTab; close: () => void }
     </View>;
   }
 
-  return <Modal supportedOrientations={['landscape']} visible transparent animationType="fade" onRequestClose={dismiss}>
+  return <Modal supportedOrientations={['landscape','portrait']} visible transparent animationType="fade" onRequestClose={dismiss}>
     <SafeAreaView style={[s.dimmer, styles.dimmer]}>
       <Pressable accessibilityLabel="Dismiss" style={StyleSheet.absoluteFill} onPress={dismiss} />
       <View accessibilityViewIsModal style={[s.dialog, styles.dialog, { width: space }]}>
@@ -131,17 +134,17 @@ export function Shop({ initial, close }: { initial: ShopTab; close: () => void }
           <Balances open={change} small={narrow} />
           <Raised label="Close shop" color="#da315f" onPress={close} style={s.square}><Text style={s.icon}>×</Text></Raised>
         </View>
-        <ScrollView key={detail ? 'review' : tab} contentContainerStyle={styles.content}>
+        <ScrollView key={detail ? 'review' : tab + (selectedGame?.slug ?? '')} contentContainerStyle={styles.content}>
           {failed && <Text accessibilityRole="alert" style={s.copy}>{ready ? 'Couldn’t save. Your balance hasn’t changed.' : 'Wallet unavailable. Reopen the app to try again.'}</Text>}
           {detail ? review(detail) : <>
             <View style={styles.tabs}>
               {(Object.keys(tabs) as ShopTab[]).map(key =>
                 <Pressable key={key} accessibilityRole="button" accessibilityLabel={tabs[key]} accessibilityState={{ selected: tab === key }}
-                  style={[styles.tab, tab === key && styles.chosen]} onPress={() => change(key)}>
+                  style={[styles.tab, space < 405 * fontScale && {flexBasis:'33.33%'}, tab === key && styles.chosen]} onPress={() => change(key)}>
                   <Text style={[s.type, styles.tabLabel, tab === key && styles.dark]}>{tabs[key]}</Text>
                 </Pressable>)}
             </View>
-            {tab === 'stars' ? <StarPacks /> : tab === 'tables' ? <TableDesignPicker shop /> : tab === 'skins' ?
+            {tab === 'games' ? <GameShop game={selectedGame} choose={chooseGame} item={item}/> : tab === 'stars' ? <StarPacks /> : tab === 'tables' ? <TableDesignPicker shop /> : tab === 'skins' ?
               <View style={styles.grid}>
                 {([backs, boards] as const).map(group => <View key={group === backs ? 'back' : 'board'}
                   style={{ width: columns === 6 ? itemWidth * 3 + 16 : '100%', gap: 6 }}>

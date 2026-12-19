@@ -113,7 +113,7 @@ export default function GameScreen() {
             </Raised>}
         </View>
       </ScrollView>
-      {panel === 'Shop' || panel === 'Stars' ? <Shop initial={game.kind === 'Outdoor' ? 'stars' : game.kind === 'Card' ? 'tables' : 'skins'} close={() => setPanel(panel === 'Stars' ? 'Skills' : undefined)} /> :
+      {panel === 'Shop' || panel === 'Stars' ? <Shop initial={panel === 'Stars' ? 'stars' : 'games'} game={game} close={() => setPanel(panel === 'Stars' ? 'Skills' : undefined)} /> :
         panel && <Popup scrollRef={panelScroll} title={panel === 'Play' ? 'Play ' + title : panel} close={() => setPanel(undefined)}>
         {panel === 'Skills' ?
           <TrainingPanel showUpgrade={() => panelScroll.current?.scrollTo({ y: 0, animated: false })}

@@ -1,6 +1,6 @@
 # Gamepal Volleyball
 
-`gamepal-volleyball-v2` is a local arcade doubles game. You and a computer partner wear blue against two red computer players. First to five wins. Each rally scores one point and the winner serves next.
+`gamepal-volleyball-v2` is a local arcade game. Choose 3v3 (default) or 2v2 before the opening serve. Play again keeps the same team size. You wear blue against red computer players. First to five wins. Each rally scores one point and the winner serves next.
 
 ## Controls
 
@@ -12,7 +12,32 @@ The blue ring marks your player. The yellow ring shows where to meet an incoming
 | Bottom | S or J | Float serve, bump, set on the second touch or return the third over the net. |
 | Top | W, K or Space | Jump serve, jump to attack, or jump at the net to block. |
 | Right | D or L | Spike near the top of a serve toss, or attack a descending set. |
-| Left | I | Dive toward the stick direction or, with a neutral stick, toward the ball. |
+| Left | A or I | Dive toward the stick direction or, with a neutral stick, toward the ball. |
+
+## Spike powers
+
+All eight choices are unlocked. Choose a default under **Volleyball → Shop** or **Shop → Games → Volleyball**. The profile wallet stores your equipped spike. It costs nothing to switch.
+
+Before serving or during a rally, hold Spike, slide to a power and release to equip it. A quick tap uses the current default. During a live attack you can still steer with the other thumb. The preview follows the highlighted power and the ball keeps moving. During a jump serve, Spike always hits the toss.
+
+| Key | Spike | Effect |
+| --- | --- | --- |
+| 1 | Normal | Straight flight with the usual timing. |
+| 2 | Fire | A flaming shot with up to 27% less flight time, subject to net clearance. |
+| 3 | Banana | Takes 0.10 seconds longer than Normal and bends two court units toward the open lane before returning to the target. |
+| 4 | Magic | A decoy splits off and distracts the receiver. Only the original ball can touch the court or score. |
+| 5 | Frost | Freezes one random red player for 0.45 seconds. Other defenders can cover. |
+| 6 | Drop | Places the ball 0.72–1.85 units beyond the net, keeping the chosen lane. |
+| 7 | Shadow | Sinks on your side, travels as a shadow for 0.75 to under 1.95 seconds, then pops up at the target for a one-second arc. |
+| 8 | Thunder | Steer your private marker with the stick or arrows for 1.5 seconds after contact. Lightning strikes the locked spot with a 0.78-second descent. |
+
+The computer selects a receiver only once Shadow resurfaces or Thunder starts its descent. Both shots can be saved before they land.
+
+These are Gamepal arcade effects. They apply to your spikes only. A new contact ends the effect, and switching powers leaves the current ball in flight unchanged.
+
+## Teams
+
+In 3v3 your two teammates cover the net and deep court. They recover sooner from a misread than the red defenders. You can still intercept a shot yourself. A teammate normally sets toward you for the attack. If you take the second touch, the front player attacks instead. In 2v2 you cover the deep court with one partner at the net.
 
 ## Rally
 
@@ -20,6 +45,7 @@ The blue ring marks your player. The yellow ring shows where to meet an incoming
 - Each side gets up to three touches, alternating players. A block redirects the shot and starts a new receiving sequence.
 - Move under a set and jump, then tap Spike. Spike also starts a jump from the ground. A quick tap targets the same distance beyond the net as your player stands from it, in the same lane, within the target bounds.
 - Hold Spike for 0.12 seconds to steer the dotted path. Release while the descending ball is within reach. The attack expires after 0.77 seconds and the ball keeps moving throughout.
+- A dive commits to its initial direction. The arms reach forward for low balls during the first 0.46 seconds. The player slides to a stop and returns to their feet after 0.84 seconds.
 - Ground contact inside a court loses the point for that side. Net shots and outs lose the point for the hitter.
 
 ## Skills and stars

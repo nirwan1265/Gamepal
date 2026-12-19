@@ -2,6 +2,21 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-18T21:15:08-05:00 — Codex
+
+- Set portrait orientation on phone board-game routes, retained landscape menus and card games, and allowed both orientations on tablet boards. Reduced portrait Ludo margins and moved the live Snakes & Ladders viewport above turn controls.
+- Verified TypeScript, 306 tests and web, Android and iOS exports. Chrome checks covered five boards at 390×844 and 320×568 and both dice controls. Next, verify native rotation and return navigation on physical phones.
+
+### 2026-12-18T20:52:34-05:00 — Codex
+
+- Added manual maal cuts in Marriage. The first qualifying human picks one face-down stock card and privately sees the Tiplu. Computers still cut automatically.
+- Verified TypeScript, 306 tests and Expo exports for web, Android and iOS. Chrome checked a five-seat cut, picking card 28 of 50 and returning to the matching Tiplu badge. Next, check stock scrolling on physical phones.
+
+### 2026-12-18T19:02:23-05:00 — Codex
+
+- Added three daily and three weekly quests with automatic play cash rewards. The latest saved daily counts seed the first week. Quest earnings remain available after each reset.
+- Verified TypeScript, 305 tests and web, Android and iOS exports. Chrome checks covered five chess completions, daily and weekly payouts, switching tabs and a saved reward on reload. Next, review reward amounts against skin prices and check phone readability.
+
 ### 2026-12-18T16:54:43-05:00 — Codex
 
 - Added the home wallet, Shop and currency shortcuts. One local profile starts with 10,000 coins and 20 cash. Card backs and chessboards can be bought with play currency and re-equipped for free. All existing tables stay free. Dollar packs are previews only.

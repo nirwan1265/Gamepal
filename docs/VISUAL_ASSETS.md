@@ -8,7 +8,7 @@ Run `node tools/render-tennis.cjs` with `@napi-rs/canvas` available to generate 
 
 ## Volleyball
 
-Run `node tools/render-volleyball.cjs` with `@napi-rs/canvas` available to generate the illustrated valley panorama and volleyball tile under `assets/arcade/`. The court and net are scalable SVG. The game renderer in `src/components/volleyball/render.ts` uploads four studio meshes once and uses the limb ranges in `src/character/model.ts` to pose each athlete. The trajectory, contact markers and spinning ball share the court projection.
+Run `node tools/render-volleyball.cjs` with `@napi-rs/canvas` available to generate the illustrated valley panorama and volleyball tile under `assets/arcade/`. The court and net are scalable SVG. The game renderer in `src/components/volleyball/render.ts` uploads four or six studio meshes per lineup and uses the limb ranges in `src/character/model.ts` to pose each athlete. The trajectory, contact markers and spinning ball share the court projection.
 
 ## Character studio
 

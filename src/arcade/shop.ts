@@ -1,3 +1,15 @@
+import { spikes, type Spike } from '../games/volleyball/spikes';
+
+export const finishes = {
+  carrom: { Gold: '#F2CC60', Jade: '#44dfb2', Sapphire: '#519efa' },
+  baghchal: { Wood: '#D7B786', Sage: '#b9e8cb', Sky: '#c1daff' },
+  'table-tennis': { Pearl: '#ffffff', Citrus: '#ffe137', Coral: '#ff7856' },
+} as const;
+export type Gear = { spike: Spike; snakes: 'Classic' | 'Midnight' | 'Lagoon' } & {
+  [K in keyof typeof finishes]: keyof (typeof finishes)[K];
+};
+export const defaults: Gear = { spike:'Normal', snakes:'Classic', carrom:'Gold', baghchal:'Wood', 'table-tennis':'Pearl' };
+
 export const packs = {
   coins: [
     { usd: 3, amount: 500 }, { usd: 5, amount: 1000 }, { usd: 10, amount: 2500 },
@@ -21,6 +33,7 @@ export const boards = {
 export const skins = { ...backs, ...boards };
 export type SkinId = keyof typeof skins;
 export type Wallet = {
+  gear?: Gear;
   coins: number;
   cash: number;
   credited?: number;
@@ -44,6 +57,14 @@ export function readWallet(raw: string | null): Wallet {
       !Array.isArray(w.owned) || !w.owned.every((id: unknown) => typeof id === 'string' && Object.hasOwn(skins, id)) ||
       !Object.hasOwn(backs, w.back) || !Object.hasOwn(boards, w.board) ||
       !w.owned.includes(w.back) || !w.owned.includes(w.board)) throw Error('Invalid wallet');
+  if (w.gear) {
+    const gear = { ...defaults };
+    for (const [key, options] of Object.entries({ spike: spikes, snakes: { Classic:1, Midnight:1, Lagoon:1 }, ...finishes })) {
+      const value = w.gear[key];
+      if (typeof value === 'string' && Object.hasOwn(options, value)) Object.assign(gear, { [key]: value });
+    }
+    return { ...w, gear };
+  }
   return w;
 }
 

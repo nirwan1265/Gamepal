@@ -13,6 +13,8 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from 'expo-router';
+import { spikeOrder, type Spike } from '@/src/games/volleyball/spikes';
+import { useWallet } from '@/src/arcade/WalletProvider';
 import { reward } from '@/src/arcade/training';
 import { useProgress, useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { useSaveStore } from '@/src/account/AccountProvider';
@@ -93,8 +95,22 @@ export default function Volleyball() {
     ready,
     saveFailed,
   } = useProgress();
-  const [game] = useState(() => start(Date.now()));
+  const [game, setGame] = useState(() => start(Date.now(), training.ratings, 3));
+  const { gear, wear, ready: walletReady, failed: walletFailed } = useWallet();
   const [board, update] = useState(() => status(game));
+  useEffect(() => {
+    game.spike = gear.spike;
+    update(status(game));
+  }, [game, gear.spike]);
+  const chooseSpike = (power: Spike) => {
+    game.spike = power;
+    update(status(game));
+    if (power !== gear.spike) void wear({ spike: power });
+  };
+  const chooseRef = useRef(chooseSpike);
+  useEffect(() => {
+    chooseRef.current = chooseSpike;
+  });
   const [foreground, setForeground] = useState(true);
   const [focused, setFocused] = useState(false);
   useFocusEffect(
@@ -108,7 +124,7 @@ export default function Volleyball() {
   useEffect(() => {
     if (ready) game.ratings = training.ratings;
   }, [ready, training.ratings, game]);
-  const paused = !ready || error || menu.paused || !focused || !foreground;
+  const paused = (!walletReady && !walletFailed) || !ready || error || menu.paused || !focused || !foreground;
   const analog = useRef(0);
   const keyboard = useRef(0);
   const vertical = useRef(0),
@@ -159,6 +175,10 @@ export default function Volleyball() {
     const key = (e: KeyboardEvent) => {
       const name = bindings[e.code];
       const down = e.type === 'keydown';
+      if (down && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && /^Digit[1-8]$/.test(e.code)) {
+        chooseRef.current(spikeOrder[Number(e.code.slice(-1)) - 1]);
+        return;
+      }
       if (!name || (down && (e.metaKey || e.ctrlKey || e.altKey))) return;
       e.preventDefault();
       if (e.repeat) return;
@@ -171,11 +191,8 @@ export default function Volleyball() {
             name === 'up' ? -0.2 : name === 'down' ? 0.2 : 0,
           );
         } else held.delete(e.code);
-        keyboard.current =
-          Number(held.has('ArrowRight')) -
-          Number(held.has('ArrowLeft'));
-        keysZ.current =
-          Number(held.has('ArrowDown')) - Number(held.has('ArrowUp'));
+        keyboard.current = Number(held.has('ArrowRight')) - Number(held.has('ArrowLeft'));
+        keysZ.current = Number(held.has('ArrowDown')) - Number(held.has('ArrowUp'));
       } else if (down) action(name);
       else if (name === 'spike') release(false);
     };
@@ -196,7 +213,7 @@ export default function Volleyball() {
   useEffect(() => {
     if (!gl || !look) return;
     try {
-      scene.current = createScene(gl, look);
+      scene.current = createScene(gl, look, game.size);
     } catch {
       setError(true);
     }
@@ -204,7 +221,7 @@ export default function Volleyball() {
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [gl, look]);
+  }, [gl, look, game.size]);
   useEffect(() => {
     const canvas = scene.current;
     if (!canvas || paused || ended) return;
@@ -256,6 +273,39 @@ export default function Volleyball() {
         <SafeAreaView style={StyleSheet.absoluteFill} pointerEvents="box-none">
           <View style={{ flex: 1 }} pointerEvents="box-none">
             <Score board={board} compact={h < 445 || w < 500 || board.phase === 'live'} />
+            {board.serving && !board.blue && !board.red && (
+              <View style={[s.formats, w >= 690 ? { top: 5, right: 62 } : { top: 59 }]}>
+                {([3, 2] as const).map((size) => (
+                  <Pressable
+                    key={size}
+                    accessibilityRole="radio"
+                    accessibilityLabel={size + 'v' + size}
+                    aria-checked={game.size === size}
+                    style={[s.format, game.size === size && s.selected]}
+                    onPress={() => {
+                      if (game.phase !== 'serve' || game.contacts || game.size === size) return;
+                      const next = start(game.seed, game.ratings, size);
+                      next.spike = game.spike;
+                      next.aim = game.aim;
+                      next.aimZ = game.aimZ;
+                      setGame(next);
+                      update(status(next));
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontFamily: 'Lilita',
+                        color: game.size === size ? '#171940' : '#fff',
+                        fontSize: 16,
+                      }}
+                    >
+                      {game.size === size ? '✓ ' : ''}
+                      {size}v{size}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
             <View style={s.buttons} pointerEvents="box-none">
               {menu.tools}
             </View>
@@ -267,6 +317,10 @@ export default function Volleyball() {
                 h={h}
                 onAction={action}
                 onRelease={release}
+                onChoose={chooseSpike}
+                onPreview={(spike) => {
+                  if (game.aiming) game.aiming.preview = spike;
+                }}
                 onMove={steer}
                 paused={paused}
               />
@@ -293,7 +347,9 @@ export default function Volleyball() {
                     accessibilityRole="button"
                     style={s.restart}
                     onPress={() => {
-                      Object.assign(game, start(Date.now(), training.ratings));
+                      Object.assign(game, start(Date.now(), training.ratings, game.size), {
+                        spike: game.spike,
+                      });
                       vertical.current = analog.current = keyboard.current = keysZ.current = 0;
                       update(status(game));
                     }}
@@ -336,12 +392,15 @@ export default function Volleyball() {
             Follow the yellow mark. Bump or Set as the ball drops. Jump at the net to block. Dive for low balls.
           </Text>
           <Text style={s.explain}>
-            Tap Spike to hit straight across at the same distance from the net. Hold Spike to steer the dots and
-            release before the ball falls.
+            {game.spike} spike · Hold Spike and drag to a power to equip it. You can choose before serving.
+          </Text>
+          <Text style={s.explain}>
+            Tap Spike to use your equipped power. Hold Spike and steer the dots with the stick, then release
+            before the ball falls. For Thunder, steer for 1.5 seconds after contact.
           </Text>
           {Platform.OS === 'web' && (
             <Text style={s.explain}>
-              Arrows move and aim · W jump · A dive · S bump / set · D spike
+              Arrows move and aim · W jump · A dive · S bump / set · D spike · 1–8 select power
             </Text>
           )}
         </View>,
@@ -358,6 +417,15 @@ const s = StyleSheet.create({
     userSelect: 'none',
     ...{ touchAction: 'none' },
   },
+  formats: {
+    position: 'absolute',
+    alignSelf: 'center',
+    flexDirection: 'row',
+    borderRadius: 22,
+    backgroundColor: '#141642',
+  },
+  format: { minHeight: 44, width: 76, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
+  selected: { backgroundColor: '#ffce49' },
   buttons: {
     position: 'absolute',
     top: 5,

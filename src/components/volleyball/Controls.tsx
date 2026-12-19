@@ -1,3 +1,5 @@
+import { SpikeButton } from './SpikeButton';
+import type { Spike } from '../../games/volleyball/spikes';
 import { GamePad, type PadProps } from '../sports/GamePad';
 import type { Action, Match } from '../../games/volleyball/engine';
 import { contactHeight, intercept, interceptZ, timeTo } from '../../games/volleyball/engine';
@@ -12,7 +14,7 @@ export function status(g: Match) {
   const remaining = timeTo(g, contactHeight(g));
   let hint = '',
     highlight: Action | undefined;
-  if (serving) hint = 'Aim your serve';
+  if (serving) hint = !g.contacts ? 'Aim your serve · Hold Spike for powers' : 'Aim your serve';
   else if (tossing) {
     hint = g.elapsed < 0.24 ? 'Wait…' : 'Spike now!';
     if (g.elapsed >= 0.24) highlight = 'spike';
@@ -44,7 +46,13 @@ export function status(g: Match) {
       }
     } else hint = g.touches === 1 ? 'Go to the net' : 'Partner’s ball';
   } else if (g.phase === 'point') hint = g.reason;
+  if (g.phase === 'live' && g.shot !== 'Normal') hint = g.shot + ' spike';
+  if (g.pending?.kind === 'Thunder') {
+    const seconds = Math.ceil((g.pending.until - g.flight) * 10) / 10;
+    hint = 'Aim Thunder · ' + seconds.toFixed(1) + 's';
+  }
   return {
+    spike: g.spike,
     pass,
     jump,
     hint,
@@ -67,9 +75,13 @@ export function Controls({
   board,
   onAction,
   onRelease,
+  onPreview,
+  onChoose,
   ...props
 }: PadProps & {
   board: BoardStatus;
+  onPreview: (power?: Spike) => void;
+  onChoose: (power: Spike) => void;
   onAction: (id: Action) => void;
   onRelease: (cancel: boolean) => void;
 }) {
@@ -82,6 +94,28 @@ export function Controls({
       frozen={board.phase === 'point'}
       actions={(['jump', 'dive', 'spike', 'pass'] as const).map((id) => ({
         label: labels[id],
+        control:
+          id === 'spike'
+            ? (size, spacing, pad) => (
+                <SpikeButton
+                  size={size}
+                  spacing={spacing}
+                  pad={pad}
+                  width={props.w}
+                  swapped={props.swapped}
+                  disabled={props.paused || board.phase === 'point'}
+                  active={board.highlight === 'spike'}
+                  tossing={board.tossing}
+                  equipped={board.spike}
+                  choose={onChoose}
+                  preview={onPreview}
+                  press={() => {
+                    if (board.canSpike) onAction('spike');
+                  }}
+                  release={onRelease}
+                />
+              )
+            : undefined,
         highlight: board.highlight === id,
         disabled:
           id === 'spike'

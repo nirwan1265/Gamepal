@@ -105,7 +105,7 @@ export default function HomeScreen() {
           {!stack && <Balances open={setShop} small={iconsOnly} />}
           {!compact && filters}
           <View style={styles.buttons}>
-            <Raised color="#ee6333" label="Shop" onPress={() => setShop('skins')} style={iconsOnly ? s.square : styles.questButton}>
+            <Raised color="#ee6333" label="Shop" onPress={() => setShop('games')} style={iconsOnly ? s.square : styles.questButton}>
               <Image source={shopIcon} style={iconsOnly ? styles.smallIcon : styles.questIcon} />
               {!iconsOnly && <Lettering size={18}>Shop</Lettering>}
             </Raised>

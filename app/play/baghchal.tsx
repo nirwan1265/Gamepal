@@ -1,3 +1,5 @@
+import { useWallet } from '@/src/arcade/WalletProvider';
+import { finishes } from '@/src/arcade/shop';
 import { GameSetup, SetupChoice, SetupDifficulty, SetupOptions, setupStyles } from '@/src/components/GameSetup';
 import { useGameMenu } from '@/src/components/useGameMenu';
 import { useCompletedGame } from '@/src/arcade/ProgressProvider';
@@ -62,6 +64,7 @@ export default function BaghchalScreen() {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const { wide, boardSize } = useWidePlay();
   const [names, setNames] = useState({ goats: 'Player 1', tigers: 'Player 2' });
+  const {gear} = useWallet();
   const [game, setGame] = useState<Baghchal>();
   const menu = useGameMenu(!!game);
   const initialSolo = useInitialSolo();
@@ -230,6 +233,7 @@ export default function BaghchalScreen() {
         <View ref={boardRef} collapsable={false} testID="baghchal-board" style={[s.board, wide && { maxWidth: boardSize }]}>
           <View pointerEvents="none" style={StyleSheet.absoluteFill}>
             <Image source={require('../../assets/boards/painted-wood.jpg')} style={s.surface} />
+            {gear.baghchal !== 'Wood' && <View style={[StyleSheet.absoluteFill, {backgroundColor:finishes.baghchal[gear.baghchal], opacity:.78}]} />}
             <View style={s.boardInset} />
           </View>
           {EDGES.map(([a, b]) => {

@@ -1,3 +1,4 @@
+import { useWallet } from '@/src/arcade/WalletProvider';
 import { nameBadge, playerHighlight } from '@/src/components/playerHighlight';
 import { COLORS } from '@/src/games/ludo/engine';
 import { GameSetup, SetupChoice, SetupPlayers, SetupDifficulty, SetupOptions, setupStyles } from '@/src/components/GameSetup';
@@ -77,7 +78,9 @@ export default function SnakesScreen() {
   const [finish, setFinish] = useState<Finish>(100);
   const [level, setLevel] = useState<Level>('medium');
   const [expanded, setExpanded] = useState(false);
-  const [theme, setTheme] = useState<Theme>('Classic');
+  const {gear} = useWallet();
+  const [themeOverride, setTheme] = useState<Theme>();
+  const theme = themeOverride ?? gear.snakes;
   const [piece, setPiece] = useState<keyof typeof pieces>('Pawn');
   const [game,setGame]=useState<Game>();
   const menu = useGameMenu(!!game);

@@ -1,3 +1,4 @@
+import { divePose, diveTime, diveSpeed, landing } from './dive';
 import { describe, expect, it } from 'vitest';
 import {
   beginSpike,
@@ -32,6 +33,39 @@ function incoming(x: number, y: number, vy: number, touches = 0) {
 }
 
 describe('Gamepal volleyball', () => {
+  it('plays trios through point resets with two helpers setting up the human', () => {
+    const g = start(42, undefined, 3);
+    const helpers = new Set<number>();
+    let sets = 0;
+    for (let i = 0; i < 120 * 140 && g.phase !== 'over'; i++) {
+      if (g.phase === 'serve' && !g.server) press(g, 'pass');
+      const before = g.contacts;
+      step(g, 0);
+      if (g.contacts === before) continue;
+      expect(g.players).toHaveLength(6);
+      expect(g.last).toBeLessThan(6);
+      expect(Math.floor(g.receiver / 3)).toBe(g.side);
+      if (g.last === 1 || g.last === 2) helpers.add(g.last);
+      if (g.hit === 'Set' && g.side === 0) {
+        expect(g.receiver).toBe(0);
+        sets++;
+      }
+    }
+    expect(g.phase).toBe('over');
+    expect(helpers.size).toBe(2);
+    expect(sets).toBeGreaterThan(0);
+  });
+  it('lets the human take a trios reception and sends the pass to the setter', () => {
+    const g = start(9, undefined, 3);
+    Object.assign(g, { phase: 'live', last: 3, receiver: 2, flight: 0.5 });
+    g.players[0].x = -5;
+    Object.assign(g.ball, { x: -5, y: 1.6, vy: -1 });
+    press(g, 'pass');
+    step(g, 0);
+    expect([g.hit, g.last, g.receiver]).toEqual(['Bump', 0, 1]);
+    advance(g, 1.5);
+    expect([g.hit, g.last, g.receiver]).toEqual(['Set', 1, 0]);
+  });
   it('aims on the back line and predicts the actual float serve, including both aim limits', () => {
     for (const dir of [-1, 0, 1] as const) {
       const g = start();
@@ -102,6 +136,33 @@ describe('Gamepal volleyball', () => {
     press(g, 'pass');
     advance(g, 0.36);
     expect(g.last).toBe(1);
+  });
+  it('extends into a dive, loses speed after landing and recovers upright', () => {
+    const flight = divePose(diveTime - 0.22);
+    const floor = divePose(diveTime - landing);
+    expect(flight.thigh).toBeGreaterThan(1);
+    expect(flight.lean).toBeGreaterThan(1);
+    expect(floor.drop).toBeGreaterThan(flight.drop);
+    expect(diveSpeed(diveTime - 0.4)).toBeLessThan(diveSpeed(diveTime - landing));
+    expect(diveSpeed(0)).toBe(0);
+    expect(divePose(0).weight).toBeCloseTo(0);
+  });
+  it('misses behind the diver and completes the slide after the point', () => {
+    const g = incoming(-4, 1, -2);
+    g.players[0].x = -3;
+    press(g, 'dive', 1);
+    advance(g, 0.4);
+    expect(g.phase).toBe('point');
+    expect(g.players[0].x).toBeLessThanOrEqual(-1.4);
+    advance(g, 0.5);
+    expect(g.players[0].diving).toBe(0);
+  });
+  it('commits to the selected depth direction even if the stick reverses', () => {
+    const g = incoming(-6, 5, 2);
+    press(g, 'dive', 0, -1);
+    for (let i = 0; i < 60; i++) step(g, 0, 1);
+    expect(g.players[0].z).toBeLessThan(-2);
+    expect(g.players[0].x).toBe(-6);
   });
   it('blocks when jumping at the net and gives the other side the next touch', () => {
     const g = incoming(-0.7, 3.21, 0);
@@ -226,4 +287,134 @@ it('makes all six training choices affect play and leaves opponents at baseline'
     advance(block, 0.34);
     expect(block.hit).toBe(value === 100 ? 'Block' : 'Spike');
   }
+});
+
+describe('spike powers', () => {
+  function attack(power: Match['spike'], seed = 1) {
+    const g = incoming(-2, 4.55, -1, 2);
+    g.seed = seed;
+    g.spike = power;
+    beginSpike(g);
+    for (let i = 0; i < 39; i++) step(g, 1, -0.5);
+    const path = spikePath(g);
+    releaseSpike(g);
+    step(g, 0);
+    expect(g.hit).toBe('Spike');
+    expect(g.shot).toBe(power);
+    expect(g.ball.az).toBeCloseTo(path.az);
+    if (g.pending) return { g, path };
+    // Contact advances one fixed step past the preview. Compare both landing marks.
+    const landing = sample(g.ball, timeTo(g, court.radius));
+    expect(landing.x).toBeCloseTo(path.target);
+    expect(landing.z).toBeCloseTo(path.depth);
+    expect(sample(g.ball, -g.ball.x / g.ball.vx).y).toBeGreaterThan(court.net + court.radius);
+    return { g, path };
+  }
+  it('shortens Fire flight, bends Banana back to its mark and keeps Drop short', () => {
+    const normal = attack('Normal');
+    expect(attack('Fire').path.duration).toBeLessThan(normal.path.duration);
+    const { g, path } = attack('Banana');
+    expect(path.duration).toBeGreaterThan(normal.path.duration);
+    expect(Math.abs(sample(g.ball, path.duration / 2).z - path.depth / 2)).toBeCloseTo(2, 1);
+    expect(attack('Drop').path.target).toBeLessThan(2);
+  });
+  it('freezes just one randomly chosen defender and lets the other cover', () => {
+    const selected = new Set<number>();
+    for (const seed of [1, 1024, 2048, 3072]) {
+      const { g } = attack('Frost', seed);
+      const frozen = g.frozen!;
+      selected.add(frozen);
+      const other = frozen === 2 ? 3 : 2;
+      g.players[frozen].x = g.players[other].x = 8;
+      g.reaction = 0;
+      advance(g, 0.25);
+      expect(g.players[frozen].x).toBe(8);
+      expect(g.players[other].x).toBeLessThan(8);
+      advance(g, 0.22);
+      expect(g.frozen).toBeNull();
+    }
+    expect(selected).toEqual(new Set([2, 3]));
+  });
+  it('sends Shadow under the net for a seeded delay then gives a one-second playable arc', () => {
+    const { g, path } = attack('Shadow');
+    const until = g.pending!.until;
+    expect(until).toBe(attack('Shadow').g.pending!.until);
+    expect(until).not.toBe(attack('Shadow', 1000).g.pending!.until);
+    expect(until - court.sink).toBeLessThan(2);
+    advance(g, 0.2);
+    expect(g.ball.x).toBeLessThan(0);
+    expect(g.ball.y).toBe(0);
+    while (g.pending && g.flight < 2.2) step(g, 0);
+    expect(g.pending).toBeNull();
+    expect(g.ball.x).toBeCloseTo(path.target);
+    expect(g.ball.z).toBeCloseTo(path.depth);
+    expect(timeTo(g, court.radius)).toBeCloseTo(1);
+    expect(g.ball.vy).toBeGreaterThan(0);
+    g.reaction = 10;
+    advance(g, 0.98);
+    expect(g.phase).toBe('live');
+    advance(g, 0.04);
+    expect(g.score).toEqual([1, 0]);
+  });
+  it('keeps Thunder aim hidden from defenders for 1.5s then locks the landing spot', () => {
+    const { g } = attack('Thunder');
+    const other = attack('Thunder').g;
+    for (let i = 0; i < 179; i++) {
+      step(g, 1, 1);
+      step(other, -1, -1);
+    }
+    expect(g.receiver).toBe(-1);
+    expect(g.pending?.x).toBeGreaterThan(other.pending!.x);
+    expect(g.pending?.z).toBeGreaterThan(other.pending!.z);
+    expect(g.players.slice(g.size)).toEqual(other.players.slice(other.size));
+    const { x, z } = g.pending!;
+    step(g, 0);
+    expect(g.pending).toBeNull();
+    expect(g.ball).toMatchObject({ x, z, vx: 0, vz: 0 });
+    expect(g.ball.vy).toBeLessThan(0);
+    expect(g.receiver).toBeGreaterThanOrEqual(g.size);
+    advance(g, 0.3, -1);
+    expect(g.ball.x).toBe(x);
+  });
+  it.each(['Thunder', 'Shadow'] as const)(
+    'allows defenders to save %s and ends the effect on contact',
+    (power) => {
+      const { g } = attack(power);
+      for (let i = 0; g.pending && i < 270; i++) step(g, 0);
+      const player = g.players[g.receiver];
+      player.x = g.ball.x;
+      player.z = g.ball.z;
+      g.reaction = 0;
+      g.error = 0;
+      advance(g, 0.96);
+      expect(g.last).toBeGreaterThanOrEqual(g.size);
+      expect(g.shot).toBe('Normal');
+      expect(g.pending).toBeNull();
+    },
+  );
+  it('sends the Magic receiver after an illusion without changing the scoring ball', () => {
+    const { g, path } = attack('Magic');
+    const normal = attack('Normal').g;
+    expect(g.ball).toEqual(normal.ball);
+    expect(path.depth + path.duration * g.decoyZ).toBeCloseTo(2.7);
+    g.spike = 'Fire';
+    g.reaction = 0;
+    advance(g, 0.15);
+    expect(g.shot).toBe('Magic');
+    expect(g.players[g.receiver].vz).toBeGreaterThan(0);
+    advance(g, 1.6);
+    expect(g.phase === 'point' || g.shot === 'Normal').toBe(true);
+  });
+  it('updates held aim previews and keeps a cancelled choice out of serves', () => {
+    const g = incoming(-4, 4.55, -1, 2);
+    beginSpike(g);
+    g.aiming!.preview = 'Drop';
+    expect(spikePath(g).target).toBeLessThan(2);
+    releaseSpike(g, true);
+    expect(g.spike).toBe('Normal');
+    const next = start();
+    next.spike = 'Fire';
+    press(next, 'pass');
+    expect(next.shot).toBe('Normal');
+  });
 });

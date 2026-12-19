@@ -362,6 +362,7 @@ export function buildModel(l: Look) {
   }
   m.scale = l.headSize / 100;
   m.offset = 3.345 * m.height + 0.84 * m.scale;
+  m.headStart = m.vertices.length / 11;
   head(m, l);
   return m;
 }

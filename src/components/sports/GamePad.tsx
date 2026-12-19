@@ -9,6 +9,7 @@ export type PadProps = {
 };
 type Button = {
   label: string;
+  control?: (size: number, spacing: number, pad: number) => import('react').ReactNode;
   highlight?: boolean;
   disabled?: boolean;
   press: () => void;
@@ -69,6 +70,22 @@ export function GamePad({
           style={{ width: diameter, height: diameter, opacity: fadeLeft && !swapped ? 0.53 : 1 }}
         >
           {buttons.map(({ dx, dy, color }, i) => {
+            if (actions[i].control)
+              return (
+                <View
+                  key={i}
+                  pointerEvents="box-none"
+                  style={{
+                    position: 'absolute',
+                    left: spacing * (1 + dx),
+                    top: spacing * (1 + dy),
+                    width: size,
+                    height: size,
+                  }}
+                >
+                  {actions[i].control(size, spacing, pad)}
+                </View>
+              );
             const { label, highlight: active, press, release } = actions[i];
             const disabled = paused || actions[i].disabled;
             const hit = () => {

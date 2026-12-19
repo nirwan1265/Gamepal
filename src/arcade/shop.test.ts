@@ -56,3 +56,12 @@ it('charges one currency and reconciles exchanged stars once across games and up
   expect(creditStars(spent, 120).training.stars).toBe(45);
   expect(starPacks.every(pack => pack.stars === pack.usd * 25)).toBe(true);
 });
+
+it('restores unlocked equipment without changing the balance or rejecting old saves', () => {
+  const saved = readWallet(JSON.stringify({...initialWallet, gear:{spike:'Magic',carrom:'Jade',baghchal:'invalid'}}));
+  expect(saved.gear).toMatchObject({spike:'Magic',carrom:'Jade',baghchal:'Wood'});
+  expect(saved.coins).toBe(initialWallet.coins);
+  expect(saved.cash).toBe(initialWallet.cash);
+  expect(readWallet(JSON.stringify(initialWallet))).toEqual(initialWallet);
+  expect(readWallet(JSON.stringify({...saved,gear:{spike:'invalid'}})).gear?.spike).toBe('Normal');
+});

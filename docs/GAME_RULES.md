@@ -2,7 +2,7 @@
 
 Table Tennis uses the [Gamepal arcade singles preset](./TABLE_TENNIS_RULESET.md) with alternating service every two points.
 
-Volleyball uses the original [Gamepal doubles house preset](./VOLLEYBALL_RULESET.md) for first-to-five solo matches.
+Volleyball uses the original [Gamepal 3v3 and 2v2 house preset](./VOLLEYBALL_RULESET.md) for first-to-five solo matches.
 
 29 supports four-seat local play and solo with a computer partner. Its two-part deal, auction, hidden trump and team scoring follow the [Nepali Games guide](https://nepali.games/29/how-to-play). See [TWENTY_NINE_RULESET.md](./TWENTY_NINE_RULESET.md) for the named preset and variants.
 

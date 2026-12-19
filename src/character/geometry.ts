@@ -30,6 +30,7 @@ export class Model {
   indices: number[] = [];
   // Contiguous limb ranges for posing a finished model without rebuilding it.
   limbs: { first: number; end: number; side: number; arm: boolean; pivot: number }[] = [];
+  headStart = 0;
   offset = 0;
   blink = 0;
   height = 1;

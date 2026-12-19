@@ -1,3 +1,5 @@
+import { useWallet } from '@/src/arcade/WalletProvider';
+import { finishes } from '@/src/arcade/shop';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
@@ -169,9 +171,10 @@ function CarromDisc({ disc, x, y, scale = 1, opacity = 1, blocked, releasing, dr
   dropping?: boolean;
 }) {
   const theme = materials[disc.kind];
+  const finish = finishes.carrom[useWallet().gear.carrom];
   return <View testID={dropping ? `carrom-drop-${disc.id}` : `carrom-disc-${disc.id}`}
     style={[s.disc, circle(x, y, radius(disc)), {
-      backgroundColor: blocked ? '#D24343' : theme.surface, borderColor: theme.rim, opacity,
+      backgroundColor: blocked ? '#D24343' : disc.kind === 'striker' ? finish : theme.surface, borderColor: theme.rim, opacity,
       transform: [{ scale }], shadowOpacity: dropping ? 0 : 0.34,
     }]}>
     <View testID={releasing ? 'carrom-striker-release' : undefined} style={[s.discRing, { borderColor: theme.ring }]} />

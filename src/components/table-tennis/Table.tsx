@@ -1,3 +1,5 @@
+import { useWallet } from '@/src/arcade/WalletProvider';
+import { finishes } from '@/src/arcade/shop';
 import { memo } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop, Rect } from 'react-native-svg';
@@ -101,6 +103,7 @@ export function frame(g: Match) {
 export function Rally({ f, l }: { f: ReturnType<typeof frame>; l: Layout }) {
   const { x, y, h, scale, width } = l;
   const ball = f.ball;
+  const finish = finishes['table-tennis'][useWallet().gear['table-tennis']];
   const r = Math.max(6, h * 0.025 * scale(ball.z));
   const color = f.shot === 'Smash' ? '#ff872b' : f.shot === 'Drive' ? '#fffacc' : '#73ffff';
   function ring(u: number, z: number, radius: number, opacity: number) {
@@ -196,7 +199,7 @@ export function Rally({ f, l }: { f: ReturnType<typeof frame>; l: Layout }) {
           boxShadow: '0px 0px 8px ' + color,
         }}
       >
-        <View style={{ backgroundColor: '#fff', height: '66%', width: '85%', borderRadius: r }} />
+        <View style={{ backgroundColor: finish, height: '66%', width: '85%', borderRadius: r }} />
       </View>
     </View>
   );
