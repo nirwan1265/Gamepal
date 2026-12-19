@@ -1,9 +1,11 @@
+import { GameSetup, SetupPlayers, SetupDifficulty, SetupOptions, SetupField, setupStyles } from '@/src/components/GameSetup';
+import { useGameMenu } from '@/src/components/useGameMenu';
 import { soleLeader } from '@/src/arcade/progress';
 import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult } from '@/src/components/TableResult';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ResultPanel, TurnPanel } from '@/src/components/GamePanels';
@@ -20,11 +22,11 @@ import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 type WagerPlayback = { before: Table; after: Table; result: WagerResult };
 
 export default function InBetween() {
-  const [count, setCount] = useState('4');
+  const [count, setCount] = useState(4);
   const [boot, setBoot] = useState('5');
   const [doublePost, setDoublePost] = useState(false);
   const [table, setTable] = useState<Table>();
-  const [ready, setReady] = useState(false);
+  const menu = useGameMenu(!!table);
   const [dealt, setDealt] = useState(false);
   const [wagered, setWagered] = useState(0);
   const [wager, setWager] = useState('5');
@@ -67,7 +69,6 @@ export default function InBetween() {
   const nextTurn = useCallback((before: Table) => {
     const next = advance(before);
     setTable(current => current === before ? next : current);
-    setReady(false);
     setDealt(false);
     setWager(String(next.boot));
     setError('');
@@ -76,7 +77,7 @@ export default function InBetween() {
   useFocusEffect(useCallback(() => () => completeWager(), [completeWager]));
 
   useFocusEffect(useCallback(() => {
-    if (!table || !botTurn || !dealt || playback || error) return;
+    if (menu.paused || !table || !botTurn || !dealt || playback || error) return;
     const timer = setTimeout(() => {
       try {
         if (table.result) nextTurn(table);
@@ -86,7 +87,7 @@ export default function InBetween() {
       }
     }, table.result ? 1400 : 700);
     return () => clearTimeout(timer);
-  }, [acceptWager, botTurn, dealt, difficulty, error, nextTurn, playback, table]));
+  }, [menu.paused, acceptWager, botTurn, dealt, difficulty, error, nextTurn, playback, table]));
 
   function action(fn: () => void) {
     try {
@@ -104,7 +105,7 @@ export default function InBetween() {
   );
 
   function startTable() {
-    const n = Number(count);
+    const n = count;
     if (!Number.isInteger(n) || n < preset.minPlayers || n > preset.maxPlayers) throw new Error('Choose 2–17 players.');
     const names = Array.from({ length: n }, (_, index) => solo
       ? index === 0 ? 'You' : `Computer ${index}`
@@ -113,7 +114,6 @@ export default function InBetween() {
     setWagered(0);
     setTable(next);
     setWager(String(next.boot));
-    setReady(false);
     setDealt(false);
   }
 
@@ -121,27 +121,16 @@ export default function InBetween() {
     if (!pending.current) setTable(value => value === current ? finish(current) : value);
   }
 
-  if (!table) {
-    return <SafeAreaView style={s.page} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: 'In Between' }} />
-      <ScrollView contentContainerStyle={s.content}>
-        <Text style={s.title}>इन बिट्विन · In Between</Text>
-        <Text style={s.copy}>Two posts, one wager: will the next card fall strictly between? Aces high. Five rounds. Boot-only play-chip ledger; balances can go negative. Remaining pot is shared equally when the table ends.</Text>
-        {button(solo ? 'Solo · switch to local friends' : 'Local friends · switch to solo', () => setSolo(!solo))}
-        {solo && <>
-          {button(`Difficulty: ${difficulty} · tap to change`, () => setDifficulty(value => value === 'easy' ? 'medium' : value === 'medium' ? 'hard' : 'easy'))}
-          <Text style={s.copy}>You and 1–16 computers. Easy bets casually; Medium favors wide gaps; Hard calculates odds and post penalties. Computers cannot see the next card.</Text>
-        </>}
-        <Text>Players (2–17; 2–6 recommended)</Text>
-        <TextInput accessibilityLabel="Player count" style={s.input} keyboardType="number-pad" value={count} onChangeText={setCount} />
-        <Text>Boot (whole chips, 1–1000)</Text>
-        <TextInput accessibilityLabel="Boot" style={s.input} keyboardType="number-pad" value={boot} onChangeText={setBoot} />
-        {button(`Post penalty: ${doublePost ? 'double wager' : 'single wager'} · tap to switch`, () => setDoublePost(!doublePost))}
-        {button('Shuffle & start table', startTable)}
-        {!!error && <Text accessibilityRole="alert" style={s.copy}>{error}</Text>}
-      </ScrollView>
-    </SafeAreaView>;
-  }
+  if (!table) return <GameSetup title="In Between" solo={solo} setSolo={setSolo}
+    start="Shuffle &amp; start table" onStart={() => action(startTable)} error={error}>
+    <SetupPlayers solo={solo} count={count} max={preset.maxPlayers} onChange={setCount} />
+    {solo && <SetupDifficulty value={difficulty} onChange={setDifficulty} />}
+    <SetupField label="Boot (1–1000 chips)" value={boot} onChange={setBoot} />
+    <SetupOptions title="Post penalty" options={['Single wager','Double wager']} value={doublePost ? 'Double wager' : 'Single wager'}
+      onChange={value => setDoublePost(value === 'Double wager')} />
+    <Text style={setupStyles.hint}>Five rounds. Play-chip balances can go negative. Players share any remaining pot equally.</Text>
+  </GameSetup>;
+
 
   let resultOverlay;
   if (table.ended) {
@@ -167,7 +156,6 @@ export default function InBetween() {
   const posts = table.posts[seat];
   const roundStatus = `Round ${table.round}/${preset.rounds} · Pot ${table.pot} chips`;
 
-  const waitingForReveal = !table.ended && !ready && !botTurn;
   const turnName = botTurn
     ? `${name} · ${table.result ? 'Result' : error ? 'Paused' : playback ? 'Revealing' : dealt ? 'Choosing a wager…' : 'Dealing'}`
     : solo ? 'Your turn' : `${name}’s turn`;
@@ -179,15 +167,13 @@ export default function InBetween() {
 
   return <SafeAreaView style={s.page} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title: 'In Between' }} />
+    {menu.dialog(!table.ended && ((!botTurn && !playback && !table.result && table.turn === 0) || (botTurn && !playback)) && button('Split pot & view results', () => { menu.close(); endTable(table); }))}
     <TableScenery />
-    <InBetweenFelt key={`${table.round}:${table.turn}`} posts={posts} seatId={seat} viewer={solo ? 0 : seat}
+    <InBetweenFelt navigationTools={menu.tools} key={`${table.round}:${table.turn}`} posts={posts} seatId={seat} viewer={solo ? 0 : seat}
       seats={table.names.map((player, id) => ({ id, name: player, cards: 2, status: 'Waiting' }))}
       balance={table.ledger[solo ? 0 : seat]} pot={table.pot} wager={playback?.result} result={table.result} settled={table.ended}
       betChip={canWager ? { amount: validWager ? amount : undefined, onBet: value => action(() => acceptWager(table, value)) } : undefined}
-      railStatus={table.ended ? undefined : error || table.result?.text || (canBet || waitingForReveal ? undefined : turnName)}
-      handoff={waitingForReveal ? <FeltChoices title={solo ? 'Your turn' : `Pass to ${name}`}>
-        <TableAction rail label="Reveal my posts" emphasized onPress={() => setReady(true)} />
-      </FeltChoices> : undefined}
+      railStatus={table.ended ? undefined : error || table.result?.text || (canBet ? undefined : turnName)}
       wagerPanel={canWager && <WagerDock label="Wager" min={table.boot} max={table.pot} value={wager} onChange={setWager}>
         <TableAction rail stretch danger label="Pass" onPress={() => acceptWager(table, 0)} />
         <TableAction rail stretch label="Bet pot" hint="Bet the pot" amount={table.pot} onPress={() => acceptWager(table, table.pot)} />
@@ -204,10 +190,8 @@ export default function InBetween() {
         {table.result && <>
           <Text accessibilityLiveRegion="polite" style={s.copy}>{table.result.text}</Text>
         </>}
-        {waitingForReveal && table.turn === 0 && button('End table & split pot', () => endTable(table))}
         {!!error && <Text accessibilityRole="alert" style={s.copy}>{error}</Text>}
         {botTurn && error && button('Retry computer turn', () => setError(''))}
-        {botTurn && !playback && button('End table & split pot', () => endTable(table))}
       </TurnPanel>}
       {table.names.map((player, id) => <View key={id} style={s.row}>
         <Text>{player}</Text><Text>{table.ledger[id].toFixed(2)} chips</Text>
@@ -219,10 +203,7 @@ export default function InBetween() {
 
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#EEF2FF' },
-  content: { padding: 20, gap: 12 },
-  title: { fontSize: 25, fontWeight: '800', color: '#211A54' },
   copy: { fontSize: 15, lineHeight: 23, color: '#393A77' },
-  input: { minHeight: 48, borderWidth: 1, borderColor: '#88765C', borderRadius: 10, padding: 12, backgroundColor: '#FFF8EA' },
 
   button: { minHeight: 48, padding: 14, backgroundColor: '#FFBA36', borderRadius: 12, alignItems: 'center' },
   buttonText: { color: '#211A54', fontWeight: '800' },

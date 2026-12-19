@@ -1,8 +1,10 @@
+import { GameSetup, SetupDifficulty, SetupOptions, setupStyles } from '@/src/components/GameSetup';
+import { useGameMenu } from '@/src/components/useGameMenu';
 import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult } from '@/src/components/TableResult';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Color, Square } from 'chess.js';
 import { ChessBoard, ChessPiece } from '@/src/components/chess/ChessBoard';
@@ -32,10 +34,10 @@ export default function ChessScreen() {
   const [human, setHuman] = useState<Color>('w');
   const [difficulty, setDifficulty] = useState<ChessDifficulty>('easy');
   const [game, setGame] = useState<ChessGame>();
+  const menu = useGameMenu(!!game);
   const [bottom, setBottom] = useState<Color>('w');
   const [selected, setSelected] = useState<Square>();
   const [promotion, setPromotion] = useState<ChessMove[]>();
-  const [ending, setEnding] = useState(false);
   const [botFailed, setBotFailed] = useState(false);
   const { cue } = useGameFeedback();
   const { wide, boardSize } = useWidePlay();
@@ -46,7 +48,7 @@ export default function ChessScreen() {
   const view = useMemo(() => game && chessView(game), [game]);
   useCompletedGame('chess', solo, game?.result && { won: game.result.winner === human });
   const botTurn = !!view && !game?.result && solo && view.turn !== human;
-  const enabled = !!game && !game.result && !botTurn && !promotion && !ending;
+  const enabled = !!game && !game.result && !botTurn && !promotion && !menu.paused;
 
   const accept = useCallback((before: ChessGame, move: ChessMove) => {
     const next = playChess(before, move);
@@ -57,7 +59,7 @@ export default function ChessScreen() {
   }, [cue]);
 
   useFocusEffect(useCallback(() => {
-    if (!game || !botTurn || ending || botFailed) return;
+    if (!game || !botTurn || menu.paused || botFailed) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
@@ -73,14 +75,13 @@ export default function ChessScreen() {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [game, botTurn, ending, botFailed, difficulty, accept]));
+  }, [game, botTurn, menu.paused, botFailed, difficulty, accept]));
 
   function start() {
     setGame(createChessGame());
     setBottom(solo ? human : 'w');
     setSelected(undefined);
     setPromotion(undefined);
-    setEnding(false);
     setBotFailed(false);
   }
 
@@ -105,38 +106,17 @@ export default function ChessScreen() {
     setGame(undefined);
     setSelected(undefined);
     setPromotion(undefined);
-    setEnding(false);
     setBotFailed(false);
   }
 
-  if (!game || !view) {
-    return <SafeAreaView style={styles.page} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: 'Chess' }} />
-      <ScrollView contentContainerStyle={styles.setup}>
-        <Text style={styles.nepali}>चेस</Text>
-        <Text accessibilityRole="header" style={styles.title}>Chess</Text>
-        <View style={styles.row}>
-          <Action label="Solo" selected={solo} onPress={() => setSolo(true)} />
-          <Action label="Two players" selected={!solo} onPress={() => setSolo(false)} />
-        </View>
-        {solo && <>
-          <Text style={styles.label}>Computer difficulty</Text>
-          <View style={styles.row}>
-            {(Object.keys(CHESS_DIFFICULTIES) as ChessDifficulty[]).map(level =>
-              <Action key={level} label={CHESS_DIFFICULTIES[level].label} selected={difficulty === level}
-                onPress={() => setDifficulty(level)} />)}
-          </View>
-          <Text style={styles.copy}>{CHESS_DIFFICULTIES[difficulty].description}</Text>
-          <Text style={styles.label}>Play as</Text>
-          <View style={styles.row}>
-            <Action label="White" selected={human === 'w'} onPress={() => setHuman('w')} />
-            <Action label="Black" selected={human === 'b'} onPress={() => setHuman('b')} />
-          </View>
-        </>}
-        <Action label="Start game" primary onPress={start} />
-      </ScrollView>
-    </SafeAreaView>;
-  }
+  if (!game || !view) return <GameSetup title="Chess" solo={solo} setSolo={setSolo}
+    start="Start game" onStart={start}>
+    {solo && <SetupDifficulty value={difficulty} onChange={setDifficulty} />}
+    {solo && <SetupOptions title="Play as" options={['w','b'] as const} value={human}
+      label={v => v === 'w' ? 'White' : 'Black'} onChange={setHuman} />}
+    {solo && <Text style={setupStyles.hint}>{CHESS_DIFFICULTIES[difficulty].description}</Text>}
+  </GameSetup>;
+
 
   const turnName = solo ? botTurn ? 'Computer’s turn' : 'Your turn' : `${COLOR_NAMES[view.turn]} to move`;
   const instruction = botFailed ? 'The computer move was interrupted.' : botTurn ? 'Thinking…'
@@ -151,14 +131,10 @@ export default function ChessScreen() {
 
   return <SafeAreaView style={styles.page} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title: solo ? `Chess · ${CHESS_DIFFICULTIES[difficulty].label}` : 'Chess' }} />
+    {menu.dialog()}
     <PlayColumns square contentStyle={styles.controls} board={<ChessBoard key={bottom} game={game} view={view}
       size={size} bottom={bottom} selected={selected} enabled={enabled} onSquare={tap} onMove={move} />}>
-      {game.result ? null : ending ? <TurnPanel player="End this game?" instruction="The current board will be cleared.">
-        <View style={styles.row}>
-          <Action label="Keep playing" primary onPress={() => setEnding(false)} />
-          <Action label="End game" onPress={returnToSetup} />
-        </View>
-      </TurnPanel> : <>
+      {game.result ? null : <>
         <TurnPanel seat={view.turn === 'w' ? 0 : 1} player={turnName} instruction={instruction}>
           {solo && <Text style={styles.copy}>{COLOR_NAMES[view.turn]} to move</Text>}
           {game.lastMove && <Text style={styles.copy}>Last move · {game.lastMove.san}</Text>}
@@ -166,7 +142,6 @@ export default function ChessScreen() {
         </TurnPanel>
         <View style={styles.row}>
           <Action label="Flip board" onPress={() => setBottom(opposite(bottom))} />
-          <Action label="Game setup" onPress={() => setEnding(true)} />
         </View>
         {!!moveTargets.length && <ResultDetails label="Legal move list">
           <View style={[styles.row, styles.moveList]}>
@@ -204,9 +179,6 @@ export default function ChessScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#EEF2FF' },
-  setup: { width: '100%', maxWidth: 660, alignSelf: 'center', padding: 18, gap: 9 },
-  nepali: { color: '#86572E', fontWeight: '800', fontSize: 15 },
-  title: { color: '#211A54', fontSize: 36, fontWeight: '900' },
   controls: { padding: 8, gap: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   moveList: { marginTop: 8 },

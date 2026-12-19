@@ -1,4 +1,6 @@
-export const FINISHES = [100, 250, 500, 1000] as const;
+import { layouts } from './layouts';
+
+export const FINISHES = [100, 250, 500] as const;
 export const LEVELS = ['easy', 'medium', 'hard'] as const;
 export type Finish = typeof FINISHES[number];
 export type Level = typeof LEVELS[number];
@@ -34,52 +36,8 @@ export function snakeHead(jump: Jump, step: number): number {
   return jump.from + HEAD_OFFSETS[step];
 }
 
-export function generateBoard(finish: Finish, level: Level = 'medium', random = Math.random): Board {
-  if (!FINISHES.includes(finish)) throw new Error('Choose 100, 250, 500, or 1000.');
-  const sections = Math.floor(finish / 24);
-  const total = sections * 2;
-  const easyLadders = Math.round(total * 0.75);
-  const ladderCount = { easy: easyLadders, medium: sections, hard: total - easyLadders }[level];
-  const kinds = Array.from({ length: total }, (_, i) => i < ladderCount);
-  for (let i = kinds.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
-  }
-
-  const jumps: Jump[] = [];
-  // Pick two connections in each section of at least 24 squares. A Hard
-  // snake reserves three consecutive head squares and a separate tail.
-  for (let section = 0; section < sections; section++) {
-    const first = 2 + Math.floor(section * (finish - 2) / sections);
-    const last = 1 + Math.floor((section + 1) * (finish - 2) / sections);
-    const reserved = new Set<number>();
-    let firstPatrolHead: number | undefined;
-    for (const ladder of kinds.slice(section * 2, section * 2 + 2)) {
-      const patrol = level === 'hard' && !ladder;
-      const choices: [number, number][] = [];
-      for (let bottom = first; bottom <= last - 10; bottom++) {
-        if (reserved.has(bottom)) continue;
-        for (let top = bottom + 10; top <= last; top++) {
-          if (reserved.has(top)) continue;
-          if (patrol && (top === last || reserved.has(top - 1) || reserved.has(top + 1))) continue;
-          // Leave at least two safe squares between patrols so they cannot
-          // form a six-square barrier for a seat between its turns.
-          if (patrol && firstPatrolHead !== undefined && Math.abs(top - firstPatrolHead) < 5) continue;
-          choices.push([bottom, top]);
-        }
-      }
-      const [bottom, top] = choices[Math.floor(random() * choices.length)];
-      reserved.add(bottom);
-      reserved.add(top);
-      if (patrol) {
-        firstPatrolHead = top;
-        reserved.add(top - 1);
-        reserved.add(top + 1);
-      }
-      jumps.push(ladder ? { from: bottom, to: top } : { from: top, to: bottom });
-    }
-  }
-  return { finish, level, jumps };
+export function boardFor(finish: Finish, level: Level): Board {
+  return { finish, level, jumps: layouts[finish][level].map(([from, to]) => ({ from, to })) };
 }
 
 export function createGame(names: string[], board: Board, exact = true): Game {

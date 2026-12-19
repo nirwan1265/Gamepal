@@ -1,3 +1,5 @@
+import { GameSetup, SetupPlayers, SetupOptions, setupStyles } from '@/src/components/GameSetup';
+import { useGameMenu } from '@/src/components/useGameMenu';
 import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult } from '@/src/components/TableResult';
 import { Stack, useFocusEffect } from 'expo-router';
@@ -48,14 +50,13 @@ export default function TwentyNineScreen() {
   const [dealing, setDealing] = useState(false);
   const finishDeal = useCallback(() => setDealing(false), []);
   const [round, setRound] = useState<Round29>();
+  const menu = useGameMenu(!!round);
   const [deal, setDeal] = useState(1);
-  const [ready, setReady] = useState(false);
   const [selectedBid, setSelectedBid] = useState<number>();
   const [dragging, setDragging] = useState(false);
   const [problem, setProblem] = useState<string>();
   const [stage, setStage] = useState<Stage>('play');
   const [playback, setPlayback] = useState<Playback>();
-  const [ending, setEnding] = useState(false);
   const pending = useRef<Playback | null>(null);
   const acceptedRound = useRef<Round29 | null>(null);
   const anchors = useRef(new Map<string, CardAnchor>());
@@ -76,7 +77,6 @@ export default function TwentyNineScreen() {
   const commit = useCallback((before: Round29, after: Round29) => {
     setRound(current => current === before ? after : current);
     setSelectedBid(undefined);
-    if (before.current !== after.current) setReady(false);
   }, []);
 
   const finish = useCallback(() => {
@@ -124,45 +124,32 @@ export default function TwentyNineScreen() {
   }, [commit, cue]);
 
   useFocusEffect(useCallback(() => {
-    if (dealing || !round || !bot || playback || problem || ending) return;
+    if (dealing || !round || !bot || playback || problem || menu.paused) return;
     const timer = setTimeout(() => {
       try { accept(round, choose29(observe29(round), difficulty), false); }
       catch (error) { setProblem((error as Error).message); }
     }, 460);
     return () => clearTimeout(timer);
-  }, [accept, bot, dealing, difficulty, ending, playback, problem, round]));
+  }, [accept, bot, dealing, difficulty, menu.paused, playback, problem, round]));
 
   function start(next?: Round29) {
     const names = solo ? ['You', 'Computer 1', 'Your partner', 'Computer 2'] : ['Player 1', 'Player 2', 'Player 3', 'Player 4'];
     setDealing(true);
     setRound(createRound29(names, next ? (next.dealer + 1) % 4 : Math.floor(Math.random() * 4), next?.scores));
     setDeal(current => next ? current + 1 : 1);
-    setReady(false);
     setSelectedBid(undefined);
-    setEnding(false);
     setProblem(undefined);
     handOrder.resetDeal();
     cue('card');
   }
 
-  if (!round || !viewer) return <SafeAreaView style={styles.page} edges={['left', 'right', 'bottom']}>
-    <Stack.Screen options={{ title: '29' }} />
-    <ScrollView contentContainerStyle={styles.setup}>
-      <Text accessibilityRole="header" style={styles.title}>29 · २९</Text>
-      <Text style={styles.copy}>Four seats, two teams. Your partner sits across the table.</Text>
-      <View style={styles.row}>
-        <Button label="Solo" press={() => setSolo(true)} selected={solo} />
-        <Button label="Local four players" press={() => setSolo(false)} selected={!solo} />
-      </View>
-      {solo && <>
-        <Text style={styles.copy}>Computer difficulty</Text>
-        <View style={styles.row}>
-          {LEVELS_29.map(level => <Button key={level} label={level} press={() => setDifficulty(level)} selected={difficulty === level} />)}
-        </View>
-      </>}
-      <Button label="Shuffle and deal" press={() => start()} primary />
-    </ScrollView>
-  </SafeAreaView>;
+  if (!round || !viewer) return <GameSetup title="29" solo={solo} setSolo={setSolo}
+    start="Shuffle and deal" onStart={() => start()}>
+    <SetupPlayers solo={solo} count={4} />
+    {solo && <SetupOptions title="Difficulty" options={LEVELS_29} value={difficulty} onChange={setDifficulty} />}
+    <Text style={setupStyles.hint}>Four seats, two teams. Your partner sits across the table.</Text>
+  </GameSetup>;
+
 
   const { contract, result } = round;
   const biddingTeam = contract && teamOf(contract.bidder);
@@ -187,8 +174,8 @@ export default function TwentyNineScreen() {
   </TableResult>;
 
   const active = round.players[round.current];
-  const showHand = !result && (solo || ready);
-  const turnReady = !bot && !playback && !ending && showHand;
+  const showHand = !result && !dealing;
+  const turnReady = !bot && !playback && !menu.paused && showHand;
   const inPlay = round.phase === 'play';
   const currentBid = (contract?.bid ?? RULES_29.minBid - 1) + 1;
   const bid = selectedBid ?? currentBid;
@@ -200,10 +187,8 @@ export default function TwentyNineScreen() {
   const winner = playback?.motion.collect && stage !== 'play' ? playback.after.current : undefined;
   const transfer = stage === 'play' ? playback?.motion.play : stage === 'collect' ? playback?.motion.collect : undefined;
   const call = round.lastCall;
-  const description = !showHand ? 'Reveal only when the next player has the device.'
-    : bot ? 'Thinking…' : round.phase === 'bid' ? 'Raise the bid or pass.' : round.phase === 'trump' ? 'Choose your hidden trump.'
+  const description = bot ? 'Thinking…' : round.phase === 'bid' ? 'Raise the bid or pass.' : round.phase === 'trump' ? 'Choose your hidden trump.'
     : round.askedBy === round.current ? 'Play a trump if you have one.' : 'Tap a legal card or drag it onto the felt.';
-  const revealHand = () => { setReady(true); controls.current?.scrollTo({ y: 0, animated: false }); };
   const ownTricks = <TrickPile compact={wide} count={viewer.tricks} anchor={anchor(trickPileAnchor(viewer.id))} receiving={winner === viewer.id} />;
 
   function act(action: Action29, point?: CardDragPoint) {
@@ -225,14 +210,14 @@ export default function TwentyNineScreen() {
 
   return <SafeAreaView style={styles.page} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title: `29 · Deal ${deal}` }} />
+    {menu.dialog()}
     <TableScenery />
     <View ref={anchor('table')} collapsable={false} style={styles.live}>
-      <PlayColumns cardTable dealing={dealing} contentStyle={styles.controls} controlsRef={controls} locked={!!playback || dragging}
-        controlsKey={`${round.current}:${round.phase}:${ready}:${round.revealed}`}
+      <PlayColumns navigationTools={menu.tools} dealing={dealing} contentStyle={styles.controls} controlsRef={controls} locked={!!playback || dragging}
+        controlsKey={`${round.current}:${round.phase}:${round.revealed}`}
         railStatus={result ? undefined : problem ?? (inPlay ? bot ? `${active.name} · Thinking` : !showHand ? `Pass to ${active.name}` : `${active.name} · ${trumpLabel}` : undefined)}
         railStart={<>
           {ownTricks}
-          {!result && inPlay && !showHand && !playback && <TableAction rail label="Reveal" hint="Reveal my hand" emphasized onPress={revealHand} />}
           {turnReady && inPlay && canAsk29(round) && <TableAction rail label="Trump" hint="Ask for trump" onPress={() => act({ type: 'ask' })} />}
         </>} hand={
         <TableHand seat={viewer.id} name={viewer.name} active={turnReady} fullTargets
@@ -264,7 +249,6 @@ export default function TwentyNineScreen() {
             : <FeltChoices title={round.phase === 'bid'
               ? bot ? `${active.name} · Bidding` : showHand ? 'Raise the bid or pass' : `Pass to ${active.name}`
               : bot ? `${active.name} · Choosing trump` : showHand ? 'Choose your hidden trump' : `Pass to ${active.name}`}>
-              {!showHand && !playback && !ending && <TableAction rail emphasized label="Reveal my hand" onPress={revealHand} />}
               {turnReady && round.phase === 'bid' && <>
                 {currentBid <= RULES_29.maxBid && <>
                   {bid > currentBid && <TableAction rail label="Lower bid" onPress={() => setSelectedBid(bid - 1)} />}
@@ -278,12 +262,7 @@ export default function TwentyNineScreen() {
             </FeltChoices>}
         </CardTable>
       }>
-        {result ? null : ending ? <TurnPanel player="End this match?">
-          <View style={styles.row}>
-            <Button primary label="Keep playing" press={() => setEnding(false)} />
-            <Button label="End match" press={() => { setRound(undefined); setEnding(false); }} />
-          </View>
-        </TurnPanel> : <TurnPanel player={winner !== undefined ? `${round.players[winner].name} takes the trick`
+        {result ? null : <TurnPanel player={winner !== undefined ? `${round.players[winner].name} takes the trick`
           : bot ? `${active.name} · Computer` : turnReady ? `${active.name} · ${teamName(teamOf(active.id))}` : `Pass to ${active.name}`}
           instruction={playback ? undefined : description}>
           <Text style={styles.copy}>Team 1 {round.points[0]} · Team 2 {round.points[1]} card points</Text>
@@ -291,7 +270,6 @@ export default function TwentyNineScreen() {
           {contract && <Text style={styles.copy}>Bid {contract.bid} · {teamName(teamOf(contract.bidder))} needs {contract.target}</Text>}
           {round.phase === 'bid' && call && <Text style={styles.copy}>{round.players[call.seat].name} · {call.bid ?? 'Pass'}</Text>}
           {inPlay && round.pairBy !== undefined && <Text style={styles.copy}>{round.players[round.pairBy].name} showed the trump pair.</Text>}
-          {!wide && inPlay && !showHand && !playback && <Button primary label="Reveal my hand" press={revealHand} />}
           {turnReady && inPlay && <View style={styles.row}>
             {!wide && canAsk29(round) && <Button primary label="Ask for trump" press={() => act({ type: 'ask' })} />}
             {canShowPair29(round) && <Button label="Show trump pair" press={() => act({ type: 'pair' })} />}
@@ -299,7 +277,6 @@ export default function TwentyNineScreen() {
           {!!problem && <Text style={styles.copy}>{problem}</Text>}
           {bot && problem && <Button label="Retry computer turn" press={() => setProblem(undefined)} />}
         </TurnPanel>}
-        {!result && !ending && !playback && <Button label="Game setup" press={() => setEnding(true)} />}
       </PlayColumns>
       {transfer && <CardTransfer key={stage} transfer={transfer} anchors={anchors.current} onComplete={transferred} />}
     </View>
@@ -310,8 +287,6 @@ export default function TwentyNineScreen() {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#EEF2FF' },
   live: { flex: 1 },
-  setup: { width: '100%', maxWidth: 660, alignSelf: 'center', padding: 18, gap: 10 },
-  title: { color: '#211A54', fontSize: 36, fontWeight: '900' },
   controls: { gap: 8, padding: 3 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   copy: { color: '#415648', fontSize: 13, fontWeight: '700' },

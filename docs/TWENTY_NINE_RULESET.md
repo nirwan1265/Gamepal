@@ -13,4 +13,4 @@ Gamepal’s `nepali-twenty-nine-v1` preset follows the defaults in the [Nepali G
 
 `src/games/twenty-nine/engine.ts` owns the auction, legal turns, trump visibility, and settlement. `computer.ts` receives the acting seat’s four or eight cards, legal options, and public trick history. Only the bidder sees an unrevealed trump. Easy has random play and looser bids, Medium tracks tactical value and partner position, and Hard also counts known cards for leads.
 
-`app/play/twenty-nine.tsx` reuses the Call Break felt, trick collection, and hand layout. Local players explicitly reveal their hand after each handoff. Solo uses one computer partner and two computer opponents.
+`app/play/twenty-nine.tsx` reuses the Call Break felt, trick collection, and hand layout. The active local hand appears automatically. Solo uses one computer partner and two computer opponents.

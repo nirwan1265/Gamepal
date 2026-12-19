@@ -16,7 +16,7 @@ Ruleset ID: `owner-joker-v1`
 
 ## Interface-only controls
 
-- In solo play your draw is ready as soon as your turn starts. Local players reveal their own hand after passing the device.
+- Your draw is ready as soon as your turn starts in solo and local play.
 - The avatar of the next active seat to the left appears beside their face-down cards. Tap one or drag it into your hand.
 - A drawn card lands in your hand. Matching cards go to the discard pile as a face-up pair, and both cards of the latest pair stay visible.
 - **Random shuffle & draw** first shuffles the target hand, then draws a random position.

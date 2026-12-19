@@ -1,3 +1,5 @@
+import { GameSetup, SetupPlayers, SetupDifficulty, setupStyles } from '@/src/components/GameSetup';
+import { useGameMenu } from '@/src/components/useGameMenu';
 import { soleLeader } from '@/src/arcade/progress';
 import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult, TableShowdown } from './TableResult';
@@ -6,7 +8,7 @@ import { TableAction } from './TableAction';
 import { FeltChoices } from './FeltChoices';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CardDragGesture, type CardDragPoint } from './CardDragGesture';
@@ -48,17 +50,17 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
   const [count, setCount] = useState(2);
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4', 'Player 5', 'Player 6']);
   const [playedGame, setGame] = useState<Table>();
-  const [visible, setVisible] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [draggingDiscard, setDraggingDiscard] = useState(false);
   const [error, setError] = useState('');
   const [scores, setScores] = useState<number[]>([]);
   const [round, setRound] = useState(1);
-  const [exit, setExit] = useState(false);
   const [solo, setSolo] = useState(useInitialSolo());
   const [difficulty, setDifficulty] = useState<Difficulty>('easy');
   const [dealing, setDealing] = useState<Table>();
   const game = dealing ?? playedGame;
+  const visible = !dealing;
+  const menu = useGameMenu(!!game);
   const [playback, setPlayback] = useState<Playback>();
   const pendingDeal = useRef<Table | undefined>(undefined);
   const pendingMove = useRef<Playback | undefined>(undefined);
@@ -98,7 +100,6 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
   const commit = useCallback((before: Table, after: Table) => {
     setGame(current => current === before ? after : current);
     if (after.changes) setScores(previous => previous.map((score, id) => score + after.changes![id]));
-    if (before.current !== after.current) setVisible(false);
     setSelected([]);
     setError('');
   }, []);
@@ -144,13 +145,13 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
   }, [cancelDraw, cue, playerName]);
 
   useFocusEffect(useCallback(() => {
-    if (!game || !botTurn || dealing || playback || exit || error) return;
+    if (!game || !botTurn || dealing || playback || menu.paused || error) return;
     const timer = setTimeout(() => {
       try { accept(game, chooseAction(observe(game), difficulty), false); }
       catch (failure) { setError((failure as Error).message); }
     }, 650);
     return () => clearTimeout(timer);
-  }, [accept, botTurn, dealing, difficulty, error, exit, game, playback]));
+  }, [accept, botTurn, dealing, difficulty, error, menu.paused, game, playback]));
 
   const button = (label: string, onPress: () => void, disabled = false) => (
     <Pressable accessibilityRole="button" disabled={disabled} style={[s.button, disabled && s.disabled]} onPress={onPress}>
@@ -208,10 +209,8 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
       setScores(Array(count).fill(0));
       setRound(1);
     }
-    setVisible(false);
     setSelected([]);
     setError('');
-    setExit(false);
   }
 
   let showdownOverlay;
@@ -235,15 +234,12 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
   const winner = game?.winner;
   const showBoard = !!game;
   const canDiscard = winner === undefined && game?.drawn === true && visible && !botTurn && !moving;
-  const waitingForReveal = !!game && winner === undefined && !visible && !botTurn && !showdownOverlay;
   const topDiscard = game?.pile.at(moving?.action.type === 'draw' && moving.action.source === 'pile' ? -2 : -1);
   const viewer = game && (solo ? 0 : game.current);
   const board = game && <CardTable deal={dealing && { cardsPerSeat: dealing.hands[0].length, firstSeat: dealing.current, onComplete: finishDeal }}
     fill viewer={viewer!} current={game.current} currentCardsRef={botTurn ? anchor('hand') : undefined}
     seats={game.hands.map((cards, id) => ({ id, name: playerName(id), status: `${cards.length} cards`, cards: cards.length }))}>
-    {waitingForReveal ? <FeltChoices title={solo ? 'Your turn' : `Pass to ${playerName(game.current)}`}>
-      <TableAction rail label="Reveal my hand" emphasized onPress={() => setVisible(true)} />
-    </FeltChoices> : <>
+    {<>
       <View style={s.piles}>
         <View style={s.pileColumn}>
           {drawPile('stock', canDraw && (game.stock.length > 0 || game.pile.length > 1), 'Draw from stock')}
@@ -309,13 +305,20 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
   }
 
   const discarded = moving?.action.type === 'discard' ? new Set(moving.action.ids) : undefined;
+  if (!game) return <GameSetup title={title} solo={solo} setSolo={setSolo}
+    start="Deal cards" onStart={() => start()} error={error}>
+    <SetupPlayers solo={solo} count={count} max={6} onChange={setCount} names={names} setNames={setNames} />
+    {solo && <SetupDifficulty value={difficulty} onChange={setDifficulty} />}
+    <Text style={setupStyles.hint}>{dhumbal ? 'Call before drawing at 5 points or less. Tied or beaten calls cost 25.' : 'Declare Jut when all six cards make three pairs. Wild cards pair with any card.'}</Text>
+  </GameSetup>;
   return <SafeAreaView style={s.shell} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title }} />
+    {menu.dialog()}
     {showBoard && <TableScenery />}
     <View ref={anchor('table')} collapsable={false} style={s.live}>
-      <PlayColumns cardTable dealing={!!dealing} board={board} contentStyle={s.page} locked={!!moving} railWidth={105}
+      <PlayColumns navigationTools={menu.tools} dealing={!!dealing} board={board} contentStyle={s.page} locked={!!moving} railWidth={105}
         controlsKey={`${game?.current}:${game?.drawn}:${winner}`}
-        railStatus={game && !waitingForReveal && winner === undefined && !showdownOverlay ? error || (botTurn ? `${playerName(game.current)} · Thinking` : game.drawn ? 'Choose a discard or declare' : 'Draw a card') : undefined}
+        railStatus={game && winner === undefined && !showdownOverlay ? error || (botTurn ? `${playerName(game.current)} · Thinking` : game.drawn ? 'Choose a discard or declare' : 'Draw a card') : undefined}
         railEnd={canDiscard && <TableAction rail label="Discard" hint="Discard selected" disabled={!selected.length} emphasized={!!selected.length}
           onPress={() => act({ type: 'discard', ids: selected })} />}
         hand={showBoard && (
@@ -348,21 +351,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
           })}
         </TableHand>
       )}>
-        {!game ? <>
-          <Text style={s.title}>{title}</Text>
-          <Text>{dhumbal
-            ? 'Draw one, discard one or a same-rank set. A=1, J/Q/K=10. Call before drawing at 5 or less; tied or beaten calls cost 25.'
-            : 'Draw one, then discard one. Declare Jut instead of discarding when all six cards make three pairs. Same ranks pair; wild cards pair with anything.'}</Text>
-          {button(solo ? 'Solo · play against computers' : 'Local · pass and play', () => setSolo(value => !value))}
-          {solo && <>
-            {button(`Difficulty: ${difficulty}`, () => setDifficulty(value => value === 'easy' ? 'medium' : value === 'medium' ? 'hard' : 'easy'))}
-            <Text>Easy makes random choices. Medium builds pairs or reduces points. Hard compares possible future draws using only public information and its own hand.</Text>
-          </>}
-          {button(`${count} players · tap to change (2–6)`, () => setCount(value => value === 6 ? 2 : value + 1))}
-          {!solo && names.slice(0, count).map((name, id) => <TextInput key={id} accessibilityLabel={`Player ${id + 1} name`}
-            style={s.input} value={name} onChangeText={text => setNames(previous => previous.map((value, index) => id === index ? text : value))} />)}
-          {button('Deal cards', () => start())}
-        </> : winner !== undefined || showdownOverlay ? null
+        {winner !== undefined || showdownOverlay ? null
           : botTurn ? <View style={s.panel}>
             <Text accessibilityLiveRegion="polite" style={s.title}>{playerName(game.current)} · {error ? 'Paused' : game.drawn ? 'Choosing a discard…' : 'Thinking…'}</Text>
             <Text>Round {round} · {difficulty} · {hand?.length} cards</Text>
@@ -377,15 +366,10 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
               {dhumbal && <Text style={s.bold}>Your hand · {total(game.hands[game.current])} points</Text>}
               <HandOrderControls {...handOrder} disabled={!!moving} />
               {!wide && game.drawn && button('Discard selected', () => act({ type: 'discard', ids: selected }), !!moving)}
-              {button('Hide hand', () => { cancelDraw(); discardTap.reset(); setVisible(false); }, !!moving)}
             </TurnPanel>
           </>}
         {!!error && <Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text>}
         {botTurn && !!error && button('Retry computer turn', () => setError(''))}
-        {game && winner === undefined && !moving && (exit ? <>
-          {button('Confirm end table', () => { if (!pendingMove.current) { setGame(undefined); setExit(false); } })}
-          {button('Keep playing', () => setExit(false))}
-        </> : button('End table', () => setExit(true)))}
       </PlayColumns>
       {moving?.transfer && <CardTransfer transfer={moving.transfer} anchors={anchors.current} onComplete={finishTransfer} />}
       {canDraw && drawingSource !== undefined && <Animated.View pointerEvents="none" accessibilityElementsHidden
@@ -420,6 +404,5 @@ const s = StyleSheet.create({
   disabled: { opacity: 0.45 },
   cards: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   panel: { padding: 12, gap: 10, backgroundColor: '#FFFFFF', borderRadius: 12 },
-  input: { minHeight: 48, padding: 12, borderWidth: 1, borderRadius: 8 },
   error: { color: '#9C2020' },
 });

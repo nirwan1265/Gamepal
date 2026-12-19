@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FINISHES, LEVELS, cellPosition, createGame, generateBoard, resolveTurn, snakeHead, takeTurn, type Board } from './engine';
+import { FINISHES, LEVELS, cellPosition, createGame, boardFor, resolveTurn, snakeHead, takeTurn, type Board } from './engine';
 import { jumpPath, squareCenter } from './paths';
 
 const patrolBoard: Board = {
@@ -16,28 +16,25 @@ function seededRandom(seed: number) {
 }
 
 describe('Snakes and ladders', () => {
-  it('generates the level mix and reserves distinct safe endpoints at each board length', () => {
+  it('provides nine fixed boards with the level mix and reserves distinct safe endpoints at each board length', () => {
+    expect(FINISHES).toEqual([100, 250, 500]);
     for (const finish of FINISHES) {
       const total = 2 * Math.floor(finish / 24);
       for (const level of LEVELS) {
         const easyLadders = Math.round(total * 0.75);
         const ladderCount = { easy: easyLadders, medium: total / 2, hard: total - easyLadders }[level];
-        const samples = [() => 0, () => 0.99999, ...Array.from({ length: 20 }, (_, i) => seededRandom(i + 1))];
-        for (const random of samples) {
-          const board = generateBoard(finish, level, random);
-          const ends = board.jumps.flatMap(({ from, to }) => level === 'hard' && from > to
-            ? [from - 1, from, from + 1, to]
-            : [from, to]);
-          expect(board.jumps).toHaveLength(total);
-          expect(board.jumps.filter(jump => jump.from < jump.to)).toHaveLength(ladderCount);
-          expect(new Set(ends).size).toBe(ends.length);
-          expect(ends.every(n => n > 1 && n < finish)).toBe(true);
-          if (level === 'hard') {
-            const heads = board.jumps.filter(jump => jump.from > jump.to).map(jump => jump.from).sort((a, b) => a - b);
-            expect(heads.slice(1).every((head, i) => head - heads[i] >= 5)).toBe(true);
-          }
+        const board = boardFor(finish, level);
+        const ends = board.jumps.flatMap(({ from, to }) => level === 'hard' && from > to
+          ? [from - 1, from, from + 1, to]
+          : [from, to]);
+        expect(board.jumps).toHaveLength(total);
+        expect(board.jumps.filter(jump => jump.from < jump.to)).toHaveLength(ladderCount);
+        expect(new Set(ends).size).toBe(ends.length);
+        expect(ends.every(n => n > 1 && n < finish)).toBe(true);
+        if (level === 'hard') {
+          const heads = board.jumps.filter(jump => jump.from > jump.to).map(jump => jump.from).sort((a, b) => a - b);
+          expect(heads.slice(1).every((head, i) => head - heads[i] >= 5)).toBe(true);
         }
-        expect(generateBoard(finish, level, seededRandom(1))).not.toEqual(generateBoard(finish, level, seededRandom(2)));
       }
     }
   });
@@ -119,7 +116,7 @@ describe('Snakes and ladders', () => {
       expect(new Set(points).size).toBe(finish);
       for (const level of LEVELS) {
         const random = seededRandom(81);
-        let game = createGame(['A', 'B', 'C', 'D'], generateBoard(finish, level, random));
+        let game = createGame(['A', 'B', 'C', 'D'], boardFor(finish, level));
         for (let turn = 0; turn < finish * 15 && game.winner === undefined; turn++) {
           game = takeTurn(game, 1 + Math.floor(random() * 6));
         }

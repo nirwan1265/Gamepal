@@ -17,11 +17,13 @@ function local(p: Point, bounds: Tray) {
   return { x: p.x - bounds.left, y: p.y - bounds.top };
 }
 
+export type RollStyle = Launch | 'instant' | 'computer';
+
 type Props = {
   face?: number;
   rolling: boolean;
   enabled: boolean;
-  onRoll: (launch: Launch) => void;
+  onRoll: (style: RollStyle) => void;
 };
 
 export function DiceCup({ face, rolling, enabled, onRoll }: Props) {
@@ -56,12 +58,12 @@ export function DiceCup({ face, rolling, enabled, onRoll }: Props) {
     roll({ x, y, vx: .5 - x/width, vy: .5 - y/height, speed: 840 }, readyDie(face ?? 5));
   }
 
-  const latestTap = useRef(tap);
-  latestTap.current = tap;
+  const latestRoll = useRef(onRoll);
+  latestRoll.current = onRoll;
   useFocusEffect(useCallback(() => {
     if (!auto || !enabled || tray.holding) return;
     const timer = setTimeout(() => {
-      if (!last.current) latestTap.current();
+      if (!last.current) latestRoll.current('instant');
     }, 650);
     return () => clearTimeout(timer);
   }, [enabled, auto, tray.holding]));
@@ -122,11 +124,18 @@ export function DiceCup({ face, rolling, enabled, onRoll }: Props) {
         <Cover />
       </Pressable>
     </CardDragGesture>
-    <Pressable accessibilityRole="switch" accessibilityLabel="Auto roll" accessibilityState={{ checked: auto }}
-      onPress={() => setAuto(value => !value)} style={[styles.auto, auto && styles.autoOn]}>
-      <Text style={styles.autoLabel}>Auto</Text>
-      <View style={[styles.track, auto && styles.trackOn]}><View style={styles.thumb} /></View>
-    </Pressable>
+    <View style={styles.actions}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Roll" accessibilityHint="Roll once without animation"
+        disabled={!enabled || tray.holding} onPress={() => onRoll('instant')}
+        style={({ pressed }) => [styles.quick, (!enabled || tray.holding || pressed) && styles.dim]}>
+        <Text style={styles.quickLabel}>Roll</Text>
+      </Pressable>
+      <Pressable accessibilityRole="switch" accessibilityLabel="Auto roll" accessibilityState={{ checked: auto }}
+        onPress={() => setAuto(value => !value)} style={[styles.auto, auto && styles.autoOn]}>
+        <Text style={styles.autoLabel}>Auto</Text>
+        <View style={[styles.track, auto && styles.trackOn]}><View style={styles.thumb} /></View>
+      </Pressable>
+    </View>
   </View>;
 }
 
@@ -224,7 +233,11 @@ const styles = StyleSheet.create({
   result: { width: 54, height: 54, backgroundColor: '#241d53', borderRadius: 27,
     borderColor: '#ffce72', borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   number: { fontSize: 27, fontWeight: '900', color: '#fff1ac' },
-  auto: { width: 58, minHeight: 54, gap: 4, paddingVertical: 6, backgroundColor: '#30276d',
+  actions: { gap: 5 },
+  quick: { minHeight: 44, backgroundColor: '#ffce72', borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  quickLabel: { color: '#241d53', fontSize: 16, fontWeight: '900' },
+  dim: { opacity: .5 },
+  auto: { width: 64, minHeight: 46, gap: 3, paddingVertical: 4, backgroundColor: '#30276d',
     borderColor: '#8379cd', borderWidth: 1, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   autoOn: { borderColor: '#ffce72' },
   autoLabel: { color: '#fff', fontWeight: '800', fontSize: 13 },

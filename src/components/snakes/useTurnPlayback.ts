@@ -2,7 +2,8 @@ import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Animated, Easing, Platform } from 'react-native';
-import type { Launch, Toss } from '@/src/components/dice/physics';
+import type { RollStyle } from '../dice/DiceTray';
+import type { Toss } from '@/src/components/dice/physics';
 import { DICE_BEATS } from '@/src/components/AnimatedDie';
 import { resolveTurn, type Game, type Turn } from '@/src/games/snakes/engine';
 import { HEAD_MOVE_MS, jumpPath, squareCenter, type Point } from '@/src/games/snakes/paths';
@@ -18,7 +19,7 @@ type Frame = {
   landing?: number;
   motion?: { moves: Move[]; progress: Animated.Value };
 };
-type Playback = { toss?: Toss; before: Game; die: number; turn: Turn; manual: boolean };
+type Playback = { instant: boolean; toss?: Toss; before: Game; die: number; turn: Turn; manual: boolean };
 
 const STEP_MS = 135;
 
@@ -33,11 +34,12 @@ export function useTurnPlayback(
   const lastStarted = useRef<Game | null>(null);
   const resume = useRef<(() => void) | null>(null);
 
-  const roll = useCallback((before: Game, manual = false, launch?: Launch) => {
+  const roll = useCallback((before: Game, manual = false, style: RollStyle = 'computer') => {
     if (active.current || lastStarted.current === before || before.winner !== undefined) return;
     const die = 1 + Math.floor(Math.random() * 6);
-    const accepted = { toss: launch?.(die), before, die, turn: resolveTurn(before, die), manual };
-    if (accepted.toss) setFrame({
+    const accepted = { instant: style === 'instant', toss: typeof style === 'function' ? style(die) : undefined,
+      before, die, turn: resolveTurn(before, die), manual };
+    if (accepted.toss || accepted.instant) setFrame({
       positions: before.positions, headStep: before.headStep, note: before.message,
       rolling: false, face: die, toss: accepted.toss,
     });
@@ -75,7 +77,7 @@ export function useTurnPlayback(
     let current: Frame = {
       positions: before.positions,
       headStep: before.headStep,
-      face: before.die,
+      face: accepted.instant ? die : before.die,
       rolling: false,
       note: before.message,
     };
@@ -133,7 +135,7 @@ export function useTurnPlayback(
         if (!await pause(120)) return;
       }
 
-      if (!accepted.toss) for (const [i, beat] of DICE_BEATS.entries()) {
+      if (!accepted.toss && !accepted.instant) for (const [i, beat] of DICE_BEATS.entries()) {
         show({ face: (die + i) % 6 + 1, rolling: true, note: `${name} rolling…` });
         if (!await pause(beat)) return;
       }

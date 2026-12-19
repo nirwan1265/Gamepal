@@ -1,11 +1,12 @@
+import { GameSetup, SetupPlayers, setupStyles } from '@/src/components/GameSetup';
+import { useGameMenu } from '@/src/components/useGameMenu';
 import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult, TableShowdown } from '@/src/components/TableResult';
 import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
-import { FeltChoices } from '@/src/components/FeltChoices';
 import { TableAction } from '@/src/components/TableAction';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CardDragGesture, type CardDragPoint } from '@/src/components/CardDragGesture';
@@ -57,6 +58,7 @@ export default function JokerScreen() {
   const [message, setMessage] = useState<string>();
   const [botError, setBotError] = useState('');
   const [playback, setPlayback] = useState<Playback>();
+  const menu = useGameMenu(!!game || !!playback);
   const handTarget = useRef<CardAnchor>(null);
   const pending = useRef<Playback | undefined>(undefined);
   const anchors = useRef(new Map<string, CardAnchor>());
@@ -87,7 +89,7 @@ export default function JokerScreen() {
     const accepted = pending.current;
     if (!accepted) return;
     const { after } = accepted;
-    const ready = solo && after.current === 0 && after.loserId === undefined ? prepareJokerTurn(after) : after;
+    const ready = (!solo || after.current === 0) && after.loserId === undefined ? prepareJokerTurn(after) : after;
     play(undefined);
     setGame(ready);
     setMessage(after.message);
@@ -157,13 +159,13 @@ export default function JokerScreen() {
   }, [cancelDrawDrag, cue, play, short]);
 
   useFocusEffect(useCallback(() => {
-    if (!game || !botTurn || playback || botError) return;
+    if (menu.paused || !game || !botTurn || playback || botError) return;
     const timer = setTimeout(() => {
       try { acceptDraw(game, playJokerComputer(game), false); }
       catch (error) { setBotError((error as Error).message); }
     }, 650);
     return () => clearTimeout(timer);
-  }, [acceptDraw, botError, botTurn, game, playback]));
+  }, [menu.paused, acceptDraw, botError, botTurn, game, playback]));
 
   function start() {
     if (pending.current) return;
@@ -183,9 +185,6 @@ export default function JokerScreen() {
     setBotError('');
   }
 
-  function beginTurn() {
-    if (game && !pending.current) setGame(prepareJokerTurn(game));
-  }
 
   function drawAt(index?: number, fromPoint?: CardDragPoint) {
     if (!game?.privateReady || !target || botTurn || pending.current) return;
@@ -253,26 +252,12 @@ export default function JokerScreen() {
     </TableShowdown>;
   }
 
-  if (!game && !opening && !dealing) {
-    return <SafeAreaView style={s.safe} edges={['left', 'right', 'bottom']}>
-      <Stack.Screen options={{ title: 'Joker' }} />
-      <ScrollView contentContainerStyle={s.setup}>
-        <Text style={s.eyebrow}>JOKER · गुलाम चोर</Text>
-        <Text style={s.title}>Do not hold the Joker</Text>
-        <Pressable accessibilityRole="button" style={s.gold} onPress={() => setSolo(value => !value)}>
-          <Text style={s.goldText}>{solo ? 'Solo · switch to local friends' : 'Local friends · switch to solo'}</Text>
-        </Pressable>
-        {solo && <Text style={s.copy}>You against three random computer opponents. No computer can peek at hidden cards.</Text>}
-        <Text style={s.copy}>Four players discard matching ranks, then draw hidden cards from the next player. The final Joker holder loses.</Text>
-        {!solo && <Text style={s.label}>Player names</Text>}
-        {!solo && names.map((name, id) => (
-          <TextInput key={id} accessibilityLabel={`Player ${id + 1} name`} style={s.input} value={name}
-            onChangeText={value => setNames(current => current.map((item, index) => index === id ? value : item))} />
-        ))}
-        <Pressable accessibilityRole="button" style={s.gold} onPress={start}><Text style={s.goldText}>Random shuffle & deal</Text></Pressable>
-      </ScrollView>
-    </SafeAreaView>;
-  }
+  if (!game && !opening && !dealing) return <GameSetup title="Joker" solo={solo} setSolo={setSolo}
+    start="Random shuffle &amp; deal" onStart={start}>
+    <SetupPlayers solo={solo} count={4} names={names} setNames={setNames} />
+    <Text style={setupStyles.hint}>Discard matching pairs and draw from the next player. Whoever holds the last Joker loses.</Text>
+  </GameSetup>;
+
 
   let resultOverlay;
   if (game?.loserId !== undefined && !opening && !dealing) {
@@ -295,7 +280,6 @@ export default function JokerScreen() {
     </TableResult>;
   }
 
-  const waitingForReveal = !solo && !resultOverlay && !playback && !game?.privateReady;
   const table = dealing?.after ?? opening?.after ?? game!;
   const viewer = table.players[dealing || opening || solo ? 0 : table.current];
   const drawMotion = playback && 'draw' in playback ? playback : undefined;
@@ -309,11 +293,12 @@ export default function JokerScreen() {
 
   return <SafeAreaView style={s.safe} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title: 'Joker table' }} />
+    {menu.dialog()}
     <TableScenery />
     <View ref={anchor('table')} collapsable={false} style={s.live}>
-      <PlayColumns cardTable dealing={!!dealing} contentStyle={s.play} locked={!!playback} railWidth={68}
+      <PlayColumns navigationTools={menu.tools} dealing={!!dealing} contentStyle={s.play} locked={!!playback} railWidth={68}
         controlsKey={`${table.current}:${table.privateReady}:${Boolean(playback)}`}
-        railStatus={resultOverlay || opening || waitingForReveal ? undefined : botError || (!canDraw && message) || undefined}
+        railStatus={resultOverlay || opening ? undefined : botError || (!canDraw && message) || undefined}
         railStart={showHand && <TableAction rail label="Random" hint="Random shuffle & draw" emphasized disabled={!canDraw} onPress={() => drawAt()} />}
         hand={
         <TableHand seat={viewer.id} name={viewer.name} active={canDraw}
@@ -344,9 +329,7 @@ export default function JokerScreen() {
             ? <View ref={anchor(seatSlot(seat.id))} collapsable={false} style={s.seatAnchor} />
             : <Text style={s.seatPairs}>{table.players[seat.id].pairs} pairs</Text>}>
           <View style={[s.felt, short && s.shortFelt]}>
-            {waitingForReveal ? <FeltChoices title={`Pass to ${viewer.name}`}>
-              <TableAction rail label="Reveal my hand" emphasized onPress={beginTurn} />
-            </FeltChoices> : !opening && !resultOverlay && !showdownOverlay && target && <>
+            {!opening && !resultOverlay && !showdownOverlay && target && <>
               <Text style={s.centerLabel}>{botTurn ? `${active?.name} draws from ${target.name}` : `Draw from ${target.name}`}</Text>
               <View style={s.drawRow} testID="joker-draw-source">
                 <View accessibilityLabel={`Draw source, ${target.name}`} accessible><TableSeatAvatar seat={target.id} active={canDraw} compact /></View>
@@ -405,9 +388,6 @@ export default function JokerScreen() {
             <Text style={s.panelMessage}>{botError}</Text>
             <Pressable style={s.gold} onPress={() => setBotError('')}><Text style={s.goldText}>Retry computer turn</Text></Pressable>
           </>}
-          {!playback && <Pressable style={s.gold} onPress={() => { if (!pending.current) setGame(undefined); }}>
-            <Text style={s.goldText}>End practice · back to setup</Text>
-          </Pressable>}
         </TurnPanel>}
       </PlayColumns>
       {canDraw && draggedIndex !== undefined && <Animated.View pointerEvents="none" accessibilityElementsHidden
@@ -425,13 +405,7 @@ export default function JokerScreen() {
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#EEF2FF' },
   live: { flex: 1 },
-  setup: { padding: 20, paddingBottom: 45 },
   play: { padding: 4, paddingBottom: 16, width: '100%', maxWidth: 650, alignSelf: 'center' },
-  eyebrow: { color: '#FFBA36', fontSize: 10, fontWeight: '900', letterSpacing: 1.4, textAlign: 'center' },
-  title: { color: '#211A54', fontSize: 34, fontWeight: '900', textAlign: 'center', marginTop: 7 },
-  copy: { color: '#44476B', fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 8, marginBottom: 16 },
-  label: { color: '#211A54', fontSize: 11, fontWeight: '900', marginTop: 14, marginBottom: 7 },
-  input: { minHeight: 48, backgroundColor: '#FFF8EA', borderWidth: 1, borderColor: '#C7CCEE', borderRadius: 12, paddingHorizontal: 13, color: '#211A54', fontSize: 15, marginBottom: 8 },
   gold: { minHeight: 52, backgroundColor: '#FFBA36', borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 15, paddingHorizontal: 18 },
   goldText: { color: '#211A54', fontSize: 14, fontWeight: '900' },
   felt: { width: '100%', maxWidth: 660, alignItems: 'center', paddingHorizontal: 5, gap: 7 },

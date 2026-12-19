@@ -2,7 +2,7 @@
 
 A cross-platform mobile home for Nepali games and tabletop classics, built with Expo and React Native for iOS and Android.
 
-The app includes playable local drafts of Marriage, Flash/Faras, Kitti, Call Break, 29, Joker, In Between, Ludo, Carrom, Snakes & Ladders, Baghchal, Dhumbal, Jutpatti, and Chess. Marriage, Flash, Kitti, Call Break, In Between, Ludo, Carrom, Dhumbal, and Jutpatti support solo computer opponents at Easy, Medium, and Hard. 29 supports local four-player matches and solo play with a computer partner. Ludo offers classic 2–4 and six-arm 2–6 player boards. Joker supports solo against random computers. Snakes & Ladders offers random Easy, Medium, and Hard boards for solo or local play. Baghchal includes a beginner guide, highlighted legal moves, and solo play as Tigers or Goats against an Easy, Medium, or Hard computer; two-player local play is also available. Chess offers untimed local play and Easy, Medium, and Hard offline opponents, with a choice of White or Black. There is no online multiplayer or account system yet.
+The app includes playable local drafts of Marriage, Flash/Faras, Kitti, Call Break, 29, Joker, In Between, Ludo, Carrom, Snakes & Ladders, Baghchal, Dhumbal, Jutpatti, and Chess. Marriage, Flash, Kitti, Call Break, In Between, Ludo, Carrom, Dhumbal, and Jutpatti support solo computer opponents at Easy, Medium, and Hard. 29 supports local four-player matches and solo play with a computer partner. Ludo offers classic 2–4 and six-arm 2–6 player boards. Joker supports solo against random computers. Snakes & Ladders offers nine fixed boards across Easy, Medium, and Hard for solo or local play. Baghchal includes a beginner guide, highlighted legal moves, and solo play as Tigers or Goats against an Easy, Medium, or Hard computer; two-player local play is also available. Chess offers untimed local play and Easy, Medium, and Hard offline opponents, with a choice of White or Black. There is no online multiplayer or account system yet.
 
 ## Set up Gamepal locally
 
@@ -33,7 +33,7 @@ If the phone cannot reach the server over Wi-Fi, stop it with Ctrl+C, run `npm s
 
 ## Start playing
 
-Choose a game from the home screen. Select **Solo** to play against the computer or **Local** to share the device with friends. In card games, pass the phone at each handoff before revealing the next player's hand.
+Choose a game from the home screen. Select **Solo** to play against the computer or **Local** to share the device with friends. Local card turns start immediately. The next hand may be visible before you pass the phone. Flash keeps unpeeked cards face down.
 
 - **Marriage**. Tap **Spread**, drag a card between rows, and tap **Fold** to return to the table. Tap **Groups** to open the group tray.
 - **Call Break**. All 13 cards fit on the landscape screen. Try tapping near the edge of a legal card to play it, then drag a legal card onto the felt on a later turn.

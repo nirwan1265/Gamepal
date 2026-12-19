@@ -141,7 +141,7 @@ export const games: Game[] = [
     equipment: ['Numbered Snakes & Ladders board, one die, and one token per player.'],
     goal: 'Be the first player to reach the final square.',
     rules: ['Place all tokens before square one or on square one, according to the selected rule.', 'Roll once per turn and move forward by that many spaces.', 'At the bottom of a ladder, climb immediately to its top.', 'At a snake’s head, slide immediately to its tail.', 'Reach the final square with an exact roll if the exact-finish option is enabled.', 'The first player on the final square wins.'],
-    houseRules: ['Choose a random board ending at 100, 250, 500, or 1,000. Easy has more ladders, Medium is even, and Hard has more snakes.', 'Roll once per turn with no six needed to start. Choose an exact finish or reach-or-pass finish. Players may share squares.', 'On Hard, heads move one square before each roll. Tokens on a head or its next square get bitten and slide to the tail. The active player then rolls from wherever they are.'],
+    houseRules: ['Choose 100, 250, or 500 squares. Each length has three fixed layouts. Easy has more ladders, Medium is even, and Hard has more snakes.', 'Roll once per turn with no six needed to start. Choose an exact finish or reach-or-pass finish. Players may share squares.', 'On Hard, heads move one square before each roll. Tokens on a head or its next square get bitten and slide to the tail. The active player then rolls from wherever they are.'],
   },
   {
     slug: 'chess', name: 'Chess', nepaliName: 'चेस', kind: 'Board', players: '2', duration: 'Untimed',

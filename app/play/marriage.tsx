@@ -1,3 +1,5 @@
+import { GameSetup, SetupPlayers, SetupDifficulty, SetupField, setupStyles } from '@/src/components/GameSetup';
+import { useGameMenu } from '@/src/components/useGameMenu';
 import { MaalCutDialog } from '@/src/components/marriage/MaalCutDialog';
 import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult } from '@/src/components/TableResult';
@@ -19,10 +21,10 @@ import { useWidePlay } from '@/src/components/PlayColumns';
 import { ResultPanel } from '@/src/components/GamePanels';
 import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { Stack, useFocusEffect } from 'expo-router';
 import * as Crypto from 'expo-crypto';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
-import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CardFanContext, PlayingCard } from '@/src/components/PlayingCard';
@@ -38,7 +40,6 @@ type Playback = { before: Round; after: Round; transfer: MarriageTransfer; landi
 const handFaceAnchor = (id: string) => `hand-face:${id}`;
 
 export default function MarriagePlayScreen() {
-  const router = useRouter();
   const [playerCount, setPlayerCount] = useState(2);
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4', 'Player 5']);
   const [startingBalanceInput, setStartingBalanceInput] = useState('1000');
@@ -65,6 +66,7 @@ export default function MarriagePlayScreen() {
   const [retry,setRetry]=useState(0);
   const [dealing, setDealing] = useState<Round>();
   const round = dealing ?? playedRound;
+  const menu = useGameMenu(!!round);
   const dealRef = useRef<Round | null>(null);
   const [playback, setPlayback] = useState<Playback>();
   // A private group may land while a computer is playing its own transfer.
@@ -103,7 +105,7 @@ export default function MarriagePlayScreen() {
   }
   const finishDeal = useCallback(() => {
     if (!dealRef.current) return;
-    setRound(dealRef.current);
+    setRound({ ...dealRef.current, handVisible: true });
     dealRef.current = null;
     setDealing(undefined);
   }, []);
@@ -111,8 +113,7 @@ export default function MarriagePlayScreen() {
     if (currentRound.current !== before) return;
     if (after.result) setWallets(after.result.map(row => row.closingBalance));
     const computerAction = solo && before.currentPlayer !== 0;
-    const returningToSoloPlayer = computerAction && after.currentPlayer === 0 && after.winnerId === undefined;
-    const next = returningToSoloPlayer ? { ...after, handVisible: true } : after;
+    const next = { ...after, handVisible: true };
     currentRound.current = next;
     setRound(next);
     const discarded = after.discardPile.at(-1);
@@ -187,7 +188,7 @@ export default function MarriagePlayScreen() {
   }, [commit, wallets, stakeInput, cue]);
 
   useFocusEffect(useCallback(()=>{
-    if(!botPlayer||moving||dealing||botError)return;
+    if (menu.paused || !botPlayer||moving||dealing||botError)return;
     const timer=setTimeout(()=>{try{
       const before = currentRound.current;
       if (!before || before.players[before.currentPlayer] !== botPlayer) return;
@@ -195,7 +196,7 @@ export default function MarriagePlayScreen() {
       accept(before, action, false);
     }catch(e){setBotError((e as Error).message);}},550);
     return ()=>clearTimeout(timer);
-  },[botPlayer,difficulty,accept,retry,moving,dealing,botError]));
+  },[menu.paused, botPlayer,difficulty,accept,retry,moving,dealing,botError]));
 
   const viewer = solo ? round?.players[0] : activePlayer;
   const handOrder = useHandOrder(viewer?.id, viewer?.hand);
@@ -206,10 +207,6 @@ export default function MarriagePlayScreen() {
   const pileDrag = drag.source?.pile;
   const bundle = heldCard?.cards;
   const grouping = !!bundle && heldCard?.groupIndex === undefined;
-
-  function updateName(index: number, value: string) {
-    setNames((current) => current.map((name, nameIndex) => nameIndex === index ? value : name));
-  }
 
   function startRound(preserveWallets = false) {
     if (dealRef.current || moveRef.current) return;
@@ -256,7 +253,7 @@ export default function MarriagePlayScreen() {
     const seat = solo ? 0 : before.currentPlayer;
     const privateEdit = seat !== before.currentPlayer;
     if (privateEdit && !isMarriageGroupAction(action)) return false;
-    if (!privateEdit && (!before.handVisible || moveRef.current)) return false;
+    if (!privateEdit && (maalPeekSeat !== undefined || !before.handVisible || moveRef.current)) return false;
     try {
       const after = privateEdit && isMarriageGroupAction(action)
         ? editMarriageGroups(before, seat, action) : accept(before, action, true, spot, direct, fromPoint);
@@ -412,46 +409,15 @@ export default function MarriagePlayScreen() {
   const transferLayer = playback && <CardTransfer transfer={playback.transfer} anchors={anchors.current} onComplete={finishMove} dense={wide} />;
   const discardLifted = playback?.transfer.liftDiscard;
 
-  if (!round) {
-    return (
-      <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
-        <Stack.Screen options={{ title: 'Marriage table', headerShown: true }} />
-        <ScrollView contentContainerStyle={styles.setup}>
-          <Text style={styles.eyebrow}>{solo?'SOLO PRACTICE':'LOCAL PASS & PLAY'}</Text>
-          <Pressable accessibilityRole="button" style={styles.secondaryButton} onPress={()=>setSolo(v=>!v)}><Text style={styles.secondaryButtonText}>{solo?'Solo · switch to local multiplayer':'Local multiplayer · switch to solo'}</Text></Pressable>
-          {solo&&<><Pressable accessibilityRole="button" style={styles.secondaryButton} onPress={()=>setDifficulty(v=>v==='easy'?'medium':v==='medium'?'hard':'easy')}><Text style={styles.secondaryButtonText}>Difficulty: {difficulty} · tap to change</Text></Pressable><Text style={styles.lead}>You and 1–4 computers. Easy practices basic groups; Medium preserves useful cards; Hard searches competing group combinations. Computers cannot see your hand or hidden maal.</Text></>}
-          <Text style={styles.title}>Set the table</Text>
-          <Text style={styles.lead}>Choose 2–5 players. Everyone receives 21 cards from three complete decks.</Text>
+  if (!round) return <GameSetup title="Marriage table" solo={solo} setSolo={setSolo}
+    start="Shuffle &amp; deal" onStart={() => startRound(false)}>
+    <SetupPlayers solo={solo} count={playerCount} max={5} onChange={setPlayerCount} names={names} setNames={setNames} maxLength={18} />
+    {solo && <SetupDifficulty value={difficulty} onChange={setDifficulty} />}
+    <SetupField decimal label="Starting play money" value={startingBalanceInput} onChange={setStartingBalanceInput} />
+    <SetupField decimal label="Dollars per point" value={stakeInput} onChange={setStakeInput} />
+    <Text style={setupStyles.hint}>Bhoos/Pagat preset · 21 cards each · Play money only.</Text>
+  </GameSetup>;
 
-          <View style={styles.counterCard}>
-            <Pressable accessibilityLabel="Remove player" style={styles.counterButton} onPress={() => setPlayerCount((count) => Math.max(2, count - 1))}><Text style={styles.counterButtonText}>−</Text></Pressable>
-            <View><Text style={styles.counterNumber}>{playerCount}</Text><Text style={styles.counterLabel}>PLAYERS</Text></View>
-            <Pressable accessibilityLabel="Add player" style={styles.counterButton} onPress={() => setPlayerCount((count) => Math.min(5, count + 1))}><Text style={styles.counterButtonText}>+</Text></Pressable>
-          </View>
-
-          <View style={styles.nameList}>
-            {!solo&&Array.from({ length: playerCount }, (_, index) => (
-              <TextInput key={index} value={names[index]} onChangeText={(value) => updateName(index, value)} maxLength={18} selectTextOnFocus style={styles.nameInput} accessibilityLabel={`Player ${index + 1} name`} />
-            ))}
-          </View>
-
-          <View style={styles.moneySetup}>
-            <View style={styles.moneyField}><Text style={styles.moneyLabel}>STARTING PLAY MONEY</Text><View style={styles.moneyInputRow}><Text style={styles.moneyPrefix}>$</Text><TextInput value={startingBalanceInput} onChangeText={setStartingBalanceInput} keyboardType="decimal-pad" style={styles.moneyInput} accessibilityLabel="Starting play money" /></View></View>
-            <View style={styles.moneyField}><Text style={styles.moneyLabel}>DOLLARS PER POINT</Text><View style={styles.moneyInputRow}><Text style={styles.moneyPrefix}>$</Text><TextInput value={stakeInput} onChangeText={setStakeInput} keyboardType="decimal-pad" style={styles.moneyInput} accessibilityLabel="Dollars per point" /></View></View>
-          </View>
-          <Text style={styles.playMoneyNote}>Play money only—no deposits, withdrawals, or real-money value.</Text>
-
-          <View style={styles.deckPreview}>
-            <PlayingCard faceDown compact />
-            <View style={styles.deckCopy}><Text style={styles.deckTitle}>Three decks. 156 cards.</Text><Text style={styles.deckText}>A fresh Fisher–Yates shuffle is created for every round.</Text></View>
-          </View>
-
-          <Pressable accessibilityRole="button" style={styles.primaryButton} onPress={() => startRound(false)}><Text style={styles.primaryButtonText}>Shuffle & deal</Text></Pressable>
-          <Text style={styles.prototypeNote}>Bhoos/Pagat preset. Winning and maal settle against each player’s local play-money wallet.</Text>
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
 
   let resultOverlay;
   if (round.winnerId !== undefined) {
@@ -521,7 +487,7 @@ export default function MarriagePlayScreen() {
   const discardCaption = topDiscard && `${topDiscard.rank}${resultSuits[topDiscard.suit]} · ${lastDiscard?.card.id !== topDiscard.id ? 'Top discard'
     : lastDiscard.name === 'You' && solo ? 'You discarded' : `Discarded by ${lastDiscard.name}`}`;
   const settled = round.winnerId !== undefined;
-  const handReady = !dealing && !settled && !botTurn && round.handVisible;
+  const handReady = !dealing && !settled && !botTurn && maalPeekSeat === undefined && round.handVisible;
   const handShown = handReady || botTurn;
   const spread = wide && handShown && handSpread;
   const canDraw = handReady && !privateHandMoving && !heldCard && !round.hasDrawn;
@@ -586,7 +552,7 @@ export default function MarriagePlayScreen() {
   const turnName = settled ? 'Round complete' : peekPlayer ? `${peekPlayer.name} · see maal` : botTurn ? `${activePlayer?.name} · ${botStatus}`
     : handReady ? solo ? 'Your turn' : `${activePlayer?.name}’s turn`
     : solo ? 'Your turn' : `Pass the phone to ${activePlayer?.name}`;
-  const instruction = settled ? undefined : peekPlayer ? 'Look at the Tiplu, then pass the phone.' : !handShown ? 'Reveal the hand when you’re ready.'
+  const instruction = settled ? undefined : peekPlayer ? 'Look at the Tiplu, then pass the phone.' : !handShown ? undefined
     : pileDrag ? 'Drop the card into your hand to draw it.'
     : grouping ? dubli ? 'Drop on the table to lay down your selected pairs.' : 'Drop on the felt to add a group.'
     : bundle ? 'Drop the group into your hand.'
@@ -634,6 +600,7 @@ export default function MarriagePlayScreen() {
   return (
     <SafeAreaView style={styles.table} edges={wide ? ['top', 'left', 'right', 'bottom'] : ['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: 'Marriage table', headerShown: !wide }} />
+    {menu.dialog()}
       <TableScenery />
       <View ref={anchor('table')} collapsable={false} style={[styles.motionRoot, wide && styles.wideMotionRoot]}>
         <View ref={anchor('table-viewport')} collapsable={false} style={[styles.tabletop, wide && styles.wideTabletop, spread && styles.hidden]}>
@@ -661,10 +628,8 @@ export default function MarriagePlayScreen() {
                   cardRef={anchor('discard')} />
                 {!wide && <View pointerEvents="none" style={styles.ownShownGroups}>{shownGroups(viewer!.id)}</View>}
                 {wide && !settled && !handShown && <View pointerEvents="box-none" style={styles.feltPrompt}>
-                  {peekPlayer && round.maalCard ? <FeltChoices title={`Tiplu ${round.maalCard.rank}${resultSuits[round.maalCard.suit]}`}>
+                  {peekPlayer && round.maalCard && <FeltChoices title={`Tiplu ${round.maalCard.rank}${resultSuits[round.maalCard.suit]}`}>
                     <TableAction rail label="Hide maal & pass phone" emphasized onPress={() => setMaalPeekSeat(undefined)} />
-                  </FeltChoices> : <FeltChoices title={turnName}>
-                    <TableAction rail label="Reveal my hand" emphasized onPress={() => setRound({ ...round, handVisible: true })} />
                   </FeltChoices>}
                 </View>}
               </>}>
@@ -807,10 +772,7 @@ export default function MarriagePlayScreen() {
             <Pressable accessibilityRole="button" style={[styles.goldButton, styles.peekButton]} onPress={() => setMaalPeekSeat(undefined)}>
               <Text style={styles.goldButtonText}>Hide maal & pass phone</Text>
             </Pressable>
-          </View> : (
-            <Pressable accessibilityRole="button" style={[styles.goldButton, styles.revealButton]}
-              onPress={() => setRound({ ...round, handVisible: true })}><Text style={styles.goldButtonText}>Reveal my hand</Text></Pressable>
-          ) : <>
+          </View> : null : <>
             <View ref={anchor('hand')} collapsable={false}
               style={[styles.handArea, wide && !spread && styles.wideHand, spread && styles.spreadHand]} testID="marriage-hand">
               {(pileDrag || heldCard?.groupIndex !== undefined) && <View pointerEvents="none" style={styles.dropOutline} testID="marriage-hand-drop-highlight" />}
@@ -872,14 +834,10 @@ export default function MarriagePlayScreen() {
             <Text style={styles.goldButtonText}>Retry computer turn</Text>
           </Pressable>
         </>}
-        {!wide && !settled && <Pressable disabled={moving || !!drag.source} onPress={() => setRound(undefined)} style={styles.resetButton}>
-          <Text style={styles.resetButtonText}>End prototype round</Text>
-        </Pressable>}
       </ScrollView>
       </View>}
       {wide && <View pointerEvents="box-none" style={styles.navigationTools}>
-        <TableAction iconOnly icon="‹" label="Back" hint="Back to games" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
-        <TableAction iconOnly icon={'⚙\uFE0E'} label="Settings" hint="Game settings" onPress={() => router.push('/settings')} />
+        {menu.tools}
       </View>}
       {!dealing && (handShown || wide) && <View ref={wide ? anchor('table-tools') : undefined} collapsable={wide ? false : undefined} pointerEvents={wide ? 'box-none' : 'auto'}
         style={[wide ? styles.tableTools : styles.actionDock, !wide && viewer?.hasSeenMaal && styles.portraitEditDock]}>
@@ -892,8 +850,6 @@ export default function MarriagePlayScreen() {
             setHandSpread(!spread);
           }} />}
         {!wide && <Text accessibilityLiveRegion="polite" style={styles.dockNote}>{groupMessage ?? `${selectedCards.length} selected`}</Text>}
-        {wide && !settled && <TableAction rail danger iconOnly={compactTools} icon="×" label="End" hint="End prototype round" disabled={moving || !!drag.source}
-          onPress={() => setRound(undefined)} />}
         {wide && dubliControl}
         {wide && botTurn && !!botError && <TableAction iconOnly icon="↻" label="Retry computer turn" onPress={() => { setBotError(''); setRetry(n => n + 1); }} />}
         {wide && handShown && tableCue && <View pointerEvents="none" style={styles.cuePosition}>
@@ -982,34 +938,6 @@ const styles = StyleSheet.create({
   winningGroups: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
   winningGroup: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, padding: 5, borderRadius: 6, backgroundColor: '#FFF8EA' },
   winningCard: { color: '#211A54', fontWeight: '800' },
-  safeArea: { flex: 1, backgroundColor: '#EEF2FF' },
-  setup: { padding: 22, paddingBottom: 48 },
-  eyebrow: { color: '#B51C50', fontSize: 11, fontWeight: '900', letterSpacing: 1.5 },
-  title: { color: '#211A54', fontSize: 38, fontWeight: '900', marginTop: 5 },
-  lead: { color: '#44476B', fontSize: 16, lineHeight: 23, marginTop: 7 },
-  counterCard: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#211A54', borderRadius: 20, padding: 16, marginTop: 24 },
-  counterButton: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#4939A0', alignItems: 'center', justifyContent: 'center' },
-  counterButtonText: { color: '#FFF8EA', fontSize: 30, lineHeight: 32 },
-  counterNumber: { color: '#FFF8EA', fontSize: 32, fontWeight: '900', textAlign: 'center' },
-  counterLabel: { color: '#FFBA36', fontSize: 9, fontWeight: '900', letterSpacing: 1.2 },
-  nameList: { gap: 9, marginTop: 18 },
-  nameInput: { minHeight: 48, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#C7CCEE', borderRadius: 13, color: '#211A54', fontSize: 16, fontWeight: '700', paddingHorizontal: 15 },
-  moneySetup: { flexDirection: 'row', gap: 10, marginTop: 18 },
-  moneyField: { flex: 1 },
-  moneyLabel: { color: '#55577A', fontSize: 9, fontWeight: '900', letterSpacing: 0.8, marginBottom: 6 },
-  moneyInputRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#C7CCEE', borderRadius: 13, paddingHorizontal: 13 },
-  moneyPrefix: { color: '#4148B4', fontSize: 17, fontWeight: '900' },
-  moneyInput: { flex: 1, color: '#211A54', fontSize: 17, fontWeight: '900', paddingLeft: 4 },
-  playMoneyNote: { color: '#55577A', fontSize: 10, lineHeight: 15, marginTop: 7 },
-  deckPreview: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#DADFFC', borderRadius: 16, padding: 14, marginTop: 18 },
-  deckCopy: { flex: 1, marginLeft: 14 },
-  deckTitle: { color: '#211A54', fontSize: 15, fontWeight: '800' },
-  deckText: { color: '#5F6B63', fontSize: 12, lineHeight: 17, marginTop: 3 },
-  primaryButton: { minHeight: 54, backgroundColor: '#B51C50', borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, marginTop: 20 },
-  primaryButtonText: { color: '#FFF', fontSize: 16, fontWeight: '900' },
-  prototypeNote: { color: '#55577A', fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 12 },
-  handoffName: { color: '#FFF8EA', fontSize: 36, fontWeight: '900', textAlign: 'center', marginTop: 8 },
-  handoffText: { color: '#D7DAFF', fontSize: 15, lineHeight: 22, textAlign: 'center', maxWidth: 310, marginTop: 9 },
   goldButton: { minHeight: 54, alignSelf: 'stretch', backgroundColor: '#FFBA36', borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginTop: 30 },
   goldButtonText: { color: '#211A54', fontSize: 16, fontWeight: '900' },
   table: { flex: 1, backgroundColor: '#DCDFFF' },
@@ -1052,7 +980,6 @@ const styles = StyleSheet.create({
   turn: { paddingVertical: 6, paddingHorizontal: 9, gap: 2, borderRadius: 10, backgroundColor: '#FFF5E6', marginTop: 5, marginBottom: 5 },
   turnName: { color: '#211A54', fontSize: 18, fontWeight: '900' },
   turnHelp: { color: '#43594D', fontSize: 13, fontWeight: '600' },
-  revealButton: { marginTop: 8 },
   handHandoff: { flexDirection: 'row', alignItems: 'center', gap: 7, justifyContent: 'center' },
   maalTotal: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 },
   maalChip: { width: 21, height: 21 },
@@ -1115,10 +1042,6 @@ const styles = StyleSheet.create({
   returnGroupText: { color: '#392764', fontSize: 11, fontWeight: '800' },
   groupKind: { flexShrink: 1, color: '#4148B4', fontSize: 12, fontWeight: '900' },
   committedText: { color: '#55577A', fontSize: 11, fontWeight: '800', textTransform: 'uppercase' },
-  secondaryButton: { minHeight: 46, backgroundColor: '#4148B4', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
-  secondaryButtonText: { color: '#FFF', fontSize: 14, fontWeight: '900' },
-  maalButton: { minHeight: 50, backgroundColor: '#FFBA36', borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
-  maalButtonText: { color: '#211A54', fontSize: 14, fontWeight: '900' },
   groupMessage: { color: '#392764', fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 9 },
   handTitle: { color: '#211A54', fontSize: 18, fontWeight: '900' },
   handCount: { color: '#B51C50' },
@@ -1129,9 +1052,6 @@ const styles = StyleSheet.create({
   cardSlot: { alignItems: 'center', marginBottom: 5 },
   maalTag: { color: '#FFF', backgroundColor: '#B51C50', borderRadius: 5, overflow: 'hidden', fontSize: 10, fontWeight: '900', paddingHorizontal: 4, paddingVertical: 2, marginTop: 2 },
   newTag: { color: '#FFF', backgroundColor: '#2B7BBB', borderRadius: 5, overflow: 'hidden', fontSize: 10, fontWeight: '900', paddingHorizontal: 5, paddingVertical: 2, marginTop: 2 },
-  buttonDisabled: { opacity: 0.42 },
-  resetButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
-  resetButtonText: { color: '#7A211D', fontSize: 13, fontWeight: '700' },
   ledger: { alignSelf: 'stretch', marginTop: 16, gap: 6 },
   ledgerTitle: { color: '#FFF8EA', fontSize: 18, fontWeight: '900' },
   ledgerRate: { color: '#D7DAFF', fontSize: 12 },

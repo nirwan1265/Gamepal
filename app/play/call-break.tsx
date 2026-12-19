@@ -1,3 +1,5 @@
+import { GameSetup, SetupPlayers, SetupDifficulty, SetupField, setupStyles } from '@/src/components/GameSetup';
+import { useGameMenu } from '@/src/components/useGameMenu';
 import { soleLeader } from '@/src/arcade/progress';
 import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult } from '@/src/components/TableResult';
@@ -21,7 +23,7 @@ import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PlayingCard } from '@/src/components/PlayingCard';
@@ -51,6 +53,7 @@ export default function CallBreakScreen() {
   const [dealing, setDealing] = useState(false);
   const finishDeal = useCallback(() => setDealing(false), []);
   const [round, setRound] = useState<Round>();
+  const menu = useGameMenu(!!round);
   const [message, setMessage] = useState<string>();
   const [draggingLegal, setDraggingLegal] = useState(false);
   const controls = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -131,13 +134,13 @@ export default function CallBreakScreen() {
   }, [commit, totals, cue]);
 
   useFocusEffect(useCallback(() => {
-    if (dealing || !round || !botTurn || playback || botError) return;
+    if (menu.paused || dealing || !round || !botTurn || playback || botError) return;
     const timer = setTimeout(() => {
       try { accept(round, chooseCallBreakAction(observeCallBreak(round), difficulty), false); }
       catch (error) { setBotError((error as Error).message); }
     }, 650);
     return () => clearTimeout(timer);
-  }, [dealing, round, botTurn, playback, botError, difficulty, retry, accept]));
+  }, [menu.paused, dealing, round, botTurn, playback, botError, difficulty, retry, accept]));
 
   function startDeal(dealer = Math.floor(Math.random() * 4), reset = true) {
     if (reset) {
@@ -157,14 +160,9 @@ export default function CallBreakScreen() {
     setMessage(undefined);
   }
 
-  function beginTurn() {
-    if (!round || botTurn || playback) return;
-    controls.current?.scrollTo({ y: 0, animated: false });
-    setRound({ ...round, privateReady: true });
-  }
 
   function act(action: Action, fromPoint?: CardDragPoint) {
-    if (!round || botTurn || playback || (!round.privateReady && !solo)) return;
+    if (!round || botTurn || playback) return;
     try { accept(round, action, true, fromPoint); }
     catch (error) { setMessage((error as Error).message); }
   }
@@ -176,39 +174,14 @@ export default function CallBreakScreen() {
     startDeal((round.dealer + 1) % 4, false);
   }
 
-  if (!round) return <SafeAreaView style={s.safe}>
-    <Stack.Screen options={{ title: 'Call Break' }} />
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.setup}>
-      <Text style={s.eyebrow}>CALL BREAK · कल ब्रेक</Text>
-      <Text style={s.title}>Four players, five deals</Text>
-      <Pressable accessibilityRole="button" style={s.gold} onPress={() => setSolo(value => !value)}>
-        <Text style={s.goldText}>{solo ? 'Solo · switch to local friends' : 'Local friends · switch to solo'}</Text>
-      </Pressable>
-      {solo && <>
-        <View style={s.actions}>{(['easy', 'medium', 'hard'] as Difficulty[]).map(level => (
-          <Pressable accessibilityRole="button" accessibilityState={{ selected: level === difficulty }}
-            key={level} style={s.small} onPress={() => setDifficulty(level)}>
-            <Text style={s.smallText}>{level === difficulty ? '✓ ' : ''}{level}</Text>
-          </Pressable>
-        ))}</View>
-        <Text style={s.copy}>You against three computers. Easy plays casually. Medium values high cards. Hard tracks played cards and revealed suit shortages. No opponent can see your hand.</Text>
-      </>}
-      <Text style={s.copy}>Call your tricks, follow and beat the led suit when required, and remember that spades always trump.</Text>
-      <Text style={s.label}>Play chips per point</Text>
-      <TextInput accessibilityLabel="Play chips per point" style={s.input} keyboardType="decimal-pad"
-        value={rateInput} onChangeText={value => { setRateInput(value); setMessage(undefined); }} />
-      <Text style={s.stakeHint}>Scores above the table average gain chips after deal five. Scores below it lose chips. Use 0 for points only.</Text>
-      {!solo && <>
-        <Text style={s.label}>Player names</Text>
-        {names.map((name, id) => <TextInput key={id} style={s.input} value={name}
-          onChangeText={value => setNames(current => current.map((item, index) => index === id ? value : item))} />)}
-      </>}
-      {!!message && <Text accessibilityLiveRegion="polite" style={s.message}>{message}</Text>}
-      <Pressable accessibilityRole="button" style={s.gold} onPress={() => startDeal()}>
-        <Text style={s.goldText}>Random dealer, shuffle &amp; deal</Text>
-      </Pressable>
-    </ScrollView>
-  </SafeAreaView>;
+  if (!round) return <GameSetup title="Call Break" solo={solo} setSolo={setSolo}
+    start="Random dealer, shuffle &amp; deal" onStart={() => startDeal()} error={message}>
+    <SetupPlayers solo={solo} count={4} names={names} setNames={setNames} />
+    {solo && <SetupDifficulty value={difficulty} onChange={setDifficulty} />}
+    <SetupField decimal label="Play chips per point" value={rateInput} onChange={value => { setRateInput(value); setMessage(undefined); }} />
+    <Text style={setupStyles.hint}>Five deals with spades as trump. Set the rate to 0 for points only.</Text>
+  </GameSetup>;
+
 
   let resultOverlay;
   if (round.result) {
@@ -269,7 +242,7 @@ export default function CallBreakScreen() {
   }
 
   const bidding = round.phase === 'bidding';
-  const showHand = !round.result && (solo || round.privateReady);
+  const showHand = !round.result && !dealing;
   const turnReady = showHand && !botTurn && !playback;
   const lastTrick = round.history.at(-1);
   const lastWinner = lastTrick ? round.players[callBreakTrickWinner(lastTrick)].name : undefined;
@@ -277,11 +250,10 @@ export default function CallBreakScreen() {
   const receiver = playback?.motion.collect && stage !== 'play' ? playback.after.current : undefined;
   const transfer = stage === 'play' ? playback?.motion.play : stage === 'collect' ? playback?.motion.collect : undefined;
   const turnName = botTurn ? `${active!.name} · ${botError ? 'Paused' : bidding ? 'Calling…' : playback ? 'Playing…' : 'Thinking…'}`
-    : solo ? 'Your turn' : !round.privateReady ? `Pass the phone to ${active!.name}` : `${active!.name}’s turn`;
+    : solo ? 'Your turn' : `${active!.name}’s turn`;
   const instruction = receiver !== undefined ? `${round.players[receiver].name === 'You' ? 'You win' : `${round.players[receiver].name} wins`} the trick.`
     : turnReady ? bidding ? 'Call 1 to 8 tricks.' : 'Tap a legal card or drag it onto the felt.'
-    : !showHand && !botTurn ? 'Reveal the hand when you’re ready.' : undefined;
-  const revealLabel = bidding ? 'See hand & make call' : 'Play my card';
+    : undefined;
   const ownTricks = <TrickPile compact={wide} count={viewer!.tricks} anchor={anchor(trickPileAnchor(viewer!.id))} receiving={receiver === viewer!.id} />;
 
   function canPlayCard(id: string) {
@@ -302,14 +274,14 @@ export default function CallBreakScreen() {
 
   return <SafeAreaView style={s.safe} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title: 'Call Break table' }} />
+    {menu.dialog()}
     <TableScenery />
     <View ref={anchor('table')} collapsable={false} style={s.live}>
-      <PlayColumns cardTable dealing={dealing} contentStyle={s.play} controlsRef={controls} locked={!!playback}
-        menuLabel="Calls" menuHint="Review calls" controlsKey={`${dealNumber}:${round.phase}:${round.current}:${round.privateReady}`}
+      <PlayColumns navigationTools={menu.tools} dealing={dealing} contentStyle={s.play} controlsRef={controls} locked={!!playback}
+        menuLabel="Calls" menuHint="Review calls" controlsKey={`${dealNumber}:${round.phase}:${round.current}`}
         railStatus={!round.result ? message || botError || (!bidding ? turnName : undefined) : undefined}
         railStart={<>
           {ownTricks}
-          {!bidding && !round.result && !showHand && !botTurn && <TableAction rail label="Reveal" hint={revealLabel} emphasized onPress={beginTurn} />}
         </>} hand={
         <TableHand seat={viewer!.id} name={viewer!.name} active={turnReady} fullTargets
           reorder={showHand && turnReady ? {
@@ -343,7 +315,7 @@ export default function CallBreakScreen() {
           {bidding ? <FeltChoices title={`Deal ${dealNumber}/${DEALS_PER_MATCH} · ${turnReady ? 'Call 1 to 8 tricks' : turnName} · ♠ Trump`}>
             {turnReady ? Array.from({ length: 8 }, (_, index) => index + 1).map(value => (
               <TableAction key={value} rail numeric emphasized label={String(value)} onPress={() => act({ type: 'bid', value })} />
-            )) : !botTurn && <TableAction rail label={revealLabel} emphasized onPress={beginTurn} />}
+            )) : null}
           </FeltChoices>
             : <TrickFelt viewer={viewer!.id} incoming={stage === 'play' ? playback?.motion.played.playerId : undefined} trickNumber={round.trickNumber} cards={trickCards} names={round.players.map(player => player.name)}
               collecting={stage === 'collect' && Boolean(playback)} anchor={anchor} lastWinner={lastWinner}
@@ -356,18 +328,12 @@ export default function CallBreakScreen() {
             <Text style={s.callDetail}>{player.bid === undefined ? 'No call yet' : `Call ${player.bid}`}</Text>
             <Text style={s.callDetail}>{player.tricks} {player.tricks === 1 ? 'trick' : 'tricks'}</Text>
           </View>)}</View>
-          {!wide && !bidding && !showHand && !botTurn && <Pressable accessibilityRole="button" style={s.gold} onPress={beginTurn}>
-            <Text style={s.goldText}>{revealLabel}</Text>
-          </Pressable>}
           {showHand && turnReady && <HandOrderControls {...handOrder} />}
           {!!message && <Text style={s.message}>{message}</Text>}
           {!!botError && botTurn && <>
             <Text style={s.message}>{botError}</Text>
             <Pressable style={s.gold} onPress={() => { setBotError(''); setRetry(n => n + 1); }}><Text style={s.goldText}>Retry computer turn</Text></Pressable>
           </>}
-          {botTurn && !playback && <Pressable style={s.gold} onPress={() => setRound(undefined)}>
-            <Text style={s.goldText}>End practice · back to setup</Text>
-          </Pressable>}
         </TurnPanel>}
       </PlayColumns>
       {transfer && <CardTransfer key={stage} transfer={transfer} anchors={anchors.current} onComplete={onTransferComplete} />}
@@ -378,25 +344,15 @@ export default function CallBreakScreen() {
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#EEF2FF' },
-  setup: { padding: 20, paddingBottom: 45 },
   live: { flex: 1 },
   play: { paddingHorizontal: 9, paddingTop: 8, paddingBottom: 30 },
-  eyebrow: { color: '#876027', fontSize: 10, fontWeight: '900', letterSpacing: 1.4, textAlign: 'center' },
-  title: { color: '#211A54', fontSize: 34, fontWeight: '900', textAlign: 'center', marginTop: 7 },
-  copy: { color: '#44476B', fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 8, marginBottom: 16 },
-  label: { color: '#211A54', fontSize: 11, fontWeight: '900', marginTop: 14, marginBottom: 7 },
-  input: { minHeight: 48, backgroundColor: '#FFF8EA', borderWidth: 1, borderColor: '#C7CCEE', borderRadius: 12, paddingHorizontal: 13, color: '#211A54', fontSize: 15, marginBottom: 8 },
   gold: { minHeight: 50, backgroundColor: '#FFBA36', borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 12, paddingHorizontal: 18 },
   goldText: { color: '#211A54', fontSize: 14, fontWeight: '900' },
   trickCards: { flexDirection: 'row', justifyContent: 'center', gap: 7, marginTop: 9, flexWrap: 'wrap' },
   lifted: { opacity: 0 },
-  actions: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  small: { flex: 1, minHeight: 44, backgroundColor: '#DADFFC', borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  smallText: { color: '#392764', fontSize: 11, fontWeight: '900' },
   calls: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
   callSeat: { flex: 1, minWidth: 76, padding: 5, borderRadius: 7, backgroundColor: '#E7E6FF' },
   callName: { color: '#211A54', fontSize: 13, fontWeight: '800' },
   callDetail: { color: '#40466D', fontSize: 12, fontWeight: '600' },
   message: { color: '#8B3027', fontSize: 13, textAlign: 'center', marginTop: 8 },
-  stakeHint: { color: '#44476B', fontSize: 13, marginBottom: 8 },
 });

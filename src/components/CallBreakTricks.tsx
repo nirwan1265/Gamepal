@@ -7,8 +7,9 @@ import type { CardAnchor } from './CardTransfer';
 import type { PlayedCallBreakCard } from '@/src/games/callbreak/engine';
 import { trickCardAnchor } from '@/src/games/callbreak/presentation';
 
-export function TrickPile({ count, anchor, receiving, compact }: {
+export function TrickPile({ count, anchor, receiving, compact, caption }: {
   count: number;
+  caption?: string;
   anchor: (node: CardAnchor | null) => void;
   receiving: boolean;
   compact?: boolean;
@@ -25,7 +26,7 @@ export function TrickPile({ count, anchor, receiving, compact }: {
       ))}
       <View ref={anchor} collapsable={false} style={[styles.landing, { left: end }]} />
     </View>
-    <Text style={styles.count}>{count} {count === 1 ? 'trick' : 'tricks'}</Text>
+    <Text style={styles.count}>{caption ?? (count === 1 ? '1 trick' : `${count} tricks`)}</Text>
   </View>;
 }
 

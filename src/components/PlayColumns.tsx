@@ -1,5 +1,5 @@
 import { createContext, useLayoutEffect, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { useNavigation, useRouter } from 'expo-router';
+import { useNavigation } from 'expo-router';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TableAction } from './TableAction';
@@ -18,7 +18,7 @@ export function useWidePlay() {
   };
 }
 
-export function PlayColumns({ board, hand, children, contentStyle, locked, square, controlsRef, cardTable, dealing,
+export function PlayColumns({ board, hand, children, contentStyle, locked, square, controlsRef, navigationTools, dealing,
   railStart, railEnd, wagerPanel, railStatus, railWidth = 56, menuLabel = 'Options', menuHint = 'Table controls', controlsKey }: {
   board?: ReactNode;
   hand?: ReactNode;
@@ -27,7 +27,7 @@ export function PlayColumns({ board, hand, children, contentStyle, locked, squar
   locked?: boolean;
   square?: boolean;
   controlsRef?: Ref<ComponentRef<typeof ScrollView>>;
-  cardTable?: boolean;
+  navigationTools?: ReactNode;
   dealing?: boolean;
   railStart?: ReactNode;
   railEnd?: ReactNode;
@@ -41,8 +41,7 @@ export function PlayColumns({ board, hand, children, contentStyle, locked, squar
   const { wide, availableWidth, availableHeight } = useWidePlay();
   const { top } = useSafeAreaInsets();
   const navigation = useNavigation();
-  const router = useRouter();
-  const floatingControls = !!cardTable && wide && !!board && !!hand;
+  const floatingControls = !!navigationTools && wide && !!board && !!hand;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [railHeight, setRailHeight] = useState(65);
   useLayoutEffect(() => setDrawerOpen(false), [controlsKey, floatingControls, dealing]);
@@ -87,8 +86,7 @@ export function PlayColumns({ board, hand, children, contentStyle, locked, squar
         </ScrollView>
       </View>}
       <View pointerEvents="box-none" style={[styles.tableControls, { top: top + 2 }]}>
-        <TableAction iconOnly icon="‹" label="Back" hint="Back to games" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
-        <TableAction iconOnly icon={'⚙\uFE0E'} label="Settings" hint="Game settings" onPress={() => router.push('/settings')} />
+        {navigationTools}
       </View>
     </View>;
   }

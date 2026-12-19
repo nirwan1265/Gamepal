@@ -7,7 +7,7 @@ Implemented:
 - Configurable boot and a running zero-sum play-chip ledger.
 - Select three cards and tap **Group** to bundle them in your private hand. Group A is strongest, B is next, and C is weakest. The labels update after each edit. Tied groups keep their relative draft order.
 - Tap a group or drag it back to the loose hand to ungroup it. **Undo** and **Redo** restore the latest group addition or return, including the hand order. A new edit replaces redo. Committing or packing clears the history.
-- After committing, drag the highlighted group onto the felt or tap it to play. Each showing starts with the first active seat to the dealer’s left, then continues around the table, skipping packed players. Local players reveal their own groups after the handoff. Solo players wait for the computer seats to play in order.
+- After committing, drag the highlighted group onto the felt or tap it to play. Each showing starts with the first active seat to the dealer’s left, then continues around the table, skipping packed players. Groups appear automatically on the active local turn. Played cards gather beside the winning seat after each showing. Tied showings clear without awarding a stack. Solo players wait for the computer seats to play in order.
 - The first card and first private arrangement move one seat to the left on the next deal.
 - Players may pack before arranging and forfeit that deal’s boot.
 - Flash hand order: Trial, Pure Sequence, Sequence, Colour, Pair, High Card.

@@ -1,6 +1,7 @@
+import { SetupChoice, setupStyles } from '../GameSetup';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useEffect, useRef, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
 const inlay = [
   require('../../../assets/ludo/inlay0.png'),
@@ -68,34 +69,25 @@ export function useLudoLook() {
 
 export function LudoStyles({ look, choose }: ReturnType<typeof useLudoLook>) {
   function options(field: keyof Look, choices: typeof boards | typeof pieces) {
-    return <View style={s.row}>{Object.keys(choices).map(name => {
+    return <View style={setupStyles.row}>{Object.keys(choices).map(name => {
       const selected = look[field] === name;
       const theme = boards[name as keyof typeof boards];
       const sprite = pieces[name as keyof typeof pieces];
-      return <Pressable key={name} accessibilityRole="button" accessibilityLabel={name}
-        accessibilityState={{ selected }} onPress={() => choose({ ...look, [field]: name })}
-        style={[s.option, selected && s.chosen]}>
+      return <SetupChoice key={name} label={name} selected={selected} onPress={() => choose({ ...look, [field]: name })}>
         {theme ? <View style={[s.sample, { backgroundColor: theme.base, borderColor: theme.edge }]}>
           {name === 'Palace' ? <Image source={yards[0]} style={{ width: 32, height: 32 }} /> :
             ['#ed4242','#24ab42','#2686ee','#ffd326'].map(color =>
               <View key={color} style={{ width: 16, height: 16, backgroundColor: color, borderRadius: name === 'Slate' ? 5 : 0 }} />)}
         </View> : sprite ? <Image source={sprite[0]} style={{ width: 32, height: 40 }} /> :
           <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: '#bd2626', borderWidth: 1 }} />}
-        <Text style={s.name}>{name}</Text>
-        {selected && <Text style={s.check}>✓</Text>}
-      </Pressable>;
+      </SetupChoice>;
     })}</View>;
   }
   return <>
-    <Text style={s.name}>Board finish</Text>{options('board', boards)}
-    <Text style={s.name}>Pieces</Text>{options('piece', pieces)}
+    <Text style={setupStyles.heading}>Board finish</Text>{options('board', boards)}
+    <Text style={setupStyles.heading}>Pieces</Text>{options('piece', pieces)}
   </>;
 }
 const s = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  option: { flexGrow: 1, flexBasis: 74, paddingVertical: 6, gap: 4, justifyContent: 'flex-end', alignItems: 'center', borderRadius: 12, borderWidth: 2, borderColor: '#d4d9f3', backgroundColor: 'white' },
-  chosen: { backgroundColor: '#fff1c6', borderColor: '#ae650b' },
-  check: { position: 'absolute', right: 4, top: 1, color: '#783c00', fontWeight: '900' },
-  name: { color: '#211a54', fontWeight: '800', fontSize: 13 },
   sample: { width: 40, height: 40, borderWidth: 4, borderRadius: 5, flexDirection: 'row', flexWrap: 'wrap' },
 });

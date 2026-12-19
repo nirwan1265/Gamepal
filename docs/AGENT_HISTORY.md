@@ -2,6 +2,31 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-12T16:21:01-05:00 — Codex
+
+- Faras flips individual cards. The first peek activates seen stakes, and hand rank stays hidden until all three cards are face up. Side shows compare the requester and previous seen bettor privately after consent, then advance the turn.
+- Verified TypeScript, 295 tests, and Expo exports for web, iOS, and Android. Browser checks at 568×320 covered one, two, and three peeks, the seen wager, both side-show responses, private handoffs, and continued betting. Physical-phone touch testing remains open.
+
+### 2026-12-12T14:54:51-05:00 — Codex
+
+- Kitti groups stay in the private hand and re-rank A to C as players build or undo their split. After committing, players drag or tap the highlighted group to play it on the live felt. Opponents play in seat order, and the first card and starting seat rotate one seat left each deal.
+- Verified TypeScript, 292 tests, and Expo exports for web, iOS, and Android. Played full solo and local deals at 568×320, including live re-ranking, undo, mouse and emulated-touch group drops, private handoffs, settlement, and the next deal’s starter. Physical-phone touch testing remains open.
+
+### 2026-12-10T14:32:01-05:00 — Codex
+
+- Fast-forwarded this checkout to the avatar commit `51e1cae`. Reconciled the saved local edits with the new avatar provider, larger seat portraits, compact controls, and Dubli finish. Local edits are unstaged. The pre-pull stash is retained as a backup.
+- Verified matching local and remote branch tips, no unresolved conflicts, TypeScript, 290 tests, and Expo web export. Browser play verified avatar persistence, Marriage’s portrait and Dubli control, Ludo’s portrait, and the Snakes & Ladders portrait and roll button at 568×320. Physical phone verification remains open.
+
+### 2026-12-09T22:00:20+05:45 — Codex
+
+- Pulled the latest main branch and resolved conflicts so the avatar feature works with the newer result overlays and larger Marriage seats. Kept the existing local Expo config edits out of the avatar commit.
+- Verified strict TypeScript, 288 tests, and the Expo web export after the pull. Physical-phone portrait sizing remains open. Next, inspect the selected portraits during play on iOS and Android.
+
+### 2026-12-08T22:32:30-05:00 — Codex
+
+- Changed Marriage’s See maal icon to M and kept the Dubli diamond visible in both toggle states. Laying down the eighth pair on your turn now animates the pair and settles the round immediately. Loose cards stay in the hand for maal scoring.
+- Verified TypeScript, 290 tests, and the Expo web export. Browser play at 568×320 checked the icons, Show pairs before drawing, and drops on the felt and Groups button after drawing. Each route showed the Dubli payout with the original discard still on the table. Physical phone verification remains open.
+
 ### 2026-12-07T09:53:23+05:45 — Codex
 
 - Added four original Nepali-inspired portrait avatars as layered, Inkscape-editable SVGs with matching app PNGs. Settings equips one per numbered seat and stores choices locally. Card-table seats, Ludo seats, and the other board games' turn panels display the selected portrait.

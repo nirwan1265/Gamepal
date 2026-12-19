@@ -1,7 +1,9 @@
+import { GameSetup, SetupPlayers, SetupDifficulty, SetupOptions, SetupField, setupStyles } from '@/src/components/GameSetup';
+import { useGameMenu } from '@/src/components/useGameMenu';
 import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult, TableShowdown } from '@/src/components/TableResult';
 import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
-import { FeltChoices } from '@/src/components/FeltChoices';
+import { TrickPile } from '@/src/components/CallBreakTricks';
 import { TableAction } from '@/src/components/TableAction';
 import { ScoreTable } from '@/src/components/ScoreTable';
 import { TableHand } from '@/src/components/TableHand';
@@ -18,7 +20,7 @@ import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PlayingCard, suitSymbols } from '@/src/components/PlayingCard';
@@ -34,8 +36,8 @@ type KittiPlayer = { id: number; name: string; hand: FlashCard[]; draft: DraftGr
 type SplitDraft = Pick<KittiPlayer, 'hand' | 'draft'>;
 type SplitEdit = { target: SplitDraft; order?: string[]; action: 'undo' | 'redo' };
 type KittiResult = { resolution: KittiResolution; ledgers: number[]; wonByPacking?: boolean };
-type Showing = { group: number; played: number };
-type KittiRound = { players: KittiPlayer[]; dealer: number; currentPlayer: number; boot: number; pot: number; carriedIn: number; turnReady: boolean; showing?: Showing; result?: KittiResult };
+type Showing = { group: number; played: number; collected?: boolean };
+type KittiRound = { players: KittiPlayer[]; dealer: number; currentPlayer: number; boot: number; pot: number; carriedIn: number; showing?: Showing; result?: KittiResult };
 type PendingSettlement = { round: KittiRound; result: KittiResult };
 type PendingPlay = { after: KittiRound; motion: CardMotion };
 type FinalSummary = { names: string[]; ledgers: number[]; sharedPot: number };
@@ -52,6 +54,7 @@ export default function KittiPlayScreen() {
   const [splitEdit, setSplitEdit] = useState<SplitEdit>();
   const [dealing, setDealing] = useState<KittiRound>();
   const round = dealing ?? playedRound;
+  const menu = useGameMenu(!!round);
   const [settling, setSettling] = useState<PendingSettlement>();
   const dealRef = useRef<KittiRound | null>(null);
   const settlementRef = useRef<PendingSettlement | null>(null);
@@ -79,13 +82,13 @@ export default function KittiPlayScreen() {
   const readyPlayers = round?.players.filter(player => player.status === 'ready') ?? [];
   const showOrder = showing && round ? kittiShowingOrder(readyPlayers.map(player => player.id), normalizeSeat(round.dealer + 1, round.players.length)) : [];
   const showingComplete = !!showing && showing.played === showOrder.length;
-  const canPlayGroup = !!showing && !showingComplete && !round?.result && !botTurn && !playing && (solo || !!round?.turnReady);
+  const canPlayGroup = !!showing && !showingComplete && !round?.result && !botTurn && !playing;
   const resolution = useMemo(() => {
     if (!round?.showing) return undefined;
     return resolveKitti(round.players.filter(player => player.status === 'ready')
       .map(player => ({ id: player.id, groups: player.groups as KittiGroups })), sequenceRule);
   }, [round, sequenceRule]);
-  const canArrange = !!round?.turnReady && !round.result && !botTurn && activePlayer?.status === 'arranging' && !settling;
+  const canArrange = !!round && !dealing && !round.result && !botTurn && activePlayer?.status === 'arranging' && !settling;
   const { source: draggedSlot, position: dragPosition, move: liftGroup, drop: dropGroup, cancel: cancelGroupDrag } =
     useTableDrag<number>(canArrange || canPlayGroup ? round : undefined, () => anchors.get('table'), groupDrop, GROUP_PREVIEW);
 
@@ -102,7 +105,7 @@ export default function KittiPlayScreen() {
     if (!accepted) return;
     settlementRef.current = null;
     setLedgers(accepted.result.ledgers);
-    setRound({ ...accepted.round, turnReady: false, result: accepted.result });
+    setRound({ ...accepted.round, result: accepted.result });
     setSettling(undefined);
   }, []);
 
@@ -123,7 +126,7 @@ export default function KittiPlayScreen() {
   }, [cancelGroupDrag, finishDeal, finishGroupPlay, finishSettlement]));
 
   useFocusEffect(useCallback(()=>{
-    if(!round||!botTurn||dealing||settling||playing||showingComplete||botError)return;
+    if (menu.paused || !round||!botTurn||dealing||settling||playing||showingComplete||botError)return;
     const timer=setTimeout(()=>{try{
       if (round.showing) { playGroup(round); return; }
       const p=round.players[round.currentPlayer];
@@ -135,7 +138,7 @@ export default function KittiPlayScreen() {
       continueArranging({...round,players});setBotError('');
     }catch(e){setBotError((e as Error).message);}},650);
     return ()=>clearTimeout(timer);
-  },[round,botTurn,dealing,settling,playing,showingComplete,botError,difficulty,sequenceRule,ledgers,retry,cue]));
+  },[menu.paused, round,botTurn,dealing,settling,playing,showingComplete,botError,difficulty,sequenceRule,ledgers,retry,cue]));
 
   const handOrder = useHandOrder(activePlayer?.id, activePlayer?.hand);
   const selectedCards = useMemo(() => activePlayer?.hand.filter((card) => selectedIds.includes(card.id)) ?? [], [activePlayer, selectedIds]);
@@ -145,15 +148,30 @@ export default function KittiPlayScreen() {
   const rankedDraft = [...draft].sort((a, b) => compareFlashHands(b.cards, a.cards, sequenceRule) || a.slot - b.slot);
 
   useFocusEffect(useCallback(() => {
-    if (!round?.showing || !showingComplete || !resolution || settling || round.result) return;
-    const group = round.showing.group;
+    if (menu.paused || playing || !round?.showing || !showingComplete || !resolution || settling || round.result) return;
+    const { group, collected } = round.showing;
+    const winner = resolution.roundWinners[group];
     const timer = setTimeout(() => {
       if (liveRound.current !== round) return;
+      if (!collected && winner !== undefined) {
+        const motion: CardMotion = {
+          label: `${round.players[winner].name} collects Group ${kittiGroupNames[group]}`,
+          flightGroupSize: 3,
+          flights: showOrder.flatMap(id => round.players[id].groups[group].map((card, i) => ({
+            card, from: `show:${id}:${i}`, to: `pile:${winner}`, endScale: .38,
+          }))),
+        };
+        const after = { ...round, showing: { group, played: showOrder.length, collected: true } };
+        playRef.current = { motion, after };
+        setPlaying(playRef.current);
+        cue('card');
+        return;
+      }
       if (group === kittiGroupNames.length - 1) queueSettlement(round, resolution);
-      else setRound({ ...round, currentPlayer: showOrder[0], turnReady: false, showing: { group: group + 1, played: 0 } });
-    }, 1000);
+      else setRound({ ...round, currentPlayer: showOrder[0], showing: { group: group + 1, played: 0 } });
+    }, collected ? 350 : 1000);
     return () => clearTimeout(timer);
-  }, [round, showingComplete, resolution, settling, ledgers]));
+  }, [round, showingComplete, resolution, settling, ledgers, playing, menu.paused, cue]));
 
   function startDeal(preserve = false, carriedPot = 0, requestedDealer = playerCount - 1) {
     if (dealRef.current || settlementRef.current) return;
@@ -175,18 +193,11 @@ export default function KittiPlayScreen() {
       boot,
       pot: carriedPot + boot * playerCount,
       carriedIn: carriedPot,
-      turnReady: false,
     };
     dealRef.current = nextRound;
     setDealing(nextRound);
     setSplitEdit(undefined);
     setSelectedIds([]);
-    setMessage(undefined);
-  }
-
-  function beginTurn() {
-    if (!round || dealRef.current || settlementRef.current || playRef.current || showingComplete) return;
-    setRound({ ...round, turnReady: true });
     setMessage(undefined);
   }
 
@@ -261,7 +272,7 @@ export default function KittiPlayScreen() {
       })),
     };
     const nextPlayer = showOrder[played + 1] ?? seat;
-    const after = { ...before, currentPlayer: nextPlayer, turnReady: false, showing: { group, played: played + 1 } };
+    const after = { ...before, currentPlayer: nextPlayer, showing: { group, played: played + 1 } };
     const accepted = { after, motion };
     playRef.current = accepted;
     cue('card');
@@ -304,11 +315,11 @@ export default function KittiPlayScreen() {
     if (!pending.length) {
       const seats = kittiShowingOrder(nextRound.players.filter(player => player.status === 'ready').map(player => player.id),
         normalizeSeat(nextRound.dealer + 1, nextRound.players.length));
-      setRound({ ...nextRound, currentPlayer: seats[0], turnReady: false, showing: { group: 0, played: 0 } });
+      setRound({ ...nextRound, currentPlayer: seats[0], showing: { group: 0, played: 0 } });
       return;
     }
     const nextPlayer = nextSeatFrom(pending, nextRound.currentPlayer);
-    setRound({ ...nextRound, currentPlayer: nextPlayer, turnReady: false });
+    setRound({ ...nextRound, currentPlayer: nextPlayer });
   }
 
   function queueSettlement(nextRound: KittiRound, resolution: KittiResolution, wonByPacking = false) {
@@ -359,9 +370,16 @@ export default function KittiPlayScreen() {
     </TableResult>;
   }
 
-  if (!round) {
-    return <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}><Stack.Screen options={{ title: 'Kitti table' }} /><ScrollView contentContainerStyle={styles.setupPage}><Text style={styles.eyebrow}>KITTI · NAU PATTI</Text><Text style={styles.setupTitle}>Nine cards, three hands</Text><View style={styles.choiceRow}><Choice selected={solo} label="Solo" onPress={()=>setSolo(true)}/><Choice selected={!solo} label="Local friends" onPress={()=>setSolo(false)}/></View>{solo&&<><Text style={styles.label}>Computer difficulty</Text><View style={styles.choiceRow}>{(['easy','medium','hard'] as Difficulty[]).map(level=><Choice key={level} selected={difficulty===level} label={level} onPress={()=>setDifficulty(level)}/>)}</View><Text style={styles.hint}>You and 1–4 computers. Easy splits randomly, Medium builds strong hands, Hard searches for two consecutive wins. Computers cannot see your cards.</Text></>}<Text style={styles.setupCopy}>Make three groups of three. Win rounds 1–2 or 2–3 to take the pot.</Text><Text style={styles.label}>Players</Text><View style={styles.stepper}><Pressable style={styles.stepButton} onPress={() => setPlayerCount(Math.max(2, playerCount - 1))}><Text style={styles.stepText}>−</Text></Pressable><Text style={styles.stepValue}>{playerCount}</Text><Pressable style={styles.stepButton} onPress={() => setPlayerCount(Math.min(5, playerCount + 1))}><Text style={styles.stepText}>+</Text></Pressable></View><Text style={styles.hint}>Two to five players. Five hands use 45 of the 52 cards.</Text><Text style={styles.label}>Boot / ante</Text><TextInput value={bootInput} onChangeText={setBootInput} keyboardType="number-pad" style={styles.input} /><Text style={styles.label}>Best run</Text><View style={styles.choiceRow}><Choice selected={sequenceRule === 'akq-high'} label="A-K-Q" onPress={() => setSequenceRule('akq-high')} /><Choice selected={sequenceRule === 'a23-high'} label="A-2-3" onPress={() => setSequenceRule('a23-high')} /></View>{!solo&&<Text style={styles.label}>Player names</Text>}{!solo&&names.slice(0, playerCount).map((name, index) => <TextInput key={index} value={name} onChangeText={(value) => setNames((current) => current.map((item, itemIndex) => itemIndex === index ? value : item))} style={styles.input} />)}<Pressable style={styles.goldButton} onPress={() => startDeal()}><Text style={styles.goldText}>Pay boot & deal nine cards</Text></Pressable><Text style={styles.hintCenter}>Play chips are only a score and have no real-money value.</Text></ScrollView></SafeAreaView>;
-  }
+  if (!round) return <GameSetup title="Kitti table" solo={solo} setSolo={setSolo}
+    start="Pay boot &amp; deal nine cards" onStart={() => startDeal()} error={message}>
+    <SetupPlayers solo={solo} count={playerCount} max={5} onChange={setPlayerCount} names={names} setNames={setNames} />
+    {solo && <SetupDifficulty value={difficulty} onChange={setDifficulty} />}
+    <SetupField label="Boot / ante" value={bootInput} onChange={setBootInput} />
+    <SetupOptions title="Best sequence" options={['a23-high','akq-high'] as const} value={sequenceRule}
+      label={v => v === 'a23-high' ? 'A-2-3' : 'A-K-Q'} onChange={setSequenceRule} />
+    <Text style={setupStyles.hint}>Win two consecutive groups to take the pot. Play chips only.</Text>
+  </GameSetup>;
+
 
   if (round.result && !finalSummary) {
     const { resolution, ledgers: resultLedgers, wonByPacking } = round.result;
@@ -417,11 +435,8 @@ export default function KittiPlayScreen() {
           </View>)}
         </ResultDetails>}
         <Pressable style={styles.goldButton} accessibilityRole="button" onPress={nextDeal}><Text style={styles.goldText}>{resolution.isKitti ? 'Add fresh boots & deal again' : 'Deal again · start to the left'}</Text></Pressable>
-        <Pressable style={styles.quitButton} accessibilityRole="button" onPress={endTable}><Text style={styles.quitText}>Quit table & divide accumulated pot</Text></Pressable>
     </TableResult>;
   }
-
-  const waitingForSplit = !showing && !settling && !round.result && !round.turnReady && !botTurn;
 
   const viewer = solo ? round.players[0] : activePlayer!;
   const splitTitle = solo ? 'Your split' : `${activePlayer?.name}’s split`;
@@ -438,9 +453,28 @@ export default function KittiPlayScreen() {
   const playPrompt = showingComplete ? comparisonWinner === undefined ? `Group ${groupName} tied`
     : `${round.players[comparisonWinner].name} won Group ${groupName}`
     : `${activePlayer?.name} · Group ${groupName}`;
-  const waitingForReveal = !!showing && !showingComplete && !round.result && !botTurn && !round.turnReady && !solo;
+  const collecting = showingComplete && !!playing;
+  function pile(id: number) {
+    if (!showing || !resolution) return null;
+    const won = resolution.roundWinners.slice(0, showing.group + Number(!!showing.collected))
+      .flatMap((winner, index) => winner === id ? [kittiGroupNames[index]] : []);
+    const receiving = collecting && id === comparisonWinner;
+    if (!won.length && !receiving) return null;
+    return <TrickPile compact count={won.length} caption={won.join(' · ')}
+      receiving={receiving} anchor={anchor(`pile:${id}`)} />;
+  }
+  const tight = short || !wide;
+  const dx = tight ? 74 : 105;
+  const dy = tight ? 25 : 41;
+  const offsets = [
+    [], [],
+    [[0,dy],[0,-dy]],
+    [[0,dy],[-dx,-dy],[dx,-dy]],
+    [[0,dy],[-dx,0],[0,-dy],[dx,0]],
+    [[0,dy],[-dx,dy],[-dx*.6,-dy],[dx*.6,-dy],[dx,dy]],
+  ][round.players.length];
   const privateGroups = canArrange ? rankedDraft.map(({ slot, cards }, index) => ({ slot, cards, index }))
-    : canPlayGroup || (showing && playing && !botTurn) ? activePlayer!.groups
+    : canPlayGroup || (showing && playing && !collecting && !botTurn) ? activePlayer!.groups
       .map((cards, index) => ({ slot: index, cards, index })).slice(showing!.group) : [];
   const privateHand = privateGroups.length > 0 && <View style={styles.groupStrip} testID="kitti-private-groups">
     {privateGroups.map(({ slot, cards, index }) => {
@@ -470,12 +504,13 @@ export default function KittiPlayScreen() {
 
   return <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title: 'Kitti table' }} />
+    {menu.dialog(round.result && !finalSummary && <Pressable style={styles.quitButton} accessibilityRole="button" onPress={() => { menu.close(); endTable(); }}><Text style={styles.quitText}>Divide pot & view final ledger</Text></Pressable>)}
     <TableScenery />
     <View ref={anchor('table')} collapsable={false} style={styles.liveTable}>
-      <PlayColumns cardTable dealing={!!dealing} contentStyle={styles.arrangePage} locked={!!draggedGroup || !!playing}
-        controlsKey={`${round.currentPlayer}:${round.turnReady}:${showing?.group}:${Boolean(round.result)}`}
-        railWidth={94} railStatus={round.result || settling || waitingForSplit ? undefined : message || botError || (showing ? undefined : botTurn ? `${activePlayer?.name} · Arranging` : nextSlot === undefined ? 'Ready to commit' : `${selectedIds.length} of 3 selected`)}
-        railStart={canArrange && <>
+      <PlayColumns navigationTools={menu.tools} dealing={!!dealing} contentStyle={styles.arrangePage} locked={!!draggedGroup || !!playing}
+        controlsKey={`${round.currentPlayer}:${showing?.group}:${Boolean(round.result)}`}
+        railWidth={94} railStatus={round.result || settling ? undefined : message || botError || (showing ? playPrompt : botTurn ? `${activePlayer?.name} · Arranging` : nextSlot === undefined ? 'Ready to commit' : `${selectedIds.length} of 3 selected`)}
+        railStart={showing && wide ? pile(viewer.id) : canArrange && <>
           <TableAction rail label="Sort" hint="Sort by suit" disabled={!!draggedGroup} onPress={handOrder.resetSuit} />
           {draft.length === 0 && <TableAction rail label="Pack" hint="Pack this deal" onPress={pack} />}
           {draft.length > 0 && splitEdit?.action === 'undo' && <TableAction rail label="Undo" hint="Undo last split edit" disabled={!canRestoreSplit} onPress={() => restoreSplit('undo')} />}
@@ -485,11 +520,11 @@ export default function KittiPlayScreen() {
           : <TableAction rail label="Group" hint="Group selected cards" emphasized={canAddGroup} disabled={!canAddGroup} onPress={addGroup} />)}
         hand={
         <TableHand seat={viewer.id} name={viewer.name} active={!botTurn}
-          handRef={handTarget} leading={privateHand} dropActive={canArrange && !!draggedGroup}
+          handRef={handTarget} trailing={!wide && pile(viewer.id)} leading={privateHand} dropActive={canArrange && !!draggedGroup}
           reorder={canArrange && !draggedGroup ? {
             ids: handOrder.ordered.map(card => card.id), onOrder: handOrder.setOrder, onTap: toggleCard,
           } : undefined}
-          empty={waitingForSplit || waitingForReveal ? 'Hand hidden' : privateHand ? undefined : viewer.status === 'packed' ? 'Packed' : showing ? undefined : 'Split committed'}>
+          empty={privateHand ? undefined : viewer.status === 'packed' ? 'Packed' : showing ? undefined : 'Split committed'}>
           {canArrange && handOrder.ordered.map(card => (
             <PlayingCard key={card.id} card={card} dense
               selected={selectedIds.includes(card.id)}
@@ -500,37 +535,33 @@ export default function KittiPlayScreen() {
         <CardTable deal={dealing && { cardsPerSeat: 9, firstSeat: dealing.currentPlayer, onComplete: finishDeal }}
           dealContent={dealing && dealing.carriedIn > 0 && <KittiPotStack label={`Carry pot · ${formatChips(dealing.carriedIn)}`} />}
           fill viewer={viewer.id} current={round.result ? round.result.resolution.winnerId ?? -1 : round.currentPlayer}
+          renderSeatExtra={seat => pile(seat.id)}
           currentCardsRef={anchor('computer-group')} feltRef={showing ? node => { groupDrop.current = node; } : undefined}
           seats={round.players.map(player => ({ id: player.id, name: player.name, status: player.status, cards: player.status === 'packed' ? 0 : showing ? (3 - showing.group - Number(shown.includes(player.id))) * 3 : 9 }))}>
-          <View style={[styles.potBar, wide && styles.railPotBar, short && styles.shortFeltPanel]}>
+          {!showing && <View style={[styles.potBar, wide && styles.railPotBar, short && styles.shortFeltPanel]}>
             <View><Text style={styles.potLabel}>POT</Text><Text style={styles.potValue}>{formatChips(round.pot)}</Text></View>
             <View><Text style={styles.potLabel}>CARRIED IN</Text><Text style={styles.potValue}>{formatChips(round.carriedIn)}</Text></View>
             <View><Text style={styles.potLabel}>LEDGER</Text><Text style={styles.potValue}>{formatSigned(ledgers[viewer.id])}</Text></View>
-          </View>
-          {waitingForSplit && <FeltChoices title={solo ? 'Your split' : `Pass to ${viewer.name}`}>
-            <TableAction rail label="See my nine cards" emphasized onPress={beginTurn} />
-          </FeltChoices>}
-          {showing && <View style={[styles.showing, short && styles.shortFeltPanel, canPlayGroup && styles.groupDropReady,
-            canPlayGroup && draggedSlot !== undefined && styles.groupDropActive]} testID="kitti-showing">
-            <Text accessibilityLiveRegion="polite" style={styles.groupDropLabel}>{playPrompt}</Text>
-            <View style={styles.playedGroups}>{showOrder.map(id => {
-              const player = round.players[id];
-              const faceUp = shown.includes(id);
-              const displayName = short && solo && id !== 0 ? `CPU ${id}` : player.name;
-              return <View key={id} style={[styles.shownGroup, showingComplete && id === comparisonWinner && styles.groupDropReady]}>
-                <Text numberOfLines={1} accessibilityLabel={player.name} style={styles.playedName}>{displayName}</Text>
-                <KittiCardFaces cards={faceUp ? player.groups[showing.group] : undefined}
-                  compact={short && showOrder.length === 5} cardRef={index => anchor(`show:${id}:${index}`)} />
+          </View>}
+          {showing && <View style={{width: dx*3, height: dy*2 + 44}} testID="kitti-showing">
+            {!wide && <Text style={styles.prompt}>{playPrompt}</Text>}
+            {showOrder.map(id => {
+              const side = normalizeSeat(id-viewer.id, round.players.length);
+              const [x,y] = offsets[side];
+              const visible = shown.includes(id) && !collecting && !showing.collected;
+              const won = visible && showingComplete && id === comparisonWinner;
+              return <View key={id} style={[styles.played, {width:dx-5, marginLeft:x-(dx-5)/2,
+                marginTop:y-22, transform:[{rotate: x<0 ? '-7deg' : x>0 ? '7deg' : '3deg'}]},
+                won && styles.groupDropReady]} accessible={visible}
+                accessibilityLabel={visible ? `${round.players[id].name}, Group ${groupName}` : undefined}>
+                <KittiCardFaces cards={visible ? round.players[id].groups[showing.group] : undefined}
+                  cardRef={i => anchor(`show:${id}:${i}`)} />
               </View>;
-            })}</View>
-            {canPlayGroup && <Text style={styles.groupDropLabel}>Drag Group {groupName} here</Text>}
-            {waitingForReveal && <FeltChoices title={`Pass to ${viewer.name}`}>
-              <TableAction rail label="Reveal my groups" emphasized onPress={beginTurn} />
-            </FeltChoices>}
+            })}
           </View>}
         </CardTable>
       }>
-        {round.result || settling || waitingForSplit ? null : botTurn ? <TurnPanel player={`${activePlayer?.name} · ${botError ? 'Paused' : showing ? 'Playing…' : 'Arranging…'}`}>
+        {round.result || settling ? null : botTurn ? <TurnPanel player={`${activePlayer?.name} · ${botError ? 'Paused' : showing ? 'Playing…' : 'Arranging…'}`}>
           {!!botError && <>
             <Text style={styles.error}>{botError}</Text>
             <Pressable accessibilityRole="button" style={styles.goldButton} onPress={() => { setBotError(''); setRetry(n => n + 1); }}>
@@ -591,7 +622,6 @@ function KittiCardFaces({ cards, compact, cardRef }: {
   })}</View>;
 }
 
-function Choice({ selected, label, onPress }: { selected: boolean; label: string; onPress: () => void }) { return <Pressable accessibilityRole="button" onPress={onPress} style={[styles.choice, selected && styles.choiceSelected]}><Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text></Pressable>; }
 function normalizeSeat(id: number, count: number) { return ((id % count) + count) % count; }
 function nextSeatFrom(ids: number[], from: number) { return [...ids].sort((a, b) => a - b).find((id) => id > from) ?? [...ids].sort((a, b) => a - b)[0]; }
 function formatChips(value: number) { return `${value.toLocaleString(undefined, { maximumFractionDigits: 2 })} chips`; }
@@ -601,11 +631,7 @@ const styles = StyleSheet.create({
   winningTypes: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
   winningType: { backgroundColor: '#E7E6FF', borderRadius: 8, padding: 6, gap: 4 },
   winningTypeLabel: { textAlign: 'center', color: '#312270', fontSize: 12, fontWeight: '800' },
-  safeArea: { flex: 1, backgroundColor: '#EEF2FF' },
-  setupPage: { padding: 20, paddingBottom: 45 }, eyebrow: { color: '#FFBA36', fontSize: 10, fontWeight: '900', letterSpacing: 1.4, textAlign: 'center' }, setupTitle: { color: '#211A54', fontSize: 34, fontWeight: '900', textAlign: 'center', marginTop: 7 }, setupCopy: { color: '#44476B', fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 8, marginBottom: 15 },
-  label: { color: '#211A54', fontSize: 11, fontWeight: '900', marginTop: 14, marginBottom: 7, letterSpacing: 0.7 }, hint: { color: '#55577A', fontSize: 11, lineHeight: 16, marginTop: 7 }, hintCenter: { color: '#55577A', fontSize: 10, textAlign: 'center', marginTop: 9 },
-  stepper: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', backgroundColor: '#FFF8EA', borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: '#C7CCEE' }, stepButton: { width: 54, minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: '#DADFFC' }, stepText: { fontSize: 25, fontWeight: '800', color: '#211A54' }, stepValue: { width: 58, textAlign: 'center', fontSize: 19, fontWeight: '900', color: '#211A54' },
-  input: { minHeight: 48, backgroundColor: '#FFF8EA', borderWidth: 1, borderColor: '#C7CCEE', borderRadius: 12, paddingHorizontal: 13, color: '#211A54', fontSize: 15, marginBottom: 8 }, choiceRow: { flexDirection: 'row', gap: 9 }, choice: { flex: 1, minHeight: 48, backgroundColor: '#DADFFC', borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' }, choiceSelected: { backgroundColor: '#FFDC7A', borderColor: '#FFBA36' }, choiceText: { color: '#392764', fontWeight: '800' }, choiceTextSelected: { color: '#211A54' },
+  safeArea: { flex: 1, backgroundColor: '#EEF2FF' }, hint: { color: '#55577A', fontSize: 11, lineHeight: 16, marginTop: 7 },
   goldButton: { minHeight: 52, backgroundColor: '#FFBA36', borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 14, paddingHorizontal: 18 }, goldText: { color: '#211A54', fontSize: 14, fontWeight: '900' },
   liveTable: { flex: 1, minHeight: 0 },
   arrangePage: { padding: 4, paddingBottom: 16 }, potBar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 5, width: '100%', backgroundColor: '#211A54', borderRadius: 14, padding: 13 }, potLabel: { color: '#D7DAFF', fontSize: 12, fontWeight: '800' }, potValue: { color: '#FFF8EA', fontSize: 16, fontWeight: '900', marginTop: 3 },
@@ -617,7 +643,7 @@ const styles = StyleSheet.create({
   groupIndex: { color: '#712E27', fontSize: 12, fontWeight: '900', textAlign: 'center' },
   groupCards: { flexDirection: 'row', justifyContent: 'center', gap: 1 },
   groupCard: { flex: 1, minWidth: 0, minHeight: 38, justifyContent: 'center', backgroundColor: '#FFFDF8', borderRadius: 3 },
-  emptyCard: { backgroundColor: 'transparent', borderWidth: 1, borderStyle: 'dashed', borderColor: '#8DAF9D' },
+  emptyCard: { backgroundColor: 'transparent' },
   cardFace: { color: '#211A54', textAlign: 'center', fontSize: 13, lineHeight: 15, fontWeight: '900' },
   smallCardFace: { fontSize: 11 },
   tinyCards: { flexDirection: 'row', gap: 3, marginTop: 5 },
@@ -627,15 +653,9 @@ const styles = StyleSheet.create({
   historyRow: { flexDirection: 'row', gap: 6, marginTop: 6 },
   historyButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: '#E9DFC9' },
   historyText: { color: '#291E64', fontWeight: '800' },
-  showing: { width: '100%', maxWidth: 530, padding: 4, marginTop: 4, gap: 3, borderRadius: 10,
-    backgroundColor: '#154C3B', borderWidth: 2, borderColor: '#9EBEAA' },
-  playedGroups: { flexDirection: 'row', justifyContent: 'center', gap: 3 },
-  shownGroup: { flex: 1, maxWidth: 86, minWidth: 0, backgroundColor: '#103F34', borderWidth: 1, borderColor: 'transparent',
-    borderRadius: 5, padding: 2, gap: 2 },
-  playedName: { color: '#FFF8EA', fontSize: 11, textAlign: 'center', fontWeight: '800' },
+  played: { position: 'absolute', top: '50%', left: '50%', borderWidth: 2, borderColor: 'transparent', borderRadius: 6, padding: 1 },
+  prompt: { color: '#fff', backgroundColor: '#211A54', fontWeight: '800', alignSelf: 'center', position: 'absolute', top: -24 },
   groupDropReady: { borderColor: '#FFD886' },
-  groupDropActive: { backgroundColor: '#765924', borderStyle: 'solid' },
-  groupDropLabel: { color: '#FFF8EA', textAlign: 'center', fontSize: 13, fontWeight: '800' },
   liftedGroup: { opacity: 0 },
   dragLayer: { ...StyleSheet.absoluteFill, zIndex: 20 },
   returnPreview: { position: 'absolute', top: 0, left: 0, ...GROUP_PREVIEW },

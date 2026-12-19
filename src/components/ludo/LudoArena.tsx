@@ -1,5 +1,4 @@
-import type { Launch } from '@/src/components/dice/physics';
-import { DiceCup } from '../dice/DiceTray';
+import { DiceCup, type RollStyle } from '../dice/DiceTray';
 import { StyleSheet, Text, View } from 'react-native';
 import { TableSeatAvatar } from '../TableSeatAvatar';
 import { LudoBoard } from '../LudoBoard';
@@ -19,7 +18,7 @@ type Props = {
   lastFace?: number;
   canRoll: boolean;
   movableTokens: readonly number[];
-  onRoll: (launch: Launch) => void;
+  onRoll: (style: RollStyle) => void;
   onMove: (token: number) => void;
 };
 
