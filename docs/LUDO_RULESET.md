@@ -8,9 +8,9 @@ Eight starred squares (starts and eight positions after each start) prevent capt
 
 Gamepal chooses the first player randomly rather than holding a preliminary dice contest. No roll-count draw limit, stakes, or persistence. Solo opponents are described below. These are explicit product choices. Masters describes a different entry movement and blocking stacks; those are not blended into this preset.
 
-Landscape play places the board beside the seats, dice and move prompt so they fit together on a phone. Each seat shows the player's name, team avatar and home count. The active seat is marked Turn. In the portrait browser layout, the seats and dice stack around the board, with classic seats aligned to their matching corners.
+Landscape play places the board beside the seats and dice controls so they fit together on a phone. Each seat shows the player's name, team avatar and home count. The active seat is marked Turn. In the portrait browser layout, the seats and dice stack around the board, with classic seats aligned to their matching corners.
 
-Each starting yard has four square slots, one per token. Pieces use their team colour with white initials and numbers. Tap the die to roll, then tap a highlighted piece to move it. When pieces stack, a legal piece appears at the front. Open Choose a token by number to move a legal piece covered by a stack or to use full-size buttons.
+Each starting yard has four square slots, one per token. Pieces use their team colour. Tap the cup or drag it to shake the die and release to roll. The number beside the cup shows the result. Auto rolls for human seats during this game. Tap or drag a highlighted piece to move it. When pieces stack, a legal piece appears at the front. Open Choose a token by number to move a legal piece covered by a stack or to use full-size buttons.
 
 ## Solo and expanded boards — 2026-11-28
 

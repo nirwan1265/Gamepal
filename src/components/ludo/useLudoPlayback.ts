@@ -2,17 +2,19 @@ import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Animated, Easing, Platform } from 'react-native';
+import type { Launch, Toss } from '@/src/components/dice/physics';
 import { DICE_BEATS } from '@/src/components/AnimatedDie';
 import { resolveMove, roll, type Ludo, type TokenMove } from '@/src/games/ludo/engine';
 
 type Action = { before: Ludo } & (
-  | { kind: 'roll'; next: Ludo; face: number }
+  | { kind: 'roll'; toss?: Toss; next: Ludo; face: number }
   | ({ kind: 'move' } & ReturnType<typeof resolveMove>)
 );
 
 export type LudoFrame = {
   note: string;
   rolling?: boolean;
+  toss?: Toss;
   face?: number;
   placed?: TokenMove;
   motion?: { tokens: TokenMove[]; progress: Animated.Value };
@@ -26,12 +28,14 @@ export function useLudoPlayback(onSettled: (before: Ludo, after: Ludo) => void) 
   const active = useRef<Action | null>(null);
   const lastAccepted = useRef<Ludo | null>(null);
 
-  const accept = useCallback((before: Ludo, token?: number) => {
+  const accept = useCallback((before: Ludo, token?: number, launch?: Launch) => {
     if (active.current || lastAccepted.current === before || before.winner !== undefined) return;
     let next: Action;
     if (token === undefined) {
       const face = 1 + Math.floor(Math.random() * 6);
-      next = { kind: 'roll', before, face, next: roll(before, face) };
+      const toss = launch?.(face);
+      next = { kind: 'roll', toss, before, face, next: roll(before, face) };
+      if (toss) setFrame({ toss, face, note: before.message });
     } else {
       next = { kind: 'move', before, ...resolveMove(before, token) };
     }
@@ -91,7 +95,9 @@ export function useLudoPlayback(onSettled: (before: Ludo, after: Ludo) => void) 
 
     async function play() {
       if (accepted.kind === 'roll') {
-        for (const [i, ms] of DICE_BEATS.entries()) {
+        if (accepted.toss) {
+          if (!await pause(accepted.toss.duration)) return;
+        } else for (const [i, ms] of DICE_BEATS.entries()) {
           show({ rolling: true, face: (accepted.face + i) % 6 + 1, note: `${name} rolling…` });
           if (!await pause(ms)) return;
         }

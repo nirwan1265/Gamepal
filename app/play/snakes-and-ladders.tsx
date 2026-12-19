@@ -1,7 +1,7 @@
 import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult } from '@/src/components/TableResult';
 import { PlayColumns, useWidePlay } from '@/src/components/PlayColumns';
-import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
+import { ResultDetails, ResultPanel } from '@/src/components/GamePanels';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 import { Stack, useFocusEffect } from 'expo-router';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
@@ -9,7 +9,8 @@ import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, Te
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FINISHES, LEVELS, cellPosition, createGame, generateBoard, nextHeadStep, snakeHead, type Board, type Finish, type Game, type Jump, type Level } from '@/src/games/snakes/engine';
 import { BOARD_WIDTH, CELL, HEAD_MOVE_MS, START_HEIGHT, connectionPath, squareCenter, type Point } from '@/src/games/snakes/paths';
-import { AnimatedDie } from '@/src/components/AnimatedDie';
+import { DiceTray, DiceCup } from '@/src/components/dice/DiceTray';
+import { TableSeatAvatar } from '@/src/components/TableSeatAvatar';
 import type { CardDragPoint } from '@/src/components/CardDragGesture';
 import { measureAnchor } from '@/src/components/CardTransfer';
 import { Pieces, playerColors, TokenFace, TOKEN_SIZE } from '@/src/components/snakes/TurnGraphics';
@@ -276,6 +277,7 @@ export default function SnakesScreen() {
     </ScrollView></ScrollView>
   </View>;
   return <SafeAreaView style={s.page} edges={['left', 'right', 'bottom']}><Stack.Screen options={{title:'Snakes & Ladders'}}/>
+    <DiceTray toss={frame?.toss} face={frame?.face ?? game?.die}>
     <PlayColumns key={game ? 'match' : 'setup'} board={wide ? boardViewport : undefined} contentStyle={game && !wide ? s.match : s.content}>
     {!game ? <>
       <Text style={s.title}>साँप र सिँढी</Text><Text style={s.title}>Snakes & Ladders</Text>
@@ -303,20 +305,25 @@ export default function SnakesScreen() {
       {button('Play this board', startGame)}
     </> : <>
       {!wide && boardViewport}
-      {game.winner !== undefined ? null
-      : <TurnPanel seat={game.current} player={solo && game.current === 0 ? 'Your turn' : `${game.names[game.current]}’s turn`}>
-      <Text accessibilityLiveRegion="polite" style={s.notice}>{frame?.note ?? (solo && game.lastPlayer === undefined ? 'Everyone starts before square 1.' : game.message)}</Text>
-      <View style={s.rollRow}>
-        <AnimatedDie face={frame?.face ?? game.die} rolling={frame?.rolling ?? false}/>
-        <View style={s.rollInfo}>
-          {game.winner === undefined && !confirm && (computerTurn
-            ? !playing && <Text style={s.copy}>Rolling automatically…</Text>
-            : landing === undefined ? button('Roll dice', () => roll(game, !autoMove), playing)
-              : button(`Move to square ${landing}`, confirmMove))}
+      {game.winner === undefined && <>
+        <View style={s.players}>
+          {game.names.map((name, seat) => {
+            const active = seat === game.current;
+            return <View key={seat} accessible accessibilityLabel={`${name}, square ${positions?.[seat]}${active ? ', current turn' : ''}`}
+              style={[s.seat, active && s.activeSeat]}>
+              <TableSeatAvatar seat={seat} active={active} compact />
+              <Text numberOfLines={1} style={s.seatName}>{active ? '▶ ' : ''}{name}</Text>
+            </View>;
+          })}
         </View>
-      </View>
-      {!computerTurn && !confirm && button(`Auto-move: ${autoMove ? 'on' : 'off'}`, toggleAutoMove, playing && landing === undefined)}
-      </TurnPanel>}
+        <DiceCup enabled={!computerTurn && !confirm && !playing}
+          face={frame?.toss ? game.die : frame?.face ?? game.die} rolling={!!frame?.toss || !!frame?.rolling}
+          onRoll={launch => roll(game, !autoMove, launch)} />
+        {!computerTurn && !confirm && <View style={s.options}>
+          {landing !== undefined && button(`Move to square ${landing}`, confirmMove)}
+          {button(`Auto-move: ${autoMove ? 'on' : 'off'}`, toggleAutoMove, playing && landing === undefined)}
+        </View>}
+      </>}
     </>}
     <Text style={s.copy}>{levelNames[board.level]} · {board.finish.toLocaleString()} squares · {board.jumps.length - snakes.length} ladders · {snakes.length} snakes</Text>
     <View style={s.legend}>
@@ -337,6 +344,7 @@ export default function SnakesScreen() {
     }).join('\n')}</Text>}
     {game && (game.winner!==undefined ? null : confirm ? <>{button('Confirm end game', returnToSetup)}{button('Keep playing',()=>setConfirm(false))}</> : button('End game',()=>setConfirm(true),playing))}
   </PlayColumns>
+    </DiceTray>
     <View ref={sceneRef} collapsable={false} pointerEvents="none" style={s.dragLayer}>
       {dragged !== undefined && landing !== undefined && <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
         testID="snakes-drag-preview" style={[s.dragToken, { transform: dragPosition.getTranslateTransform() }]}>
@@ -363,4 +371,9 @@ tail:{backgroundColor:'#453BAB'},
 legend:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:10,padding:8,backgroundColor:'#FFF9E5',borderRadius:8},
 legendItem:{flexDirection:'row',alignItems:'center',gap:4},
 legendText:{color:'#453BAB',fontSize:12,fontWeight:'800'},
-ladderText:{color:'#205E87',fontSize:12,fontWeight:'800'},warningCell:{borderWidth:1,borderColor:'#B54730'},warning:{color:'#85321D'},startStrip:{position:'absolute',left:0,right:0,height:START_HEIGHT,backgroundColor:'#F8E8A1',justifyContent:'center',paddingLeft:54},startLabel:{fontSize:14,fontWeight:'800',color:'#22205A'},rollRow:{flexDirection:'row',gap:8,alignItems:'center'},rollInfo:{flex:1,minWidth:0,gap:6,alignItems:'flex-start'},disabled:{opacity:.55},player:{flexDirection:'row',justifyContent:'space-between',padding:10,backgroundColor:'#FFF'},notice:{fontSize:14,lineHeight:19,fontWeight:'700',color:'#22205A'}});
+ladderText:{color:'#205E87',fontSize:12,fontWeight:'800'},warningCell:{borderWidth:1,borderColor:'#B54730'},warning:{color:'#85321D'},startStrip:{position:'absolute',left:0,right:0,height:START_HEIGHT,backgroundColor:'#F8E8A1',justifyContent:'center',paddingLeft:54},startLabel:{fontSize:14,fontWeight:'800',color:'#22205A'},disabled:{opacity:.55},player:{flexDirection:'row',justifyContent:'space-between',padding:10,backgroundColor:'#FFF'},
+players: { flexDirection: 'row', gap: 5 },
+seat: { flex: 1, minWidth: 0, alignItems: 'center', padding: 3, borderWidth: 2, borderColor: 'transparent', borderRadius: 12, backgroundColor: '#39355c' },
+activeSeat: { borderColor: '#ffbc25', backgroundColor: '#5740a1' },
+seatName: { maxWidth: '100%', fontSize: 13, fontWeight: '800', color: '#fff' },
+});

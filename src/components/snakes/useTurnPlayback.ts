@@ -2,6 +2,7 @@ import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Animated, Easing, Platform } from 'react-native';
+import type { Launch, Toss } from '@/src/components/dice/physics';
 import { DICE_BEATS } from '@/src/components/AnimatedDie';
 import { resolveTurn, type Game, type Turn } from '@/src/games/snakes/engine';
 import { HEAD_MOVE_MS, jumpPath, squareCenter, type Point } from '@/src/games/snakes/paths';
@@ -13,10 +14,11 @@ type Frame = {
   face?: number;
   note: string;
   rolling: boolean;
+  toss?: Toss;
   landing?: number;
   motion?: { moves: Move[]; progress: Animated.Value };
 };
-type Playback = { before: Game; die: number; turn: Turn; manual: boolean };
+type Playback = { toss?: Toss; before: Game; die: number; turn: Turn; manual: boolean };
 
 const STEP_MS = 135;
 
@@ -31,10 +33,14 @@ export function useTurnPlayback(
   const lastStarted = useRef<Game | null>(null);
   const resume = useRef<(() => void) | null>(null);
 
-  const roll = useCallback((before: Game, manual = false) => {
+  const roll = useCallback((before: Game, manual = false, launch?: Launch) => {
     if (active.current || lastStarted.current === before || before.winner !== undefined) return;
     const die = 1 + Math.floor(Math.random() * 6);
-    const accepted = { before, die, turn: resolveTurn(before, die), manual };
+    const accepted = { toss: launch?.(die), before, die, turn: resolveTurn(before, die), manual };
+    if (accepted.toss) setFrame({
+      positions: before.positions, headStep: before.headStep, note: before.message,
+      rolling: false, face: die, toss: accepted.toss,
+    });
     cue('dice');
     active.current = accepted;
     lastStarted.current = before;
@@ -104,6 +110,12 @@ export function useTurnPlayback(
     }
 
     async function play() {
+      // Show the throw on release even on Hard. Resolve head movement and
+      // bites before advancing the token, as prescribed by the turn trace.
+      if (accepted.toss) {
+        if (!await pause(accepted.toss.duration)) return;
+        show({ face: die });
+      }
       follow(squareCenter(before.positions[seat], size));
       if (turn.next.headStep !== before.headStep) {
         show({ headStep: turn.next.headStep, note: 'Snake heads are moving…' });
@@ -121,7 +133,7 @@ export function useTurnPlayback(
         if (!await pause(120)) return;
       }
 
-      for (const [i, beat] of DICE_BEATS.entries()) {
+      if (!accepted.toss) for (const [i, beat] of DICE_BEATS.entries()) {
         show({ face: (die + i) % 6 + 1, rolling: true, note: `${name} rolling…` });
         if (!await pause(beat)) return;
       }

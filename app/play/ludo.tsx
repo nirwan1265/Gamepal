@@ -1,3 +1,4 @@
+import { DiceTray } from '@/src/components/dice/DiceTray';
 import { LudoLook, LudoStyles, useLudoLook } from '@/src/components/ludo/LudoStyles';
 import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult } from '@/src/components/TableResult';
@@ -53,6 +54,7 @@ export default function LudoScreen() {
     <>{game.players.map(p=><View key={p.color} style={s.score}><Text style={{color:colors[p.color],fontWeight:'800'}}>{p.name} · {COLORS[p.color]}</Text><Text>{p.tokens.filter(t=>t===finish).length}/4 home</Text><Text>{p.tokens.map((t,i)=>`${i+1}: ${t===-1 ? 'yard' : t===finish ? 'home' : t>=lane ? `lane ${t-lane+1}` : `track ${t+1}${safe.has(square(p.color,t,game.boardSize)) ? ' ★ safe' : ''}`}`).join(' · ')}</Text></View>)}</>
   );
   return <SafeAreaView edges={['left', 'right', 'bottom']} style={s.page}><Stack.Screen options={{title:'Ludo'}}/>
+  <DiceTray toss={frame?.toss} face={frame?.face ?? lastFace}>
   <ScrollView key={game ? 'match' : 'setup'} contentContainerStyle={[s.content, game && s.matchContent, game && (wide ? { maxWidth: 1040 } : { padding: 4 })]}>
     {!game ? <>
       <Text style={s.title}>लुडो · Ludo</Text>
@@ -74,7 +76,7 @@ export default function LudoScreen() {
     </> : <>
       <LudoLook.Provider value={appearance.look}>
       <LudoArena game={game} frame={frame} lastFace={lastFace} canRoll={canRoll}
-        movableTokens={movableTokens} onRoll={() => { if (canRoll) accept(game); }} onMove={moveToken} />
+        movableTokens={movableTokens} onRoll={launch => { if (canRoll) accept(game, undefined, launch); }} onMove={moveToken} />
       </LudoLook.Provider>
       {canChooseToken && <ResultDetails label="Choose a token by number"><View style={s.tokens}>
         {game.players[game.current].tokens.map((p, i) => <View key={i} style={s.tokenOption}>
@@ -89,6 +91,7 @@ export default function LudoScreen() {
       {game.winner!==undefined ? null : confirmExit ? <>{button('Confirm end game',()=>{setGame(undefined);setConfirmExit(false);})}{button('Keep playing',()=>setConfirmExit(false))}</> : button('End game',()=>setConfirmExit(true),playing)}
     </>}
   </ScrollView>
+  </DiceTray>
     {game?.winner !== undefined && <TableResult surface="board" winnerSeat={game.winner}>
       <ResultPanel
         title={game.players[game.winner].name === 'You' ? 'You win!' : `${game.players[game.winner].name} wins!`}

@@ -131,3 +131,7 @@ Bottom RIGHT: young Nepali woman with deep warm brown complexion, strong angular
 ## Ludo finishes and pieces
 
 Run `node tools/render-ludo.cjs` from the project root with `@napi-rs/canvas` available to regenerate the six Palace yard inlays and eighteen transparent Crown, Pawn and Dharahara sprites in `assets/ludo/`. Slate and Original use native board views. Ludo setup saves the finish and piece separately within the device preference `gamepal.ludo.look.v1`.
+
+## Dice cup
+
+Run `node tools/render-dice.cjs` with `@napi-rs/canvas` available to draw the transparent cup and six red face textures in `assets/dice/`. The app projects the visible faces from the simulated die axes. The tray uses a fixed 120 Hz simulation with gravity, a damped floor bounce, wall reflections, angular drag and a short settling phase. The collision radius approximates the tumbling cube. The die keeps the same pip layout, position and orientation as it moves from the chamber into flight. The game samples its usual random result independently. During the tumble, the simulation blends in a rotation to land on that face.

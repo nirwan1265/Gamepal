@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { Launch } from '@/src/components/dice/physics';
+import { DiceCup } from '../dice/DiceTray';
+import { StyleSheet, Text, View } from 'react-native';
 import { TableSeatAvatar } from '../TableSeatAvatar';
-import { AnimatedDie } from '../AnimatedDie';
 import { LudoBoard } from '../LudoBoard';
 import { useWidePlay } from '../PlayColumns';
 import { boardRules, COLORS, type BoardSize, type Ludo } from '@/src/games/ludo/engine';
@@ -18,7 +19,7 @@ type Props = {
   lastFace?: number;
   canRoll: boolean;
   movableTokens: readonly number[];
-  onRoll: () => void;
+  onRoll: (launch: Launch) => void;
   onMove: (token: number) => void;
 };
 
@@ -49,23 +50,12 @@ export function LudoArena({ game, frame, lastFace, canRoll, movableTokens, onRol
     })}</View>;
   }
 
-  const die = <AnimatedDie face={frame?.face ?? lastFace} rolling={frame?.rolling ?? false} />;
   const board = <View style={[s.rim, wide && { flex: 1, maxWidth: boardSize - 4 }]}>
     <LudoBoard game={game} frame={frame} movableTokens={movableTokens} onMove={onMove} />
   </View>;
-  const dock = game.winner === undefined && <View style={s.dock}>
-      <View style={s.turnText}>
-        <Text accessibilityRole="header" style={s.dockTitle}>{current.name} · {COLORS[current.color]}</Text>
-        <Text accessibilityLiveRegion="polite" style={s.instruction}>
-          {movableTokens.length ? `Rolled ${game.die}. Tap a piece or drag it to its highlighted square.` : frame?.note ?? game.message}
-        </Text>
-      </View>
-      {canRoll ? <Pressable accessibilityRole="button" accessibilityLabel="Roll dice" onPress={onRoll}
-        style={({ pressed }) => [s.roll, pressed && s.pressed]}>
-        {die}
-        <Text style={s.rollLabel}>Roll dice</Text>
-      </Pressable> : <View style={s.dieRest}>{die}</View>}
-  </View>;
+  const dock = game.winner === undefined && <DiceCup
+    enabled={canRoll} onRoll={onRoll} rolling={!!frame?.rolling || !!frame?.toss}
+    face={frame?.toss ? lastFace : frame?.face ?? lastFace} />;
 
   return <View style={[s.arena, wide ? s.wideArena : s.portraitArena]}>
     {wide ? <>
@@ -99,7 +89,7 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: '#526B5D', borderRadius: 11, backgroundColor: '#234539',
   },
   sixSeat: { flexDirection: 'column', gap: 3 },
-  activeSeat: { borderColor: '#F2C974', backgroundColor: '#345346' },
+  activeSeat: { borderColor: '#ffcf59', borderWidth: 2, padding: 4, backgroundColor: '#4d3d76' },
   seatText: { flex: 1, minWidth: 0 },
   sixSeatText: { width: '100%', alignItems: 'center' },
   name: { color: '#FFF8EA', fontSize: 14, fontWeight: '800' },
@@ -109,18 +99,4 @@ const s = StyleSheet.create({
     alignSelf: 'center', width: '100%', maxWidth: 572, padding: 4,
     backgroundColor: '#C19158', borderColor: '#805837', borderWidth: 2, borderRadius: 8,
   },
-  dock: {
-    flexDirection: 'row', alignItems: 'center', minHeight: 88, gap: 8, padding: 6,
-    backgroundColor: '#FFF8EA', borderRadius: 12,
-  },
-  turnText: { flex: 1, minWidth: 0, paddingLeft: 4, gap: 3 },
-  dockTitle: { color: '#17261F', fontSize: 15, fontWeight: '900' },
-  instruction: { color: '#33443A', fontSize: 14, lineHeight: 19, fontWeight: '600' },
-  roll: {
-    alignItems: 'center', justifyContent: 'center', minWidth: 78, minHeight: 76,
-    gap: 2, padding: 4, backgroundColor: '#E9BE67', borderRadius: 10,
-  },
-  pressed: { opacity: 0.76 },
-  rollLabel: { color: '#17261F', fontSize: 13, fontWeight: '900', textAlign: 'center' },
-  dieRest: { alignItems: 'center', minWidth: 78 },
 });

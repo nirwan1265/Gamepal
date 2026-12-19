@@ -12,7 +12,7 @@ export function CardDragGesture({ enabled, vertical, onTap, onPointerTap, onDrag
   onDrag: (point: CardDragPoint, start: CardDragPoint) => void;
   onEnd: (point?: CardDragPoint) => void;
   onNudge?: (direction: -1 | 1) => void;
-  onContact?: (active: boolean) => void;
+  onContact?: (active: boolean, start?: CardDragPoint) => void;
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
@@ -25,7 +25,7 @@ export function CardDragGesture({ enabled, vertical, onTap, onPointerTap, onDrag
     onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
       !!live.current.vertical && live.current.enabled && Math.abs(dy) >= DRAG_DISTANCE && Math.abs(dy) > Math.abs(dx),
     onPanResponderGrant: (_, gesture) => {
-      live.current.onContact?.(true);
+      live.current.onContact?.(true, { x: gesture.x0, y: gesture.y0 });
       nativeDrag.current = !!live.current.vertical;
       if (nativeDrag.current) {
         const point = { x: gesture.x0, y: gesture.y0 };
@@ -76,7 +76,7 @@ export function CardDragGesture({ enabled, vertical, onTap, onPointerTap, onDrag
     function down(event: PointerEvent) {
       if (event.button !== 0 || !event.isPrimary || pointer) return;
       pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, dragged: false };
-      live.current.onContact?.(true);
+      live.current.onContact?.(true, { x: pointer.x, y: pointer.y });
       suppressClick = false;
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);

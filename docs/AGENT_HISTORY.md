@@ -2,6 +2,16 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-07T09:53:23+05:45 — Codex
+
+- Added four original Nepali-inspired portrait avatars as layered, Inkscape-editable SVGs with matching app PNGs. Settings equips one per numbered seat and stores choices locally. Card-table seats, Ludo seats, and the other board games' turn panels display the selected portrait.
+- Verified strict TypeScript, all 276 tests, and the Expo web export. Browser checks covered the settings layout, equipping an avatar, persistence after reload, and changing seats. Physical-phone appearance and touch checks remain open. Next, try the portraits at actual seat size on iOS and Android.
+
+### 2026-12-06T20:07:40-05:00 — Codex
+
+- Increased landscape card faces, seat icons, labels, and rail actions across the nine card games. Marriage cards extend above the rail, and the stock stays centered in the playable felt clear of the hand. Call Break still fits 13 separately tappable cards. Increased board labels, player markers, and counts in the five board games.
+- Verified strict TypeScript, 288 tests, and Expo exports for web, iOS, and Android. Checked all card tables at 568×320 and 844×390, all five boards at 568×320, Marriage touch draws and throws, Call Break drag to play, Flash wager drag, Kitti grouping, and the Snakes & Ladders roll control. Physical iPhone playtesting remains open.
+
 ### 2026-12-06T19:28:03-05:00 — Codex
 
 - Enlarged the landscape Marriage hand and felt cards and returned the stock to the middle of the felt. The dealer stays in the top recess. Throws aimed over the stock land beside it.
