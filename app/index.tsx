@@ -68,13 +68,13 @@ function Quests({ close }: { close: () => void }) {
 export default function HomeScreen() {
   const router = useRouter();
   const { avatarForSeat } = useAvatars();
-  const [filter, setFilter] = useState<'All' | 'Card' | 'Board'>('All');
+  const [filter, setFilter] = useState<'All' | 'Card' | 'Board' | 'Outdoor'>('All');
   const [shop, setShop] = useState<ShopTab>();
   const [quests, setQuests] = useState(false);
   const { width, height, fontScale } = useWindowDimensions();
   const { left, right } = useSafeAreaInsets();
   const usable = Math.min(width - left - right, 1120);
-  const compact = usable < 885 * fontScale;
+  const compact = usable < 980 * fontScale;
   const iconsOnly = usable < 1080 * fontScale;
   const stack = usable < 590 * fontScale;
   const small = usable < 710;
@@ -84,10 +84,10 @@ export default function HomeScreen() {
   const vertical = tile < 200 || fontScale > 1.2;
   const size = vertical ? Math.min(108, tile * .56) : Math.min(tile * .45, height < 400 ? 84 : 126);
   const filters = <View style={styles.filters}>
-    {(['All', 'Card', 'Board'] as const).map(kind =>
+    {(['All', 'Card', 'Board', 'Outdoor'] as const).map(kind =>
       <Pressable accessibilityRole="button" key={kind} accessibilityLabel={kind + ' games'} accessibilityState={{ selected: filter === kind }}
-        onPress={() => setFilter(kind)} style={[styles.tab, usable < 1060 * fontScale && styles.slim, kind === filter && styles.active]}>
-        <Text style={[s.type, styles.tabText, filter === kind && styles.activeText]}>{kind === 'All' ? 'All games' : kind + 's'}</Text>
+        onPress={() => setFilter(kind)} style={[styles.tab, styles.slim, kind === filter && styles.active]}>
+        <Text style={[s.type, styles.tabText, filter === kind && styles.activeText]}>{kind === 'All' ? 'All games' : kind === 'Outdoor' ? 'Outdoor' : kind + 's'}</Text>
       </Pressable>)}
   </View>;
   return <ImageBackground source={stadium} imageStyle={s.fill} resizeMode={width > height ? "stretch" : "cover"} style={styles.screen}>

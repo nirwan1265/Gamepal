@@ -1,6 +1,7 @@
+import { TrainingPanel } from '@/src/arcade/TrainingPanel';
 import { Shop } from '@/src/arcade/ShopModal';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useState, useRef, type ComponentRef } from 'react';
 import { Image, ImageBackground, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Lettering, Popup, Raised, s } from '@/src/arcade/Arcade';
@@ -61,11 +62,12 @@ function Rules({ game }: { game: Game }) {
   </>;
 }
 
-type Panel = 'Play' | 'Shop' | 'Stats' | 'Rules';
+type Panel = 'Play' | 'Shop' | 'Stats' | 'Rules' | 'Skills' | 'Stars';
 
 export default function GameScreen() {
   const router = useRouter();
   const { slug } = useLocalSearchParams<{ slug: string }>();
+  const panelScroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [panel, setPanel] = useState<Panel>();
   const game = games.find(candidate => candidate.slug === slug);
   const { width, height, fontScale } = useWindowDimensions();
@@ -99,14 +101,23 @@ export default function GameScreen() {
         <View style={[styles.actions, wide && styles.grow, short && styles.smallGap]}>
           {(['Play', 'Shop', 'Stats'] as const).map((item, index) =>
             <Raised key={item} label={item} color={['#eb393a', '#7130cf', '#1965d9'][index]}
-              style={[styles.button, !index && styles.play, short && styles.short]} onPress={() => setPanel(item)}>
+              style={[styles.button, !index && styles.play, short && styles.short]}
+              onPress={() => item === 'Play' && game.kind === 'Outdoor'
+                ? router.push({ pathname: `/play/${game.slug}`, params: { mode: 'solo' } })
+                : setPanel(item)}>
               <Lettering size={short ? (index ? 24 : 33) : (index ? 30 : 42)}>{item}</Lettering>
             </Raised>)}
+          {slug === 'volleyball' &&
+            <Raised label="Skills" color="#c0690a" style={[styles.button, short && styles.short]} onPress={() => setPanel('Skills')}>
+              <Lettering size={24}>★ Skills</Lettering>
+            </Raised>}
         </View>
       </ScrollView>
-      {panel === 'Shop' ? <Shop initial={game.kind === 'Card' ? 'tables' : 'skins'} close={() => setPanel(undefined)} /> :
-        panel && <Popup title={panel === 'Play' ? 'Play ' + title : panel} close={() => setPanel(undefined)}>
-        {panel === 'Play' ? <>
+      {panel === 'Shop' || panel === 'Stars' ? <Shop initial={game.kind === 'Outdoor' ? 'stars' : game.kind === 'Card' ? 'tables' : 'skins'} close={() => setPanel(panel === 'Stars' ? 'Skills' : undefined)} /> :
+        panel && <Popup scrollRef={panelScroll} title={panel === 'Play' ? 'Play ' + title : panel} close={() => setPanel(undefined)}>
+        {panel === 'Skills' ?
+          <TrainingPanel showUpgrade={() => panelScroll.current?.scrollTo({ y: 0, animated: false })}
+            shop={() => setPanel('Stars')} /> : panel === 'Play' ? <>
           <Text style={s.copy}>{game.summary}</Text>
           {(['solo', 'local'] as const).map(mode =>
             <Raised key={mode} color={mode === 'solo' ? '#d92a64' : '#246adc'} label={mode === 'solo' ? 'Solo' : 'Local players'}

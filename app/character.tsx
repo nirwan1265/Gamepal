@@ -16,7 +16,7 @@ import { previews } from '@/src/character/previews';
 import { Stage } from '@/src/character/Stage';
 import type { Focus } from '@/src/character/render';
 
-const tabs = ['Looks', 'Body', 'Face', 'Hair', 'Style', 'Ink'] as const;
+const tabs = ['Looks', 'Body', 'Face', 'Hair', 'Style', 'Gear', 'Ink'] as const;
 type Tab = (typeof tabs)[number];
 const focusFor: Record<Tab, Focus> = {
   Looks: 'Full',
@@ -24,6 +24,7 @@ const focusFor: Record<Tab, Focus> = {
   Face: 'Face',
   Hair: 'Face',
   Style: 'Full',
+  Gear: 'Detail',
   Ink: 'Detail',
 };
 const labels: Record<keyof Look, string> = {
@@ -44,6 +45,9 @@ const labels: Record<keyof Look, string> = {
   hat: 'Headwear',
   fabric: 'Main color',
   trim: 'Accent color',
+  earrings: 'Earrings',
+  bangles: 'Bangles',
+  necklace: 'Necklace',
   tattoo: 'Forearm tattoo',
 };
 const names: Record<keyof typeof palettes, string[]> = {
@@ -135,7 +139,8 @@ export default function Character() {
     } else if (key === 'hair' && look.hat === 'Topi')
       setLook({ ...look, hair: value as Look['hair'], hat: 'None' });
     else setLook({ ...look, [key]: value });
-    if (key === 'hat') setFocus('Face');
+    if (key === 'hat' || key === 'earrings') setFocus('Face');
+    if (key === 'necklace' || key === 'bangles') setFocus('Detail');
     if (key === 'outfit' || key === 'fabric' || key === 'trim') setFocus('Full');
   }
   function row(key: keyof typeof choices, showTitle = true) {
@@ -311,6 +316,13 @@ export default function Character() {
                     {row('hat')}
                   </>
                 )}
+                {tab === 'Gear' && (
+                  <>
+                    {row('earrings')}
+                    {row('bangles')}
+                    {row('necklace')}
+                  </>
+                )}
                 {tab === 'Ink' && (
                   <>
                     {row('tattoo')}
@@ -359,6 +371,7 @@ const s = StyleSheet.create({
   tab: {
     minWidth: 44,
     flex: 1,
+    flexBasis: '14%',
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',

@@ -1,5 +1,9 @@
 # Game rules research
 
+Table Tennis uses the [Gamepal arcade singles preset](./TABLE_TENNIS_RULESET.md) with alternating service every two points.
+
+Volleyball uses the original [Gamepal doubles house preset](./VOLLEYBALL_RULESET.md) for first-to-five solo matches.
+
 29 supports four-seat local play and solo with a computer partner. Its two-part deal, auction, hidden trump and team scoring follow the [Nepali Games guide](https://nepali.games/29/how-to-play). See [TWENTY_NINE_RULESET.md](./TWENTY_NINE_RULESET.md) for the named preset and variants.
 
 Chess supports two-player local play and three offline computer levels. The [Chess preset](./CHESS_RULESET.md) documents the [FIDE move rules](https://handbook.fide.com/chapter/e012023) and Gamepal’s automatic draw policy for casual play.

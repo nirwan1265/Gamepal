@@ -1,0 +1,40 @@
+# Gamepal Volleyball
+
+`gamepal-volleyball-v2` is a local arcade doubles game. You and a computer partner wear blue against two red computer players. First to five wins. Each rally scores one point and the winner serves next.
+
+## Controls
+
+The blue ring marks your player. The yellow ring shows where to meet an incoming ball or where your aimed shot will land. Drag the right stick in any direction. It fades as you move and recenters when you let go. Settings swaps the stick and the four action buttons and remembers that choice on this device.
+
+| Control | Keyboard | Action |
+| --- | --- | --- |
+| Stick | Arrow keys | Run in both court dimensions or steer the dotted target. |
+| Bottom | S or J | Float serve, bump, set on the second touch or return the third over the net. |
+| Top | W, K or Space | Jump serve, jump to attack, or jump at the net to block. |
+| Right | D or L | Spike near the top of a serve toss, or attack a descending set. |
+| Left | I | Dive toward the stick direction or, with a neutral stick, toward the ball. |
+
+## Rally
+
+- Aim behind the back line. Tap Float, or tap Jump and then Spike between 0.24 and 0.70 seconds into the toss. A mistimed jump serve loses the point.
+- Each side gets up to three touches, alternating players. A block redirects the shot and starts a new receiving sequence.
+- Move under a set and jump, then tap Spike. Spike also starts a jump from the ground. A quick tap targets the same distance beyond the net as your player stands from it, in the same lane, within the target bounds.
+- Hold Spike for 0.12 seconds to steer the dotted path. Release while the descending ball is within reach. The attack expires after 0.77 seconds and the ball keeps moving throughout.
+- Ground contact inside a court loses the point for that side. Net shots and outs lose the point for the hitter.
+
+## Skills and stars
+
+Both [Table Tennis](./TABLE_TENNIS_RULESET.md) and Volleyball award 25 stars for a win or 10 for a completed loss. Quitting earns nothing. Open **Outdoor → Volleyball → Skills** to pick a rating. Each starts at 50. The first point costs 100 stars, then each point in that same skill costs 10 more than the last. Each rating caps at 100.
+
+| Rating | Ability | Effect at 100 compared with 50 |
+| --- | --- | --- |
+| Power | Power Spike | Up to 18% shorter spike flight, subject to net clearance |
+| Jump | Jump Serve | 14% higher jumps and 0.07 seconds less jump serve flight time |
+| Speed | Flying Save | 21% higher target speed when running and diving |
+| Blocking | Iron Block | 0.41 extra court units of depth reach and 0.27 extra height |
+| Receiving | Precision Set | 0.30 extra pass reach and 0.21 extra height, with set depth error removed |
+| Serving | Curve Serve | Angled float serves bend more, with the curve factor rising from 1.15 to 2.45 |
+
+The tiers are Rookie (1–49), Average (50–59), Skilled (60–69), Advanced (70–84), Expert (85–99) and Elite (100). Bonuses scale linearly from the baseline and apply only to your Volleyball player. All computers stay at 50. Stars and ratings use the current profile's progress save. The USD packs are previews only.
+
+The saved studio character supplies your head, hair, build and accessories. Teams use standard match heights and jerseys. Clothing has no effect on skills. The game uses seeded decisions and 1/120 second steps. Settings and quit confirmation pause play.

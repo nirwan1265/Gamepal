@@ -50,6 +50,8 @@ function GameStack() {
         <Stack.Screen name="play/twenty-nine" options={{ title: '29' }} />
         <Stack.Screen name="play/joker" options={{ title: 'Joker table' }} />
         <Stack.Screen name="play/in-between" options={{ title: 'In Between table' }} />
+        <Stack.Screen name="play/table-tennis" options={{headerShown:false}} />
+        <Stack.Screen name="play/volleyball" options={{ headerShown: false }} />
         <Stack.Screen name="play/ludo" options={{ orientation: boardOrientation, title: 'Ludo board' }} />
         <Stack.Screen name="play/baghchal" options={{ orientation: boardOrientation, title: 'Baghchal' }} />
         <Stack.Screen name="play/chess" options={{ orientation: boardOrientation, title: 'Chess' }} />

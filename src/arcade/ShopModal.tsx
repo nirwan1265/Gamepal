@@ -1,3 +1,4 @@
+import { StarPacks } from './TrainingPanel';
 import { useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +9,7 @@ import { backs, boards, packs, skins, type Currency, type SkinId } from './shop'
 import { cardBacks, icons, packArt, shopIcon } from './shopArt';
 import { useWallet } from './WalletProvider';
 
-const tabs = { skins: 'Skins', tables: 'Tables', coins: 'Coins', cash: 'Cash' };
+const tabs = { skins: 'Skins', tables: 'Tables', coins: 'Coins', cash: 'Cash', stars: 'Stars' };
 export type ShopTab = keyof typeof tabs;
 const num = (v: number) => v.toLocaleString('en-US');
 const gold = '#ffda49';
@@ -136,7 +137,7 @@ export function Shop({ initial, close }: { initial: ShopTab; close: () => void }
                   <Text style={[s.type, styles.tabLabel, tab === key && styles.dark]}>{tabs[key]}</Text>
                 </Pressable>)}
             </View>
-            {tab === 'tables' ? <TableDesignPicker shop /> : tab === 'skins' ?
+            {tab === 'stars' ? <StarPacks /> : tab === 'tables' ? <TableDesignPicker shop /> : tab === 'skins' ?
               <View style={styles.grid}>
                 {([backs, boards] as const).map(group => <View key={group === backs ? 'back' : 'board'}
                   style={{ width: columns === 6 ? itemWidth * 3 + 16 : '100%', gap: 6 }}>

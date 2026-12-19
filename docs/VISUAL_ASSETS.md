@@ -2,9 +2,17 @@
 
 The catalog illustrations and board textures were generated with the built-in ImageGen tool. The atlases were split into individual JPEGs for the app.
 
+## Table Tennis
+
+Run `node tools/render-tennis.cjs` with `@napi-rs/canvas` available to generate the stadium, catalog tile and two paddles under `assets/arcade/`. The perspective table, net, bounce markers and animated rally are in `src/components/table-tennis/Table.tsx`.
+
+## Volleyball
+
+Run `node tools/render-volleyball.cjs` with `@napi-rs/canvas` available to generate the illustrated valley panorama and volleyball tile under `assets/arcade/`. The court and net are scalable SVG. The game renderer in `src/components/volleyball/render.ts` uploads four studio meshes once and uses the limb ranges in `src/character/model.ts` to pose each athlete. The trajectory, contact markers and spinning ball share the court projection.
+
 ## Character studio
 
-The profile opens `app/character.tsx`. Under `src/character/`, `catalog.ts` defines presets, palettes and the saved look. `geometry.ts`, `head.ts` and `model.ts` build original triangle meshes. `render.ts` shades the model and animates blinking and breathing. `Stage.tsx` handles rotation, camera framing and Reduce Motion. The guest or test account stores one editable look under `gamepal.character.v1`. Comic portraits are still used during games.
+The profile opens `app/character.tsx`. Under `src/character/`, `catalog.ts` defines presets, palettes and the saved look. `geometry.ts`, `head.ts`, `wardrobe.ts` and `model.ts` build original triangle meshes for the character, facial hair, outfits and jewelry. `render.ts` shades the model and animates blinking and breathing. `Stage.tsx` handles rotation, camera framing and Reduce Motion. The guest or test account stores one editable look under `gamepal.character.v1`. Comic portraits are still used during games.
 
 After changing presets or geometry, run `node tools/render-character.cjs` from the repository root with Chrome installed and Playwright and esbuild available to Node. Those are offline tooling requirements only. The script renders 160×160 PNGs in `assets/character/` and rewrites `src/character/previews.ts` with static asset imports so the selection grid needs no additional GL contexts. Each outfit uses the first starter wearing it, or falls back to fitting it on the first female starter.
 

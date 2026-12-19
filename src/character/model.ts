@@ -1,5 +1,6 @@
 import type { Look } from './catalog';
 import { Model, tone, tau, type Ring } from './geometry';
+import { details, wrist } from './wardrobe';
 import { head } from './head';
 
 export function buildModel(l: Look) {
@@ -12,8 +13,11 @@ export function buildModel(l: Look) {
     daura = o === 'Daura',
     patasi = o === 'Haku Patasi',
     robe = o === 'Chuba',
-    armor = o === 'Knight',
+    armor = o === 'Knight' || o === 'Sun knight',
     gala = o === 'Gala';
+  const gown = o === 'Crystal gown' || o === 'Rose gown';
+  const coat = o === 'Lab coat';
+  const cloth = coat ? '#fff7ed' : o === 'Vampire' ? '#38172e' : o === 'Ripped denim' ? '#285799' : c;
   const skirt = patasi || robe || (gala && !male);
   const [bulk, shoulders, waist] = {
     Petite: [0.86, 0.86, 0.85],
@@ -27,8 +31,9 @@ export function buildModel(l: Look) {
   const hip = (male ? 0.432 : 0.495) * bulk,
     mid = (male ? 0.43 : 0.383) * waist + (hood ? 0.066 : 0);
   const depth = 0.335 * (0.7 + 0.3 * waist) + (hood ? 0.046 : 0);
-  const pants = daura ? '#f4eadc' : track ? c : '#242342',
-    metal = '#9badc8',
+  const pants =
+      o === 'Ripped denim' ? '#294a77' : o === 'Ogre' ? '#493235' : daura ? '#f4eadc' : track ? c : '#242342',
+    metal = o === 'Sun knight' ? '#efad38' : '#9badc8',
     white = '#fff8ed',
     gold = '#ffbc38';
   const bottom = daura ? 1.337 : 1.777;
@@ -44,7 +49,7 @@ export function buildModel(l: Look) {
     [3.266, 0.211, 0.212],
     [3.259, 0.01, 0.01],
   ];
-  m.rings(armor ? metal : c, suit, 36, armor ? 0.4 : 0.09);
+  m.rings(armor ? metal : cloth, suit, 36, armor ? 0.4 : 0.09);
   m.rings(skin, [
     [3.091, 0.203, 0.2],
     [3.37, 0.181, 0.185],
@@ -126,10 +131,11 @@ export function buildModel(l: Look) {
     }
   }
   for (const s of [-1, 1]) {
+    const legStart = m.vertices.length / 11;
     const x = s * hip * 0.59,
       leg = 0.229 * bulk,
       boot = 0.213 * bulk;
-    if (!skirt) {
+    if (!skirt && !gown) {
       m.rings(jersey ? skin : pants, [
         [0.145, 0.115, 0.13, 0, x],
         [0.37, 0.14 * bulk, 0.146, 0, x],
@@ -156,6 +162,19 @@ export function buildModel(l: Look) {
           [0.562, 0.188 * bulk, 0.22, -0.02, x],
         ]);
       }
+      if (o === 'Ripped denim') {
+        for (let i = 0; i < 3; i++) {
+          const y = 0.725 + i * 0.148;
+          m.ball(i === 1 ? skin : '#172042', x, y, 0.176 + i * 0.012, 0.138, 0.039, 0.021, s * 0.15, 12);
+          m.ball('#b6d7ea', x, y - 0.023, 0.19 + i * 0.012, 0.151, 0.012, 0.018, s * 0.15, 10);
+        }
+      }
+      if (o === 'Hip hop')
+        m.rings(pants, [
+          [0.358, leg * 0.88, 0.178, 0, x],
+          [0.494, leg * 1.14, 0.234, 0, x],
+          [1.61, leg * 1.23, 0.307, 0, x],
+        ]);
       if (track)
         m.stroke(t, [
           [x + s * leg, 0.42, 0, 0.005],
@@ -187,6 +206,8 @@ export function buildModel(l: Look) {
       24,
     );
     for (let i = 0; i < 3; i++) m.ball(t, x, 0.256 - i * 0.022, 0.296 + i * 0.052, 0.105, 0.019, 0.022, 0, 10);
+    const armStart = m.vertices.length / 11;
+    m.limbs.push({ first: legStart, end: armStart, side: s, arm: false, pivot: x });
     // Arms taper from the shoulder and turn forward at the wrist.
     const r = 0.181 * bulk,
       arm = chest + 0.153 + Math.max(0, mid - chest);
@@ -202,10 +223,14 @@ export function buildModel(l: Look) {
       [2.932, r, r, 0, sx],
       [3.047, 0.08, 0.096, 0, sx],
     ]);
-    const sleeve = jersey || patasi || (gala && !male) || armor ? 2.67 : 2.219;
+    const sleeve = coat
+      ? 1.93
+      : gown || o === 'Ogre' || o === 'Ripped denim' || jersey || patasi || (gala && !male) || armor
+        ? 2.67
+        : 2.219;
     const cuff = sleeve > 2.6 ? ax - s * 0.058 : ax;
     m.rings(
-      armor ? metal : c,
+      armor ? metal : cloth,
       [
         [sleeve, 0.06, 0.06, 0, cuff],
         [sleeve, r * 1.19, r * 1.17, 0, cuff],
@@ -240,7 +265,9 @@ export function buildModel(l: Look) {
         12,
       );
     m.ball(skin, hand - s * 0.116, 1.55, 0.301, 0.098, 0.146, 0.092, -s * 0.56);
+    wrist(m, l, hand - s * 0.016, r, s);
     if (s === 1) tattoo(m, l, arm, r);
+    m.limbs.push({ first: armStart, end: m.vertices.length / 11, side: s, arm: true, pivot: sx });
     if (jersey || track) {
       m.stroke(t, [
         [0, 2.71, depth + 0.101, 0.039],
@@ -312,7 +339,9 @@ export function buildModel(l: Look) {
       [0, 2.873, depth + 0.094, 0.02],
       [0, 3.224, 0.293, 0.018],
     ]);
-  if (jersey || armor) m.ball(gold, 0, 2.406, depth + 0.047, 0.083, 0.106, 0.043, 0, 10, 0.4);
+  if ((jersey || armor) && l.necklace === 'None')
+    m.ball(gold, 0, 2.406, depth + 0.047, 0.083, 0.106, 0.043, 0, 10, 0.4);
+  details(m, l, { bulk, hip, mid, depth, chest });
   m.offset = 3.345 * m.height + 0.84;
   head(m, l);
   return m;

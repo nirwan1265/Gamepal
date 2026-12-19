@@ -28,6 +28,8 @@ const unit = (a: Point): Point => {
 export class Model {
   vertices: number[] = [];
   indices: number[] = [];
+  // Contiguous limb ranges for posing a finished model without rebuilding it.
+  limbs: { first: number; end: number; side: number; arm: boolean; pivot: number }[] = [];
   offset = 0;
   blink = 0;
   height = 1;

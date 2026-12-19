@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref, ComponentRef } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { gloss } from './art';
@@ -26,7 +26,7 @@ export function Lettering({ children, size, color = 'white' }: { children: strin
   </View>;
 }
 
-export function Popup({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+export function Popup({ title, close, children, scrollRef }: { scrollRef?: Ref<ComponentRef<typeof ScrollView>>; title: string; close: () => void; children: ReactNode }) {
   return <Modal supportedOrientations={['landscape']} visible transparent animationType="fade" onRequestClose={close}>
     <SafeAreaView style={s.dimmer}>
       <Pressable accessibilityLabel="Dismiss" style={StyleSheet.absoluteFill} onPress={close} />
@@ -35,7 +35,7 @@ export function Popup({ title, close, children }: { title: string; close: () => 
           <Text accessibilityRole="header" style={[s.type, s.heading]}>{title}</Text>
           <Raised label="Close" onPress={close} color="#da315f" style={s.square}><Text style={s.icon}>×</Text></Raised>
         </View>
-        <ScrollView contentContainerStyle={s.body}>{children}</ScrollView>
+        <ScrollView ref={scrollRef} contentContainerStyle={s.body}>{children}</ScrollView>
       </View>
     </SafeAreaView>
   </Modal>;

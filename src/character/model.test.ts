@@ -19,6 +19,14 @@ describe('character studio', () => {
   it('produces finite indexed triangles within the mobile vertex budget', () => {
     const looks = [
       ...presets.map((p) => p.look),
+      ...choices.outfit.map((outfit, i) => ({
+        ...presets[i % presets.length].look,
+        outfit,
+        earrings: choices.earrings[i % choices.earrings.length],
+        bangles: choices.bangles[i % choices.bangles.length],
+        necklace: choices.necklace[i % choices.necklace.length],
+        beard: choices.beard[i % choices.beard.length],
+      })),
       ...choices.hair.map((hair, i) => ({
         ...presets[0].look,
         hair,

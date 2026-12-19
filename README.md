@@ -2,9 +2,15 @@
 
 **[Play Gamepal in your browser](https://nirwan1265.github.io/Gamepal/)**
 
-Choose any game to play solo or with friends on the same device. Guest progress stays in this browser. The account and multiplayer Chess pilot runs locally for development.
+Play solo or choose a supported game to play with friends on the same device. Guest progress stays in this browser. The account and multiplayer Chess pilot runs locally for development.
 
-A cross-platform mobile home for Nepali games and tabletop classics, built with Expo and React Native for iOS and Android.
+A cross-platform mobile home for Nepali games, tabletop classics and outdoor sports, built with Expo and React Native for iOS and Android.
+
+**Outdoor → Volleyball** starts a [2v2 arcade match](docs/VOLLEYBALL_RULESET.md) with a computer partner. Drag the stick to aim and tap Float to serve. Tap Spike for a mirrored shot or hold, steer and release before the ball drops. Start with the default character or choose a look in the profile studio.
+
+**Outdoor → Table Tennis** opens a [singles match](docs/TABLE_TENNIS_RULESET.md). Move the blue paddle, angle a spin shot or time a smash. Both sports support touch controls, arrow keys for movement and aiming, and WASD for actions. Use landscape for the widest view.
+
+Finish either sport for 25 stars per win or 10 per loss. Spend stars in **Volleyball → Skills** to train one of six abilities. The first upgrade in each costs 100 stars. Shop prices for star packs are previews only.
 
 The app includes playable local drafts of Marriage, Flash/Faras, Kitti, Call Break, 29, Joker, In Between, Ludo, Carrom, Snakes & Ladders, Baghchal, Dhumbal, Jutpatti, and Chess. Marriage, Flash, Kitti, Call Break, In Between, Ludo, Carrom, Dhumbal, and Jutpatti support solo computer opponents at Easy, Medium, and Hard. 29 supports local four-player matches and solo play with a computer partner. Ludo offers classic 2–4 and six-arm 2–6 player boards. Joker supports solo against random computers. Snakes & Ladders offers nine fixed boards across Easy, Medium, and Hard for solo or local play. Baghchal includes a beginner guide, highlighted legal moves, and solo play as Tigers or Goats against an Easy, Medium, or Hard computer; two-player local play is also available. Chess offers untimed local play and Easy, Medium, and Hard offline opponents, with a choice of White or Black. Guest profiles work offline. The optional [local account and Chess pilot](docs/ACCOUNT_PILOT.md) supports test accounts, recovery, friends and multiplayer Chess on one development computer.
 

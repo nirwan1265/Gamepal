@@ -45,8 +45,43 @@ export function head(m: Model, l: Look) {
   for (const s of [-1, 1]) {
     m.ball(skin, s * w, -0.135, -0.025, 0.153, 0.215, 0.138, -s * 0.33);
     m.ball(blush, s * (w + 0.038), -0.14, 0.077, 0.074, 0.12, 0.035, -s * 0.33);
-    if (!male || l.outfit === 'Gala')
-      m.ball(gold, s * (w + 0.026), -0.315, 0.082, 0.051, 0.063, 0.045, 0, 12, 0.5);
+    if (l.earrings !== 'None') {
+      const ex = s * (w + 0.034);
+      m.ball(gold, ex, -0.292, 0.097, 0.052, 0.058, 0.047, 0, 12, 0.5);
+      if (l.earrings === 'Hoops')
+        m.surface(
+          gold,
+          20,
+          (a, i) => {
+            const b = (i * tau) / 20;
+            return [
+              ex + (0.109 + 0.021 * Math.cos(a)) * Math.sin(b),
+              -0.439 + (0.152 + 0.021 * Math.cos(a)) * Math.cos(b),
+              0.115 + 0.021 * Math.sin(a),
+            ];
+          },
+          10,
+          0.6,
+        );
+      if (l.earrings === 'Drops' || l.earrings === 'Pearls') {
+        m.stroke(gold, [
+          [ex, -0.29, 0.1, 0.018],
+          [ex, -0.47, 0.12, 0.017],
+        ]);
+        if (l.earrings === 'Pearls') m.ball('#fff9f1', ex, -0.488, 0.12, 0.085, 0.092, 0.084, 0, 14, 0.39);
+        else
+          m.rings(
+            l.trim,
+            [
+              [-0.625, 0.004, 0.004, 0.12, ex],
+              [-0.511, 0.087, 0.086, 0.12, ex],
+              [-0.399, 0.005, 0.005, 0.12, ex],
+            ],
+            7,
+            0.61,
+          );
+      }
+    }
     const [ex, ey, tilt] = {
       Open: [0.21, 0.162, 0.065],
       Almond: [0.217, 0.116, 0.115],
@@ -180,7 +215,64 @@ export function head(m: Model, l: Look) {
   lips(-1);
   lips(1);
   lips(0);
-  if (beard !== 'None') {
+  if (beard === 'Handlebar' || beard === 'Van Dyke' || beard === 'Pencil') {
+    for (const s of [-1, 1]) {
+      const r = beard === 'Pencil' ? 0.022 : 0.056;
+      const y = mouthY + 0.076;
+      m.stroke(h, [
+        [0, y, 0.78, r * 0.25],
+        [s * 0.122, y + 0.025, 0.777, r],
+        [s * 0.257, y, 0.717, r * 0.83],
+        [s * 0.36, y + 0.024, 0.645, r * 0.33],
+        [s * 0.405, y + (beard === 'Handlebar' ? 0.123 : 0.021), 0.62, 0.003],
+      ]);
+    }
+    if (beard === 'Van Dyke')
+      m.rings(h, [
+        [-chin - 0.21, 0.01, 0.01, 0.47],
+        [-chin + 0.015, 0.155, 0.135, 0.513],
+        [-chin + 0.142, 0.111, 0.061, 0.624],
+        [mouthY - 0.09, 0.012, 0.01, 0.699],
+      ]);
+  } else if (beard === 'Chin strap' || beard === 'Sideburns') {
+    for (const s of [-1, 1]) {
+      m.stroke(h, [
+        [s * w * 0.95, 0.135, 0.14, 0.045],
+        [s * w * 0.961, -0.22, 0.15, 0.076],
+        [s * (j + w) * 0.45, -0.414, 0.315, beard === 'Sideburns' ? 0.11 : 0.056],
+      ]);
+      if (beard === 'Chin strap')
+        m.stroke(h, [
+          [s * (j + w) * 0.45, -0.414, 0.315, 0.057],
+          [s * j * 0.73, -chin + 0.13, 0.47, 0.064],
+          [s * j * 0.41, -chin + 0.034, 0.526, 0.069],
+          [0, -chin + 0.023, 0.548, 0.069],
+        ]);
+    }
+  } else if (beard !== 'None') {
+    if (beard === 'Braided') {
+      for (let i = 0; i < 7; i++)
+        m.ball(
+          tone(h, i % 2 ? 0.85 : 1.15),
+          (i % 2 ? 1 : -1) * 0.046,
+          -chin - 0.055 - i * 0.073,
+          0.543,
+          0.138 - i * 0.011,
+          0.119,
+          0.105,
+          0.53 * (i % 2 ? 1 : -1),
+          12,
+        );
+      m.rings(
+        gold,
+        [
+          [-chin - 0.475, 0.093, 0.091, 0.543],
+          [-chin - 0.394, 0.101, 0.093, 0.543],
+        ],
+        14,
+        0.5,
+      );
+    }
     for (const s of [-1, 1]) {
       if (beard !== 'Goatee')
         m.stroke(h, [
@@ -189,7 +281,7 @@ export function head(m: Model, l: Look) {
           [s * 0.214, -0.416, 0.72, 0.052],
           [s * 0.31, -0.452, 0.664, 0.013],
         ]);
-      if (beard === 'Full' || beard === 'Boxed') {
+      if (beard === 'Braided' || beard === 'Full' || beard === 'Boxed') {
         const r = beard === 'Full' ? 0.19 : 0.119;
         m.stroke(
           h,

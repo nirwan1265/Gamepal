@@ -1,9 +1,11 @@
+import { starter, readTraining, skillKeys, reward, type Training } from './training';
 import { games } from '../data/games';
 
 export type Result = { won: boolean; change?: number; wagered?: number };
 export type Completion = Result & { slug: string; solo: boolean; day: string };
 export const emptyStats = { played: 0, solo: 0, wins: 0, spent: 0, net: 0, wagered: 0 };
 export type Progress = {
+  training: Training;
   stats: Record<string, typeof emptyStats>;
   questCash: number;
   week: string;
@@ -11,7 +13,7 @@ export type Progress = {
   day: string;
   today: Record<string, number>;
 };
-export const initialProgress: Progress = { stats: {}, questCash: 0, week: '', weekly: {}, day: '', today: {} };
+export const initialProgress: Progress = { training: starter, stats: {}, questCash: 0, week: '', weekly: {}, day: '', today: {} };
 
 export function localDay(date = new Date()) {
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()].join('-');
@@ -30,7 +32,9 @@ export function recordGame(state: Progress, { slug, solo, won, day, change = 0, 
     net: old.net + (solo ? change : 0),
     wagered: old.wagered + (solo ? wagered : 0),
   };
+  const sports = solo && (slug === 'volleyball' || slug === 'table-tennis');
   const next = {
+    training: sports ? { ...state.training, stars: state.training.stars + reward(won) } : state.training,
     day, today: { ...today, [slug]: (today[slug] ?? 0) + 1 },
     week, weekly: { ...weekly, [slug]: (weekly[slug] ?? 0) + 1 },
     stats: { ...state.stats, [slug]: stats }, questCash: state.questCash,
@@ -75,6 +79,11 @@ function earned(state: Progress, day: string) {
 // Older saves have only the most recent day's counts.
 export function restoreProgress(saved: Progress | null, day: string): Progress {
   if (!saved?.stats || !saved.today) return initialProgress;
+  const training = readTraining(saved.training);
+  const current = saved.training;
+  if (current?.stars !== training.stars || skillKeys.some(key => current.ratings?.[key] !== training.ratings[key])) {
+    saved = { ...saved, training };
+  }
   if (saved.questCash !== undefined) return saved;
   const upgraded = { ...saved, week: weekStart(saved.day), weekly: saved.today };
   return { ...upgraded, questCash: earned(upgraded, day) };

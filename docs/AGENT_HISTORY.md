@@ -2,6 +2,21 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-18T16:35:31-05:00 — Codex
+
+- Enlarged card-table actions and moved opposing seats toward the rails across nine games while retaining portrait sizes. Flash and In Between share a wager slider, numeric entry and shortcuts. Marriage shows labels where space allows.
+- Verified TypeScript, 299 tests and Expo exports for web, Android and iOS. Chrome checks covered all nine games at 568×320 and 844×390, five-seat Marriage, Flash raises, calls and shows, and a 17-seat In Between chip drag. Next, check slider feel and seat spacing on physical phones.
+
+### 2026-12-18T16:16:31-05:00 — Codex
+
+- Added nine card tables with illustrated previews in Settings and card-game Shops. The device saves the table independently of the background, dealer and card size. See docs/VISUAL_ASSETS.md for the offline renderer. Improved pair and trick count contrast over illuminated rails.
+- Verified TypeScript, 299 tests and Expo exports for web, iOS and Android. Chrome checks covered all nine games at 568×320, changing the table after drawing in Marriage, portrait Kitti, saved choices and fallback to Maple. Next, check rail and dealer alignment on physical phones.
+
+### 2026-12-18T08:23:02-05:00 — Codex
+
+- Added a stadium catalog, illustrated game menus, device stats, daily quests and Violet’s two comic dealer poses. Solo Marriage supports preparing and returning opening groups during computer turns. Skins and purchases remain out of scope.
+- Verified TypeScript, 299 tests and Expo exports for web, Android and iOS. Chrome checks covered all fourteen menus, a local chess win advancing quests, a Faras loss recorded once across results and reload, and grouping and returning cards during a five-seat Marriage computer turn. Next, check touch targets and dealer scale on physical phones.
+
 ### 2026-12-16T23:48:48-05:00 — Codex
 
 - Added twelve comic portraits and two selectable dealers with resting and dealing poses. Archived the six previous portraits in `assets/avatars/not-used/portraits/`. All nine card games deal on the live table. Marriage groups fly to individual stacks at the owning seat, including private edits during computer play.

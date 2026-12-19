@@ -17,11 +17,43 @@ export const choices = {
     'Buzz',
     'Bald',
   ],
-  beard: ['None', 'Moustache', 'Goatee', 'Boxed', 'Full'],
+  beard: [
+    'None',
+    'Moustache',
+    'Goatee',
+    'Boxed',
+    'Full',
+    'Handlebar',
+    'Chin strap',
+    'Van Dyke',
+    'Sideburns',
+    'Braided',
+    'Pencil',
+  ],
   eyes: ['Open', 'Almond', 'Round', 'Lifted'],
   lashes: ['Natural', 'Mascara', 'Winged'],
   lips: ['Smile', 'Full', 'Thin', 'Bow'],
-  outfit: ['Jersey', 'Hoodie', 'Track suit', 'Daura', 'Haku Patasi', 'Chuba', 'Knight', 'Gala'],
+  outfit: [
+    'Jersey',
+    'Hoodie',
+    'Track suit',
+    'Daura',
+    'Haku Patasi',
+    'Chuba',
+    'Knight',
+    'Gala',
+    'Sun knight',
+    'Ogre',
+    'Crystal gown',
+    'Rose gown',
+    'Vampire',
+    'Lab coat',
+    'Ripped denim',
+    'Hip hop',
+  ],
+  earrings: ['None', 'Studs', 'Hoops', 'Drops', 'Pearls'],
+  bangles: ['None', 'Gold stack', 'Silver cuffs', 'Beaded'],
+  necklace: ['None', 'Rope chain', 'Pendant', 'Pearls', 'Choker'],
   tattoo: ['None', 'Peaks', 'Sun', 'Bands', 'Bolt'],
   hat: ['None', 'Topi', 'Crown', 'Headband'],
 } as const;
@@ -70,6 +102,9 @@ const base: Look = {
   lips: 'Smile',
   outfit: 'Jersey',
   tattoo: 'None',
+  earrings: 'Studs',
+  bangles: 'None',
+  necklace: 'None',
   hat: 'None',
   skin: '#d48853',
   hairColor: '#241930',
@@ -83,7 +118,7 @@ function preset(name: string, frame: Look['frame'], look: Partial<Look>) {
     name,
     look: {
       ...base,
-      ...(frame === 'Male' ? ({ lashes: 'Natural', lipstick: 'Natural' } as const) : {}),
+      ...(frame === 'Male' ? ({ lashes: 'Natural', lipstick: 'Natural', earrings: 'None' } as const) : {}),
       frame,
       ...look,
     },
@@ -212,6 +247,8 @@ export function readLook(raw: string | null): Look {
       for (const [key, options] of Object.entries({ ...choices, ...palettes })) {
         if ((options as readonly string[]).includes(data[key])) Object.assign(look, { [key]: data[key] });
       }
+      if (data.earrings === undefined && look.frame === 'Male' && look.outfit !== 'Gala')
+        look.earrings = 'None';
       if (Number.isInteger(data.height) && data.height >= 145 && data.height <= 200) look.height = data.height;
     }
   } catch {
@@ -224,6 +261,10 @@ export function shuffleLook(frame: Look['frame']): Look {
   const start = pick(presets.filter((p) => p.look.frame === frame)).look;
   return {
     ...start,
+    outfit: pick(choices.outfit),
+    earrings: pick(choices.earrings),
+    bangles: pick(choices.bangles),
+    necklace: pick(choices.necklace),
     hair: pick(choices.hair),
     face: pick(choices.face),
     skin: pick(palettes.skin),

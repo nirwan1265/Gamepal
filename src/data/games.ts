@@ -4,7 +4,7 @@ export type Game = {
   slug: string;
   name: string;
   nepaliName: string;
-  kind: 'Card' | 'Board';
+  kind: 'Card' | 'Board' | 'Outdoor';
   players: string;
   duration: string;
   summary: string;
@@ -157,5 +157,31 @@ export const games: Game[] = [
       'Checkmate wins. Stalemate and insufficient material draw.',
     ],
     houseRules: ['Gamepal uses untimed play and automatically draws after three repetitions or 50 moves per side with no pawn move or capture.'],
+  },
+  {
+    slug: 'volleyball', name: 'Volleyball', nepaliName: 'भलिबल', kind: 'Outdoor', players: '2 vs 2', duration: 'Quick match',
+    summary: 'Play on the blue team with a computer partner against two computer opponents.',
+    equipment: [],
+    goal: 'Land the ball on the red court. First team to five wins.',
+    rules: [
+      'Drag the stick to aim the dots. Tap Float for a safe serve, or Jump and then Spike near the top of the toss.',
+      'You have the blue ring. Move to the yellow mark and tap Bump as the ball drops. The same button sets the second touch.',
+      'Follow a pass to the net. Tap Spike as the set starts falling to jump and swing, or Jump first and Spike in the air. Tap for a mirrored shot. Hold Spike, steer the dots and release before the ball drops.',
+      'Jump at the net to block an attack. Dive for a low ball.',
+      'Swap controls in Settings. On a keyboard use arrows to move or aim, W to jump or block, A to dive, S to bump, set or serve and D to spike.',
+    ],
+    houseRules: ['Gamepal doubles allows three team touches. The rally winner serves. Ratings start at 50. Train in Skills using stars earned from completed outdoor matches.'],
+  },
+  {
+    slug: 'table-tennis', name: 'Table Tennis', nepaliName: 'टेबल टेनिस', kind: 'Outdoor', players: '1 vs 1', duration: 'Quick match',
+    summary: 'Play a quick singles match against the red paddle.',
+    equipment: [], goal: 'Score five points before your opponent.',
+    rules: [
+      'Tap any shot to serve. Move the blue paddle sideways and swing as the ball bounces on your half.',
+      'Your paddle switches between forehand and backhand. Push up for a shorter return or down for a deeper bounce.',
+      'Left and Right curve the ball. Drive is safer. Smash is faster and can go wide if you hit late.',
+      'Use arrows to move and aim, A and D to spin, W to smash and S to drive.',
+    ],
+    houseRules: ['Serve changes every two points. Finish a match for 10 stars or win for 25. Spend them in Volleyball Skills.'],
   },
 ];
