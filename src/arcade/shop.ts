@@ -1,0 +1,60 @@
+export const packs = {
+  coins: [
+    { usd: 3, amount: 500 }, { usd: 5, amount: 1000 }, { usd: 10, amount: 2500 },
+    { usd: 25, amount: 7500 }, { usd: 50, amount: 17500 }, { usd: 100, amount: 40000 },
+  ],
+  cash: [1, 5, 10, 25, 50, 100].map(usd => ({ usd, amount: usd * 3 })),
+};
+export type Currency = keyof typeof packs;
+
+type Skin = { name: string; currency: Currency; cost: number };
+export const backs = {
+  classic: { name: 'Classic Red', currency: 'coins', cost: 0 },
+  frost: { name: 'Ice Crystal', currency: 'coins', cost: 1500 },
+  nova: { name: 'Supernova', currency: 'cash', cost: 8 },
+} as const satisfies Record<string, Skin>;
+export const boards = {
+  wood: { name: 'Walnut', currency: 'coins', cost: 0, light: '#F1DBAD', dark: '#9A6848', frame: '#784D34' },
+  sky: { name: 'Blue Glacier', currency: 'coins', cost: 3000, light: '#D0F5FF', dark: '#4283B7', frame: '#1B396C' },
+  plum: { name: 'Amethyst', currency: 'cash', cost: 15, light: '#FFE4F7', dark: '#9463B4', frame: '#512472' },
+} as const satisfies Record<string, Skin & { light: string; dark: string; frame: string }>;
+export const skins = { ...backs, ...boards };
+export type SkinId = keyof typeof skins;
+export type Wallet = {
+  coins: number;
+  cash: number;
+  credited?: number;
+  owned: SkinId[];
+  back: keyof typeof backs;
+  board: keyof typeof boards;
+};
+
+export const initialWallet: Wallet = {
+  coins: 10000, cash: 20, owned: ['classic', 'wood'], back: 'classic', board: 'wood',
+};
+
+// The balance, inventory and selection share one device record.
+export function readWallet(raw: string | null): Wallet {
+  if (raw === null) return initialWallet;
+  const w = JSON.parse(raw);
+  if (!Number.isSafeInteger(w?.coins) || w.coins < 0 || !Number.isSafeInteger(w.cash) || w.cash < 0 ||
+      (w.credited !== undefined && (!Number.isSafeInteger(w.credited) || w.credited < 0)) ||
+      !Array.isArray(w.owned) || !w.owned.every((id: unknown) => typeof id === 'string' && Object.hasOwn(skins, id)) ||
+      !Object.hasOwn(backs, w.back) || !Object.hasOwn(boards, w.board) ||
+      !w.owned.includes(w.back) || !w.owned.includes(w.board)) throw Error('Invalid wallet');
+  return w;
+}
+
+export function equip(w: Wallet, id: SkinId): Wallet {
+  const { currency, cost } = skins[id];
+  const owned = w.owned.includes(id);
+  if (!owned && w[currency] < cost) return w;
+  const next = owned ? w : { ...w, [currency]: w[currency] - cost, owned: [...w.owned, id] };
+  return id in backs ? { ...next, back: id as keyof typeof backs } : { ...next, board: id as keyof typeof boards };
+}
+
+// Apply only earnings since the last saved purchase, including after a reload.
+export function withRewards(wallet: Wallet, earned: number): Wallet {
+  const delta = earned - (wallet.credited ?? 0);
+  return delta > 0 ? { ...wallet, credited: earned, cash: wallet.cash + delta } : wallet;
+}

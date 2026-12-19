@@ -3,7 +3,7 @@
     "name": "Gamepal",
     "slug": "gamepal",
     "version": "0.1.0",
-    "orientation": "landscape",
+    "orientation": "default",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "scheme": "gamepal",

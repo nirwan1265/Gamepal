@@ -147,7 +147,7 @@ export default function SnakesScreen() {
   const boardHeight = wide ? Math.min(460, boardSize - 4) : Math.min(440, Math.max(220, height - 350));
   const visibleWidth = useRef(BOARD_WIDTH);
   const visibleHeight = useRef(boardHeight);
-  if (!wide) visibleWidth.current = Math.min(BOARD_WIDTH, Math.max(1, width - 36));
+  if (!wide) visibleWidth.current = Math.min(BOARD_WIDTH, Math.max(1, width - (game ? 20 : 36)));
   visibleHeight.current = boardHeight;
   const board=game?.board ?? preview;
   const boardFinish = board.finish;
@@ -254,7 +254,7 @@ export default function SnakesScreen() {
   ));
 
   const landingPosition = landing === undefined ? undefined : cellPosition(landing, boardFinish);
-  const boardViewport = <View ref={viewportRef} collapsable={false} testID="snakes-board-viewport">
+  const boardViewport = <View ref={viewportRef} collapsable={false} testID="snakes-board-viewport" style={!wide && { width: '100%', maxWidth: BOARD_WIDTH + 4, alignSelf: 'center' }}>
     <ScrollView ref={horizontalRef} horizontal onLayout={event => {
       visibleWidth.current = Math.min(BOARD_WIDTH, event.nativeEvent.layout.width);
       follow(squareCenter(positions?.[game?.current ?? 0] ?? 0, boardFinish), false);
@@ -276,7 +276,7 @@ export default function SnakesScreen() {
     </ScrollView></ScrollView>
   </View>;
   return <SafeAreaView style={s.page} edges={['left', 'right', 'bottom']}><Stack.Screen options={{title:'Snakes & Ladders'}}/>
-    <PlayColumns key={game ? 'match' : 'setup'} board={wide ? boardViewport : undefined} contentStyle={s.content}>
+    <PlayColumns key={game ? 'match' : 'setup'} board={wide ? boardViewport : undefined} contentStyle={game && !wide ? s.match : s.content}>
     {!game ? <>
       <Text style={s.title}>साँप र सिँढी</Text><Text style={s.title}>Snakes & Ladders</Text>
       <Text style={s.copy}>Choose the board length and level. Tap a level again for a fresh layout.</Text>
@@ -302,6 +302,7 @@ export default function SnakesScreen() {
       {button(`Auto-move: ${autoMove ? 'on' : 'off'}`, toggleAutoMove)}
       {button('Play this board', startGame)}
     </> : <>
+      {!wide && boardViewport}
       {game.winner !== undefined ? null
       : <TurnPanel seat={game.current} player={solo && game.current === 0 ? 'Your turn' : `${game.names[game.current]}’s turn`}>
       <Text accessibilityLiveRegion="polite" style={s.notice}>{frame?.note ?? (solo && game.lastPlayer === undefined ? 'Everyone starts before square 1.' : game.message)}</Text>
@@ -325,7 +326,7 @@ export default function SnakesScreen() {
       <Text style={s.ladderText}>◆ Ladder top</Text>
     </View>
     <View style={s.options}>{button('Start ↓',()=>jumpTo(0),playing)}{button('Finish ↑',()=>jumpTo(board.finish),playing)}{game && positions && button('Current player',()=>jumpTo(positions[game.current]),playing && landing === undefined)}</View>
-    {!wide && boardViewport}
+    {!wide && !game && boardViewport}
     {hard && <Text style={s.copy}>Before each roll, snake heads move one square. Tokens on a head or its next square (⚠) get bitten. If it’s your turn, roll from the tail.</Text>}
     {game?.winner === undefined && standings}
     {button(showLinks?'Hide snakes & ladders list':'Show snakes & ladders list',()=>setShowLinks(!showLinks))}
@@ -350,7 +351,7 @@ export default function SnakesScreen() {
     </TableResult>}
   </SafeAreaView>;
 }
-const s=StyleSheet.create({page:{flex:1,backgroundColor:'#FFF8DE'},content:{padding:16,gap:12},title:{fontSize:25,fontWeight:'900',color:'#22205A'},copy:{fontSize:14,lineHeight:21,color:'#304437'},button:{minHeight:48,padding:12,alignItems:'center',justifyContent:'center',backgroundColor:'#E9BB42',borderRadius:12},buttonText:{fontWeight:'800',color:'#22205A'},selected:{backgroundColor:'#F7D56D',borderWidth:2,borderColor:'#22205A'},input:{minHeight:48,borderWidth:1,borderColor:'#8B7950',padding:12,borderRadius:10},options:{flexDirection:'row',flexWrap:'wrap',gap:8},viewport:{flexGrow:0,borderWidth:2,borderColor:'#9B7D2B',borderRadius:8},cell:{position:'absolute',width:CELL,height:CELL,padding:2},printedCell:{borderRightWidth:1,borderBottomWidth:1,borderColor:'#BD943B66'},number:{fontSize:13,fontWeight:'800',color:'#202719',alignSelf:'flex-start',backgroundColor:'#FFF8C9'},link:{fontSize:12,fontWeight:'800',color:'#22205A',alignSelf:'flex-end',backgroundColor:'#FFF8C9'},head:{position:'absolute',left:-11,top:-9},
+const s=StyleSheet.create({page:{flex:1,backgroundColor:'#FFF8DE'},match:{padding:8,gap:8},content:{padding:16,gap:12},title:{fontSize:25,fontWeight:'900',color:'#22205A'},copy:{fontSize:14,lineHeight:21,color:'#304437'},button:{minHeight:48,padding:12,alignItems:'center',justifyContent:'center',backgroundColor:'#E9BB42',borderRadius:12},buttonText:{fontWeight:'800',color:'#22205A'},selected:{backgroundColor:'#F7D56D',borderWidth:2,borderColor:'#22205A'},input:{minHeight:48,borderWidth:1,borderColor:'#8B7950',padding:12,borderRadius:10},options:{flexDirection:'row',flexWrap:'wrap',gap:8},viewport:{flexGrow:0,borderWidth:2,borderColor:'#9B7D2B',borderRadius:8},cell:{position:'absolute',width:CELL,height:CELL,padding:2},printedCell:{borderRightWidth:1,borderBottomWidth:1,borderColor:'#BD943B66'},number:{fontSize:13,fontWeight:'800',color:'#202719',alignSelf:'flex-start',backgroundColor:'#FFF8C9'},link:{fontSize:12,fontWeight:'800',color:'#22205A',alignSelf:'flex-end',backgroundColor:'#FFF8C9'},head:{position:'absolute',left:-11,top:-9},
 neck:{position:'absolute',borderRadius:6,backgroundColor:'#458654'},
 landing:{borderWidth:3,borderColor:'#174B71',backgroundColor:'#64BDF04A',borderRadius:7},
 dragLayer:{...StyleSheet.absoluteFill,zIndex:4}, dragToken:{position:'absolute',top:0,left:0},

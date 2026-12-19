@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createMarriageDeck, type MarriageRank, type MarriageSuit } from './deck';
-import { availableStockCount, createRound, drawableStockCount, editMarriageGroups, nextMarriageSeat, playMarriage, restoreFinalGroupEdit, type Round } from './engine';
+import { availableStockCount, createRound, drawableStockCount, editMarriageGroups, nextMarriageSeat, playMarriage, prepareMarriagePlay, restoreFinalGroupEdit, type Round } from './engine';
 import { describeTransfer } from './presentation';
 import { DUBLI_WIN_BONUS, scorePlayerMaal } from './scoring';
 
@@ -52,6 +52,27 @@ describe('Marriage opening and Dubli routes', () => {
     }
   });
 
+  it('lets the first eligible player cut any stock position and reserves that exact card once', () => {
+    const base = withFinalGroup();
+    const eligible = { ...base.players[0], hasSeenMaal: false, finalGroups: [] };
+    const round = { ...base, players: [eligible, { ...eligible, id: 1 }], maalCard: undefined };
+    const cut = prepareMarriagePlay(round, { type: 'see-maal' });
+    if (!('choose' in cut)) throw Error('Expected a cut');
+    expect(cut.count).toBe(round.stock.length);
+    expect(() => cut.choose(cut.count)).toThrow('Invalid maal');
+    expect(() => cut.choose(-1)).toThrow('Invalid maal');
+    for (const index of [0, 27, cut.count - 1]) {
+      const selected = cut.choose(index);
+      expect(selected.maalCard).toBe(round.stock[index]);
+      expect(selected.stock.at(-1)).toBe(selected.maalCard);
+      expect(selected.stock.slice(0, -1)).toEqual(round.stock.filter((_, i) => i !== index));
+      expect(drawableStockCount(selected)).toBe(cut.count - 1);
+      expect(selected.players[1].hasSeenMaal).toBe(false);
+      const second = prepareMarriagePlay({ ...selected, currentPlayer: 1 }, { type: 'see-maal' });
+      expect(second).toMatchObject({ maalCard: selected.maalCard, stock: selected.stock });
+    }
+  });
+
   it('reveals late maal only after that player discards, including the first shared Tiplu', () => {
     const fixture = withFinalGroup();
     const opener = fixture.players[0];
@@ -62,6 +83,7 @@ describe('Marriage opening and Dubli routes', () => {
     expect(() => playMarriage(round, { type: 'see-maal' })).toThrow('Discard a card');
     const draw = playMarriage(round, { type: 'draw', source: 'stock' });
     expect(() => playMarriage(draw, { type: 'see-maal' })).toThrow('Discard a card');
+    expect(prepareMarriagePlay(draw, { type: 'discard', id: draw.drawnCardId! })).toMatchObject({ count: draw.stock.length });
     const after = playMarriage(draw, { type: 'discard', id: draw.drawnCardId! }, { randomIndex: () => 0 });
     expect(after.players[0].hasSeenMaal).toBe(true);
     expect(after.maalCard).toBe(draw.stock[0]);

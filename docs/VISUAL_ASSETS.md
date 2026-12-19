@@ -68,6 +68,8 @@ npm install --prefix "$tools_dir" --no-audit --no-fund --ignore-scripts @napi-rs
 NODE_PATH="$tools_dir/node_modules" node tools/render-tables.cjs
 ```
 
+`tools/render-shop.cjs` draws the storefront, gold C coin, cash bundles, pack tiers and card backs under `assets/shop/`. Use the same offline setup above and run `NODE_PATH="$tools_dir/node_modules" node tools/render-shop.cjs`. The shop and playing cards use the same sprites from `src/arcade/shopArt.ts`. Chess previews use the actual board colors from `src/arcade/shop.ts`.
+
 Keep the dealer recess centered on the upper edge. `CardTable.tsx` measures hands, seats and drop targets independently of the decorative surface. Register each surface and preview in `TableScenery.tsx` so `TableDesignPicker.tsx` can show it with the current background and dealer in Settings and card-game Shops. The device saves one choice across the nine games under `gamepal.table.design`.
 
 **Mountains prompt**

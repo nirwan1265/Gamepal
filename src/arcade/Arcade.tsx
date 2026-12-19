@@ -27,7 +27,7 @@ export function Lettering({ children, size, color = 'white' }: { children: strin
 }
 
 export function Popup({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
-  return <Modal visible transparent animationType="fade" onRequestClose={close}>
+  return <Modal supportedOrientations={['landscape']} visible transparent animationType="fade" onRequestClose={close}>
     <SafeAreaView style={s.dimmer}>
       <Pressable accessibilityLabel="Dismiss" style={StyleSheet.absoluteFill} onPress={close} />
       <View accessibilityViewIsModal style={s.dialog}>

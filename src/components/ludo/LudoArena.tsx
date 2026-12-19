@@ -67,7 +67,7 @@ export function LudoArena({ game, frame, lastFace, canRoll, movableTokens, onRol
       </Pressable> : <View style={s.dieRest}>{die}</View>}
   </View>;
 
-  return <View style={[s.arena, wide && s.wideArena]}>
+  return <View style={[s.arena, wide ? s.wideArena : s.portraitArena]}>
     {wide ? <>
       {board}
       <View style={s.side}>
@@ -89,6 +89,7 @@ const s = StyleSheet.create({
     backgroundColor: '#19382F', borderColor: '#315147', borderWidth: 1,
     borderRadius: 22, padding: 8, gap: 8,
   },
+  portraitArena: { padding: 4, gap: 5 },
   wideArena: { flexDirection: 'row', alignItems: 'center' },
   side: { flex: 1, minWidth: 0, gap: 6 },
   seats: { flexDirection: 'row', gap: 6 },

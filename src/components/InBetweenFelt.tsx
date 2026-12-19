@@ -1,3 +1,4 @@
+import { CardBackArt } from '@/src/components/CardBackArt';
 import { useCardSizes } from '@/src/components/TableScenery';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -134,7 +135,7 @@ export function InBetweenFelt({ posts, seats, viewer, seatId, balance, pot, wage
   ));
 
   const deckStack = <View style={[s.column, compactStacks && s.inlineStack]}>
-    <View style={s.deck}><View style={s.deckInset} /></View>
+    <View style={s.deck}><CardBackArt><View style={s.deckInset} /></CardBackArt></View>
     <Text style={s.caption}>Deck</Text>
   </View>;
   const potStack = <View ref={potDrop} collapsable={false}
@@ -290,8 +291,8 @@ const s = StyleSheet.create({
   postCaption: { fontSize: 13 },
   stacks: { flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'flex-end', width: '100%', marginTop: 4 },
   stack: { width: 36, height: 37, alignItems: 'center', justifyContent: 'center' },
-  deck: { width: 31, height: 37, borderRadius: 6, borderColor: '#FFD983', borderWidth: 1, padding: 4, backgroundColor: '#A93831' },
-  deckInset: { flex: 1, borderRadius: 3, borderWidth: 1, borderColor: '#FFD983' },
+  deck: { width: 31, height: 37, borderRadius: 6, borderColor: '#FFD983', borderWidth: 1, overflow: 'hidden', backgroundColor: '#A93831' },
+  deckInset: { margin: 4, flex: 1, borderRadius: 3, borderWidth: 1, borderColor: '#FFD983' },
   chipLayer: { ...StyleSheet.absoluteFill, zIndex: 30 },
   chip: { width: CHIP_SIZE, height: CHIP_SIZE },
   change: { color: '#FFD983', fontSize: 13, fontWeight: '900', minHeight: 15, marginTop: 2 },

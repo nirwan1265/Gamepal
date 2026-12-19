@@ -213,17 +213,25 @@ function arrangeGroups(g: Round, seat: number, a: MarriageGroupAction): Round {
   return { ...g, players: replace({ ...p, hand, finalGroups }) };
 }
 
-function revealMaal(g: Round, seat: number, options: PlayOptions): Round {
+export type MaalCut = { count: number; choose: (index: number) => Round };
+
+function revealMaal(g: Round, seat: number, options: PlayOptions, settle = false): Round | MaalCut {
+  const complete = (round: Round) => settle ? finishRound(round, options) : round;
   const players = g.players.map((player, index) => index === seat
     ? { ...player, hasSeenMaal: true, openingNeedsShow: false } : player);
-  if (g.maalCard) return { ...g, players };
+  if (g.maalCard) return complete({ ...g, players });
   const replenished = replenishStock(g, options.random);
   const { stock } = replenished;
   if (!stock.length) throw Error('No stock remains to choose maal.');
-  const index = options.randomIndex?.(stock.length) ?? 0;
-  if (!Number.isInteger(index) || index < 0 || index >= stock.length) throw Error('Invalid maal selection.');
-  const maalCard = stock[index];
-  return { ...replenished, stock: [...stock.slice(0, index), ...stock.slice(index + 1), maalCard], maalCard, players };
+  // Freeze the replenished order before showing the backs. Only a position is public.
+  return {
+    count: stock.length,
+    choose(index) {
+      if (!Number.isInteger(index) || index < 0 || index >= stock.length) throw Error('Invalid maal selection.');
+      const maalCard = stock[index];
+      return complete({ ...replenished, stock: [...stock.slice(0, index), ...stock.slice(index + 1), maalCard], maalCard, players });
+    },
+  };
 }
 
 function finishRound(round: Round, options: PlayOptions): Round {
@@ -238,14 +246,19 @@ function finishRound(round: Round, options: PlayOptions): Round {
   return { ...round, winnerId: winner.id, result, drawnCardId: undefined };
 }
 
-export function playMarriage(g:Round,a:MarriageAction,options:PlayOptions={}):Round{
+export function playMarriage(g: Round, a: MarriageAction, options: PlayOptions = {}): Round {
+  const result = prepareMarriagePlay(g, a, options);
+  return 'choose' in result ? result.choose(options.randomIndex?.(result.count) ?? 0) : result;
+}
+
+export function prepareMarriagePlay(g: Round, a: MarriageAction, options: PlayOptions = {}): Round | MaalCut {
   if(g.winnerId!==undefined)throw Error('Round finished.');
   const p=g.players[g.currentPlayer];
   const replace=(player:Player)=>g.players.map((v,i)=>i===g.currentPlayer?player:v);
   if (isMarriageGroupAction(a)) {
     const arranged = arrangeGroups(g, g.currentPlayer, a);
     if (a.type !== 'group' || !p.dubli || arranged.players[g.currentPlayer].dublis?.length !== DUBLI_TO_WIN) return arranged;
-    return finishRound(p.hasSeenMaal ? arranged : revealMaal(arranged, g.currentPlayer, options), options);
+    return p.hasSeenMaal ? finishRound(arranged, options) : revealMaal(arranged, g.currentPlayer, options, true);
   }
   if(a.type==='see-maal'){
     if (!marriageMaalReady(p)) throw Error(p.dubli ? 'Show seven Dubli pairs to see maal.' : 'Show three opening groups to see maal.');

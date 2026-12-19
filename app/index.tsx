@@ -1,3 +1,5 @@
+import { Balances, Shop, type ShopTab } from '@/src/arcade/ShopModal';
+import { icons, shopIcon } from '@/src/arcade/shopArt';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, ImageBackground, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -5,25 +7,36 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { art, rays, stadium } from '@/src/arcade/art';
 import { Lettering, Popup, Raised, s } from '@/src/arcade/Arcade';
 import { useProgress } from '@/src/arcade/ProgressProvider';
-import { localDay, questsFor } from '@/src/arcade/progress';
+import { localDay, questsFor, type Period } from '@/src/arcade/progress';
 import { games } from '@/src/data/games';
 
 function Quests({ close }: { close: () => void }) {
   const { data, ready, saveFailed } = useProgress();
+  const [period, setPeriod] = useState<Period>('Daily');
   const [day, setDay] = useState(localDay);
   useEffect(() => {
     const timer = setInterval(() => setDay(localDay()), 15000);
     return () => clearInterval(timer);
   }, []);
-  const quests = questsFor(data, day);
+  const quests = questsFor(data, day, period);
   const done = quests.filter(q => q.count >= q.target).length;
-  return <Popup title="Daily quests" close={close}>
+  const total = quests.reduce((sum, q) => sum + q.reward, 0);
+  const paid = quests.reduce((sum, q) => sum + (q.count >= q.target ? q.reward : 0), 0);
+  return <Popup title="Quests" close={close}>
+    <View style={styles.filters}>
+      {(['Daily', 'Weekly'] as const).map(name => <Pressable key={name} accessibilityRole="button"
+        accessibilityState={{ selected: name === period }} onPress={() => setPeriod(name)}
+        style={[styles.tab, styles.grow, name === period && styles.active]}>
+        <Text style={[s.type, styles.tabText, name === period && styles.activeText]}>{name}</Text>
+      </Pressable>)}
+    </View>
     {!ready ? <Text style={s.copy}>Loading quests…</Text> : <>
       <View style={s.line}>
         <Image source={art.quests.image} style={styles.chest} />
         <View style={styles.grow}>
           <Text style={s.label}>{done === quests.length ? 'All quests complete!' : `${done} of ${quests.length} complete`}</Text>
-          <Text style={s.copy}>Resets at midnight</Text>
+          <Text style={s.copy}>{period === 'Daily' ? 'Resets at midnight' : 'Resets Monday at midnight'}</Text>
+          <Text style={styles.payout}>{paid} of {total} cash earned · Paid automatically</Text>
         </View>
       </View>
       {quests.map(q => {
@@ -37,7 +50,13 @@ function Quests({ close }: { close: () => void }) {
               <View style={[styles.bar, { width: `${100 * count / q.target}%` }]} />
             </View>
           </View>
-          <Text style={s.label}>{count === q.target ? '✓' : `${count}/${q.target}`}</Text>
+          <View style={styles.reward}>
+            <View style={styles.cashRow}>
+              <Image source={icons.cash} resizeMode="contain" style={styles.bill} />
+              <Text style={s.label}>+{q.reward}</Text>
+            </View>
+            <Text style={styles.payout}>{count === q.target ? '✓ Paid' : count + '/' + q.target}</Text>
+          </View>
         </View>;
       })}
       {saveFailed && <Text style={s.copy}>Device storage unavailable. Progress is temporary.</Text>}
@@ -48,11 +67,14 @@ function Quests({ close }: { close: () => void }) {
 export default function HomeScreen() {
   const router = useRouter();
   const [filter, setFilter] = useState<'All' | 'Card' | 'Board'>('All');
+  const [shop, setShop] = useState<ShopTab>();
   const [quests, setQuests] = useState(false);
   const { width, height, fontScale } = useWindowDimensions();
   const { left, right } = useSafeAreaInsets();
   const usable = Math.min(width - left - right, 1120);
-  const compact = usable < 560 || fontScale > 1.12;
+  const compact = usable < 818 * fontScale;
+  const iconsOnly = usable < 1010 * fontScale;
+  const stack = usable < 590 * fontScale;
   const small = usable < 710;
   const gap = small ? 12 : 18;
   const columns = fontScale > 1.4 || usable < 318 ? 1 : usable >= 990 ? 4 : usable >= 660 ? 3 : 2;
@@ -62,7 +84,7 @@ export default function HomeScreen() {
   const filters = <View style={styles.filters}>
     {(['All', 'Card', 'Board'] as const).map(kind =>
       <Pressable accessibilityRole="button" key={kind} accessibilityLabel={kind + ' games'} accessibilityState={{ selected: filter === kind }}
-        onPress={() => setFilter(kind)} style={[styles.tab, small && !compact && styles.slim, kind === filter && styles.active]}>
+        onPress={() => setFilter(kind)} style={[styles.tab, usable < 1060 * fontScale && styles.slim, kind === filter && styles.active]}>
         <Text style={[s.type, styles.tabText, filter === kind && styles.activeText]}>{kind === 'All' ? 'All games' : kind + 's'}</Text>
       </Pressable>)}
   </View>;
@@ -71,21 +93,29 @@ export default function HomeScreen() {
       <ScrollView key={filter} contentContainerStyle={[styles.scroll, { width: usable, paddingHorizontal: gap }]}>
         <View style={[styles.top, compact && styles.narrow]}>
           <View accessibilityRole="header" accessibilityLabel="Gamepal" style={styles.logo}>
-            <Lettering size={small ? 35 : 46}>Game</Lettering>
-            <Lettering color="#ffdc39" size={small ? 35 : 46}>pal</Lettering>
+            <Lettering size={iconsOnly ? 32 : 42}>Game</Lettering>
+            <Lettering color="#ffdc39" size={iconsOnly ? 32 : 42}>pal</Lettering>
           </View>
+          {!stack && <Balances open={setShop} small={iconsOnly} />}
           {!compact && filters}
           <View style={styles.buttons}>
-            <Raised color="#8534db" label="Daily quests" onPress={() => setQuests(true)} style={styles.questButton}>
-              <Image source={art.quests.image} style={styles.questIcon} />
-              <Lettering size={18}>Quests</Lettering>
+            <Raised color="#ee6333" label="Shop" onPress={() => setShop('skins')} style={iconsOnly ? s.square : styles.questButton}>
+              <Image source={shopIcon} style={iconsOnly ? styles.smallIcon : styles.questIcon} />
+              {!iconsOnly && <Lettering size={18}>Shop</Lettering>}
+            </Raised>
+            <Raised color="#8534db" label="Quests" onPress={() => setQuests(true)} style={iconsOnly ? s.square : styles.questButton}>
+              <Image source={art.quests.image} style={iconsOnly ? styles.smallIcon : styles.questIcon} />
+              {!iconsOnly && <Lettering size={18}>Quests</Lettering>}
             </Raised>
             <Raised color="#2374de" label="Settings" onPress={() => router.push('/settings')} style={s.square}>
               <Text style={s.icon}>⚙︎</Text>
             </Raised>
           </View>
         </View>
-        {compact && filters}
+        {compact && <View style={styles.lower}>
+          {stack && <Balances open={setShop} small />}
+          {filters}
+        </View>}
         <View style={[styles.grid, { columnGap: gap, rowGap: vertical ? 28 : 26 }]}>
           {games.filter(game => filter === 'All' || game.kind === filter).map(game => {
             const { image, color } = art[game.slug];
@@ -105,6 +135,7 @@ export default function HomeScreen() {
           })}
         </View>
       </ScrollView>
+      {shop && <Shop initial={shop} close={() => setShop(undefined)} />}
       {quests && <Quests close={() => setQuests(false)} />}
     </SafeAreaView>
   </ImageBackground>;
@@ -116,7 +147,9 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   scroll: { alignItems: 'center', paddingBottom: 34, paddingTop: 12 },
   top: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' },
-  narrow: { marginBottom: 12 },
+  narrow: { marginBottom: 8 },
+  lower: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8 },
+  smallIcon: { width: 42, height: 42 },
   logo: { flexDirection: 'row', transform: [{ rotate: '-5deg' }], paddingLeft: 3 },
   buttons: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   questButton: { flexDirection: 'row', paddingRight: 10, gap: 3 },
@@ -135,6 +168,10 @@ const styles = StyleSheet.create({
   light: { ...StyleSheet.absoluteFill, borderRadius: 17, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', opacity: .7 },
   track: { backgroundColor: '#160e43', height: 12, borderRadius: 12, marginTop: 7, overflow: 'hidden' },
   bar: { backgroundColor: '#ffcc38', height: '100%', borderRadius: 12 },
-  chest: { width: 80, height: 80 },
+  chest: { width: 58, height: 58 },
+  reward: { alignItems: 'center', minWidth: 58 },
+  cashRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  bill: { width: 29, height: 26 },
+  payout: { color: '#81ffdc', fontSize: 14, fontWeight: '800' },
   questArt: { width: 44, height: 44 },
 });

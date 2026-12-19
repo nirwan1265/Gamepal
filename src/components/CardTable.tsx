@@ -1,3 +1,4 @@
+import { CardBackArt } from '@/src/components/CardBackArt';
 import { CardDealMotion, type TableDeal } from './CardDealMotion';
 import { dealers, tableDesigns, useCardSizes, useTableScenery } from './TableScenery';
 import { useContext, useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
@@ -88,7 +89,7 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
     } : active ? currentCardsRef : undefined} collapsable={false} style={[styles.backs, wide && styles.wideBacks, limit === 1 && styles.singleBack]}>
       {Array.from({ length: deal ? 0 : Math.min(seat.cards, limit) }, (_, card) => (
         <View key={card} style={[styles.back, wide && styles.wideBack,
-          { left: wide ? card * 4 : 4 + card * 8, transform: [{ rotate: `${(card - 1) * 9}deg` }] }]} />
+          { left: wide ? card * 4 : 4 + card * 8, transform: [{ rotate: `${(card - 1) * 9}deg` }] }]}><CardBackArt /></View>
       ))}
     </View>;
     if (wide) {
@@ -248,7 +249,7 @@ const styles = StyleSheet.create({
   backs: { width: 39, height: 18 },
   wideBacks: { width: 21, height: 17 },
   singleBack: { width: 12 },
-  back: { position: 'absolute', width: 14, height: 18, borderRadius: 3, borderWidth: 1, borderColor: '#F2CE87', backgroundColor: '#9B392F' },
+  back: { overflow: 'hidden', position: 'absolute', width: 14, height: 18, borderRadius: 3, borderWidth: 1, borderColor: '#F2CE87', backgroundColor: '#9B392F' },
   wideBack: { width: 11, height: 16 },
   center: { marginTop: 5, alignItems: 'center' },
   shortCenter: { marginTop: 0 },

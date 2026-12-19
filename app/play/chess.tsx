@@ -182,7 +182,7 @@ export default function ChessScreen() {
         <Action label="Play again" primary onPress={start} />
         <Action label="Game setup" onPress={returnToSetup} />
     </TableResult>}
-    <Modal visible={!!promotion} transparent animationType="fade" onRequestClose={() => setPromotion(undefined)}>
+    <Modal supportedOrientations={['portrait', 'landscape']} visible={!!promotion} transparent animationType="fade" onRequestClose={() => setPromotion(undefined)}>
       {!!promotion && <View style={styles.scrim}>
         <View style={styles.promotion} accessibilityViewIsModal>
           <Text accessibilityRole="header" style={styles.label}>Promote pawn</Text>

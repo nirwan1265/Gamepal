@@ -1,3 +1,5 @@
+import { useWallet } from '@/src/arcade/WalletProvider';
+import { boards } from '@/src/arcade/shop';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -25,6 +27,7 @@ export function ChessBoard({ game, view, size, bottom, selected, enabled, onSqua
   onSquare: (square: Square) => void;
   onMove: (from: Square, to: Square) => void;
 }) {
+  const skin = boards[useWallet().wallet.board];
   const board = useRef<CardAnchor>(null);
   const [pressed, setPressed] = useState<Square>();
   const cell = size / 8;
@@ -48,7 +51,7 @@ export function ChessBoard({ game, view, size, bottom, selected, enabled, onSqua
   const squares = bottom === 'w' ? view.squares : [...view.squares].reverse();
   const lifted = source && squares.find(item => item.square === source)?.piece;
 
-  return <View style={styles.frame}>
+  return <View style={[styles.frame, { backgroundColor: skin.frame }]}>
     <View ref={board} collapsable={false} testID="chess-board" style={[styles.board, { width: size, height: size }]}>
       {squares.map(({ square, piece }, index) => {
         const row = Math.floor(index / 8), col = index % 8;
@@ -63,7 +66,7 @@ export function ChessBoard({ game, view, size, bottom, selected, enabled, onSqua
         const squareView: ReactNode = <Pressable accessibilityRole="button" accessibilityLabel={label}
           accessibilityState={{ selected: active === square }} disabled={!enabled} onPress={() => onSquare(square)}
           testID={`chess-square-${square}`}
-          style={[styles.square, { width: cell, height: cell }, dark ? styles.darkSquare : styles.lightSquare,
+          style={[styles.square, { width: cell, height: cell, backgroundColor: dark ? skin.dark : skin.light },
             last && (dark ? styles.darkLast : styles.lightLast), checked && styles.checked]}>
           {col === 0 && <Text accessible={false}
             style={[styles.coordinate, styles.rank, dark && styles.coordinateOnDark]}>{square[1]}</Text>}
@@ -92,11 +95,9 @@ export function ChessBoard({ game, view, size, bottom, selected, enabled, onSqua
 }
 
 const styles = StyleSheet.create({
-  frame: { alignSelf: 'center', padding: 5, borderRadius: 6, borderWidth: 1, borderColor: '#CC9860', backgroundColor: '#784D34' },
+  frame: { alignSelf: 'center', padding: 5, borderRadius: 6, borderWidth: 1, borderColor: '#CC9860' },
   board: { flexDirection: 'row', flexWrap: 'wrap', position: 'relative' },
   square: { justifyContent: 'center', alignItems: 'center' },
-  lightSquare: { backgroundColor: '#F1DBAD' },
-  darkSquare: { backgroundColor: '#9A6848' },
   lightLast: { backgroundColor: '#E7C867' },
   darkLast: { backgroundColor: '#C89244' },
   checked: { backgroundColor: '#AE4A41' },

@@ -1,4 +1,4 @@
-import { TableDesignPicker } from '@/src/components/TableDesignPicker';
+import { Shop } from '@/src/arcade/ShopModal';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Image, ImageBackground, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -104,7 +104,8 @@ export default function GameScreen() {
             </Raised>)}
         </View>
       </ScrollView>
-      {panel && <Popup title={panel === 'Play' ? 'Play ' + title : panel} close={() => setPanel(undefined)}>
+      {panel === 'Shop' ? <Shop initial={game.kind === 'Card' ? 'tables' : 'skins'} close={() => setPanel(undefined)} /> :
+        panel && <Popup title={panel === 'Play' ? 'Play ' + title : panel} close={() => setPanel(undefined)}>
         {panel === 'Play' ? <>
           <Text style={s.copy}>{game.summary}</Text>
           {(['solo', 'local'] as const).map(mode =>
@@ -115,13 +116,7 @@ export default function GameScreen() {
               }}>
               <Lettering size={24}>{mode === 'solo' ? 'Solo' : 'Local players'}</Lettering>
             </Raised>)}
-        </> : panel === 'Stats' ? <Stats game={game} /> : panel === 'Rules' ? <Rules game={game} /> :
-          game.kind === 'Card' ? <TableDesignPicker shop /> :
-          <View style={styles.hero}>
-            <Image source={art.quests.image} style={styles.shopArt} />
-            <Text style={s.label}>{title} skins</Text>
-            <Text style={s.copy}>Coming soon</Text>
-          </View>}
+        </> : panel === 'Stats' ? <Stats game={game} /> : <Rules game={game} />}
       </Popup>}
     </SafeAreaView>
   </ImageBackground>;
@@ -144,6 +139,5 @@ const styles = StyleSheet.create({
   short: { minHeight: 50, paddingVertical: 4 },
   mode: { minHeight: 54 },
   smallArt: { width: 64, height: 64 },
-  shopArt: { width: 112, height: 112 },
   rules: { gap: 8 },
 });

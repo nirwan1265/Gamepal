@@ -1,3 +1,4 @@
+import { MaalCutDialog } from '@/src/components/marriage/MaalCutDialog';
 import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult } from '@/src/components/TableResult';
 import { TableAction, useTableButtonHeight } from '@/src/components/TableAction';
@@ -30,11 +31,10 @@ import { CardTransfer, measureAnchor, type CardAnchor } from '@/src/components/C
 import type { MarriageCard } from '@/src/games/marriage/deck';
 import { describeGroupTransfer, describeTransfer, finalCardAnchor, groupCardAdvance, GROUP_CARD_GAP, GROUP_GAP, GROUP_INSET, GROUP_WIDTH, handCardAnchor, type MarriageTransfer } from '@/src/games/marriage/presentation';
 import { DUBLI_TO_SEE, DUBLI_TO_WIN, finalGroupLabel, getMaalRole, maalRoleLabel, replaceFinalGroupCard, validateFinalGroup } from '@/src/games/marriage/rules';
-import {availableStockCount, canDeclareMarriage, createRound, drawableStockCount, editMarriageGroups, isMarriageGroupAction, marriageMaalReady, nextMarriageSeat, playMarriage, restoreFinalGroupEdit, usesFinalGroups, type Round, type MarriageAction, type Player} from '@/src/games/marriage/engine';
+import {availableStockCount, canDeclareMarriage, createRound, drawableStockCount, editMarriageGroups, isMarriageGroupAction, marriageMaalReady, nextMarriageSeat, prepareMarriagePlay, type MaalCut, usesFinalGroups, type Round, type MarriageAction, type Player} from '@/src/games/marriage/engine';
 import {chooseMarriageAction, observeMarriage, type Difficulty} from '@/src/games/marriage/computer';
 
 type Playback = { before: Round; after: Round; transfer: MarriageTransfer; landing?: DiscardLanding };
-type GroupEdit = { source: Round; target: Round; order?: string[]; action: 'undo' | 'redo' };
 const handFaceAnchor = (id: string) => `hand-face:${id}`;
 
 export default function MarriagePlayScreen() {
@@ -45,10 +45,10 @@ export default function MarriagePlayScreen() {
   const [stakeInput, setStakeInput] = useState('1');
   const [wallets, setWallets] = useState<number[]>([]);
   const [playedRound, setRound] = useState<Round>();
-  const [groupEdit, setGroupEdit] = useState<GroupEdit>();
   const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
   const [groupMessage, setGroupMessage] = useState<string>();
   const [discardPositions, setDiscardPositions] = useState<Record<string, DiscardLanding>>({});
+  const [cut, setCut] = useState<{ deck: MaalCut; finish: (result: Round) => void }>();
   const [maalPeekSeat, setMaalPeekSeat] = useState<number>();
   const [choosingDiscard, setChoosingDiscard] = useState(false);
   const [showOpeningGroups, setShowOpeningGroups] = useState(false);
@@ -120,14 +120,13 @@ export default function MarriagePlayScreen() {
       (after.currentPlayer !== before.currentPlayer || after.winnerId !== undefined)) {
       setLastDiscard({ card: discarded, name: before.players[before.currentPlayer].name });
     }
-    if (!solo && after.currentPlayer !== before.currentPlayer && !before.players[before.currentPlayer].hasSeenMaal &&
+    if (!solo && before.maalCard && after.currentPlayer !== before.currentPlayer && !before.players[before.currentPlayer].hasSeenMaal &&
       after.players[before.currentPlayer].hasSeenMaal) setMaalPeekSeat(before.currentPlayer);
     setBotError('');
     if (!computerAction) {
       setSelectedCardIds([]);
       setGroupMessage(undefined);
     }
-    if ((!computerAction && after.currentPlayer !== before.currentPlayer) || after.winnerId !== undefined) setGroupEdit(undefined);
     if (!computerAction && after.currentPlayer !== before.currentPlayer) {
       setGroupsOpen(false);
       setShowOpeningGroups(false);
@@ -154,27 +153,36 @@ export default function MarriagePlayScreen() {
   const accept = useCallback((before: Round, action: MarriageAction, showHand: boolean, target?: DiscardSpot,
     direct = false, fromPoint?: CardDragPoint) => {
     if (currentRound.current !== before || dealRef.current || moveRef.current || lastAccepted.current === before) return;
-    const after = playMarriage(before, action, {
-      randomIndex: secureRandomIndex, balances: wallets, stake: Math.max(0.01, Number(stakeInput) || 1),
+    const result = prepareMarriagePlay(before, action, {
+      balances: wallets, stake: Math.max(0.01, Number(stakeInput) || 1),
     });
-    cue('card');
-    const throwsCard = action.type === 'discard' || action.type === 'win';
-    const winningPairs = action.type === 'group' && after.winnerId !== undefined;
-    if ((throwsCard || winningPairs) && showHand) setHandSpread(false);
-    if (winningPairs) setGroupsOpen(false);
-    const transfer = direct && !winningPairs ? undefined : describeTransfer(before, after, action, showHand, lastCustomCard.current, fromPoint);
-    lastAccepted.current = before;
-    setChoosingDiscard(false);
-    if (transfer) {
-      const landing = throwsCard ? target ? { point: target, angle: (Math.random() - 0.5) * 16 }
-        : tossToward(nextMarriageSeat(before.currentPlayer, before.players.length)) : undefined;
-      const pending = { before, after, transfer, landing };
-      moveRef.current = pending;
-      if (showHand) setGroupMessage(undefined);
-      setPlayback(pending);
-    } else {
-      commit(before, after);
+    function finish(after: Round) {
+      if (currentRound.current !== before || lastAccepted.current === before) return;
+      cue('card');
+      const throwsCard = action.type === 'discard' || action.type === 'win';
+      const winningPairs = action.type === 'group' && after.winnerId !== undefined;
+      if ((throwsCard || winningPairs) && showHand) setHandSpread(false);
+      if (winningPairs) setGroupsOpen(false);
+      const transfer = direct && !winningPairs ? undefined : describeTransfer(before, after, action, showHand, lastCustomCard.current, fromPoint);
+      lastAccepted.current = before;
+      setChoosingDiscard(false);
+      if (transfer) {
+        const landing = throwsCard ? target ? { point: target, angle: (Math.random() - 0.5) * 16 }
+          : tossToward(nextMarriageSeat(before.currentPlayer, before.players.length)) : undefined;
+        const pending = { before, after, transfer, landing };
+        moveRef.current = pending;
+        if (showHand) setGroupMessage(undefined);
+        setPlayback(pending);
+      } else {
+        commit(before, after);
+      }
     }
+    if ('choose' in result && showHand) {
+      setCut({ deck: result, finish });
+      return result;
+    }
+    const after = 'choose' in result ? result.choose(secureRandomIndex(result.count)) : result;
+    finish(after);
     return after;
   }, [commit, wallets, stakeInput, cue]);
 
@@ -215,7 +223,6 @@ export default function MarriagePlayScreen() {
     cue('card');
     dealRef.current = next;
     setDealing(next);
-    setGroupEdit(undefined);
     setLastDiscard(undefined);
     setMaalPeekSeat(undefined);
     setDiscardPositions({});
@@ -245,7 +252,7 @@ export default function MarriagePlayScreen() {
 
   function act(action: MarriageAction, spot?: DiscardSpot, direct = false, fromPoint?: CardDragPoint) {
     const before = currentRound.current;
-    if (!before) return false;
+    if (!before || cut) return false;
     const seat = solo ? 0 : before.currentPlayer;
     const privateEdit = seat !== before.currentPlayer;
     if (privateEdit && !isMarriageGroupAction(action)) return false;
@@ -254,6 +261,7 @@ export default function MarriagePlayScreen() {
       const after = privateEdit && isMarriageGroupAction(action)
         ? editMarriageGroups(before, seat, action) : accept(before, action, true, spot, direct, fromPoint);
       if (!after) return false;
+      if ('choose' in after) return true;
       if (privateEdit) {
         if (action.type === 'group') {
           const player = before.players[seat];
@@ -262,34 +270,9 @@ export default function MarriagePlayScreen() {
         cue('card');
         commitPrivateEdit(before, after);
       }
-      if (action.type === 'toggle-dubli') setGroupEdit(undefined);
-      else if (after.players[seat].finalGroups !== before.players[seat].finalGroups) {
-        setGroupEdit({ source: after, target: before, order: handOrder.isCustom ? activeHand.map(card => card.id) : undefined, action: 'undo' });
-      }
       return true;
     }
     catch (error) { setGroupMessage((error as Error).message); return false; }
-  }
-
-  function applyGroupEdit(action: 'undo' | 'redo') {
-    const before = currentRound.current;
-    if (!before || !canRestoreGroupEdit || groupEdit?.action !== action) return;
-    const privateEdit = solo && before.currentPlayer !== 0;
-    if (!privateEdit && moveRef.current) return;
-    const restored = restoreFinalGroupEdit(before, groupEdit.target, groupEdit.source, solo ? 0 : undefined);
-    if (!restored) return;
-    stopDrag();
-    discardTap.reset();
-    setGroupEdit({
-      source: restored, target: before, order: handOrder.isCustom ? activeHand.map(card => card.id) : undefined,
-      action: action === 'undo' ? 'redo' : 'undo',
-    });
-    setChoosingDiscard(false);
-    if (groupEdit.order) handOrder.setOrder(groupEdit.order);
-    else handOrder.resetSuit();
-    cue('card');
-    if (privateEdit) commitPrivateEdit(before, restored);
-    else commit(before, restored);
   }
 
   function throwCard(id?: string, spot?: DiscardSpot) {
@@ -560,7 +543,7 @@ export default function MarriagePlayScreen() {
   const minGroupSize = dubli ? 2 : 3;
   const showMaalControl = readyToSee && (!dubli || selectedCards.length < 2 || dublis.length >= DUBLI_TO_WIN);
   const canEditHand = handShown && !privateHandMoving && !pileDrag;
-  const canRestoreGroupEdit = canEditHand && !drag.source;
+  const canChangeGroups = canEditHand && !drag.source;
   const canArrangeGroups = canEditHand && !!viewer;
   const canBuildGroup = canArrangeGroups && (dubli ? dublis.length < (botTurn ? DUBLI_TO_SEE : DUBLI_TO_WIN) : !marriageMaalReady(viewer));
   const canGroup = canBuildGroup && !drag.source && selectedCards.length >= minGroupSize;
@@ -645,7 +628,7 @@ export default function MarriagePlayScreen() {
   </CardDragGesture>;
   const dubliControl = (handReady || (botTurn && !viewer?.hasSeenMaal)) && <TableAction rail
     icon={dubli ? '♦' : '♢'} iconOnly={wide && compactTools} label="Dubli" hint="Play Dubli" checked={dubli}
-    emphasized={dubli} disabled={!canRestoreGroupEdit}
+    emphasized={dubli} disabled={!canChangeGroups}
     onPress={() => { if (act({ type: 'toggle-dubli' })) { setGroupsOpen(false); setShowOpeningGroups(false); } }} />;
 
   return (
@@ -744,7 +727,7 @@ export default function MarriagePlayScreen() {
                           <View style={styles.groupMeta}><Text style={styles.groupKind}>{group.kind === 'tunnella' ? `Tunnella${group.isInitialTunnella ? ' · bonus' : ''}` : 'Pure sequence'}</Text>{
                             finalGroupsReady ? <Text style={styles.committedText}>Committed</Text> :
                               <Pressable accessibilityRole="button" accessibilityLabel={`Return opening group ${groupIndex + 1}`}
-                                style={styles.returnGroup} disabled={!canRestoreGroupEdit}
+                                style={styles.returnGroup} disabled={!canChangeGroups}
                                 onPress={() => act({ type: 'return-opening', groupIndex })}>
                                 <Text style={styles.committedText}>Return</Text>
                               </Pressable>}</View>
@@ -944,12 +927,6 @@ export default function MarriagePlayScreen() {
                   setShowOpeningGroups(false);
                 }
               }} />}
-          {finalGroupsReady && <>
-            <TableAction rail={wide} iconOnly={wide && compactTools} icon="↶" label="Undo" hint="Undo last group edit"
-              disabled={!canRestoreGroupEdit || groupEdit?.action !== 'undo'} onPress={() => applyGroupEdit('undo')} />
-            <TableAction rail={wide} iconOnly={wide && compactTools} icon="↷" label="Redo" hint="Redo last group edit"
-              disabled={!canRestoreGroupEdit || groupEdit?.action !== 'redo'} onPress={() => applyGroupEdit('redo')} />
-          </>}
           <TableAction rail={wide} iconOnly={wide && compactActions} icon={wide && choosingDiscard ? '×' : wide && readyToWin ? '★' : '↗'} label={choosingDiscard ? 'Cancel' : readyToWin ? 'Declare' : 'Discard'}
             hint={choosingDiscard ? 'Cancel throw' : readyToWin ? 'Declare game and discard' : 'Discard selected card'}
             active={choosingDiscard} emphasized={readyToWin || (wide && canDiscard && selectedCards.length === 1)} disabled={moving || !!drag.source || (!readyToWin && (!canDiscard || selectedCards.length !== 1))}
@@ -975,6 +952,10 @@ export default function MarriagePlayScreen() {
       </Animated.View>}
       </View>
     {resultOverlay}
+    {cut && <MaalCutDialog deck={cut.deck} onFinish={result => {
+      setCut(undefined);
+      cut.finish(result);
+    }} />}
     </SafeAreaView>
   );
 }

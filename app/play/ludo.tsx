@@ -51,7 +51,7 @@ export default function LudoScreen() {
     <>{game.players.map(p=><View key={p.color} style={s.score}><Text style={{color:colors[p.color],fontWeight:'800'}}>{p.name} · {COLORS[p.color]}</Text><Text>{p.tokens.filter(t=>t===finish).length}/4 home</Text><Text>{p.tokens.map((t,i)=>`${i+1}: ${t===-1 ? 'yard' : t===finish ? 'home' : t>=lane ? `lane ${t-lane+1}` : `track ${t+1}${safe.has(square(p.color,t,game.boardSize)) ? ' ★ safe' : ''}`}`).join(' · ')}</Text></View>)}</>
   );
   return <SafeAreaView edges={['left', 'right', 'bottom']} style={s.page}><Stack.Screen options={{title:'Ludo'}}/>
-  <ScrollView key={game ? 'match' : 'setup'} contentContainerStyle={[s.content, game && s.matchContent, game && wide && { maxWidth: 1040 }]}>
+  <ScrollView key={game ? 'match' : 'setup'} contentContainerStyle={[s.content, game && s.matchContent, game && (wide ? { maxWidth: 1040 } : { padding: 4 })]}>
     {!game ? <>
       <Text style={s.title}>लुडो · Ludo</Text>
       <Text style={s.copy}>Race all four tokens home. Six to enter; stars are safe. Exact roll to finish. Six, capture, or home earns another roll. Third consecutive six forfeits the turn. No blockades.</Text>

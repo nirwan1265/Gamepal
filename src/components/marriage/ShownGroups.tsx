@@ -1,3 +1,4 @@
+import { CardBackArt } from '@/src/components/CardBackArt';
 import { StyleSheet, Text, View } from 'react-native';
 import { suitSymbols } from '@/src/components/PlayingCard';
 import type { CardAnchor } from '@/src/components/CardTransfer';
@@ -32,7 +33,7 @@ export function ShownGroups({ player, pending, anchor, besideHand }: {
         {i < publicCount ? cards.map(card => <Text key={card.id} style={[styles.card,
           (card.suit === 'diamonds' || card.suit === 'hearts') && styles.red]}>
           {card.rank}{suitSymbols[card.suit]}
-        </Text>) : cards?.map((card, j) => <View key={card.id} style={[styles.back, j > 0 && styles.overlap]} />)}
+        </Text>) : cards?.map((card, j) => <View key={card.id} style={[styles.back, j > 0 && styles.overlap]}><CardBackArt /></View>)}
       </View>;
     })}
   </View>;
@@ -43,7 +44,7 @@ const styles = StyleSheet.create({
   besideHand: { maxWidth: 108, flexShrink: 0 },
   group: { flexDirection: 'row', gap: 1, padding: 1, borderRadius: 3, backgroundColor: '#103B30' },
   empty: { width: 24, height: 19, borderWidth: 1, borderColor: '#EBDDA280' },
-  back: { width: 12, height: 17, borderRadius: 2, borderWidth: 1, borderColor: '#F2CE87', backgroundColor: '#A0362E' },
+  back: { overflow: 'hidden', width: 12, height: 17, borderRadius: 2, borderWidth: 1, borderColor: '#F2CE87', backgroundColor: '#A0362E' },
   overlap: { marginLeft: -8 },
   card: { minWidth: 12, paddingHorizontal: 1, paddingVertical: 1, backgroundColor: '#FFF8EA', color: '#152D25', borderRadius: 2, fontSize: 11, lineHeight: 13, fontWeight: '800', textAlign: 'center' },
   red: { color: '#9D2527' },

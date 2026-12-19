@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { initialProgress, localDay, recordGame, type Completion, type Progress, type Result } from './progress';
+import { initialProgress, localDay, recordGame, restoreProgress, type Completion, type Progress, type Result } from './progress';
 
 const key = 'gamepal.progress.v1';
 const ProgressContext = createContext({ data: initialProgress, ready: false, saveFailed: false });
@@ -15,15 +15,18 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    let upgraded = false;
     AsyncStorage.getItem(key).then(value => {
-      const saved = value && JSON.parse(value);
-      return saved?.stats && saved.today ? saved as Progress : initialProgress;
+      const parsed = value ? JSON.parse(value) : null;
+      const saved = restoreProgress(parsed, localDay());
+      upgraded = saved !== initialProgress && saved !== parsed;
+      return saved;
     }).catch(() => {
       if (active) setSaveFailed(true);
       return initialProgress;
     }).then(saved => {
       if (!active) return;
-      original.current = saved;
+      original.current = upgraded ? undefined : saved;
       setData((pending.current ?? []).reduce(recordGame, saved));
       pending.current = null;
     });

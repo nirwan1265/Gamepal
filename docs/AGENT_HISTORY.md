@@ -2,6 +2,26 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-06T18:37:47-05:00 — Codex
+
+- Expanded live landscape Marriage to nearly the full safe area. Replaced the navigation header and action banner with icon controls, put the compact hand on the felt, and moved the stock to the top-center dealer seat. Keep the tablet and phone landscape view usable with notches and gesture areas.
+- Verified 288 tests, strict TypeScript, and Expo exports for web, iOS, and Android. Landscape browser checks at 844×390 and 568×320 covered 21 cards, stock and discard drag draws, reordering after a draw, felt drops, group drops onto the felt and Groups icon, Spread/Fold, settings, and a Dubli declaration through the winner overlay and next round. Physical iPhone verification remains open.
+
+### 2026-12-06T17:57:32-05:00 — Codex
+
+- Put Marriage opponents at the corners with a virtual dealer marker centered above the stock, larger versions of the current player icons, and live play-money balances. The viewer stays beside the hand. Automatic throws follow the corner seats through local handoffs.
+- Verified TypeScript, 288 tests, and Expo exports for web, iOS, and Android. Browser play checked five-seat landscape layouts, Marriage Dubli settlement and updated balances at 568×320, full Call Break and 29 deals, and Dhumbal, Jutpatti, and Joker reveals and results. Prior browser checks covered Flash, Kitti, and In Between. Physical-phone playtesting remains open.
+
+### 2026-12-06T17:39:07-05:00 — Codex
+
+- Added in-place game results and an original star celebration for all fourteen games. Marriage finishes the declaring discard before the celebration. Showdowns and winning ledgers stay over the existing table or board, and players can dismiss and reopen the results.
+- Verified strict TypeScript, 287 tests, and Expo exports for web, iOS, and Android. Browser play checked Marriage declaration, Flash fold and paid showdown, Kitti round and final ledger, In Between early settlement, and Chess checkmate with and without Reduce Motion. Next, check overlay scrolling and animation timing on a physical phone.
+
+### 2026-12-05T22:21:19-05:00 — Codex
+
+- Made the existing five-point-per-opponent Dubli bonus visible in the winner summary and exposed signed settlement components on each ledger row. The reported four-seat payout stays +54 points, including 15 Dubli points.
+- Verified 287 tests and TypeScript. Browser play at 568×320 completed a Dubli round and checked the bonus and both players' ledger entries. Physical-phone checks remain open.
+
 ### 2026-12-05T22:16:42-05:00 — Codex
 
 - Added Opening Marriage scoring for the natural same-suit trio centered on Tiplu in one pure sequence shown before the player sees maal. A single opening Marriage scores 15 and a regular Marriage scores 10. Live scoring and settlement use the same breakdown, including the documented double and mixed values.

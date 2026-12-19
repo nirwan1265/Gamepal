@@ -1,3 +1,4 @@
+import { CardBackArt } from '@/src/components/CardBackArt';
 import { createContext, useContext, type ComponentRef, type Ref } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -73,7 +74,7 @@ export function PlayingCard({ card, cardRef, faceDown, compact, dense, short, mi
         disabled && (muted ? styles.fanDisabled : styles.disabled),
       ]}>
         {faceDown || !card ? (
-          <View style={styles.backInner}><Text style={[styles.backMark, size.height < 56 && styles.miniBackMark]}>G</Text></View>
+          <CardBackArt><View style={styles.backInner}><Text style={[styles.backMark, size.height < 56 && styles.miniBackMark]}>G</Text></View></CardBackArt>
         ) : (
           <>
             <Text numberOfLines={1} maxFontSizeMultiplier={1.1} style={[styles.rank, styles.upperRank, rankStyle, ink,
@@ -91,8 +92,8 @@ export function PlayingCard({ card, cardRef, faceDown, compact, dense, short, mi
 const styles = StyleSheet.create({
   target: { alignItems: 'center' },
   card: { backgroundColor: '#FFFDF8', borderRadius: 7, borderWidth: 1, borderColor: '#D7C9B2', justifyContent: 'center', shadowColor: '#101813', shadowOpacity: 0.16, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
-  cardBack: { backgroundColor: '#A93831', borderColor: '#7A211D', padding: 5 },
-  backInner: { flex: 1, borderWidth: 2, borderColor: '#F1C76A', borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
+  cardBack: { backgroundColor: '#A93831', borderColor: '#7A211D', overflow: 'hidden' },
+  backInner: { margin: 5, flex: 1, borderWidth: 2, borderColor: '#F1C76A', borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
   backMark: { color: '#FFF8EA', fontSize: 22, fontWeight: '900' },
   miniBackMark: { fontSize: 18 },
   rank: { position: 'absolute', color: '#17261F', fontWeight: '900', includeFontPadding: false },

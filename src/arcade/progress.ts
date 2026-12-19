@@ -5,10 +5,13 @@ export type Completion = Result & { slug: string; solo: boolean; day: string };
 export const emptyStats = { played: 0, solo: 0, wins: 0, spent: 0, net: 0, wagered: 0 };
 export type Progress = {
   stats: Record<string, typeof emptyStats>;
+  questCash: number;
+  week: string;
+  weekly: Record<string, number>;
   day: string;
   today: Record<string, number>;
 };
-export const initialProgress: Progress = { stats: {}, day: '', today: {} };
+export const initialProgress: Progress = { stats: {}, questCash: 0, week: '', weekly: {}, day: '', today: {} };
 
 export function localDay(date = new Date()) {
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()].join('-');
@@ -17,6 +20,8 @@ export function localDay(date = new Date()) {
 export function recordGame(state: Progress, { slug, solo, won, day, change = 0, wagered = 0 }: Completion): Progress {
   const old = state.stats[slug] ?? emptyStats;
   const today = state.day === day ? state.today : {};
+  const week = weekStart(day);
+  const weekly = state.week === week ? state.weekly : {};
   const stats = {
     played: old.played + 1,
     solo: old.solo + Number(solo),
@@ -25,17 +30,54 @@ export function recordGame(state: Progress, { slug, solo, won, day, change = 0, 
     net: old.net + (solo ? change : 0),
     wagered: old.wagered + (solo ? wagered : 0),
   };
-  return { day, today: { ...today, [slug]: (today[slug] ?? 0) + 1 }, stats: { ...state.stats, [slug]: stats } };
+  const next = {
+    day, today: { ...today, [slug]: (today[slug] ?? 0) + 1 },
+    week, weekly: { ...weekly, [slug]: (weekly[slug] ?? 0) + 1 },
+    stats: { ...state.stats, [slug]: stats }, questCash: state.questCash,
+  };
+  // Counts and awards persist together. Only crossing a target earns cash.
+  next.questCash += earned(next, day) - earned(state, day);
+  return next;
 }
 
-export function questsFor(state: Progress, day: string) {
-  const today = day === state.day ? state.today : {};
-  const boards = games.filter(game => game.kind === 'Board');
-  return [
-    { label: 'Play Marriage twice', art: 'marriage', target: 2, count: today.marriage ?? 0 },
-    { label: 'Finish a board game', art: 'ludo', target: 1, count: boards.reduce((n, game) => n + (today[game.slug] ?? 0), 0) },
-    { label: 'Play three different games', art: 'stats', target: 3, count: Object.keys(today).length },
+function weekStart(day: string) {
+  if (!day) return '';
+  const [year, month, date] = day.split('-').map(Number);
+  const monday = new Date(year, month - 1, date, 12);
+  monday.setDate(date - (monday.getDay() + 6) % 7);
+  return localDay(monday);
+}
+
+export type Period = 'Daily' | 'Weekly';
+const boards = games.filter(game => game.kind === 'Board');
+
+export function questsFor(state: Progress, day: string, period: Period = 'Daily') {
+  const weekly = period === 'Weekly';
+  const counts = weekly ? (state.week === weekStart(day) ? state.weekly : {}) : (day === state.day ? state.today : {});
+  const boardCount = boards.reduce((n, game) => n + (counts[game.slug] ?? 0), 0);
+  const different = Object.keys(counts).length;
+  return weekly ? [
+    { label: 'Finish 15 games', art: 'quests', target: 15, count: Object.values(counts).reduce((a, b) => a + b, 0), reward: 8 },
+    { label: 'Finish 5 board games', art: 'chess', target: 5, count: boardCount, reward: 5 },
+    { label: 'Play 6 different games', art: 'stats', target: 6, count: different, reward: 6 },
+  ] : [
+    { label: 'Play a round of Marriage', art: 'marriage', target: 1, count: counts.marriage ?? 0, reward: 1 },
+    { label: 'Finish a board game', art: 'ludo', target: 1, count: boardCount, reward: 1 },
+    { label: 'Play 2 different games', art: 'stats', target: 2, count: different, reward: 2 },
   ];
+}
+
+function earned(state: Progress, day: string) {
+  return [...questsFor(state, day), ...questsFor(state, day, 'Weekly')]
+    .reduce((sum, q) => sum + (q.count >= q.target ? q.reward : 0), 0);
+}
+
+// Older saves have only the most recent day's counts.
+export function restoreProgress(saved: Progress | null, day: string): Progress {
+  if (!saved?.stats || !saved.today) return initialProgress;
+  if (saved.questCash !== undefined) return saved;
+  const upgraded = { ...saved, week: weekStart(saved.day), weekly: saved.today };
+  return { ...upgraded, questCash: earned(upgraded, day) };
 }
 
 export function soleLeader(scores: number[]) {

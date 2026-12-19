@@ -1,3 +1,4 @@
+import { CardBackArt } from '@/src/components/CardBackArt';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { measureAnchor, type CardAnchor } from './CardTransfer';
@@ -69,13 +70,13 @@ export function CardDealMotion({ deal, seats, targets, hand }: {
           { rotate: clock.interpolate({ inputRange, outputRange: ['-6deg', end.x < start.x ? '-22deg' : '22deg', '5deg'], extrapolate: 'clamp' }) },
           { scale: track(.7, 1.25, .65) },
         ],
-      }]}><View style={styles.inset} /></Animated.View>;
+      }]}><CardBackArt><View style={styles.inset} /></CardBackArt></Animated.View>;
     })}
   </View>;
 }
 
 const styles = StyleSheet.create({
-  card: { position: 'absolute', left: -11, top: -15, width: 22, height: 30, padding: 2,
+  card: { position: 'absolute', left: -11, top: -15, width: 22, height: 30, overflow: 'hidden',
     backgroundColor: '#A6372D', borderWidth: 1, borderColor: '#FFF3CC', borderRadius: 4 },
-  inset: { flex: 1, borderWidth: 1, borderColor: '#F3C473', borderRadius: 2 },
+  inset: { margin: 2, flex: 1, borderWidth: 1, borderColor: '#F3C473', borderRadius: 2 },
 });
