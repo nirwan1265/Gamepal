@@ -83,6 +83,16 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 ## Handoff log
 
+### 2026-12-18T21:39:15-05:00 — Codex
+
+- Raised the shared landscape card hand onto the lower rail. Call Break and 29 now place cards by relative seat directly on the theme and collect each trick into a face-down stack at the winner.
+- Verified TypeScript, 306 tests and web, Android and iOS exports. Played Call Break through collection in Chrome and checked 568×320, 844×390 and 1280×680. Next, verify physical phone drags and 29 handoffs.
+
+### 2026-12-18T21:31:11-05:00 — Codex
+
+- Ludo setup saves Original, Palace or Slate and Round, Crown, Pawn or Dharahara independently. Removed visible token codes while retaining stack counts and accessibility labels.
+- Verified TypeScript, 306 tests, web and native exports, phone-sized Chrome setup persistence, four- and six-player layouts and dice taps. Next, check piece visibility and dragging on physical phones.
+
 ### 2026-12-18T21:15:08-05:00 — Codex
 
 - Set portrait orientation on phone board-game routes, retained landscape menus and card games, and allowed both orientations on tablet boards. Reduced portrait Ludo margins and moved the live Snakes & Ladders viewport above turn controls.
@@ -172,14 +182,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 - Increased landscape card faces, seat icons, labels, and rail actions across the nine card games. Marriage cards extend above the rail, and the stock stays centered in the playable felt clear of the hand. Call Break still fits 13 separately tappable cards. Increased board labels, player markers, and counts in the five board games.
 - Verified strict TypeScript, 288 tests, and Expo exports for web, iOS, and Android. Checked all card tables at 568×320 and 844×390, all five boards at 568×320, Marriage touch draws and throws, Call Break drag to play, Flash wager drag, Kitti grouping, and the Snakes & Ladders roll control. Physical iPhone playtesting remains open.
-
-### 2026-12-06T19:28:03-05:00 — Codex
-
-- Enlarged the landscape Marriage hand and felt cards and returned the stock to the middle of the felt. The dealer stays in the top recess. Throws aimed over the stock land beside it.
-- Centered hands and widened the other eight card tables to the same landscape frame. Common actions flank the hand and detailed choices open from the rail. Flash puts Look and Fold on the left and the wager on the right. Kitti keeps staged groups on the felt and Group or Commit on the right.
-- Verified 288 tests, TypeScript, and Expo exports for web, iOS, and Android. Browser checks at 568×320 covered all nine tables, Marriage touch draws and discards, Flash wager editing and chip drag, Kitti grouping and commit, Call Break and 29 through complete deals, and turn or reveal controls in the other games. Physical iPhone playtesting remains open.
-
-### 2026-12-06T19:04:10-05:00 — Codex
-
-- Added an original recessed dealer seat, a wider maple hand rest, and smaller green felt to all nine landscape card tables. Player badges sit along the outside edge. Shared live navigation uses floating icons, and the phone layouts keep the trick, draw, and wager targets accessible.
-- Verified 288 tests, TypeScript, and Expo exports for web, iOS, and Android. Checked all nine tables at 568×320, a 17-player Flash chip drop, Marriage touch gestures, Call Break and 29 through finished deals, and Dhumbal, Jutpatti, and Joker reveal overlays. Physical iPhone playtesting remains open.

@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
   compactGridHand: { paddingLeft: 0, paddingRight: 0 },
   avatar: { width: 44, alignItems: 'center', flexShrink: 0 },
   railAvatar: { backgroundColor: '#2E3328', borderWidth: 1, borderColor: '#967A56', borderRadius: 13, paddingVertical: 2 },
-  gridAvatar: { position: 'absolute', left: -48, bottom: 48 },
+  gridAvatar: { position: 'absolute', left: -48, bottom: 5 },
   dropActive: { borderColor: '#FFD886', backgroundColor: '#295849' },
   cards: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', paddingTop: 8, paddingBottom: 4 },
   centeredCards: { justifyContent: 'center' },

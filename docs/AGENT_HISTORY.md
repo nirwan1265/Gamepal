@@ -2,6 +2,17 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-06T19:28:03-05:00 — Codex
+
+- Enlarged the landscape Marriage hand and felt cards and returned the stock to the middle of the felt. The dealer stays in the top recess. Throws aimed over the stock land beside it.
+- Centered hands and widened the other eight card tables to the same landscape frame. Common actions flank the hand and detailed choices open from the rail. Flash puts Look and Fold on the left and the wager on the right. Kitti keeps staged groups on the felt and Group or Commit on the right.
+- Verified 288 tests, TypeScript, and Expo exports for web, iOS, and Android. Browser checks at 568×320 covered all nine tables, Marriage touch draws and discards, Flash wager editing and chip drag, Kitti grouping and commit, Call Break and 29 through complete deals, and turn or reveal controls in the other games. Physical iPhone playtesting remains open.
+
+### 2026-12-06T19:04:10-05:00 — Codex
+
+- Added an original recessed dealer seat, a wider maple hand rest, and smaller green felt to all nine landscape card tables. Player badges sit along the outside edge. Shared live navigation uses floating icons, and the phone layouts keep the trick, draw, and wager targets accessible.
+- Verified 288 tests, TypeScript, and Expo exports for web, iOS, and Android. Checked all nine tables at 568×320, a 17-player Flash chip drop, Marriage touch gestures, Call Break and 29 through finished deals, and Dhumbal, Jutpatti, and Joker reveal overlays. Physical iPhone playtesting remains open.
+
 ### 2026-12-06T18:37:47-05:00 — Codex
 
 - Expanded live landscape Marriage to nearly the full safe area. Replaced the navigation header and action banner with icon controls, put the compact hand on the felt, and moved the stock to the top-center dealer seat. Keep the tablet and phone landscape view usable with notches and gesture areas.

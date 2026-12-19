@@ -256,8 +256,8 @@ export default function TwentyNineScreen() {
           currentCardsRef={bot ? anchor('hand') : undefined}
           renderSeatExtra={seat => <TrickPile compact count={round.players[seat.id].tricks}
             anchor={anchor(trickPileAnchor(seat.id))} receiving={winner === seat.id} />}>
-          {inPlay || result ? <TrickFelt trickNumber={Math.min(trickNo, 8)} heading={result ? 'Deal complete' : `Trick ${trickNo}/8 · ${trumpLabel}`}
-            testID="twenty-nine-trick-felt" cards={result ? lastTrick?.cards ?? [] : playback && stage !== 'play' ? playback.motion.cards : round.trick}
+          {inPlay || result ? <TrickFelt viewer={viewer.id} incoming={stage === 'play' ? playback?.motion.played.playerId : undefined} trickNumber={Math.min(trickNo, 8)} heading={result ? 'Deal complete' : `Trick ${trickNo}/8 · ${trumpLabel}`}
+            testID="twenty-nine-trick-felt" cards={result ? [] : playback && stage !== 'play' ? playback.motion.cards : round.trick}
             names={round.players.map(player => player.name)} collecting={stage === 'collect' && !!playback}
             anchor={anchor} lastWinner={lastTrick && round.players[lastTrick.winner].name}
             playArea={anchor('felt')} dropActive={turnReady && dragging} />

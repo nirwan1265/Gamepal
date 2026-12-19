@@ -38,7 +38,7 @@ export function PlayColumns({ board, hand, children, contentStyle, locked, squar
   menuHint?: string;
   controlsKey?: string | number;
 }) {
-  const { wide, availableWidth } = useWidePlay();
+  const { wide, availableWidth, availableHeight } = useWidePlay();
   const { top } = useSafeAreaInsets();
   const navigation = useNavigation();
   const router = useRouter();
@@ -54,6 +54,8 @@ export function PlayColumns({ board, hand, children, contentStyle, locked, squar
 
   if (floatingControls) {
     // Leave room for seven 44pt card targets in each short Call Break row.
+    // Center cards over the lower rail, leaving the action buttons at the edge.
+    const handLift = Math.min(76, Math.round(availableHeight * .083));
     const sideWidth = railWidth >= 90
       ? Math.max(railWidth, availableWidth >= 1100 ? 216 : availableWidth >= 760 ? 172 : 0)
       : Math.max(railWidth, Math.min(118, availableWidth * .125));
@@ -70,13 +72,13 @@ export function PlayColumns({ board, hand, children, contentStyle, locked, squar
             {railStart}
             {!!wagerPanel && menu}
           </View>
-          <View pointerEvents="box-none" style={styles.railHand}>{hand}</View>
+          <View pointerEvents="box-none" style={[styles.railHand, { marginBottom: handLift }]}>{hand}</View>
           <View pointerEvents="box-none" style={[styles.railSide, styles.railEnd, { width: wagerPanel ? wagerWidth : sideWidth }]}>
             {wagerPanel || <>{railEnd}{menu}</>}
           </View>
         </View>}
       </CardHandRailHeight.Provider>
-      {!dealing && !!railStatus && !drawerOpen && <View pointerEvents="none" style={[styles.railStatusPosition, { bottom: railHeight + 1 }]}>
+      {!dealing && !!railStatus && !drawerOpen && <View pointerEvents="none" style={[styles.railStatusPosition, { bottom: 4 }]}>
         <Text accessibilityLiveRegion="polite" numberOfLines={2} style={styles.railStatus}>{railStatus}</Text>
       </View>}
       {!dealing && <View pointerEvents="box-none" style={[styles.drawer, { top: top + 48, bottom: railHeight + 12 }, !drawerOpen && styles.hidden]} testID="card-table-controls">

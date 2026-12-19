@@ -345,7 +345,7 @@ export default function CallBreakScreen() {
               <TableAction key={value} rail numeric emphasized label={String(value)} onPress={() => act({ type: 'bid', value })} />
             )) : !botTurn && <TableAction rail label={revealLabel} emphasized onPress={beginTurn} />}
           </FeltChoices>
-            : <TrickFelt trickNumber={round.trickNumber} cards={trickCards} names={round.players.map(player => player.name)}
+            : <TrickFelt viewer={viewer!.id} incoming={stage === 'play' ? playback?.motion.played.playerId : undefined} trickNumber={round.trickNumber} cards={trickCards} names={round.players.map(player => player.name)}
               collecting={stage === 'collect' && Boolean(playback)} anchor={anchor} lastWinner={lastWinner}
               playArea={anchor('play-felt')} dropActive={turnReady && draggingLegal} />}
         </CardTable>

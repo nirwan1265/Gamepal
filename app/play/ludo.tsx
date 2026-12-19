@@ -1,3 +1,4 @@
+import { LudoLook, LudoStyles, useLudoLook } from '@/src/components/ludo/LudoStyles';
 import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult } from '@/src/components/TableResult';
 import { ResultDetails, ResultPanel } from '@/src/components/GamePanels';
@@ -14,6 +15,7 @@ import { useLudoPlayback } from '@/src/components/ludo/useLudoPlayback';
 import { chooseToken, type Difficulty } from '@/src/games/ludo/computer';
 
 export default function LudoScreen() {
+  const appearance = useLudoLook();
   const { wide } = useWidePlay();
   const [count,setCount]=useState(2);
   const [names,setNames]=useState(['Player 1','Player 2','Player 3','Player 4','Player 5','Player 6']);
@@ -61,6 +63,7 @@ export default function LudoScreen() {
       {boardSize===6 && <Text style={s.copy}>Gamepal six-arm variant · 78 track squares and 12 safe stars. Same movement rules, longer race.</Text>}
       <View style={[s.actions,{flexWrap:'wrap'}]}>{Array.from({length:boardSize-1},(_,i)=>i+2).map(n=><View key={n} style={s.grow}>{button(`${n} players${count===n ? ' ✓':''}`,()=>setCount(n))}</View>)}</View>
       {!solo && names.slice(0,count).map((name,i)=><TextInput key={i} accessibilityLabel={`Player ${i+1} name`} value={name} onChangeText={text=>setNames(old=>old.map((n,j)=>i===j ? text:n))} style={s.input}/>)}
+      <LudoStyles {...appearance} />
       {button('Start game · random first player', () => {
         const seats = solo ? Array.from({ length: count }, (_, i) => i === 0 ? 'You' : `Computer ${i}`) : names.slice(0, count);
         resetDie();
@@ -69,8 +72,10 @@ export default function LudoScreen() {
         setError('');
       })}
     </> : <>
+      <LudoLook.Provider value={appearance.look}>
       <LudoArena game={game} frame={frame} lastFace={lastFace} canRoll={canRoll}
         movableTokens={movableTokens} onRoll={() => { if (canRoll) accept(game); }} onMove={moveToken} />
+      </LudoLook.Provider>
       {canChooseToken && <ResultDetails label="Choose a token by number"><View style={s.tokens}>
         {game.players[game.current].tokens.map((p, i) => <View key={i} style={s.tokenOption}>
           {button(`Token ${i + 1} · ${p === -1 ? 'Yard' : p === finish ? 'Home' : p >= lane ? `Home lane ${p - lane + 1}/5` : `Track ${p + 1}/${lane}`}${movableTokens.includes(i) ? ' · Move' : ''}`, () => moveToken(i), !movableTokens.includes(i))}

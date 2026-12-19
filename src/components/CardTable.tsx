@@ -102,7 +102,7 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
         ? { top: Math.max(6, availableHeight * .06 - 20), left: short ? '11%' as const : '20%' as const, maxWidth: '26%' as const }
         : {
           [onRight ? 'right' : 'left']: inset,
-          ...(side ? { top: overflow ? '49%' as const : '42%' as const }
+          ...(side ? { top: overflow ? '49%' as const : short && !fullTable ? '33%' as const : '42%' as const }
             : lower ? { bottom: lowerSpace }
             : { top: Math.max(6, Math.min(upperSpace, availableHeight - lowerSpace - 149)) }),
         };

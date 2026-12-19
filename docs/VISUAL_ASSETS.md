@@ -127,3 +127,7 @@ Bottom LEFT: young Nepali mountain guide in a saffron yellow high-collared puffe
 Bottom MIDDLE: older Nepali man with a trim sweeping white moustache, black Bhadgaunle topi, round brass glasses, wise amused eyes, grey waistcoat over ivory daura, soft lilac backdrop.
 Bottom RIGHT: young Nepali woman with deep warm brown complexion, strong angular cheekbones, long black wavy hair swept over one shoulder, small gold nose stud, green sari with gold trim, confident kind smile, pastel rose background. No hands. Keep all six exactly aligned in a regular sprite grid.
 ```
+
+## Ludo finishes and pieces
+
+Run `node tools/render-ludo.cjs` from the project root with `@napi-rs/canvas` available to regenerate the six Palace yard inlays and eighteen transparent Crown, Pawn and Dharahara sprites in `assets/ludo/`. Slate and Original use native board views. Ludo setup saves the finish and piece separately within the device preference `gamepal.ludo.look.v1`.
