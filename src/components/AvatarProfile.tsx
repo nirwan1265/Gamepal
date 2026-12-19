@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSaveStore } from '@/src/account/AccountProvider';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ImageSourcePropType } from 'react-native';
 
@@ -26,6 +26,7 @@ const AvatarContext = createContext<{
 } | null>(null);
 
 export function AvatarProvider({ children }: { children: ReactNode }) {
+  const storage = useSaveStore();
   const [equipped, setEquipped] = useState<Record<number, AvatarId>>({});
   const [ready, setReady] = useState(false);
   const current = useRef<Record<number, AvatarId>>({});
@@ -33,7 +34,7 @@ export function AvatarProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let mounted = true;
-    AsyncStorage.getItem(storageKey).then(value => {
+    storage.getItem(storageKey).then(value => {
       if (!mounted || !value) return;
       const parsed: unknown = JSON.parse(value);
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
@@ -50,7 +51,7 @@ export function AvatarProvider({ children }: { children: ReactNode }) {
     const next = { ...current.current, [seat]: avatar };
     current.current = next;
     setEquipped(next);
-    writes.current = writes.current.catch(() => {}).then(() => AsyncStorage.setItem(storageKey, JSON.stringify(next)));
+    writes.current = writes.current.catch(() => {}).then(() => storage.setItem(storageKey, JSON.stringify(next)));
   }, [ready]);
 
   const avatarForSeat = useCallback((seat: number) =>

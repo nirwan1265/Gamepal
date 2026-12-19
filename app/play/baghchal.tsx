@@ -269,7 +269,7 @@ export default function BaghchalScreen() {
         </View>
     )}>
         {game.result ? null
-        : <TurnPanel seat={game.turn === 'goats' ? 0 : 1} player={`${name(game.turn)} · ${game.turn === 'goats' ? 'Goats' : 'Tigers'}`}
+        : <TurnPanel side={game.turn} seat={game.turn === 'goats' ? 0 : 1} player={`${name(game.turn)} · ${game.turn === 'goats' ? 'Goats' : 'Tigers'}`}
           instruction={menu.paused ? 'Game paused.' : animating ? animating.capturedAt !== undefined
             ? `Tiger jumps over the goat at ${pointName(animating.capturedAt)}.` : `Moving to ${pointName(animating.to)}…`
             : computerTurn ? botFailed ? 'Retry the computer move below.' : 'Computer is thinking…'

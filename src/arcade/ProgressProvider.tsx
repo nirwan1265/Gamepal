@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSaveStore } from '@/src/account/AccountProvider';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { initialProgress, localDay, recordGame, restoreProgress, type Completion, type Progress, type Result } from './progress';
 
@@ -7,6 +7,7 @@ const ProgressContext = createContext({ data: initialProgress, ready: false, sav
 const RecordContext = createContext((_event: Completion) => {});
 
 export function ProgressProvider({ children }: { children: ReactNode }) {
+  const storage = useSaveStore();
   const [data, setData] = useState<Progress>();
   const [saveFailed, setSaveFailed] = useState(false);
   const writes = useRef(Promise.resolve());
@@ -16,7 +17,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     let upgraded = false;
-    AsyncStorage.getItem(key).then(value => {
+    storage.getItem(key).then(value => {
       const parsed = value ? JSON.parse(value) : null;
       const saved = restoreProgress(parsed, localDay());
       upgraded = saved !== initialProgress && saved !== parsed;
@@ -35,7 +36,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!data || data === original.current || saveFailed) return;
-    writes.current = writes.current.then(() => AsyncStorage.setItem(key, JSON.stringify(data)))
+    writes.current = writes.current.then(() => storage.setItem(key, JSON.stringify(data)))
       .catch(() => setSaveFailed(true));
   }, [data, saveFailed]);
 

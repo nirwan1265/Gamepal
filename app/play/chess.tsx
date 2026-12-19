@@ -1,8 +1,9 @@
+import { useFriendMatch, type OnlineMatch } from '@/src/account/useFriendMatch';
 import { GameSetup, SetupDifficulty, SetupOptions, setupStyles } from '@/src/components/GameSetup';
 import { useGameMenu } from '@/src/components/useGameMenu';
 import { useCompletedGame } from '@/src/arcade/ProgressProvider';
 import { TableResult } from '@/src/components/TableResult';
-import { Stack, useFocusEffect } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,13 +30,28 @@ function Action({ label, onPress, selected, primary }: {
 }
 
 export default function ChessScreen() {
+  const { friend } = useLocalSearchParams<{ friend?: string }>();
+  return friend ? <FriendChess key={friend} other={friend} /> : <ChessTable />;
+}
+
+function FriendChess({ other }: { other: string }) {
+  const { online, message } = useFriendMatch(other);
+  if (!online) return <View style={styles.controls}><Text>{message}</Text></View>;
+  return <ChessTable key={online.match.id} online={online} />;
+}
+
+function ChessTable({ online }: { online?: OnlineMatch }) {
+  const router = useRouter();
   const initialSolo = useInitialSolo();
-  const [solo, setSolo] = useState(initialSolo);
-  const [human, setHuman] = useState<Color>('w');
+  const [localSolo, setSolo] = useState(initialSolo);
+  const [localHuman, setHuman] = useState<Color>('w');
   const [difficulty, setDifficulty] = useState<ChessDifficulty>('easy');
-  const [game, setGame] = useState<ChessGame>();
+  const [localGame, setGame] = useState<ChessGame>();
+  const human = online?.side ?? localHuman;
+  const solo = !online && localSolo;
+  const game = online?.match.game ?? localGame;
   const menu = useGameMenu(!!game);
-  const [bottom, setBottom] = useState<Color>('w');
+  const [bottom, setBottom] = useState<Color>(online?.side ?? 'w');
   const [selected, setSelected] = useState<Square>();
   const [promotion, setPromotion] = useState<ChessMove[]>();
   const [botFailed, setBotFailed] = useState(false);
@@ -46,17 +62,24 @@ export default function ChessScreen() {
   const available = Math.min(1220, width - left - right);
   const size = Math.floor(Math.min(boardSize, wide ? (available - 24) / 2 - 12 : available - 28));
   const view = useMemo(() => game && chessView(game), [game]);
-  useCompletedGame('chess', solo, game?.result && { won: game.result.winner === human });
+  useCompletedGame('chess', solo, online ? undefined : game?.result && { won: game.result.winner === human });
   const botTurn = !!view && !game?.result && solo && view.turn !== human;
-  const enabled = !!game && !game.result && !botTurn && !promotion && !menu.paused;
+  const enabled = !!game && !game.result && !botTurn && !promotion && !menu.paused
+    && (!online || (!online.busy && view?.turn === human));
 
   const accept = useCallback((before: ChessGame, move: ChessMove) => {
+    if (online) {
+      online.send(move);
+      setSelected(undefined);
+      setPromotion(undefined);
+      return;
+    }
     const next = playChess(before, move);
     cue('piece');
     setGame(current => current === before ? next : current);
     setSelected(undefined);
     setPromotion(undefined);
-  }, [cue]);
+  }, [cue, online]);
 
   useFocusEffect(useCallback(() => {
     if (!game || !botTurn || menu.paused || botFailed) return;
@@ -118,11 +141,12 @@ export default function ChessScreen() {
   </GameSetup>;
 
 
-  const turnName = solo ? botTurn ? 'Computer’s turn' : 'Your turn' : `${COLOR_NAMES[view.turn]} to move`;
-  const instruction = botFailed ? 'The computer move was interrupted.' : botTurn ? 'Thinking…'
+  const turnName = online ? (view.turn === human ? 'Your turn' : online.name + '’s turn') : solo ? botTurn ? 'Computer’s turn' : 'Your turn' : `${COLOR_NAMES[view.turn]} to move`;
+  const instruction = online?.error || (online?.busy ? 'Sending move…' :
+    online && view.turn !== human ? 'Waiting for ' + online.name + '…' : botFailed ? 'The computer move was interrupted.' : botTurn ? 'Thinking…'
     : view.checkedKing ? `${COLOR_NAMES[view.turn]} is in check.` : selected
     ? view.moves.some(candidate => candidate.from === selected) ? 'Choose a highlighted square.' : 'That piece has no legal moves.'
-    : 'Tap a piece then a square, or drag to move.';
+    : 'Tap a piece then a square, or drag to move.');
   const winner = game.result?.winner;
   const resultTitle = winner === 'draw' ? 'Draw' : winner && solo ? winner === human ? 'You win!' : 'Computer wins!'
     : winner ? `${COLOR_NAMES[winner]} wins!` : '';
@@ -130,12 +154,13 @@ export default function ChessScreen() {
     [`${candidate.from} → ${candidate.to}`, candidate])).entries()] : [];
 
   return <SafeAreaView style={styles.page} edges={['left', 'right', 'bottom']}>
-    <Stack.Screen options={{ title: solo ? `Chess · ${CHESS_DIFFICULTIES[difficulty].label}` : 'Chess' }} />
+    <Stack.Screen options={{ title: online ? 'Chess · ' + online.name : solo ? `Chess · ${CHESS_DIFFICULTIES[difficulty].label}` : 'Chess' }} />
     {menu.dialog()}
     <PlayColumns square contentStyle={styles.controls} board={<ChessBoard key={bottom} game={game} view={view}
       size={size} bottom={bottom} selected={selected} enabled={enabled} onSquare={tap} onMove={move} />}>
       {game.result ? null : <>
-        <TurnPanel seat={view.turn === 'w' ? 0 : 1} player={turnName} instruction={instruction}>
+        <TurnPanel side={view.turn === 'w' ? 'white' : 'black'} seat={view.turn === (online?.side ?? 'w') ? 0 : 1} player={turnName} instruction={instruction}>
+          {online && <Text style={styles.copy}>You play {COLOR_NAMES[human]}</Text>}
           {solo && <Text style={styles.copy}>{COLOR_NAMES[view.turn]} to move</Text>}
           {game.lastMove && <Text style={styles.copy}>Last move · {game.lastMove.san}</Text>}
           {botFailed && <Action label="Retry computer move" onPress={() => setBotFailed(false)} />}
@@ -152,10 +177,12 @@ export default function ChessScreen() {
       </>}
     </PlayColumns>
     {game.result && <TableResult surface="board" celebrate={winner !== 'draw'}
-      winnerSeat={winner === 'draw' ? undefined : winner === 'w' ? 0 : 1}>
+      winnerSeat={winner === 'draw' ? undefined : winner === (online?.side ?? 'w') ? 0 : 1}>
         <ResultPanel title={resultTitle} detail={game.result.reason} />
-        <Action label="Play again" primary onPress={start} />
-        <Action label="Game setup" onPress={returnToSetup} />
+        {online ? <Action label="Back to profile" primary onPress={() => router.canGoBack() ? router.back() : router.replace('/profile')} /> : <>
+          <Action label="Play again" primary onPress={start} />
+          <Action label="Game setup" onPress={returnToSetup} />
+        </>}
     </TableResult>}
     <Modal supportedOrientations={['portrait', 'landscape']} visible={!!promotion} transparent animationType="fade" onRequestClose={() => setPromotion(undefined)}>
       {!!promotion && <View style={styles.scrim}>

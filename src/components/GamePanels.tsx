@@ -1,10 +1,12 @@
+import { nameBadge, playerHighlight } from '@/src/components/playerHighlight';
 import { useContext, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CompactCardControls } from './PlayColumns';
 import { TableSeatAvatar } from './TableSeatAvatar';
 
-export function TurnPanel({ player, seat, instruction, children }: {
+export function TurnPanel({ player, side, seat, instruction, children }: {
   player: string;
+  side?: keyof typeof playerHighlight;
   seat?: number;
   instruction?: string;
   children?: ReactNode;
@@ -13,7 +15,7 @@ export function TurnPanel({ player, seat, instruction, children }: {
   return <View style={[styles.turn, compact && styles.compactTurn]}>
     <View style={styles.turnHeading}>
       {seat !== undefined && <TableSeatAvatar seat={seat} compact />}
-      <Text accessibilityRole="header" style={[styles.player, compact && styles.compactPlayer]}>{player}</Text>
+      <Text accessibilityRole="header" style={[styles.player, compact && styles.compactPlayer, side && nameBadge, side && playerHighlight[side]]}>{player}</Text>
     </View>
     {instruction && <Text accessibilityLiveRegion="polite" style={[styles.instruction, compact && styles.compactInstruction]}>{instruction}</Text>}
     {children}

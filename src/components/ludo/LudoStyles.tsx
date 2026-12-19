@@ -1,5 +1,5 @@
 import { SetupChoice, setupStyles } from '../GameSetup';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSaveStore } from '@/src/account/AccountProvider';
 import { createContext, useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
@@ -48,12 +48,13 @@ export const LudoLook = createContext(original);
 const key = 'gamepal.ludo.look.v1';
 
 export function useLudoLook() {
+  const storage = useSaveStore();
   const [look, setLook] = useState(original);
   const writes = useRef(Promise.resolve());
   useEffect(() => {
     let active = true;
     const initial = writes.current;
-    AsyncStorage.getItem(key).then(raw => {
+    storage.getItem(key).then(raw => {
       if (!active || !raw || initial !== writes.current) return;
       const saved = JSON.parse(raw);
       if (Object.hasOwn(boards, saved?.board) && Object.hasOwn(pieces, saved?.piece)) setLook(saved);
@@ -62,7 +63,7 @@ export function useLudoLook() {
   }, []);
   function choose(next: Look) {
     setLook(next);
-    writes.current = writes.current.then(() => AsyncStorage.setItem(key, JSON.stringify(next))).catch(() => {});
+    writes.current = writes.current.then(() => storage.setItem(key, JSON.stringify(next))).catch(() => {});
   }
   return { look, choose };
 }

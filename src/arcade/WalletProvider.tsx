@@ -1,5 +1,5 @@
 import { useProgress } from './ProgressProvider';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSaveStore } from '@/src/account/AccountProvider';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { equip, withRewards, initialWallet, readWallet, type SkinId } from './shop';
 
@@ -9,6 +9,7 @@ const WalletContext = createContext({
 });
 
 export function WalletProvider({ children }: { children: ReactNode }) {
+  const storage = useSaveStore();
   const { data, ready: progressReady } = useProgress();
   const [savedWallet, setWallet] = useState(initialWallet);
   const wallet = withRewards(savedWallet, data.questCash);
@@ -19,7 +20,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const saving = useRef(false);
   useEffect(() => {
     let mounted = true;
-    AsyncStorage.getItem(key).then(readWallet).then(saved => {
+    storage.getItem(key).then(readWallet).then(saved => {
       if (mounted) { setWallet(saved); setReady(true); }
     }).catch(() => { if (mounted) setFailed(true); });
     return () => { mounted = false; };
@@ -32,7 +33,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     saving.current = true;
     setBusy(true);
     try {
-      await AsyncStorage.setItem(key, JSON.stringify(next));
+      await storage.setItem(key, JSON.stringify(next));
       setWallet(next);
       setFailed(false);
     } catch {

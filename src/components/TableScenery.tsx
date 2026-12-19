@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSaveStore } from '@/src/account/AccountProvider';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 
@@ -74,6 +74,7 @@ const SceneryContext = createContext({
 });
 
 export function TableSceneryProvider({ children }: { children: ReactNode }) {
+  const storage = useSaveStore();
   const [design, setDesign] = useState<TableDesign>('maple');
   const [dealer, setDealer] = useState<Dealer>('violet');
   const [theme, setTheme] = useState<Theme>('mountains');
@@ -84,8 +85,8 @@ export function TableSceneryProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let mounted = true;
     Promise.all([
-      AsyncStorage.getItem(preferenceKey), AsyncStorage.getItem(sizeKey),
-      AsyncStorage.getItem(dealerKey), AsyncStorage.getItem(designKey),
+      storage.getItem(preferenceKey), storage.getItem(sizeKey),
+      storage.getItem(dealerKey), storage.getItem(designKey),
     ]).then(([value, size, host, surface]) => {
       if (!mounted) return;
       if (surface && Object.hasOwn(tableDesigns, surface)) setDesign(surface as TableDesign);
@@ -99,7 +100,7 @@ export function TableSceneryProvider({ children }: { children: ReactNode }) {
   }, []);
 
   function save(key: string, value: string) {
-    writes.current = writes.current.then(() => AsyncStorage.setItem(key, value)).catch(() => {});
+    writes.current = writes.current.then(() => storage.setItem(key, value)).catch(() => {});
   }
 
   return <SceneryContext.Provider value={{

@@ -1,3 +1,4 @@
+import { nameBadge, playerHighlight } from '@/src/components/playerHighlight';
 import { GameSetup, SetupPlayers, SetupDifficulty, SetupOptions, setupStyles } from '@/src/components/GameSetup';
 import { useGameMenu } from '@/src/components/useGameMenu';
 import { useCompletedGame } from '@/src/arcade/ProgressProvider';
@@ -151,7 +152,7 @@ export default function CarromScreen() {
     )}>
       <CarromSeats game={game} />
       {game.winner !== undefined ? null
-      : <TurnPanel seat={game.current} player={`${game.names[game.current]} · ${ownKind(team(game))}`}
+      : <TurnPanel side={team(game) === 0 ? 'white' : 'black'} seat={game.current} player={`${game.names[game.current]} · ${ownKind(team(game))}`}
         instruction={busy ? 'Pieces moving…' : menu.paused ? 'Board paused.' : bot
           ? `${game.names[game.current]} is lining up a ${difficulty} shot.`
           : 'Drag the striker along the baseline. Tap the board to aim, then pull back and release.'}>
@@ -193,7 +194,7 @@ function CarromSeats({ game }: { game: Match }) {
     return <View key={seat} accessible accessibilityLabel={`${name}, ${white ? 'white' : 'black'}, ${counts[seat]} gotis pocketed${current ? ', current turn' : ''}`}
       style={[seatStyles.seat, current && seatStyles.active]} testID={`carrom-seat-${seat}`}>
       <View style={[seatStyles.goti, !white && seatStyles.black]} />
-      <Text style={seatStyles.name} numberOfLines={2}>{name}</Text>
+      <Text style={[seatStyles.name, nameBadge, white ? playerHighlight.white : playerHighlight.black]} numberOfLines={2}>{name}</Text>
       <View style={seatStyles.pocket}><Text style={seatStyles.count}>{counts[seat]}</Text></View>
     </View>;
   })}</View>;

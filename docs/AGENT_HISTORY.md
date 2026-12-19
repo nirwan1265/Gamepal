@@ -2,6 +2,21 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-16T23:07:58-05:00 — Codex
+
+- Added a saved Small, Medium, or Large card size with Settings previews across the nine card games. Cards show the rank in both corners. Six new Nepali-inspired portraits preserve the four existing avatar IDs. See `docs/VISUAL_ASSETS.md` for the prompt.
+- Verified TypeScript, 295 tests, Expo exports for web, iOS and Android, and browser play at 568×320 across all nine tables. Checked saved preferences on reload, all three sizes in one Marriage round, Marriage at 844×390, and Kitti grouping on Small. Next, check readability and touch comfort on a physical phone.
+
+### 2026-12-12T17:37:18-05:00 — Codex
+
+- Solo Joker prepares the next human turn automatically and keeps the human hand visible during computer play. Draws land in the hand from the next active seat’s avatar and face-down cards. Opening and in-play pairs fly together face up to the discard pile, where the latest pair stays visible.
+- Verified TypeScript, 295 tests, and Expo exports for web, iOS, and Android. Browser checks at 568×320 covered tap and emulated-touch draws, a match appearing in hand and landing face up as a pair, the next solo turn, and private local handoffs. A wider browser check confirmed reordering and random draw. Physical-phone testing remains open.
+
+### 2026-12-12T16:37:17-05:00 — Codex
+
+- Put Call Break calls and 29 bidding and trump selection on the felt. Call Break also has an optional Calls summary. Faras and In Between put wagers on the felt, Dhumbal and Jutpatti put declarations beside the piles, and on-table handoff prompts preserve private hands. Optional controls open in a centered panel.
+- Verified TypeScript, 295 tests, and Expo exports for web, iOS, and Android. Browser checks covered all nine card tables at 568×320, a full local Call Break deal through the next auction, the eight-button row at 844×390, and chip drags at 17-player Faras and In Between tables. Physical-phone verification remains open.
+
 ### 2026-12-12T16:21:01-05:00 — Codex
 
 - Faras flips individual cards. The first peek activates seen stakes, and hand rank stays hidden until all three cards are face up. Side shows compare the requester and previous seen bettor privately after consent, then advance the turn.

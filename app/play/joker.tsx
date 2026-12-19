@@ -11,10 +11,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CardDragGesture, type CardDragPoint } from '@/src/components/CardDragGesture';
 import { CardTable } from '@/src/components/CardTable';
-import { CardTransfer, type CardAnchor } from '@/src/components/CardTransfer';
+import { contains } from '@/src/games/handLayout';
+import { CardTransfer, measureAnchor, type CardAnchor } from '@/src/components/CardTransfer';
 import { useGameFeedback } from '@/src/components/GameFeedback';
 import { ResultPanel, TurnPanel } from '@/src/components/GamePanels';
-import { FinalJokerReveal, JokerDiscardPile, JokerFace } from '@/src/components/JokerMotion';
+import { FinalJokerReveal, JokerDiscards, JokerFace } from '@/src/components/JokerMotion';
 import { PlayingCard } from '@/src/components/PlayingCard';
 import { ScoreTable } from '@/src/components/ScoreTable';
 import { TableScenery, useCardSizes } from '@/src/components/TableScenery';
@@ -25,7 +26,7 @@ import { handCardAnchor, type CardMotion } from '@/src/games/cardMotion';
 import { sortCardsBySuit } from '@/src/games/cardOrder';
 import { chooseJokerIndex, playJokerComputer } from '@/src/games/joker/computer';
 import { nextJokerPlayer, shuffleJokerCards, type JokerCard } from '@/src/games/joker/engine';
-import { createJokerGame, drawJokerCard, prepareJokerTurn, type Game, type JokerDraw } from '@/src/games/joker/table';
+import { discardJokerPair, selectedJokerPair, createJokerGame, drawJokerCard, prepareJokerTurn, type Game, type JokerDraw } from '@/src/games/joker/table';
 import { useHandOrder } from '@/src/hooks/useHandOrder';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 
@@ -39,6 +40,7 @@ type DrawPlayback = {
 };
 type Playback = DrawPlayback
   | { phase: 'deal' | 'opening'; after: Game; sweep: CardMotion }
+  | { phase: 'manual'; after: Game; sweep: CardMotion }
   | { phase: 'reveal'; after: Game };
 
 const drawSlot = (index: number) => `target:${index}`;
@@ -59,6 +61,7 @@ export default function JokerScreen() {
   const [botError, setBotError] = useState('');
   const [playback, setPlayback] = useState<Playback>();
   const menu = useGameMenu(!!game || !!playback);
+  const felt = useRef<CardAnchor>(null);
   const handTarget = useRef<CardAnchor>(null);
   const pending = useRef<Playback | undefined>(undefined);
   const anchors = useRef(new Map<string, CardAnchor>());
@@ -92,6 +95,7 @@ export default function JokerScreen() {
     const ready = (!solo || after.current === 0) && after.loserId === undefined ? prepareJokerTurn(after) : after;
     play(undefined);
     setGame(ready);
+    setSelectedOwn([]);
     setMessage(after.message);
   }, [play, solo]);
 
@@ -114,7 +118,7 @@ export default function JokerScreen() {
     if (!accepted) return;
     if (accepted.phase === 'draw' && motion === accepted.pull) play({ ...accepted, phase: 'hold' });
     if ((accepted.phase === 'pair' && motion === accepted.discard) ||
-        (accepted.phase === 'opening' && motion === accepted.sweep)) finishTurn(accepted.after);
+        ((accepted.phase === 'opening' || accepted.phase === 'manual') && motion === accepted.sweep)) finishTurn(accepted.after);
   }, [finishTurn, play]);
 
   useEffect(() => {
@@ -147,7 +151,7 @@ export default function JokerScreen() {
       label: privateFaces ? 'Discarding a matched pair…' : `${player.name} discards a pair…`,
       flightGroupSize: 2,
       flights: draw.pair.map((card, index) => ({
-        from: cardDestination(card, index), to: discardSlot(index), card, endScale: short ? 0.8 : 1,
+        from: cardDestination(card, index), to: discardSlot(before.discardPile.length*2+index), card, endScale: short ? 0.8 : 1,
       })),
     };
     cancelDrawDrag();
@@ -169,12 +173,12 @@ export default function JokerScreen() {
 
   function start() {
     if (pending.current) return;
-    const after = createJokerGame(names.map((name, id) => solo ? id === 0 ? 'You' : `Computer ${id}` : name.trim() || `Player ${id + 1}`));
+    const after = createJokerGame(names.map((name, id) => solo ? id === 0 ? 'You' : `Computer ${id}` : name.trim() || `Player ${id + 1}`), Math.random, solo ? [0] : [0,1,2,3]);
     const sweep = {
       label: 'Discarding opening pairs…',
       flightGroupSize: 2,
-      flights: after.discardPile.flatMap(({ seat, cards }) => cards.map((card, index) => ({
-        from: seatSlot(seat), to: discardSlot(index), card, endScale: short ? 0.8 : 1,
+      flights: after.discardPile.flatMap(({ seat, cards }, pairIndex) => cards.map((card, index) => ({
+        from: seatSlot(seat), to: discardSlot(pairIndex*2+index), card, endScale: short ? 0.8 : 1,
       }))),
     };
     play({ phase: 'deal', after, sweep });
@@ -193,7 +197,7 @@ export default function JokerScreen() {
         ...game,
         players: game.players.map(player => player.id === target.id ? { ...player, hand: shuffleJokerCards(player.hand) } : player),
       };
-      const after = drawJokerCard(ready, index ?? chooseJokerIndex(target.hand.length));
+      const after = drawJokerCard(ready, index ?? chooseJokerIndex(target.hand.length), true);
       if (after.lastDraw && !after.lastDraw.pair) {
         handOrder.setOrder([...handOrder.ordered.map(card => card.id), after.lastDraw.card.id]);
       }
@@ -228,6 +232,22 @@ export default function JokerScreen() {
 
   function toggleOwn(id: string) {
     setSelectedOwn(current => current.includes(id) ? current.filter(item => item !== id) : current.length < 2 ? [...current, id] : current);
+  }
+
+  function discardOwn(point?: CardDragPoint) {
+    if (!game?.pendingPair || pending.current || !active || menu.paused) return;
+    const cards = selectedJokerPair(active.hand, selectedOwn);
+    if (!cards) return;
+    const after = discardJokerPair(game, selectedOwn);
+    const sweep: CardMotion = {
+      label: 'Discarding your pair', flightGroupSize: 2,
+      flights: cards.map((card,i) => ({
+        card, from: handCardAnchor(card.id), fromPoint: point,
+        to: discardSlot(game.discardPile.length*2+i), endScale: short ? .8 : 1,
+      })),
+    };
+    cue('card');
+    play({phase:'manual', after, sweep});
   }
 
   function switchOwn() {
@@ -283,13 +303,22 @@ export default function JokerScreen() {
   const table = dealing?.after ?? opening?.after ?? game!;
   const viewer = table.players[dealing || opening || solo ? 0 : table.current];
   const drawMotion = playback && 'draw' in playback ? playback : undefined;
-  const showHand = !dealing && !showdownOverlay && !resultOverlay && !opening && (solo || game?.privateReady);
+  const showHand = !dealing && !showdownOverlay && !resultOverlay && !opening && (solo || game?.privateReady || !!game?.pendingPair);
   const canDraw = !!showHand && !!game?.privateReady && !botTurn && !playback;
-  const canReorder = showHand && (canDraw || botTurn);
+  const choosing = !!showHand && !!game?.pendingPair && !playback && !botTurn;
+  const canSelect = canDraw || choosing;
+  const canReorder = showHand && (canSelect || botTurn);
+  const valid = choosing && !!selectedJokerPair(viewer.hand, selectedOwn);
+  const prompt = choosing ? valid ? 'Drag the pair onto the table or tap Discard'
+    : selectedOwn.length === 2 ? 'Choose two cards of the same rank'
+    : 'Select a matching pair' : undefined;
+  const sourceLabel = target && !table.pendingPair
+    ? botTurn ? `${active?.name} draws from ${target.name}` : `Draw from ${target.name}` : undefined;
+  const manual = playback?.phase === 'manual' ? playback : undefined;
   const drawnCard = drawMotion?.privateFaces ? drawMotion.draw.card : undefined;
   const displayedHand = drawnCard ? [...handOrder.ordered, drawnCard] : handOrder.ordered;
-  const transfer = opening?.sweep ?? (drawMotion?.phase === 'draw' ? drawMotion.pull : drawMotion?.phase === 'pair' ? drawMotion.discard : undefined);
-  const discards = opening ? [] : table.discardPile;
+  const transfer = manual?.sweep ?? opening?.sweep ?? (drawMotion?.phase === 'draw' ? drawMotion.pull : drawMotion?.phase === 'pair' ? drawMotion.discard : undefined);
+  const discards = playback?.after.discardPile ?? table.discardPile;
 
   return <SafeAreaView style={s.safe} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title: 'Joker table' }} />
@@ -298,28 +327,34 @@ export default function JokerScreen() {
     <View ref={anchor('table')} collapsable={false} style={s.live}>
       <PlayColumns navigationTools={menu.tools} dealing={!!dealing} contentStyle={s.play} locked={!!playback} railWidth={68}
         controlsKey={`${table.current}:${table.privateReady}:${Boolean(playback)}`}
-        railStatus={resultOverlay || opening ? undefined : botError || (!canDraw && message) || undefined}
-        railStart={showHand && <TableAction rail label="Random" hint="Random shuffle & draw" emphasized disabled={!canDraw} onPress={() => drawAt()} />}
+        railStatus={resultOverlay || opening ? undefined : botError || prompt || sourceLabel || message}
+        railStart={choosing ? <TableAction rail label="Discard" hint="Discard pair" emphasized disabled={!valid} onPress={() => discardOwn()} />
+          : showHand && !manual && <TableAction rail label="Random" hint="Random shuffle & draw" emphasized disabled={!canDraw} onPress={() => drawAt()} />}
         hand={
-        <TableHand seat={viewer.id} name={viewer.name} active={canDraw}
+        <TableHand seat={viewer.id} name={viewer.name} active={canSelect}
           handRef={opening ? anchor(seatSlot(viewer.id)) : handTarget} dropActive={canDraw && draggedIndex !== undefined}
-          reorder={canReorder ? { ids: handOrder.ordered.map(card => card.id), onOrder: reorderOwn, onTap: canDraw ? toggleOwn : undefined } : undefined}
+          reorder={canReorder ? { ids: handOrder.ordered.map(card => card.id), onOrder: reorderOwn, onTap: canSelect ? toggleOwn : undefined,
+            dropTarget: valid ? {
+              accepts: id => selectedOwn.includes(id), dragTogether: selectedOwn,
+              contains: async point => contains(await measureAnchor(felt.current ?? undefined), point),
+              onDrop: (_, point) => discardOwn(point), onDragActive: () => {},
+            } : undefined,
+          } : undefined}
           empty={viewer.hand.length ? 'Hand hidden' : 'Safe'}>
           {showHand && displayedHand.map(card => {
             const fresh = card.id === drawnCard?.id;
-            const partner = drawMotion?.privateFaces && drawMotion.draw.pair?.[1].id === card.id;
-            const lifted = (fresh && drawMotion?.phase === 'draw') || ((fresh || partner) && drawMotion?.phase === 'pair');
-            const selected = selectedOwn.includes(card.id) || (drawMotion?.phase === 'hold' && (fresh || partner));
+            const selected = selectedOwn.includes(card.id);
+            const lifted = (fresh && drawMotion?.phase === 'draw') || (!!manual && selected);
             return <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false} style={lifted && s.lifted}
               accessibilityElementsHidden={lifted} importantForAccessibility={lifted ? 'no-hide-descendants' : 'auto'}>
               {card.rank === 'JOKER'
-                ? <JokerFace selected={selected} onPress={canDraw ? () => toggleOwn(card.id) : undefined} />
-                : <PlayingCard card={card} dense selected={selected} onPress={canDraw ? () => toggleOwn(card.id) : undefined} />}
+                ? <JokerFace selected={selected} onPress={canSelect ? () => toggleOwn(card.id) : undefined} />
+                : <PlayingCard card={card} dense selected={selected} onPress={canSelect ? () => toggleOwn(card.id) : undefined} />}
             </View>;
           })}
         </TableHand>
       } board={
-        <CardTable deal={dealing && { totalCards: DEAL_SIZE, onComplete: finishDeal }}
+        <CardTable feltRef={node => { felt.current = node; }} deal={dealing && { totalCards: DEAL_SIZE, onComplete: finishDeal }}
           fill viewer={viewer.id} current={opening || resultOverlay ? -1 : table.current}
           seats={table.players.map(player => {
             const count = player.hand.length + (opening ? player.pairs * 2 : 0);
@@ -329,8 +364,8 @@ export default function JokerScreen() {
             ? <View ref={anchor(seatSlot(seat.id))} collapsable={false} style={s.seatAnchor} />
             : <Text style={s.seatPairs}>{table.players[seat.id].pairs} pairs</Text>}>
           <View style={[s.felt, short && s.shortFelt]}>
-            {!opening && !resultOverlay && !showdownOverlay && target && <>
-              <Text style={s.centerLabel}>{botTurn ? `${active?.name} draws from ${target.name}` : `Draw from ${target.name}`}</Text>
+            {!opening && !table.pendingPair && !resultOverlay && !showdownOverlay && target && <>
+              {!wide && <Text style={s.centerLabel}>{sourceLabel}</Text>}
               <View style={s.drawRow} testID="joker-draw-source">
                 <View accessibilityLabel={`Draw source, ${target.name}`} accessible><TableSeatAvatar seat={target.id} active={canDraw} compact /></View>
                 <ScrollView horizontal scrollEnabled={!playback && draggedIndex === undefined}
@@ -349,6 +384,9 @@ export default function JokerScreen() {
                 </ScrollView>
               </View>
             </>}
+            {table.pendingPair && <View style={{height:(short ? sizes.short : sizes.dense).height+(wide ? 8 : 26),justifyContent:'center'}}>
+              <Text style={s.centerLabel}>{solo ? 'Your pairs' : viewer.name} · {viewer.pairs} discarded</Text>
+            </View>}
             <View style={s.discardArea}>
               {botTurn && !opening && !showdownOverlay && <View style={s.receipt}>
                 {[0, 1].map(index => (
@@ -358,24 +396,25 @@ export default function JokerScreen() {
                   </View>
                 ))}
               </View>}
-              <JokerDiscardPile pairs={discards.length} top={discards.at(-1)?.cards} anchor={slot => anchor(discardSlot(slot))} mini={short} />
+              <JokerDiscards pairs={discards.map(d=>d.cards)} visible={opening ? 0 : table.discardPile.length} anchor={slot => anchor(discardSlot(slot))} mini={short} />
             </View>
           </View>
         </CardTable>
       }>
         {showHand && !botTurn && <TurnPanel player={solo ? 'Your turn' : `${active?.name}’s turn`}
-          instruction={canDraw ? 'Drag a face-down card to your hand, tap it, or draw at random.' : undefined}>
+          instruction={prompt ?? (canDraw ? 'Drag a face-down card to your hand, tap it, or draw at random.' : undefined)}>
           <Text style={s.panelTitle}>Your hand · {active?.pairs} pairs discarded</Text>
           <Text style={s.panelMessage}>Drag cards to reorder.</Text>
-          {!wide && <Pressable accessibilityRole="button" style={[s.random, !canDraw && s.disabled]} disabled={!canDraw} onPress={() => drawAt()}>
+          {!wide && choosing && <TableAction label="Discard pair" emphasized disabled={!valid} onPress={() => discardOwn()} />}
+          {!wide && !choosing && <Pressable accessibilityRole="button" style={[s.random, !canDraw && s.disabled]} disabled={!canDraw} onPress={() => drawAt()}>
             <Text style={s.goldText}>Random shuffle & draw</Text>
           </Pressable>}
           <View style={s.actions}>
-            <Pressable disabled={!canDraw} style={s.small} onPress={() => active && arrangeOwn(shuffleJokerCards(active.hand))}><Text style={s.smallText}>Shuffle my hand</Text></Pressable>
-            <Pressable disabled={!canDraw || selectedOwn.length !== 2} style={[s.small, selectedOwn.length !== 2 && s.disabled]} onPress={switchOwn}>
+            <Pressable disabled={!canSelect} style={s.small} onPress={() => active && arrangeOwn(shuffleJokerCards(active.hand))}><Text style={s.smallText}>Shuffle my hand</Text></Pressable>
+            <Pressable disabled={!canSelect || selectedOwn.length !== 2} style={[s.small, selectedOwn.length !== 2 && s.disabled]} onPress={switchOwn}>
               <Text style={s.smallText}>Switch 2 cards</Text>
             </Pressable>
-            <Pressable disabled={!canDraw} style={s.small} onPress={() => active && arrangeOwn(sortCardsBySuit(active.hand))}><Text style={s.smallText}>Sort by suit</Text></Pressable>
+            <Pressable disabled={!canSelect} style={s.small} onPress={() => active && arrangeOwn(sortCardsBySuit(active.hand))}><Text style={s.smallText}>Sort by suit</Text></Pressable>
           </View>
           {!!message && <Text style={s.panelMessage}>{message}</Text>}
         </TurnPanel>}
@@ -415,8 +454,8 @@ const s = StyleSheet.create({
   targetRail: { flexGrow: 0, flexShrink: 1 },
   targetCards: { flexDirection: 'row', gap: 5, paddingVertical: 4, paddingRight: 4 },
   random: { minHeight: 44, backgroundColor: '#FFBA36', borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 13, marginTop: 8 },
-  discardArea: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  receipt: { flexDirection: 'row', gap: 5 },
+  discardArea: { width: '100%' },
+  receipt: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', gap: 5, zIndex: 2 },
   seatAnchor: { width: 12, height: 1 },
   seatPairs: { color: '#D9E9DF', fontWeight: '600', fontSize: 13, backgroundColor: '#15142AEF',
     paddingHorizontal: 4, borderRadius: 6, overflow: 'hidden' },

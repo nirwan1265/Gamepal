@@ -25,23 +25,32 @@ export function JokerFace({ large = false, mini = false, selected, onPress }: { 
   </Pressable>;
 }
 
-export function JokerDiscardPile({ pairs, top, anchor, mini }: {
-  pairs: number;
-  top?: JokerPair;
+export function JokerDiscards({ pairs, visible, anchor, mini }: {
+  pairs: JokerPair[];
+  visible: number;
   anchor: (slot: number) => (node: CardAnchor | null) => void;
-  mini?: boolean;
+  mini: boolean;
 }) {
   const sizes = useCardSizes();
-  return <View style={styles.pile} testID="joker-discard-pile">
-    <View style={styles.pileCards} testID="joker-discard-pair">
-      {([0, 1] as const).map(slot => <View key={slot} ref={anchor(slot)} collapsable={false}
-        style={[styles.pileSlot, mini ? sizes.mini : sizes.compact]}>
-        {top && <PlayingCard compact mini={mini} card={top[slot]} />}
-      </View>)}
-    </View>
-    <View>
-      <Text style={styles.pileLabel}>Discard pile</Text>
-      <Text accessibilityLiveRegion="polite" style={styles.pairCount}>{pairs} {pairs === 1 ? 'pair' : 'pairs'}</Text>
+  const {width,height} = mini ? sizes.mini : sizes.compact;
+  // Keep a stable landing spot for each pair, including while its cards are in flight.
+  const [spots] = useState(() => Array.from({length:26}, (_,i) => ({
+    x: ((i * 0.618 + Math.random() * 0.22) % 1) * 100,
+    y: Math.random() * 100,
+    angle: Math.random() * 24 - 12,
+  })));
+  return <View pointerEvents="none" testID="joker-discards" style={{width:'100%',height:height + (mini ? 18 : 48)}}>
+    <View style={{marginHorizontal:width, marginVertical:height/2, flex:1}}>
+      {pairs.map((cards,i) => {
+        const {x,y,angle} = spots[i];
+        return <View key={i} style={{position:'absolute',left:`${x}%`,top:`${y}%`,marginLeft:-width,
+          marginTop:-height/2,flexDirection:'row',transform:[{rotate:`${angle}deg`}]}}>
+          {cards.map((card,j) => <View key={j} ref={anchor(i*2+j)} collapsable={false}
+            style={{width,height,transform:[{rotate:j?'4deg':'-3deg'}]}}>
+            {i < visible && <PlayingCard compact mini={mini} card={card}/>}
+          </View>)}
+        </View>;
+      })}
     </View>
   </View>;
 }
@@ -99,12 +108,6 @@ const styles = StyleSheet.create({
   fanFace: { alignItems: 'flex-start', paddingLeft: 3 },
   fanRank: { fontSize: 7 },
   selected: { borderColor: '#D5A94E', borderWidth: 3, transform: [{ translateY: -8 }] },
-  pile: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  pileCards: { flexDirection: 'row', gap: 4 },
-  pileSlot: { borderRadius: 9, borderWidth: 1, borderColor: '#78A999',
-    borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
-  pileLabel: { color: '#FFF7E5', fontWeight: '800', fontSize: 14 },
-  pairCount: { color: '#D9E9DF', fontSize: 13 },
   reveal: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 20, padding: 24 },
   title: { color: '#FFF8EA', fontSize: 28, fontWeight: '900', textAlign: 'center' },
   holder: { color: '#FFDB8C', fontSize: 17, fontWeight: '800', textAlign: 'center' },

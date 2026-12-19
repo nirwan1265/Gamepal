@@ -16,14 +16,14 @@ Ruleset ID: `owner-joker-v1`
 
 ## Interface-only controls
 
-- Your draw is ready as soon as your turn starts in solo and local play.
+- Before the first draw, human players clear their opening pairs in seat order. Computers clear their own pairs automatically.
 - The avatar of the next active seat to the left appears beside their face-down cards. Tap one or drag it into your hand.
-- A drawn card lands in your hand. Matching cards go to the discard pile as a face-up pair, and both cards of the latest pair stay visible.
+- A drawn card lands in your hand. If it matches, the turn waits for your discard. For opening and drawn pairs, select two equal ranks and drag either selected card onto the table or tap Discard. Pairs land together face up at scattered positions.
 - **Random shuffle & draw** first shuffles the target hand, then draws a random position.
 - **Shuffle my hand** randomizes the order of the active player’s cards.
 - Selecting two cards and choosing **Switch 2 cards** swaps only their visible positions.
 
-None of these controls transfers cards except the required draw.
+Shuffling, switching and reordering never discard cards.
 
 Source: the product owner’s descriptions on 2026-11-26 and 2026-11-27, with [Pagat’s Old Maid family overview](https://www.pagat.com/passing/oldmaid.html) for terminology and comparison.
 

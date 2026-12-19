@@ -1,3 +1,4 @@
+import { nameBadge, playerHighlight } from '@/src/components/playerHighlight';
 import { DiceCup, type RollStyle } from '../dice/DiceTray';
 import { StyleSheet, Text, View } from 'react-native';
 import { TableSeatAvatar } from '../TableSeatAvatar';
@@ -40,7 +41,7 @@ export function LudoArena({ game, frame, lastFace, canRoll, movableTokens, onRol
         style={[s.seatSlot, s.seat, game.boardSize === 6 && s.sixSeat, active && s.activeSeat]}>
         <TableSeatAvatar seat={color} compact active={active} />
         <View style={game.boardSize === 6 ? s.sixSeatText : s.seatText}>
-          <Text numberOfLines={1} style={s.name}>{player.name}</Text>
+          <Text numberOfLines={1} style={[s.name, nameBadge, playerHighlight[COLORS[color]]]}>{player.name}</Text>
           <Text numberOfLines={1} style={[s.progress, active && s.turnTag]}>
             {active ? `${home}/4 · Turn` : `${home}/4 home`}
           </Text>
@@ -89,9 +90,9 @@ const s = StyleSheet.create({
   },
   sixSeat: { flexDirection: 'column', gap: 3 },
   activeSeat: { borderColor: '#ffcf59', borderWidth: 2, padding: 4, backgroundColor: '#4d3d76' },
-  seatText: { flex: 1, minWidth: 0 },
+  seatText: { flex: 1, minWidth: 0, alignItems: 'flex-start' },
   sixSeatText: { width: '100%', alignItems: 'center' },
-  name: { color: '#FFF8EA', fontSize: 14, fontWeight: '800' },
+  name: { fontSize: 14 },
   progress: { color: '#CEE0D3', fontSize: 13, fontWeight: '600' },
   turnTag: { color: '#FFE09C', fontWeight: '900' },
   rim: {

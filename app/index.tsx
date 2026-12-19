@@ -1,3 +1,4 @@
+import { useAvatars } from '@/src/components/AvatarProfile';
 import { Balances, Shop, type ShopTab } from '@/src/arcade/ShopModal';
 import { icons, shopIcon } from '@/src/arcade/shopArt';
 import { useRouter } from 'expo-router';
@@ -66,14 +67,15 @@ function Quests({ close }: { close: () => void }) {
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { avatarForSeat } = useAvatars();
   const [filter, setFilter] = useState<'All' | 'Card' | 'Board'>('All');
   const [shop, setShop] = useState<ShopTab>();
   const [quests, setQuests] = useState(false);
   const { width, height, fontScale } = useWindowDimensions();
   const { left, right } = useSafeAreaInsets();
   const usable = Math.min(width - left - right, 1120);
-  const compact = usable < 818 * fontScale;
-  const iconsOnly = usable < 1010 * fontScale;
+  const compact = usable < 885 * fontScale;
+  const iconsOnly = usable < 1080 * fontScale;
   const stack = usable < 590 * fontScale;
   const small = usable < 710;
   const gap = small ? 12 : 18;
@@ -92,9 +94,14 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.safe}>
       <ScrollView key={filter} contentContainerStyle={[styles.scroll, { width: usable, paddingHorizontal: gap }]}>
         <View style={[styles.top, compact && styles.narrow]}>
-          <View accessibilityRole="header" accessibilityLabel="Gamepal" style={styles.logo}>
-            <Lettering size={iconsOnly ? 32 : 42}>Game</Lettering>
-            <Lettering color="#ffdc39" size={iconsOnly ? 32 : 42}>pal</Lettering>
+          <View style={styles.buttons}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Player profile" onPress={() => router.push('/profile')}>
+              <Image source={avatarForSeat(0).image} style={styles.portrait} />
+            </Pressable>
+            <View accessibilityRole="header" accessibilityLabel="Gamepal" style={styles.logo}>
+              <Lettering size={iconsOnly ? 32 : 42}>Game</Lettering>
+              <Lettering color="#ffdc39" size={iconsOnly ? 32 : 42}>pal</Lettering>
+            </View>
           </View>
           {!stack && <Balances open={setShop} small={iconsOnly} />}
           {!compact && filters}
@@ -150,6 +157,7 @@ const styles = StyleSheet.create({
   narrow: { marginBottom: 8 },
   lower: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8 },
   smallIcon: { width: 42, height: 42 },
+  portrait: { width: 47, height: 47, borderRadius: 24, borderColor: '#ffdc59', borderWidth: 3, backgroundColor: '#271b63', boxShadow: '0px 3px 0px #342277' },
   logo: { flexDirection: 'row', transform: [{ rotate: '-5deg' }], paddingLeft: 3 },
   buttons: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   questButton: { flexDirection: 'row', paddingRight: 10, gap: 3 },

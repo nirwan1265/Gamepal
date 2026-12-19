@@ -98,7 +98,7 @@ export const games: Game[] = [
     summary: 'Shed matching pairs, avoid the unmatched joker, and do not be the last player holding it.',
     equipment: ['One standard 52-card deck plus one joker.'],
     goal: 'Discard every matching pair and avoid being the final player holding the joker.',
-    rules: ['Seat exactly four players. Shuffle one 52-card deck plus one joker and deal every card as evenly as possible.', 'Each player automatically removes all pairs of equal rank from their hand.', 'On a turn, choose one face-down card from the next clockwise player who still has cards, or use Random to shuffle that hand and draw automatically.', 'If the drawn card makes a rank pair, discard that pair immediately.', 'Players with no cards are safe and are skipped.', 'Continue until only one player has cards. The final joker holder loses.'],
+    rules: ['Seat exactly four players. Shuffle one 52-card deck plus one joker and deal every card as evenly as possible.', 'Select two cards of equal rank and drag them together onto the table or tap Discard. Clear all opening pairs before drawing.', 'On a turn, choose one face-down card from the next clockwise player who still has cards, or use Random to shuffle that hand and draw automatically.', 'If your draw makes a pair, select and discard both cards to finish your turn.', 'Players with no cards are safe and are skipped.', 'Continue until only one player has cards. The final joker holder loses.'],
     houseRules: ['This owner-approved preset pairs by rank, draws clockwise, and starts with Player 1.', 'Players may shuffle their own hand or switch the positions of two cards; these controls never change card ownership.'],
   },
   {

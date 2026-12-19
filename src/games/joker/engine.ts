@@ -8,11 +8,15 @@ export function createJokerDeck(): JokerCard[] {
   return [...createFlashDeck(), { id: 'joker', rank: 'JOKER', suit: 'joker', deck: 1 }];
 }
 
-export function dealJoker(random: () => number = Math.random): PairRemoval[] {
+export function dealJokerHands(random: () => number = Math.random): JokerCard[][] {
   const deck = shuffleJokerCards(createJokerDeck(), random);
   const hands = Array.from({ length: 4 }, () => [] as JokerCard[]);
   deck.forEach((card, index) => hands[index % 4].push(card));
-  return hands.map(removeRankPairs);
+  return hands;
+}
+
+export function dealJoker(random: () => number = Math.random): PairRemoval[] {
+  return dealJokerHands(random).map(removeRankPairs);
 }
 
 export function removeRankPairs(cards: JokerCard[]): PairRemoval {

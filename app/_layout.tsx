@@ -1,3 +1,4 @@
+import { AccountProvider } from '@/src/account/AccountProvider';
 import { WalletProvider } from '@/src/arcade/WalletProvider';
 import { useFonts } from 'expo-font';
 import { LilitaOne_400Regular } from '@expo-google-fonts/lilita-one';
@@ -12,7 +13,7 @@ import { StatusBar } from 'expo-status-bar';
 export default function RootLayout() {
   const [loaded, error] = useFonts({ Lilita: LilitaOne_400Regular });
   if (!loaded && !error) return null;
-  return <GameFeedback><TableSceneryProvider><AvatarProvider><ProgressProvider><WalletProvider><GameStack /></WalletProvider></ProgressProvider></AvatarProvider></TableSceneryProvider></GameFeedback>;
+  return <GameFeedback><AccountProvider><TableSceneryProvider><AvatarProvider><ProgressProvider><WalletProvider><GameStack /></WalletProvider></ProgressProvider></AvatarProvider></TableSceneryProvider></AccountProvider></GameFeedback>;
 }
 
 // Use the short edge so rotating a phone never changes its device category.
@@ -34,6 +35,8 @@ function GameStack() {
           contentStyle: { backgroundColor: '#EEF2FF' },
         }}
       >
+        <Stack.Screen name="profile" options={{ title: 'Player profile', headerRight: () => null, orientation: 'default' }} />
+        <Stack.Screen name="delete-account" options={{ title: 'Delete account', headerRight: () => null, orientation: 'default' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings', headerRight: () => null }} />
         <Stack.Screen name="play/dhumbal" options={{ title: 'Dhumbal' }} />
         <Stack.Screen name="play/jutpatti" options={{ title: 'Joot Paati' }} />

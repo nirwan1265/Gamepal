@@ -1,3 +1,5 @@
+import { nameBadge, playerHighlight } from '@/src/components/playerHighlight';
+import { COLORS } from '@/src/games/ludo/engine';
 import { GameSetup, SetupChoice, SetupPlayers, SetupDifficulty, SetupOptions, setupStyles } from '@/src/components/GameSetup';
 import { BoardArt, SnakeFace, themes, snakeColor, type Theme } from '@/src/components/snakes/BoardArt';
 import { pieces } from '@/src/components/ludo/LudoStyles';
@@ -252,11 +254,11 @@ export default function SnakesScreen() {
               const active = game.current===i;
               const square = positions?.[i] ?? game.positions[i];
               return <Pressable key={i} accessibilityRole="button" disabled={playing}
-                accessibilityLabel={`${name}, square ${square}${active?', current turn':''}`}
+                accessibilityLabel={`${name}, ${COLORS[i]}, square ${square}${active?', current turn':''}`}
                 onPress={()=>jumpTo(square)} style={[s.seat,short && {padding:0},active && s.active]}>
                 <TableSeatAvatar compact active={active} seat={i}/>
-                <View style={{flex:1}}>
-                  <Text numberOfLines={1} style={s.name}>{compactSeat && solo && i ? 'CPU '+i : name}</Text>
+                <View style={{flex:1,minWidth:0,alignItems:'flex-start'}}>
+                  <Text numberOfLines={1} style={[s.name, nameBadge, playerHighlight[COLORS[i]]]}>{compactSeat && solo && i ? 'CPU '+i : name}</Text>
                   <Text numberOfLines={1} style={s.score}>{active?'Turn · ':''}{compactSeat ? square : square || 'Start'}</Text>
                 </View>
                 {!compactSeat && <TokenFace seat={i}/>}
@@ -308,6 +310,6 @@ const s = StyleSheet.create({
   players:{flexDirection:'row',gap:5,flexWrap:'wrap'},
   seat:{flexBasis:'47%',flexGrow:1,alignItems:'center',flexDirection:'row',padding:3,gap:5,borderWidth:2,borderColor:'transparent',borderRadius:14,backgroundColor:'#332e66'},
   active:{borderColor:'#ffc349',backgroundColor:'#51449e'},
-  name:{fontSize:13,fontWeight:'800',color:'#fff'},
+  name:{fontSize:13},
   score:{fontSize:12,fontWeight:'800',color:'#ffe09c'},
 });
