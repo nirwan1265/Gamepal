@@ -6,7 +6,7 @@ export const vertex = `
 attribute vec3 aPos, aN;
 attribute vec4 aColor;
 attribute float part;
-uniform float perspective, handHeat, feetFirst;
+uniform float perspective, handHeat, feetFirst, saveLean;
 uniform vec2 kickRoll, gait;
 // Hand convergence, reach, extra right elbow flexion and right-hand reach.
 uniform vec4 technique;
@@ -71,6 +71,12 @@ void main(){
     n.yz=body*n.yz;
   }
   p.y-=landing.z;
+  // Pitch the keeper about the hips along the dive direction before projecting depth.
+  if(saveLean>0.){
+    mat2 reach=rot(saveLean);
+    p.yz=reach*(p.yz-vec2(1.65,0.))+vec2(1.65,0.);
+    n.yz=reach*n.yz;
+  }
   p.xz=rot(-place.z)*p.xz;
   n.xz=rot(-place.z)*n.xz;
   p.xy=rot(kickRoll.y)*p.xy; n.xy=rot(kickRoll.y)*n.xy;

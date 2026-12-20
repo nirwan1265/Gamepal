@@ -2,6 +2,10 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-19T23:22:39-05:00 — Codex
+
+- Removed the Volleyball ring lock, restored the previous jump approach and corrected standing third-touch bumps. Only centered, well-timed hits activate spike powers. Verified TypeScript, 391 tests, web export and Chrome 3v3 replays for a standing return and Fire spike. Next, check the tighter power window on phones.
+
 ### 2026-12-19T23:16:50-05:00 — Codex
 
 - Added a device-local Volleyball running speed slider and automatic alignment on contact with the smaller set ring. Jump and spike timing remain manual. Verified TypeScript, 392 tests, web export and Chrome checks for slider persistence, reset and a timed Fire spike. Next, check assisted approaches and slider feel on physical phones.

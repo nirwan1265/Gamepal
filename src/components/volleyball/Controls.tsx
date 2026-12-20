@@ -87,7 +87,7 @@ export function status(g: Match) {
     hint = percent === 100 ? 'Full set' : 'Set · ' + percent + '%';
   } else if (g.phase === 'live' && g.feedbackTime && !g.aiming) hint = g.feedback;
   if (g.phase === 'live' && g.shot !== 'Normal' && !g.aiming && !g.feedbackTime) hint = g.shot + ' spike';
-  if (g.pending?.kind === 'Thunder') {
+  if (g.last === 0 && g.pending?.kind === 'Thunder') {
     const seconds = Math.ceil((g.pending.until - g.flight) * 10) / 10;
     hint = 'Aim Thunder · ' + seconds.toFixed(1) + 's';
   }

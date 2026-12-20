@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { levels, type Level } from '@/src/games/opponentPowers';
 import { formations, type Formation } from '@/src/games/football/formations';
 import { ActionGear } from '@/src/components/football/ActionGear';
 import { ShotMeter } from '@/src/components/football/ShotMeter';
@@ -53,6 +54,7 @@ import {
   type Action,
 } from '@/src/games/football/engine';
 
+const levelKey = 'gamepal.football.difficulty.v1';
 const formationKey = 'gamepal.football.formation.v1';
 const guide = [
   'You wear yellow. Attack right. Move with the stick or arrows. The yellow arrow follows the player you control.',
@@ -176,6 +178,8 @@ export default function Football() {
     [visible, show] = useState(true);
   const [swapped] = useJoystick();
   const [game] = useState(() => start(Date.now(), gear.shot, training.ratings));
+  const [level, selectLevel] = useState<Level>(game.difficulty);
+  const levelEdited = useRef(false);
   const [formation, selectFormation] = useState<Formation>(game.formation);
   const [formationError, saveError] = useState(false);
   const formationEdited = useRef(false);
@@ -214,9 +218,15 @@ export default function Football() {
     let active = true;
     void Promise.all([
       store.getItem(characterKey).catch(() => null),
+      AsyncStorage.getItem(levelKey).catch(() => null),
       AsyncStorage.getItem(formationKey).catch(() => null),
-    ]).then(([raw, saved]) => {
+    ]).then(([raw, savedLevel, saved]) => {
       if (!active) return;
+      const difficulty = levels.find((v) => v === savedLevel);
+      if (difficulty && !levelEdited.current) {
+        game.difficulty = difficulty;
+        selectLevel(difficulty);
+      }
       const name = formations.find((f) => f === saved);
       if (name && !formationEdited.current) {
         setFormation(game, name);
@@ -537,7 +547,9 @@ export default function Football() {
                     reset();
                     entrance.current = 0;
                     camera.current = openingCamera();
-                    Object.assign(game, start(Date.now(), game.equipped, training.ratings, game.formation));
+                    Object.assign(game, start(Date.now(), game.equipped, training.ratings, game.formation), {
+                      difficulty: level,
+                    });
                     update(hud(game));
                   }}
                 >
@@ -550,8 +562,18 @@ export default function Football() {
       )}
       {menu.dialog(
         <View style={s.options}>
-          <FormationPicker value={formation} choose={chooseFormation} />
-          {formationError && <Text accessibilityRole="alert">Formation changed for this match only.</Text>}
+          <FormationPicker
+            value={formation}
+            choose={chooseFormation}
+            level={level}
+            setLevel={(v) => {
+              levelEdited.current = true;
+              game.difficulty = v;
+              selectLevel(v);
+              void AsyncStorage.setItem(levelKey, v).catch(() => saveError(true));
+            }}
+          />
+          {formationError && <Text accessibilityRole="alert">Could not save match settings.</Text>}
           {guide.map((txt) => (
             <Text key={txt} style={s.copy}>
               {txt}

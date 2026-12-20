@@ -1,6 +1,10 @@
 # Gamepal Volleyball
 
-`gamepal-volleyball-v6` is a local arcade game. Choose 3v3 (default) or 2v2. You wear blue against red computer players. Each rally scores one point and the winner serves next. Play again keeps the same match settings.
+`gamepal-volleyball-v7` is a local arcade game. Choose 3v3 (default) or 2v2. You wear blue against red computer players. Each rally scores one point and the winner serves next. Play again keeps the same match settings.
+
+## Computer spikes
+
+The opposing team charges its own power over 20 seconds of active play. On a high enough spike, Medium opponents choose Fire, Banana or Drop. Hard opponents choose Magic, Shadow, Thunder, Frost, Tornado or Meteor. The choice uses the match seed. Easy opponents and training drills use normal spikes. Opposing Thunder targets are private and the receiving player can keep moving.
 
 ## Play options
 

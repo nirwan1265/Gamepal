@@ -230,23 +230,32 @@ for (const d of [-1, 1]) {
   rect(145, 256, centre - 145, 7, '#54eaf9');
   rect(145, 310, centre - 145, 6, '#ffce3b');
   c.restore();
-  for (const [offset, width, label] of [
-    [229, 163, '7 V 7'],
-    [766, 200, 'GAMEPAL'],
-    [942, 148, '7 V 7'],
-    [1112, 188, 'GAMEPAL'],
-    [1300, 188, '7 V 7'],
-    [1497, 206, 'GAMEPAL'],
-    [1694, 188, '7 V 7'],
-    [1891, 206, 'GAMEPAL'],
-  ]) {
-    const x = centre + d * offset;
-    rect(x - width / 2, 263, width - 3, 47, label === 'GAMEPAL' ? '#0f1947' : '#213873');
-    c.font = 'italic 900 26px Arial';
-    c.textAlign = 'center';
-    c.fillStyle = label === 'GAMEPAL' ? '#ffcf45' : '#3ae4ff';
-    c.fillText(label, x, 296);
+}
+// Concept boards only. Draw type directly so both sides read left to right.
+function board(x, y, w, h, xtreme) {
+  c.save();
+  c.translate(x, y);
+  rect(-w / 2, 0, w - 2, h, grad(0, h, '#ffffff', '#e2eaf6'));
+  c.textAlign = 'left';
+  c.font = 'italic 900 ' + Math.round(h * 0.78) + 'px Arial';
+  const first = xtreme ? 'X' : 'CG',
+    rest = xtreme ? 'treme' : '';
+  const start = -(c.measureText(first).width + c.measureText(rest).width) / 2;
+  c.fillStyle = xtreme ? '#e3182b' : '#103479';
+  c.fillText(first, start, h * 0.79);
+  if (xtreme) {
+    c.fillStyle = '#101014';
+    c.fillText(rest, start + c.measureText(first).width, h * 0.79);
+  } else {
+    rect(start, h * 0.85, -2 * start, h * 0.055, '#ed243b');
   }
+  c.restore();
+}
+for (const d of [-1, 1]) {
+  const edge = Math.abs(world(pitch.firstSeat + pitch.seatSpacing * 2.5, pitch.benchZ)[0] - centre) + 174;
+  const span = (centre - edge) / 7;
+  for (let i = 0; i < 7; i++)
+    board(centre + d * (edge + span * (i + 0.5)), 263, span, 47, (i % 2 === 0) === (d === 1));
 }
 // Arched players' gate with receding steel ribs, strip lights and a two-lane ramp.
 c.save();
@@ -349,6 +358,8 @@ for (const d of [-1, 1]) {
   );
   rect(-174, -142, 348, 16, paint);
   rect(-174, -143, 348, 4, '#f9ffff');
+  board(-84, -141, 168, 30, d < 0);
+  board(84, -141, 168, 30, d > 0);
   rect(-151, -111, 302, 4, '#fff2ca');
   c.restore();
 }

@@ -1,3 +1,4 @@
+import { opponentPower } from '../opponentPowers';
 import { blockPaths } from '../playerContact';
 import { defaults, difficulties, type Options } from './modes';
 import type { Spike } from './spikes';
@@ -5,7 +6,7 @@ import { diveTime, diveSpeed, digWindow } from './dive';
 import { baseline, type Ratings } from '../../arcade/training';
 // Doubles and trios on a court with lateral (x), height (y) and depth (z) axes. Fixed steps and a seeded opponent keep replays independent of rendering.
 export const court = {
-  id: 'gamepal-volleyball-v6',
+  id: 'gamepal-volleyball-v7',
   points: defaults.points,
   spikeLine: 1.74,
   rechargeSeconds: 20,
@@ -73,6 +74,7 @@ export type TeamSize = 2 | 3;
 export type Match = {
   options: Options;
   energy: number;
+  cpuEnergy: number;
   impact: null | { time: number; x: number; y: number; z: number; perfect: boolean };
   netHit: null | { time: number; direction: number };
   pattern: null | { x: number; z: number; count: number };
@@ -192,6 +194,7 @@ export function start(
   const g: Match = {
     options: { ...defaults, ...options },
     energy: 0,
+    cpuEnergy: 0,
     impact: null,
     netHit: null,
     pattern: null,
@@ -456,14 +459,20 @@ function launch(
     // when a legal overhead hit starts only centimetres from the net.
     if (id === 0 && y - p.y >= court.spikeLine) g.ball.y = Math.max(y, net + radius + 0.12);
     g.impact = { time: g.time, x, y: g.ball.y, z, perfect };
-    if (id === 0 && power === 'Tornado') {
-      const shallow = Math.max(1.5, -x * 0.27);
-      target = shallow + random(g) * (7.5 - shallow);
+    if (power === 'Tornado') {
+      const shallow = Math.max(1.5, Math.abs(x) * 0.27);
+      target = sign(s) * (shallow + random(g) * (7.5 - shallow));
       targetZ = (random(g) - 0.5) * 4.7;
       duration = court.powerAir;
       g.ball.wave = { elapsed: 0, duration, amplitude: targetZ >= 0 ? 1.75 : -1.75 };
     }
-    if (!id && power !== 'Shadow' && power !== 'Tornado' && power !== 'Thunder' && y - p.y >= court.spikeLine) {
+    if (
+      !id &&
+      power !== 'Shadow' &&
+      power !== 'Tornado' &&
+      power !== 'Thunder' &&
+      y - p.y >= court.spikeLine
+    ) {
       const prev = g.pattern;
       const same = prev && Math.hypot(target - prev.x, targetZ - prev.z) < 1.95;
       g.pattern = { x: target, z: targetZ, count: same ? Math.min(prev.count + 1, 4) : 1 };
@@ -489,7 +498,7 @@ function launch(
     lateral(g.ball.z, targetZ, duration, az),
     velocity(g.ball.x, g.ball.y, target, duration),
   );
-  g.frozen = g.shot === 'Frost' ? g.size + Math.floor(random(g) * g.size) : null;
+  g.frozen = g.shot === 'Frost' ? opposite(s) * g.size + Math.floor(random(g) * g.size) : null;
   // A little extra downward acceleration gives a driven shot topspin while preserving the target.
   if (hit === 'Spike' && power !== 'Tornado' && g.ball.y - p.y >= court.spikeLine) {
     g.ball.fall = gravity + court.topspin;
@@ -503,7 +512,7 @@ function launch(
           until: court.sink + 0.75 + random(g) * 1.2,
           fromX: g.ball.x,
           fromZ: g.ball.z,
-          x: 0.85 + random(g) * (line - 1.7),
+          x: sign(s) * (0.85 + random(g) * (line - 1.7)),
           z: (random(g) * 2 - 1) * (court.depth - 0.4),
           phase: random(g) * 2 * Math.PI,
         }
@@ -564,7 +573,7 @@ function stepPending(g: Match, move: number, depth: number, dt: number) {
     if (g.flight <= court.sink) b.y = Math.max(0, b.y + b.vy * dt);
     else Object.assign(b, shadowPosition(pending, g.flight), { y: 0 });
   } else {
-    if (pending.kind === 'Thunder') {
+    if (pending.kind === 'Thunder' && g.last === 0) {
       pending.x = clamp(pending.x + move * dt * 6, 0.47, 8.23);
       pending.z = clamp(pending.z + depth * dt * 5, -2.75, 2.75);
     }
@@ -580,14 +589,14 @@ function stepPending(g: Match, move: number, depth: number, dt: number) {
     Object.assign(b, { x, y: radius, z }, velocity(x, radius, x, t));
     // A fooled receiver chases the last bend, then recovers toward the real ball.
     const bend = shadowPosition(pending, court.sink + (pending.until - court.sink) * 0.63);
-    g.decoy = { x: clamp(bend.x, 0.5, line), z: bend.z, fooled: random(g) < 0.5 };
+    g.decoy = { x: Math.sign(x) * clamp(Math.abs(bend.x), 0.5, line), z: bend.z, fooled: random(g) < 0.5 };
   } else {
     // A gentler acceleration lets the strike descend for the full window without rising first.
     const y = 5.1,
       vy = -1.2;
     Object.assign(b, { x, y, z, vy, fall: (2 * (y + vy * t - radius)) / (t * t) });
     g.decoy = {
-      x: x < line / 2 ? 5.8 + random(g) * 2.15 : 0.75 + random(g) * 1.95,
+      x: Math.sign(x) * (Math.abs(x) < line / 2 ? 5.8 + random(g) * 2.15 : 0.75 + random(g) * 1.95),
       z: (z > 0 ? -1 : 1) * (0.55 + 1.9 * random(g)),
       fooled: random(g) < 0.5,
     };
@@ -700,7 +709,7 @@ export function press(g: Match, action: Action, move: Move = 0, depth = 0) {
     else point(g, 1, 'Missed serve');
     return;
   }
-  if (g.phase !== 'live' || g.pending?.kind === 'Thunder' || p.diving > 0) return;
+  if (g.phase !== 'live' || (g.last === 0 && g.pending?.kind === 'Thunder') || p.diving > 0) return;
   if (action === 'jump') {
     jump(p);
     return;
@@ -1024,16 +1033,24 @@ function hitBall(g: Match, id: number, move: Move) {
             ? 2.24
             : 5.4
         : 2.4 + random(g) * 5.75;
-    const duration = strike ? clamp((Math.abs(b.x) + deep) / 11.5, 0.72, 1.34) : 1.6;
-    launch(
-      g,
-      id,
-      strike ? 'Spike' : 'Dig',
-      deep * d,
-      duration,
-      undefined,
-      open?.z ?? (id === 0 ? p.z : (random(g) - 0.5) * 4.8),
-    );
+    const level = g.options.difficulty;
+    const special =
+      strike &&
+      s === 1 &&
+      !practice(g) &&
+      level !== 'Easy' &&
+      g.cpuEnergy >= 100 &&
+      b.y - p.y >= court.spikeLine;
+    const shot = special ? opponentPower(level, random(g), 'volleyball') : 'Normal';
+    const depth = open?.z ?? (id === 0 ? p.z : (random(g) - 0.5) * 4.8);
+    const distance = shot === 'Drop' ? 1.65 : deep;
+    const duration = strike
+      ? clamp((Math.abs(b.x) + distance) / 11.5, 0.72, 1.34) * (shot === 'Fire' ? 0.79 : 1) +
+        (shot === 'Banana' ? 0.1 : 0)
+      : 1.6;
+    const az = shot === 'Banana' ? (b.z + depth > 0 ? 16 : -16) / (duration * duration) : 0;
+    launch(g, id, strike ? 'Spike' : 'Dig', distance * d, duration, undefined, depth, az, shot);
+    if (shot !== 'Normal') g.cpuEnergy = 0;
     return;
   }
 
@@ -1109,14 +1126,22 @@ function hitBall(g: Match, id: number, move: Move) {
   );
 }
 
-export function step(g: Match, move: Move, depth = 0, runSpeed = 100, simulationRate: number = rallySpeed(g)) {
+export function step(
+  g: Match,
+  move: Move,
+  depth = 0,
+  runSpeed = 100,
+  simulationRate: number = rallySpeed(g),
+) {
   depth = clamp(depth, -1, 1);
   move = clamp(move, -1, 1);
   const dt = court.step;
   if (g.phase === 'over') return;
   // Use active play time even when a rally speeds up or a perfect hit slows down.
-  const chargePercent = g.energy + (100 * dt) / (simulationRate * court.rechargeSeconds);
-  g.energy = chargePercent >= 100 - 1e-8 ? 100 : chargePercent;
+  const increment = (100 * dt) / (simulationRate * court.rechargeSeconds);
+  const recharge = (value: number) => (value + increment >= 100 - 1e-8 ? 100 : value + increment);
+  g.cpuEnergy = recharge(g.cpuEnergy);
+  g.energy = recharge(g.energy);
   g.feedbackTime = Math.max(0, g.feedbackTime - dt);
   for (const p of g.players) if (p.burn > 0) p.burn = p.burn <= dt + 1e-9 ? 0 : p.burn - dt;
   g.time += dt;
@@ -1170,7 +1195,7 @@ export function step(g: Match, move: Move, depth = 0, runSpeed = 100, simulation
     a.z = clamp(a.z + depth * dt * 12, -2.75, 2.75);
   }
   const human = g.players[0];
-  const lineUp = human.intent === 'spike' || g.pending?.kind === 'Thunder';
+  const lineUp = human.intent === 'spike' || (g.last === 0 && g.pending?.kind === 'Thunder');
   // The mark is where the ball will land. A jump from there needs a short
   // approach to meet the ball earlier and in front of the hitting shoulder.
   const approaching = human.airborne > 0 && g.touches === 2 && g.receiver === 0 && !g.side;

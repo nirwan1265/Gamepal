@@ -49,9 +49,9 @@ describe('street football', () => {
   });
   it.each([-1, 1])('scores inside the wider upper corner at end %i and rejects high or wide shots', (d) => {
     for (const [z, y, score] of [
-      [4, 2.7, 1],
-      [4.5, 2.7, 0],
-      [4, 3.2, 0],
+      [rules.post - 0.3, rules.bar - 0.3, 1],
+      [rules.post + 0.1, rules.bar - 0.3, 0],
+      [rules.post - 0.3, rules.bar + 0.1, 0],
     ]) {
       const g = loose();
       Object.assign(g.ball, { x: d * g.ball.x, vx: d * g.ball.vx, z, y });

@@ -1,3 +1,4 @@
+import { opponentPower, type Level } from '../opponentPowers';
 import pitch from './pitch.json';
 import { baseline, type Ratings } from '../../arcade/training';
 import { bootContact, dribble, fromBehind, rollBall } from './dribble';
@@ -17,7 +18,7 @@ import {
 
 // Gamepal's enclosed street pitch. +x attacks the right goal, +z comes toward the camera.
 export const rules = {
-  id: 'gamepal-football-v11',
+  id: 'gamepal-football-v12',
   teamSize,
   striker,
   doubleTap: 0.26,
@@ -74,6 +75,8 @@ export type Player = Point & {
   stun: number;
   frozen: number;
   dive: number;
+  diveSide: number;
+  diveHeight: number;
 };
 type Flight = {
   through?: boolean;
@@ -133,6 +136,8 @@ export type Match = {
   chargeTime: number;
   equipped: Shot;
   cooldown: number;
+  cpuCooldown: number;
+  difficulty: Level;
   tackle: number;
   cut: number;
   locked: number;
@@ -188,6 +193,8 @@ function lineup(side: Team, formation: Formation) {
       stun: 0,
       frozen: 0,
       dive: 0,
+      diveSide: 1,
+      diveHeight: 0,
     };
   });
 }
@@ -230,6 +237,8 @@ export function start(
     charging: false,
     equipped,
     cooldown: 0,
+    cpuCooldown: 0,
+    difficulty: 'Medium',
     tackle: 0,
     cut: 0,
     locked: 0,
@@ -341,6 +350,10 @@ function control(g: Match, id: number) {
   g.possession = 0;
   g.rethink = 0;
   g.decision = 0.32 + random(g) * 0.32;
+  // Start winding up on receiving in shooting range. A challenge can interrupt the run.
+  const receiver = g.players[id];
+  if (receiver.side && !receiver.keeper && receiver.x < rules.finishRange - half && g.difficulty !== 'Easy')
+    g.decision = g.difficulty === 'Hard' ? 0.88 + random(g) * 0.12 : 0.52 + random(g) * 0.38;
   // Receiving the opening pass is the only possession change that keeps a one-two alive.
   if (g.exchange?.receiver !== id) stopKick(g);
   g.cut = 0;
@@ -512,12 +525,14 @@ function stopKick(g: Match) {
 export function setShotTime(g: Match, seconds: number) {
   if (!g.charging) return;
   g.chargeTime = Math.max(0, seconds);
-  const cycle = g.chargeTime / rules.chargeSeconds;
+  g.charge = shotCharge(g.chargeTime);
+}
+function shotCharge(seconds: number) {
+  const cycle = seconds / rules.chargeSeconds;
   const t = cycle > 0.5 && Math.abs(cycle - Math.round(cycle)) < 1e-8 ? 1 : cycle % 1;
-  g.charge =
-    t <= rules.shotRamp
-      ? (0.75 * t) / rules.shotRamp
-      : 0.75 + (0.25 * (t - rules.shotRamp)) / (1 - rules.shotRamp);
+  return t <= rules.shotRamp
+    ? (0.75 * t) / rules.shotRamp
+    : 0.75 + (0.25 * (t - rules.shotRamp)) / (1 - rules.shotRamp);
 }
 
 export function setHoldTime(g: Match, seconds: number) {
@@ -560,9 +575,18 @@ export function shotTarget(g: Match, x: number): Point {
 
 // The preview reads the same flight as the kick without consuming any random numbers.
 export function shotPlan(g: Match, x: number, z: number, shot = power(g)): Flight {
-  const c = g.charge,
-    b = g.ball,
-    end = shotTarget(g, x);
+  return strikeFlight(g, shotTarget(g, x), shot, g.charge, x, z);
+}
+function strikeFlight(
+  g: Match,
+  end: Point,
+  shot: Shot,
+  c: number,
+  x: number,
+  z: number,
+  computer = false,
+): Flight {
+  const b = g.ball;
   const travel = dist(b, end);
   const { side, height } = shotDirection(x, z);
   const ground = shot === 'Shadow' || (height === 'Ground' && shot !== 'Drop');
@@ -571,9 +595,10 @@ export function shotPlan(g: Match, x: number, z: number, shot = power(g)): Fligh
     (20 + c * 16) * (shot === 'Fire' ? 1.5 : shot === 'Drop' ? 0.78 : shot === 'Thunder' ? 1.16 : 1);
   const bend = shot === 'Banana' ? 2.7 + c * 1.65 : shot === 'Thunder' ? 1.25 + c : 2.8 * c ** 1.6;
   // For clearances, rotate curl into the shooter's local left/right axis.
-  const clearance = end.x !== half;
+  const clearance = !computer && end.x !== half;
   const yaw = g.players[g.selected].yaw;
-  const offset = -(side || Math.sign(end.z)) * Math.min((clearance ? travel : half - b.x) * 0.32, bend);
+  const offset =
+    -(side || Math.sign(end.z)) * Math.min((clearance || computer ? travel : half - b.x) * 0.32, bend);
   const curve = clearance ? offset * Math.sin(yaw) : offset;
   const bendX = clearance ? -offset * Math.cos(yaw) : 0;
   const lift = ground
@@ -607,22 +632,17 @@ function shoot(g: Match, { x = 0, z = 0, corner }: { x?: number; z?: number; cor
   const p = g.players[g.owner];
   let flight: Flight;
   if (p.side === 1) {
+    const level = g.difficulty;
+    const shot =
+      level === 'Easy' || g.cpuCooldown > 0 ? 'Normal' : opponentPower(level, random(g), 'football');
+    // Release by the first peak. A rushed finish uses the time actually available.
+    const limit =
+      level === 'Hard' ? 0.94 + random(g) * 0.06 : level === 'Medium' ? 0.63 + random(g) * 0.29 : 0;
+    const charge = shotCharge(Math.min(g.possession, limit));
     const aim = corner ?? (random(g) > 0.5 ? -1 : 1) * (1.5 + random(g) * (post - 2));
-    const error = Math.max(0, half + g.ball.x - 11) * 0.185 + 0.8;
+    const error = (Math.max(0, half + g.ball.x - 11) * 0.185 + 0.8) * (1 - 0.8 * charge);
     const end = { x: -half, z: aim + (random(g) * 2 - 1) * error };
-    flight = {
-      kind: 'shot',
-      shot: 'Normal',
-      start: { x: g.ball.x, z: g.ball.z },
-      end,
-      age: 0,
-      duration: Math.max(0.16, dist(g.ball, end) / 18),
-      curve: 0,
-      lift: 1.1,
-      rise: 0.55,
-      fooled: false,
-      reaction: 0,
-    };
+    flight = strikeFlight(g, end, shot, charge, 0, 0, true);
   } else {
     flight = shotPlan(g, x, z);
     const range = dist(g.ball, flight.end);
@@ -632,10 +652,11 @@ function shoot(g: Match, { x = 0, z = 0, corner }: { x?: number; z?: number; cor
   }
   const { shot } = flight;
   if (shot !== 'Normal') {
-    g.cooldown = rules.recharge;
+    if (p.side) g.cpuCooldown = rules.recharge;
+    else g.cooldown = rules.recharge;
     if (shot === 'Frost') {
       const rivals = g.players
-        .filter((q) => q.side === 1 && !q.keeper && !q.bench)
+        .filter((q) => q.side !== p.side && !q.keeper && !q.bench)
         .sort((a, b) => dist(a, p) - dist(b, p));
       if (rivals.length) rivals[Math.floor(random(g) * Math.min(2, rivals.length))].frozen = 1;
     }
@@ -804,11 +825,15 @@ function keeper(g: Match, p: Player) {
     speed = 4.1;
   if (f?.kind === 'shot' && p.side !== team(g.last)) {
     const left = f.duration - f.age;
-    if (f.age > f.reaction) {
+    // A visible windup lets the home keeper react earlier to computer strikes.
+    const read = p.side ? f.reaction : f.reaction * 0.48;
+    if (f.age > read) {
       z = clamp(f.end.z * (f.fooled && left > 0.16 ? -1 : 1), post - 0.32);
-      speed = p.side ? 6.65 : 5.65;
+      speed = p.side ? 6.65 : 7.5;
       if (left < 0.31 && Math.abs(z - p.z) > 0.68 && !p.dive) {
         p.dive = 0.46;
+        p.diveSide = Math.sign(z - p.z);
+        p.diveHeight = Math.min(1, trajectory(f, Math.max(f.age, f.duration - 0.05)).y / rules.bar);
       }
     } else z = p.z;
   }
@@ -987,8 +1012,10 @@ function moveBall(g: Match) {
     // Let clearances leave the keeper's hands even when a forward is crowding the goal.
     if (f && f.kind !== 'shot' && f.age < (g.players[g.last].keeper ? 0.19 : 0.047)) continue;
     const save = p.keeper && team(g.last) !== p.side;
-    const reach = save ? (p.dive ? 1.69 : 1.09) : p.id === g.target ? 1.15 : 0.77;
-    const height = save ? 2.35 : f?.kind === 'shot' ? 1.55 : 1.16;
+    // Reach follows the hands. Diving the wrong way leaves the far side exposed.
+    const stretch = save && p.dive && (b.z - p.z) * p.diveSide > 0 ? Math.sin((Math.PI * p.dive) / 0.46) : 0;
+    const reach = save ? 1.09 + 0.96 * stretch : p.id === g.target ? 1.15 : 0.77;
+    const height = save ? 2.35 + 0.4 * stretch * p.diveHeight : f?.kind === 'shot' ? 1.55 : 1.16;
     if (dist(p, b) > reach || b.y > height) continue;
     if (f && f.kind !== 'shot' && p.side === team(g.last) && p.id !== g.target) continue;
     if (f?.kind === 'shot' && !save && (team(g.last) === p.side || f.shot === 'Shadow')) continue;
@@ -1233,6 +1260,7 @@ export function step(g: Match, x = 0, z = 0, heldSeconds?: number) {
   g.cut = tick(g.cut);
   g.tackle = tick(g.tackle);
   g.cooldown = tick(g.cooldown);
+  g.cpuCooldown = tick(g.cpuCooldown);
   g.locked = tick(g.locked);
   g.pickup = tick(g.pickup);
   g.notice = tick(g.notice);
@@ -1245,7 +1273,7 @@ export function step(g: Match, x = 0, z = 0, heldSeconds?: number) {
   const active = g.players[g.selected];
   const dash = g.sprint && !g.exhausted && !!(x || z) && !active.challengeTime && !active.stun;
   const drain = 0.31 - (g.ratings.endurance - 50) * 0.0024;
-  g.stamina = Math.max(0, Math.min(1, g.stamina + dt * (dash ? -drain : 0.22)));
+  g.stamina = Math.max(0, Math.min(1, g.stamina + dt * (dash ? -drain / 2 : 0.22)));
   if (g.stamina <= 0) g.exhausted = true;
   else if (g.stamina > 0.3) g.exhausted = false;
   const loose = g.owner < 0 && !g.flight;

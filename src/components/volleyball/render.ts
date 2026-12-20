@@ -171,7 +171,7 @@ export function createScene(gl: GL, look: Look, size: Match['size']) {
         }
       }
       const submerged = g.pending?.kind === 'Shadow' && g.flight >= court.sink;
-      const thunderAim = g.pending?.kind === 'Thunder' ? g.pending : null;
+      const thunderAim = g.last === 0 && g.pending?.kind === 'Thunder' ? g.pending : null;
       const hidden = ghostHidden(g);
       const meteor = g.shot === 'Meteor';
       const bolts = live && (g.shot === 'Thunder' || meteor) ? g.decoy : null;

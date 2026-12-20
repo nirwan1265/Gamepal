@@ -1,8 +1,8 @@
 {
   "halfLength": 41.25,
   "halfWidth": 24,
-  "goalHalfWidth": 4.4,
-  "crossbar": 3.05,
+  "goalHalfWidth": 3.75,
+  "crossbar": 3,
   "width": 4000,
   "height": 1802,
   "lengthScale": 40,

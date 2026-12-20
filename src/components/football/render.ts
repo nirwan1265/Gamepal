@@ -59,6 +59,8 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
     arms = people.loc('arms'),
     gait = people.loc('gait'),
     landing = people.loc('landing'),
+    saveLean = people.loc('saveLean'),
+    technique = people.loc('technique'),
     feetFirst = people.loc('feetFirst'),
     kickRoll = people.loc('kickRoll');
   const models = Array.from({ length: 2 * rules.teamSize }, (_, i) => {
@@ -176,7 +178,11 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
         const m = models[p.id],
           run = Math.min(1, Math.hypot(p.vx, p.vz) / 5);
         const stride = Math.sin(p.stride) * run;
-        const dive = Math.sin((Math.PI * p.dive) / 0.46),
+        const progress = p.dive ? 1 - p.dive / 0.46 : 0,
+          dive = Math.sin(Math.PI * progress),
+          reach = Math.sin(Math.PI * Math.min(1, progress * 1.45)),
+          recover = Math.max(0, Math.sin((Math.PI * (progress - 0.55)) / 0.45)),
+          turn = p.diveSide > 0 ? 0.48 : Math.PI - 0.48,
           contact = tacklePose(p),
           slide = p.sliding ? contact : 0,
           poke = p.sliding ? 0 : contact,
@@ -189,39 +195,50 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
         const bounce = celebration
           ? 0.45 * Math.abs(Math.sin(8 * g.delay + p.id))
           : 0.075 * Math.abs(stride) * (1 - contact);
-        const yaw = p.keeper && dive > 0 ? p.yaw * (1 - dive) : p.yaw;
+        const yaw = p.yaw * (1 - dive) + (p.side ? -1 : 1) * turn * dive;
+        // Clear the oversized studio head with both gloves at full extension.
+        gl.uniform4f(technique, 0, 0.62 * dive, 0, 0);
+        gl.uniform1f(saveLean, dive * (1.52 - 0.75 * p.diveHeight));
         gl.uniform1f(feetFirst, slide);
         const tunnelScale = entering ? 1 - Math.max(0, -rules.width - p.z) * 0.22 : 1;
         gl.uniform1f(perspective, 1.04 * size(p.z) * tunnelScale);
-        gl.uniform4f(place, sx(p.x, p.z), sy(p.z) + bounce + 0.21 * dive, yaw, (-p.z / rules.width) * 0.71);
+        gl.uniform4f(
+          place,
+          sx(p.x, p.z),
+          sy(p.z) + bounce + (0.08 + 0.52 * p.diveHeight) * reach - 0.19 * recover,
+          yaw,
+          (-p.z / rules.width) * 0.71,
+        );
         gl.uniform4f(
           pose,
-          stride * 0.75 * (1 - kick) * (1 - contact),
+          stride * 0.75 * (1 - dive) * (1 - kick) * (1 - contact),
           0,
           (0.025 + 0.15 * run) * (1 - contact) - 1.02 * slide + 0.26 * poke - 0.12 * kick + 0.17 * brace,
-          0.15 * dive,
+          0,
         );
         const running = run * (1 - kick) * (1 - dive) * (1 - contact);
         gl.uniform2f(gait, Math.cos(p.stride) * running, running);
         gl.uniform4f(
           landing,
-          sitting ? -1.48 : -0.31 * poke - 0.34 * brace,
-          sitting ? 1.48 : 0.52 * poke + 0.68 * brace,
+          sitting ? -1.48 : -0.5 * recover - 0.31 * poke - 0.34 * brace,
+          sitting ? 1.48 : 0.48 * dive + 0.48 * recover + 0.52 * poke + 0.68 * brace,
           sitting
             ? 0.7
             : 1.32 * slide * slide +
                 0.12 * poke +
                 0.09 * brace +
                 (p.followThrough ? 0 : 0.54 * Math.min(1, p.stun * 4)),
-          0.18,
+          0.18 + 0.44 * dive,
         );
-        gl.uniform2f(kickRoll, 1.13 * kick + 1.16 * poke, (p.side ? 1 : -1) * dive * 1.12);
+        gl.uniform2f(kickRoll, 1.13 * kick + 1.16 * poke, 0);
         const spread = celebration
           ? 2.3
           : p.keeper
-            ? 0.54 + dive
+            ? 0.54 - 0.74 * dive
             : 0.1 + 0.65 * kick + 0.54 * contact + 0.28 * brace;
         if (sitting) gl.uniform4f(arms, -0.34, -0.34, 1.04, 0.04);
+        else if (p.dive)
+          gl.uniform4f(arms, -0.2 - 2.76 * dive, -0.2 - 2.63 * dive, 0.58 - 0.45 * dive, spread);
         else gl.uniform4f(arms, -0.2, -0.2, 0.53 * (1 - dive), spread);
         gl.bindBuffer(gl.ARRAY_BUFFER, m.buffer);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.elements);

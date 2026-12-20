@@ -1,6 +1,6 @@
 # Game rules research
 
-Football uses [Gamepal’s enclosed 7v7 street preset](./FOOTBALL_RULESET.md) with automatic keepers, four formations, through balls, back-passes, foul-spot free kicks, timed suspensions, wall rebounds, shot powers and golden goal.
+Football uses [Gamepal’s enclosed 7v7 street preset](./FOOTBALL_RULESET.md) with automatic keepers, four formations, through balls, back-passes, foul-spot free kicks, timed suspensions, wall rebounds, shot powers and golden goal. The goal proportions use the [FA small-sided playing area guide](https://www.thefa.com/football-rules-governance/lawsandrules/laws/football-5-5/law-1---the-playing-area) as a reference.
 
 Table Tennis uses the [Gamepal arcade singles preset](./TABLE_TENNIS_RULESET.md) with alternating service every two points.
 

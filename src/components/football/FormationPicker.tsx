@@ -1,11 +1,44 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { levels, type Level } from '../../games/opponentPowers';
 import { formations, type Formation } from '../../games/football/formations';
 
-type Props = { value: Formation; choose: (value: Formation) => void };
+type Props = {
+  level: Level;
+  setLevel: (v: Level) => void;
+  value: Formation;
+  choose: (value: Formation) => void;
+};
 
-export function FormationPicker({ value, choose }: Props) {
+export function FormationPicker({ value, choose, level, setLevel }: Props) {
   return (
     <View style={s.section}>
+      <Text accessibilityRole="header" style={s.heading}>
+        Difficulty
+      </Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Difficulty" style={s.row}>
+        {levels.map((v) => (
+          <Pressable
+            key={v}
+            accessibilityRole="radio"
+            accessibilityLabel={v}
+            aria-checked={level === v}
+            onPress={() => setLevel(v)}
+            style={[s.card, { minHeight: 44, justifyContent: 'center' }, level === v && s.chosen]}
+          >
+            <Text style={s.number}>
+              {level === v ? '✓ ' : ''}
+              {v}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      <Text style={s.help}>
+        {level === 'Easy'
+          ? 'Normal shots only'
+          : level === 'Medium'
+            ? 'Fire, Banana and Drop'
+            : 'Magic, Frost, Shadow and Thunder'}
+      </Text>
       <Text accessibilityRole="header" style={s.heading}>
         Formation
       </Text>

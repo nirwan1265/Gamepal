@@ -83,6 +83,11 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 ## Handoff log
 
+### 2026-12-20T18:10:09-05:00 — Codex
+
+- Football v12 and Volleyball v7 use seeded opponent powers by difficulty with independent team cooldowns. Added saved Football difficulty, charged computer finishes, double sprint duration, directional keeper dives, scaled goals and alternating Xtreme and CG concept boards.
+- Verified TypeScript, 528 tests, all three exports, Chrome settings persistence, 80 Football matches and 360 Volleyball attacks. Next, playtest keeper reach and Hard spikes on phones. Sponsor artwork remains provisional.
+
 ### 2026-12-20T17:37:24-05:00 — Codex
 
 - Football v11 expands the pitch to 82.5 × 48, enlarges both goals and draws rectangular boxes. The live Defend, Balance and Attack controls change support runs and preserve goal-side cover. In balanced 2-2-2 the preferred direction alternates after each completed pass. Fixed the web SVG rotation warning in ActionGear.
@@ -175,7 +180,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 ### 2026-12-19T23:26:55-05:00 — Codex
 
 - Slowed manual Volleyball running by 10%, softened partial stick movement and shortened ground braking. Verified TypeScript, 392 tests, web export and a Chrome stick approach to the yellow mark followed by a Fire spike. Next, check small thumb movements on physical phones.
-
-### 2026-12-19T23:22:39-05:00 — Codex
-
-- Removed the Volleyball ring lock, restored the previous jump approach and corrected standing third-touch bumps. Only centered, well-timed hits activate spike powers. Verified TypeScript, 391 tests, web export and Chrome 3v3 replays for a standing return and Fire spike. Next, check the tighter power window on phones.

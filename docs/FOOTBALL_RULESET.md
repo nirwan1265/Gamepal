@@ -1,10 +1,10 @@
 # Football
 
-`gamepal-football-v11` is Gamepal’s original enclosed street football preset. Open **Outdoor → Football → Play** for a solo match against the computer. Your studio character starts at centre forward. Each 7v7 team has six outfield players and an automatic keeper. Clothing and appearance have no effect on play.
+`gamepal-football-v12` is Gamepal’s original enclosed street football preset. Open **Outdoor → Football → Play** for a solo match against the computer. Your studio character starts at centre forward. Each 7v7 team has six outfield players and an automatic keeper. Clothing and appearance have no effect on play.
 
 ## Match
 
-- The pitch measures 82.5 × 48 game units, 50% more area than the previous 66 × 40 pitch. Each goal is 8.8 units wide and 3.05 high, with rectangular goal and penalty areas.
+- The pitch measures 82.5 × 48 game units, 50% more area than the previous 66 × 40 pitch. Each goal is 7.5 units wide and 3 high, with rectangular goal and penalty areas.
 - Kickoff and free kicks show the full pitch. During play, the camera follows the ball in both directions and frames the goal as you aim. Controls stay fixed. Reduce Motion keeps the wide view.
 - Both teams run out of the central tunnel before kickoff. Start playing immediately to skip the entrance. Reduce Motion also skips it.
 - Attack the goal on the right. The yellow arrow and ring follow the player you control. Move, pass or shoot to start the clock.
@@ -13,6 +13,12 @@
 - Your keeper moves, saves and distributes automatically. You can also pass or lob during a catch. Your teammates provide cover and run into space. Your team wears yellow bibs and dark shorts. Orange wears white shorts. The keepers wear cyan and purple respectively.
 - Players on both teams block your path, including keepers. Steer around a challenge or pass to a teammate. A slide can win the ball without moving the other player.
 - Completed matches count toward local stats and earn 25 stars for a win or 10 for a loss. Quitting early gives no result or reward.
+
+The playing area and goals share a scale of 1.5 game units per metre, equivalent to a 55 × 32 m pitch and 5 × 2 m goals. The Xtreme and CG boards are design mockups. No partnership is confirmed.
+
+## Computer shots
+
+Match settings save Easy, Medium (default) or Hard on this device. Easy opponents shoot normally. Medium picks Fire, Banana or Drop. Hard picks Magic, Shadow, Thunder or Frost. A computer shooter can wind up while moving and uses the same charge curve as the human. Hard aims nearer the first peak. The opposing team has its own seven-second cooldown. Keepers reach toward the shot with both hands and adjust their dive to the shot height.
 
 ## Formations and tactics
 
@@ -66,7 +72,7 @@ Tap Tackle (D) for a short standing poke. Slide (A) commits feet first to a long
 
 **Dugouts.** The offender runs to the far stand, left for your side and right for Orange. The first foul costs five seconds of seated playing time and each later foul costs ten. The countdown pauses at stoppages and carries through kickoff. Players run back onto the pitch through a clear sideline lane. A new match clears fouls.
 
-**Football → Skills** uses the same stars as Volleyball with separate upgrades. Everyone starts at 50. Ball control shortens sprint touches, Passing improves through balls, Tackling extends boot reach, Pace raises sprint speed, Finishing reduces shot error and Stamina slows sprint drain. Upgrades apply to the player you control. Computer players keep baseline ratings.
+**Football → Skills** uses the same stars as Volleyball with separate upgrades. Everyone starts at 50. Ball control shortens sprint touches, Passing improves through balls, Tackling extends boot reach, Pace raises sprint speed, Finishing reduces shot error and Stamina slows sprint drain. A continuous baseline sprint lasts about 6.45 seconds. Upgrades apply to the player you control. Computer players keep baseline ratings.
 
 ## Powers and kits
 
