@@ -2,6 +2,22 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-19T23:16:50-05:00 — Codex
+
+- Added a device-local Volleyball running speed slider and automatic alignment on contact with the smaller set ring. Jump and spike timing remain manual. Verified TypeScript, 392 tests, web export and Chrome checks for slider persistence, reset and a timed Fire spike. Next, check assisted approaches and slider feel on physical phones.
+
+### 2026-12-19T23:08:51-05:00 — Codex
+
+- Removed the minimum Volleyball spike hold and sped up the human swing. Tap at contact or hold to aim. Verified TypeScript, 386 tests, web export and both Fire spike inputs in Chrome. Next, check tap timing on a phone.
+
+### 2026-12-19T23:02:58-05:00 — Codex
+
+- Volleyball keeps the human in a ready pose when jumping under a set. Holding Spike draws the arm back until release. Verified TypeScript, 385 tests, web export and a Chrome 3v3 replay comparing Jump alone with a released Fire spike. Next, check the windup on a physical phone.
+
+### 2026-12-19T18:41:56-05:00 — Codex
+
+- Volleyball now marks a teammate’s set at floor impact and guides a jump from the ring toward overhead contact. Verified TypeScript, 385 tests, web export, 160 simulated matches and a missed set and powered hit in an 844×390 Chrome preview. Next, check jump alignment on phones.
+
 ### 2026-12-19T18:35:43-05:00 — Codex
 
 - Volleyball keeps the yellow takeoff ring fixed throughout a teammate’s set. Spike aim uses a separate cyan target. Verified TypeScript, 382 tests including a diagonal set through late contact, web export and an 844×390 Chrome rally through a Fire spike. Next, check ring visibility on phones.

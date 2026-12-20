@@ -83,6 +83,26 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 ## Handoff log
 
+### 2026-12-20T17:37:24-05:00 — Codex
+
+- Football v11 expands the pitch to 82.5 × 48, enlarges both goals and draws rectangular boxes. The live Defend, Balance and Attack controls change support runs and preserve goal-side cover. In balanced 2-2-2 the preferred direction alternates after each completed pass. Fixed the web SVG rotation warning in ActionGear.
+- Verified TypeScript, 521 tests, 80 seeded matches, web, iOS and Android exports, and Chrome with swapped controls and four landscape sizes. Next, playtest counterattacks and marking on physical phones.
+
+### 2026-12-20T16:50:32-05:00 — Codex
+
+- Football v10 uses hold and release for weighted ground and lofted through balls. Double-tap either button for a one-two and hold the second press to extend the run. Dotted targets preview the kick. Players can sprint while charging shots. The gear and bar reach 75% at 0.9 seconds and reset after one second.
+- Verified TypeScript, 506 tests and web, iOS and Android exports. Chrome checks covered keyboard, simulated touch, swapped controls, passes, one-twos, moving shots and the power picker. Next, playtest the 180 ms tap threshold, 260 ms double tap and shot timing on phones.
+
+### 2026-12-20T15:58:45-05:00 — Codex
+
+- Football v9 prioritizes open finishes for computer midfielders and attackers. During live shot charging, the closest available opponent closes the lane and braces while teammates cover. Yellow and orange bibs, contrasting shorts, scoring labels and dugouts identify the teams.
+- Verified TypeScript, 495 tests, 80 seeded matches, web and native exports, Chrome keyboard and simulated touch at 844×390 and 667×320. Next, playtest block timing and bib visibility on physical phones.
+
+### 2026-12-20T15:36:16-05:00 — Codex
+
+- Football v8 uses a repeating 2.5-second shot charge, facing-based aim with forward goal assistance, directional curl, loft and ground shots. Holding Shoot slows play and shows the meter and projected arc. Drag to choose a special shot.
+- Verified TypeScript, 489 tests, web, iOS and Android exports, 80 seeded matches and Chrome keyboard and emulated touch controls including swapped sides and a Fire shot. Next, check meter timing and keeper balance on physical phones.
+
 ### 2026-12-20T10:39:52-05:00 — Codex
 
 - Football v7 uses a 66 × 40 pitch, 7v7, six seats per dugout and four device-saved formations in match settings. tactics.ts handles marking, runs and pass choices. Double-tap Pass or Lob within 260 ms to lead the runner. Passing trains with stars.
@@ -159,19 +179,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 ### 2026-12-19T23:22:39-05:00 — Codex
 
 - Removed the Volleyball ring lock, restored the previous jump approach and corrected standing third-touch bumps. Only centered, well-timed hits activate spike powers. Verified TypeScript, 391 tests, web export and Chrome 3v3 replays for a standing return and Fire spike. Next, check the tighter power window on phones.
-
-### 2026-12-19T23:16:50-05:00 — Codex
-
-- Added a device-local Volleyball running speed slider and automatic alignment on contact with the smaller set ring. Jump and spike timing remain manual. Verified TypeScript, 392 tests, web export and Chrome checks for slider persistence, reset and a timed Fire spike. Next, check assisted approaches and slider feel on physical phones.
-
-### 2026-12-19T23:08:51-05:00 — Codex
-
-- Removed the minimum Volleyball spike hold and sped up the human swing. Tap at contact or hold to aim. Verified TypeScript, 386 tests, web export and both Fire spike inputs in Chrome. Next, check tap timing on a phone.
-
-### 2026-12-19T23:02:58-05:00 — Codex
-
-- Volleyball keeps the human in a ready pose when jumping under a set. Holding Spike draws the arm back until release. Verified TypeScript, 385 tests, web export and a Chrome 3v3 replay comparing Jump alone with a released Fire spike. Next, check the windup on a physical phone.
-
-### 2026-12-19T18:41:56-05:00 — Codex
-
-- Volleyball now marks a teammate’s set at floor impact and guides a jump from the ring toward overhead contact. Verified TypeScript, 385 tests, web export, 160 simulated matches and a missed set and powered hit in an 844×390 Chrome preview. Next, check jump alignment on phones.

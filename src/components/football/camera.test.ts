@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { rules, start, press } from '../../games/football/engine';
+import pitch from '../../games/football/pitch.json';
+import { rules, start, press, shotTarget, setShotTime } from '../../games/football/engine';
 import { follow, layout, magnification, openingCamera, projectX } from './camera';
 
 it('keeps all four corners visible at kickoff and with Reduce Motion', () => {
@@ -67,4 +68,20 @@ it('frames the goal when aiming from midfield without changing the match', () =>
   expect(camera.zoom).toBeGreaterThan(1.5);
   expect(camera.zoom).toBeLessThan(magnification);
   expect(g).toEqual(before);
+});
+
+it('keeps the low corner above the controls and follows sideways clearances', () => {
+  const g = start();
+  press(g, 'shoot');
+  setShotTime(g, 1);
+  for (const yaw of [Math.PI / 2, 0, Math.PI]) {
+    const camera = openingCamera();
+    g.shotYaw = yaw;
+    for (let i = 0; i < 90; i++) follow(camera, g, 1 / 60, false, 1);
+    const end = shotTarget(g, 1);
+    const top =
+      0.5 + ((pitch.midfieldY + end.z * pitch.depthScale) / pitch.height - 0.5) * camera.zoom - camera.y;
+    expect(top).toBeGreaterThan(0.08);
+    expect(top).toBeLessThan(yaw === Math.PI / 2 ? 0.55 : 0.97);
+  }
 });

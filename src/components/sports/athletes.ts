@@ -1,5 +1,5 @@
 import type { ExpoWebGLRenderingContext as GL } from 'expo-gl';
-import { buildModel } from '../../character/model';
+import { buildModel, type Bib } from '../../character/model';
 import type { Look } from '../../character/catalog';
 
 export const vertex = `
@@ -128,8 +128,8 @@ export function program(gl: GL, vert: string, frag: string) {
 
 // Compile each athlete once. The existing vertex slot for eyelids carries a signed
 // joint and pivot in the match shader. Gameplay reach is independent of cosmetics.
-export function athlete(gl: GL, look: Look, compact = false) {
-  const m = buildModel(look, compact);
+export function athlete(gl: GL, look: Look, compact = false, bib?: Bib) {
+  const m = buildModel(look, compact, bib);
   const data = new Float32Array(m.vertices);
   for (let i = 10; i < data.length; i += 11) data[i] = i >= m.headStart * 11 ? 10 : 0;
   for (const limb of m.limbs) {

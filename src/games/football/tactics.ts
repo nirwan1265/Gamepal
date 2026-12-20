@@ -25,93 +25,260 @@ function clearance(g: Match, point: Point, side: Team, skip = -1) {
   return gap;
 }
 
-// Sample nearby passing lanes on a tactical clock, independently of the physics ticks.
-function support(g: Match, p: Player, d: number, carrier: Player | undefined) {
-  const b = g.ball,
-    x = b.x * d;
+// Pick a short dribbling lane for the computer carrier. Cut in near the
+// end line and escape sideways or backwards if the defence shuts the lane.
+function driveTarget(g: Match, p: Player) {
+  const d = p.side ? -1 : 1;
+  const cutInside = p.x * d > half - 5 && Math.abs(p.z) > 4;
+  let best = Infinity;
+  let target: Point = { x: p.x, z: p.z };
+  for (const [depth, across] of [
+    [4, -clamp(p.z * 0.35, 3)],
+    [3, -3],
+    [3, 3],
+    [0, -3],
+    [0, 3],
+    [-2, -2],
+    [-2, 2],
+  ]) {
+    const spot = { x: p.x + d * depth, z: p.z + across };
+    if (Math.abs(spot.x) > half - 1 || Math.abs(spot.z) > width - 1) continue;
+    const room = clearance(g, spot, p.side ? 0 : 1);
+    const crowd =
+      Math.max(0, 2.8 - room) +
+      Math.max(0, 1.7 - lane(g, p, spot)) +
+      Math.max(0, 2 - clearance(g, spot, p.side, p.id));
+    const cost = crowd * 5 + Math.abs(spot.z) * (cutInside ? 1.5 : 0.18) + (cutInside ? 0.5 : -0.85) * depth;
+    if (cost < best) {
+      target = spot;
+      best = cost;
+    }
+  }
+  return target;
+}
+
+// Express depth in the team's attacking direction. Change the preferred side
+// on a completed pass, never on every AI tick while a player holds the ball.
+export function firstLook(g: Match, side: Team) {
+  const formation = side ? '2-2-2' : g.formation;
+  if (!side && g.tactic !== 'Balance') return g.tactic === 'Attack' ? 1 : -1;
+  if (formation === '2-2-2') return g.buildUp % 2 === 0 ? 1 : -1;
+  return formation === '3-2-1' ? -1 : 1;
+}
+
+// Move the lines together, leaving a passing option behind the ball in Balance.
+// A defensive counter has one outlet, even with three forwards in the formation.
+function supportLine(g: Match, p: Player, outlet: number) {
+  const tactic = p.side ? 'Balance' : g.tactic;
+  const x = (p.side ? -1 : 1) * g.ball.x;
   const back = p.role === 'defender',
     mid = p.role === 'midfielder';
-  const showing = mid && (carrier?.role === 'defender' || carrier?.keeper);
-  const breaking = !back && !mid && carrier?.role === 'midfielder';
-  const depth = back
-    ? Math.min(4, x - 13)
-    : mid
-      ? x + (showing ? 10 : x > 9 ? -8 : 4)
-      : x + (breaking ? 16 : 12);
-  const home = back
-    ? Math.max(-half + 6, depth)
-    : mid
-      ? clamp(depth, half - 12)
-      : Math.max(-3, Math.min(half - 5, depth));
-  const centre = p.lane * (x > 16 ? 0.68 : 1) + b.z * (back ? 0.26 : 0.17);
-  let best = -Infinity;
-  for (const forward of [0, 4, -4])
-    for (const across of [0, 5, -5]) {
-      const spot = { x: d * clamp(home + forward, half - 4), z: clamp(centre + across, width - 2) };
-      const room = clearance(g, spot, p.side ? 0 : 1);
-      const spacing = clearance(g, spot, p.side, p.id);
-      const path = carrier ? lane(g, carrier, spot) : 0;
-      const value =
-        Math.min(6, room) +
-        Math.min(3, path) * (showing ? 1.6 : 0.9) -
-        Math.max(0, 7 - spacing) * 2 -
-        Math.max(0, 6 - dist(spot, b)) * 2 -
-        (Math.abs(forward) + Math.abs(across)) * 0.28 -
-        dist(spot, p) * 0.08 +
-        (breaking ? forward * 0.21 : 0);
-      if (value > best) {
-        best = value;
-        p.run = spot;
+  if (tactic === 'Defend') {
+    if (p.id === outlet) return Math.max(5, x + 10);
+    return Math.min(back ? -17 : -7, x * 0.62 - (back ? 20 : mid ? 9 : 5));
+  }
+  if (tactic === 'Attack') {
+    return x * 0.72 + (back ? -2 : mid ? 10 : 22);
+  }
+  return x * 0.65 + (back ? -15 : mid ? 2 : 14);
+}
+
+function support(g: Match, p: Player, outlet: number, reserved: Point[]) {
+  const d = p.side ? -1 : 1;
+  const carrier = g.players[g.owner];
+  const counter = p.id === outlet;
+  const preferred = counter ? 1 : firstLook(g, p.side);
+  const home = clamp(supportLine(g, p, outlet), half - 4);
+  const centre = p.lane * (g.ball.x * d > 20 ? 0.75 : 1) + g.ball.z * 0.24;
+  let best = Infinity;
+  // Search both sides of this player's slot. A clear lane in the preferred
+  // direction wins, then the closest safe alternative. Reserve it for this run.
+  for (const direction of [preferred, -preferred]) {
+    for (const offset of [2, 5]) {
+      const depth = home + direction * offset;
+      if (Math.abs(depth) > half - 2) continue;
+      for (const across of [0, -4, 4, -8, 8]) {
+        const spot = { x: d * depth, z: centre + across };
+        if (Math.abs(spot.z) > width - 1.5) continue;
+        const room = clearance(g, spot, p.side ? 0 : 1);
+        let spacing = clearance(g, spot, p.side, p.id);
+        for (const taken of reserved) spacing = Math.min(spacing, dist(spot, taken));
+        const path = carrier ? lane(g, carrier, spot) : 6;
+        const crowd = Math.max(0, 3.4 - room) + Math.max(0, 5 - spacing) + Math.max(0, 1.35 - path);
+        const cost =
+          (crowd > 0 ? 100 + crowd * 10 : 0) +
+          (direction === preferred ? 0 : 10) +
+          dist(spot, p) * 0.45 +
+          Math.abs(across) * 0.42 +
+          offset * 0.45;
+        if (cost < best) {
+          best = cost;
+          p.run = spot;
+        }
       }
     }
+  }
+  reserved.push(p.run);
+}
+
+function canCover(p: Player) {
+  return !p.bench && !p.keeper && !p.stun && !p.frozen && !p.challengeTime && !p.followThrough;
+}
+
+// Stay between the runner and the centre of our goal. Lead a moving player
+// slightly so they can't slip past just by sprinting between tactical updates.
+export function markSpot(p: Player, q: Player) {
+  const x = q.x + q.vx * 0.18,
+    z = q.z + q.vz * 0.18;
+  const dx = (p.side ? half : -half) - x;
+  const stretch = Math.min(1, 1.75 / Math.max(0.01, Math.hypot(dx, z)));
+  return { x: clamp(x + dx * stretch, half - 0.65), z: clamp(z * (1 - stretch), width - 0.65) };
 }
 
 export function assignRuns(g: Match, side: Team, chaser: number) {
   const d = side ? -1 : 1,
-    b = g.ball,
-    carrier = g.players[g.owner];
+    b = g.ball;
   const attacking = g.players[g.last].side === side;
-  const available = g.players.filter(
-    (p) => p.side === side && !p.bench && !p.keeper && p.id !== chaser && p.id !== g.selected,
-  );
+  const tactic = side ? 'Balance' : g.tactic;
+  const available: Player[] = [];
+  for (const p of g.players) {
+    if (p.side !== side) continue;
+    p.mark = -1;
+    if (
+      !canCover(p) ||
+      p.id === chaser ||
+      p.id === g.selected ||
+      p.id === g.owner ||
+      p.id === g.target ||
+      (g.exchange?.destination && p.id === g.exchange.runner)
+    )
+      continue;
+    available.push(p);
+  }
+  const goal = { x: -d * half, z: 0 };
+  const threats = g.players
+    .filter(
+      (q) =>
+        q.side !== side &&
+        !q.keeper &&
+        !q.bench &&
+        (attacking ? d * q.x <= 0 : tactic !== 'Defend' || d * q.x <= 0),
+    )
+    .sort((a, b) => dist(a, goal) - dist(b, goal));
+  // Keep cover for the most advanced rival, whatever their listed position.
+  // Use a stand-in if every back is pressing, suspended or under manual control.
+  for (const q of threats) {
+    if (!available.length) break;
+    const backs = available.filter((p) => p.role === 'defender');
+    if (!backs.length && q !== threats[0]) break;
+    const midfield = available.filter((p) => p.role === 'midfielder');
+    const candidates = backs.length ? backs : midfield.length ? midfield : available;
+    const cost = (p: Player) => dist(p, q) + 0.12 * Math.abs(p.lane - q.z);
+    const marker = candidates.reduce((a, b) => (cost(a) <= cost(b) ? a : b));
+    marker.mark = q.id;
+    marker.run = markSpot(marker, q);
+    available.splice(available.indexOf(marker), 1);
+    if (attacking) break;
+  }
+  let outlet = -1;
+  if (tactic === 'Defend') {
+    for (const p of g.players) {
+      if (p.side === side && p.role === 'attacker' && canCover(p) && p.mark < 0) outlet = p.id;
+    }
+  }
   if (attacking) {
-    for (const p of available) if (p !== carrier && p.id !== g.target) support(g, p, d, carrier);
+    const reserved: Point[] = [];
+    const carrier = g.players[g.owner];
+    if (carrier?.side === 1 && !carrier.keeper) {
+      carrier.run = driveTarget(g, carrier);
+      reserved.push(carrier.run);
+    }
+    for (const p of available) support(g, p, outlet, reserved);
     return;
   }
-  // Pair markers with separate threats. Leave the carrier to the pressing player.
-  const threats = g.players
-    .filter((q) => q.side !== side && !q.bench && q.role === 'attacker' && q !== carrier)
-    .sort((a, b) => d * (a.x - b.x));
-  const backs = available.filter((p) => p.role === 'defender');
-  for (const q of threats) {
-    if (!backs.length) break;
-    const cost = (p: Player) => dist(p, q) + 0.4 * Math.abs(p.lane - q.z);
-    const marker = backs.reduce((a, b) => (cost(a) < cost(b) ? a : b));
-    backs.splice(backs.indexOf(marker), 1);
-    marker.run = {
-      x: clamp(q.x - d * 1.8 + q.vx * 0.24, half - 2),
-      z: clamp(q.z + q.vz * 0.24 + (b.z - q.z) * 0.085, width - 1),
-    };
-  }
   for (const p of available) {
-    if (p.role === 'defender' && !backs.includes(p)) continue;
     const back = p.role === 'defender',
       mid = p.role === 'midfielder';
     const line = back ? Math.min(-10, b.x * d - 7) : mid ? b.x * d * 0.72 - 6 : b.x * d * 0.5 + 7;
-    p.run = { x: d * clamp(line, half - 4), z: clamp(p.lane * 0.67 + b.z * 0.38, width - 2) };
+    const depth = tactic === 'Defend' ? supportLine(g, p, outlet) : line + (tactic === 'Attack' ? 4 : 0);
+    p.run = { x: d * clamp(depth, half - 4), z: clamp(p.lane * 0.67 + b.z * 0.38, width - 2) };
   }
 }
 
 // A lead pass has to leave enough time for the runner to meet it. Average
 // passers tend to overhit it. Training narrows both weight and lateral error.
-export function throughTarget(p: Player, q: Player, lob: boolean, rating: number, noise: number) {
+export function throughTarget(
+  p: Player,
+  q: Player,
+  lob: boolean,
+  rating: number,
+  noise: number,
+  weight?: number,
+) {
   const d = p.side ? -1 : 1;
-  const lead = Math.min(lob ? 7 : 5.5, 1.6 + dist(p, q) * (lob ? 0.22 : 0.16));
+  const lead =
+    weight !== undefined
+      ? 1 + weight * (lob ? 10 : 8)
+      : Math.min(lob ? 7 : 5.5, 1.6 + dist(p, q) * (lob ? 0.22 : 0.16));
   const error = (100 - rating) / 50;
   return {
     x: clamp(q.x + d * (lead + error * (1.65 + noise * 0.85)), half - 1.2),
     z: clamp(q.z + clamp(q.vz * 0.48, 2.6) + noise * error * 1.85, width - 1),
   };
+}
+
+// An isolated keeper is a finishing chance. Check both posts before
+// recycling possession, preferring the side farther from the keeper.
+export function openFinish(g: Match, p: Player, range: number) {
+  if (p.role !== 'attacker' && p.role !== 'midfielder') return;
+  const goalX = p.side ? -half : half;
+  const depth = Math.abs(goalX - p.x);
+  if (Math.hypot(depth, p.z) > range || Math.abs(p.z) > depth + 3) return;
+  const keeper = g.players.find((q) => q.keeper && q.side !== p.side);
+  const far = ((keeper?.z ?? 0) >= 0 ? -1 : 1) * (pitch.goalHalfWidth - 1);
+  for (const z of [far, -far]) {
+    if (lane(g, p, { x: goalX, z }) > 1.05) return z;
+  }
+}
+
+export function closestBlocker(g: Match) {
+  let best = Infinity;
+  let id = -1;
+  for (const p of g.players) {
+    if (!p.side || !canCover(p)) continue;
+    const gap = dist(p, g.ball);
+    if (gap < best) {
+      best = gap;
+      id = p.id;
+    }
+  }
+  return id;
+}
+
+// Read the carrier's body, not the private aim input. Approach the line
+// from the side when caught behind the shooter to avoid running into them.
+export function blockSpot(g: Match, p: Player) {
+  const b = g.ball,
+    shooter = g.players[g.owner];
+  const yaw = g.charging ? g.shotYaw : shooter.yaw;
+  const forward = Math.sin(yaw) >= 0.1;
+  const dx = forward ? half - b.x : Math.sin(yaw);
+  const dz = forward ? -b.z : Math.cos(yaw);
+  const length = Math.max(0.01, Math.hypot(dx, dz));
+  const nx = dx / length,
+    nz = dz / length;
+  const rx = p.x - shooter.x,
+    rz = p.z - shooter.z;
+  const across = rz * nx - rx * nz;
+  if (rx * nx + rz * nz < 0.6 && Math.abs(across) < 1.35) {
+    const side = across >= 0 ? 1 : -1;
+    return { x: b.x - nz * side * 1.8, z: b.z + nx * side * 1.8 };
+  }
+  // Leave a way around the block. The approach side decides which
+  // shoulder of the shooting lane the defender covers.
+  const reach = Math.min(3, Math.max(1.35, dist(p, b)), forward ? length * 0.7 + 0.5 : 3);
+  const offset = clamp(across, 0.42);
+  return { x: b.x + nx * reach - nz * offset, z: b.z + nz * reach + nx * offset };
 }
 
 export function choosePass(g: Match, p: Player) {

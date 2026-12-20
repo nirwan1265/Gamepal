@@ -4,7 +4,9 @@ import { Model, tone, tau, type Ring } from './geometry';
 import { details, wrist } from './wardrobe';
 import { head } from './head';
 
-export function buildModel(l: Look, compact = false) {
+export type Bib = { color: string; shorts: string };
+
+export function buildModel(l: Look, compact = false, bib?: Bib) {
   const m = new Model();
   m.compact = compact;
   const { skin, fabric: c, trim: t, outfit: o, build } = l;
@@ -37,7 +39,16 @@ export function buildModel(l: Look, compact = false) {
     mid = (male ? 0.43 : 0.365) * waist + (hood ? 0.066 : 0);
   const depth = 0.335 * (0.7 + 0.3 * waist) + (hood ? 0.046 : 0);
   const pants =
-      o === 'Ripped denim' ? '#294a77' : o === 'Ogre' ? '#493235' : daura ? '#f4eadc' : track ? c : '#242342',
+      bib?.shorts ??
+      (o === 'Ripped denim'
+        ? '#294a77'
+        : o === 'Ogre'
+          ? '#493235'
+          : daura
+            ? '#f4eadc'
+            : track
+              ? c
+              : '#242342'),
     metal = o === 'Sun knight' ? '#efad38' : '#9badc8',
     white = '#fff8ed',
     gold = '#ffbc38';
@@ -56,7 +67,23 @@ export function buildModel(l: Look, compact = false) {
     [3.266, 0.211, 0.212],
     [3.259, 0.01, 0.01],
   ];
-  m.rings(armor ? metal : cloth, suit, 36, armor ? 0.4 : 0.09);
+  // A loose sleeveless bib replaces the covered jersey panel in the sports mesh.
+  // Keep the kit visible at the collar, sleeves, socks and boots.
+  if (bib) {
+    for (const row of suit) {
+      if (row[0] >= 3.2 || row[1] < 0.01) continue;
+      row[1] += row[0] < 2.6 ? 0.085 : 0.045;
+      row[2] += 0.055;
+    }
+  }
+  m.rings(bib?.color ?? (armor ? metal : cloth), suit, 36, armor ? 0.4 : 0.09);
+  const bibEnd = bib ? m.vertices.length : 0;
+  if (bib) {
+    m.rings(c, [
+      [1.76, hip + 0.12, 0.364 * bulk + 0.04],
+      [1.82, hip + 0.15, 0.364 * bulk + 0.065],
+    ]);
+  }
   m.rings(skin, [
     [3.091, 0.203, 0.2],
     [3.256, 0.192, 0.188],
@@ -319,7 +346,7 @@ export function buildModel(l: Look, compact = false) {
     wrist(m, l, hand - s * 0.016, r, s);
     if (s === 1) tattoo(m, l, arm, r);
     m.limbs.push({ first: armStart, end: m.vertices.length / 11, side: s, arm: true, pivot: sx });
-    if (jersey || track) {
+    if ((jersey && !bib) || track) {
       m.stroke(t, [
         [0, 2.71, depth + 0.101, 0.039],
         [s * chest * 0.51, 2.85, depth * 0.94 + 0.038, 0.047],
@@ -390,7 +417,7 @@ export function buildModel(l: Look, compact = false) {
       [0, 2.873, depth + 0.094, 0.02],
       [0, 3.224, 0.293, 0.018],
     ]);
-  if ((jersey || armor) && l.necklace === 'None')
+  if (!bib && (jersey || armor) && l.necklace === 'None')
     m.ball(gold, 0, 2.406, depth + 0.047, 0.083, 0.106, 0.043, 0, 10, 0.4);
   details(m, l, { bulk, hip, mid, depth, chest });
   // Keep the original trim fitted while bending the chest. Transform the
@@ -415,6 +442,12 @@ export function buildModel(l: Look, compact = false) {
       v[i + 3] -= nz * fullness * rise * dx * d;
       v[i + 4] -= nz * fullness * dy * contour * d;
       v[i + 5] = nz;
+    }
+    // Fluorescent fabric stays legible on the shaded side at midfield zoom.
+    if (i < bibEnd) {
+      v[i + 6] *= 1.5;
+      v[i + 7] *= 1.35;
+      v[i + 8] *= 1.25;
     }
     // Bake broad contact shadows once, without extra passes on the phone.
     const neck = Math.max(0, Math.min(1, (y - 2.82) / 0.59)) * Math.max(0, 1 - x * x * 0.67);

@@ -135,8 +135,8 @@ it.each(['pass', 'lob', 'shoot'] as const)('waits for a manual %s on a blue free
     release(g, action, 1, true);
     expect(g.phase).toBe('freeKick');
     press(g, action);
-    release(g, action);
   }
+  release(g, action);
   expect(g.phase).toBe('play');
   expect(g.flight?.start).toEqual(spot);
   expect(g.flight?.kind).toBe(action === 'shoot' ? 'shot' : action);

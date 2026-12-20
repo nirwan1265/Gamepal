@@ -46,7 +46,7 @@ function glow(x, y, r, color) {
 }
 const world = (x, z, y = 0) => [
   centre + x * lengthScale * (1 + (0.13 * z) / depth),
-  pitch.midfieldY + pitch.depthScale * z - 37 * y * (1 + (0.13 * z) / depth),
+  pitch.midfieldY + pitch.depthScale * z - pitch.heightScale * y * (1 + (0.13 * z) / depth),
 ];
 const proj = (pts) => pts.map((a) => world(...a));
 const quad = (x, z, w, h, color) =>
@@ -61,8 +61,8 @@ const quad = (x, z, w, h, color) =>
   );
 const outline = (pts, col = '#e6fcff', w = 4) => stroke(proj(pts), col, w);
 rect(0, 0, width, height, grad(0, 245, '#202479', '#734aaf', '#ff788e', '#ffb666'));
-glow(1710, 124, 346, '#ffdf8aaa');
-oval(1710, 129, 61, 61, '#fff6ba');
+glow(centre + 110, 124, 346, '#ffdf8aaa');
+oval(centre + 110, 129, 61, 61, '#fff6ba');
 for (let i = 0; i < 55; i++) {
   let x = R() * width,
     y = R() * 153;
@@ -237,6 +237,8 @@ for (const d of [-1, 1]) {
     [1112, 188, 'GAMEPAL'],
     [1300, 188, '7 V 7'],
     [1497, 206, 'GAMEPAL'],
+    [1694, 188, '7 V 7'],
+    [1891, 206, 'GAMEPAL'],
   ]) {
     const x = centre + d * offset;
     rect(x - width / 2, 263, width - 3, 47, label === 'GAMEPAL' ? '#0f1947' : '#213873');
@@ -300,8 +302,8 @@ c.restore();
 // Six reserved seats per side. Match seatX() and benchZ in the match engine.
 for (const d of [-1, 1]) {
   const [cx, floor] = world(d * (pitch.firstSeat + pitch.seatSpacing * 2.5), pitch.benchZ);
-  const paint = d < 0 ? '#347bff' : '#ff3d57';
-  const shade = d < 0 ? '#1741a9' : '#a61338';
+  const paint = d < 0 ? '#ffff14' : '#ff6106';
+  const shade = d < 0 ? '#b6a100' : '#b63509';
   c.save();
   c.translate(cx, floor);
   shape(
@@ -353,8 +355,8 @@ for (const d of [-1, 1]) {
 // Alternating mowing stripes and fine grass detail.
 
 quad(-half, -depth, half * 2, depth * 2 + 2, grad(farLine, nearLine, '#237844', '#41a65b', '#23834b'));
-for (let x = -half; x < half; x += 5) quad(x, -depth, 2.5, depth * 2 + 2, '#b5ee7024');
-for (let i = 0; i < 134000; i++) {
+for (let x = -half; x < half; x += 5) quad(x, -depth, Math.min(2.5, half - x), depth * 2 + 2, '#b5ee7024');
+for (let i = 0; i < 201000; i++) {
   const x = R() * half * 2 - half,
     z = R() * depth * 2 - depth;
   rect(...world(x, z), 2, 1 + R() * 5, R() > 0.5 ? '#e5ff931a' : '#00381c1c');
@@ -373,11 +375,18 @@ outline([
 ]);
 for (const d of [-1, 1]) {
   const a = d === 1 ? Math.PI / 2 : -Math.PI / 2;
-  const box = arc(d * half, 0, 7.35, a, a + Math.PI);
-  shape(proj(box), '#0d582626');
-  outline(box);
-  outline(arc(d * half, 0, 4.05, a, a + Math.PI), '#d9f5ff9a', 3);
-  oval(...world(d * (half - 5), 0), 9, 7, '#edfaff');
+  // Rectangles on the turf, projected with the same perspective as the touchlines.
+  const box = (length, span) => [
+    [d * half, -span],
+    [d * (half - length), -span],
+    [d * (half - length), span],
+    [d * half, span],
+  ];
+  const penaltyArea = box(11.5, 13.5);
+  shape(proj(penaltyArea), '#0d58261a');
+  outline(penaltyArea);
+  outline(box(4.2, pitch.goalHalfWidth + 3));
+  oval(...world(d * (half - 8), 0), 9, 7, '#edfaff');
   for (let i = 0; i < 3; i++) {
     const x = d * (2.53 - 0.55 * i);
     outline(
@@ -416,31 +425,35 @@ outline(
 );
 for (const d of [-1, 1]) {
   const line = (x, z, y) => world(x * d, z, y);
-  const rail = [line(half, -depth, 0), line(half, depth, 0), line(half, depth, 1), line(half, -depth, 1)];
-  shape(rail, '#102553c0');
-  stroke(rail.slice(2), '#57efff', 7);
-  for (let i = -depth; i < depth; i += 2) stroke([line(half, i, 0), line(half, i, 1)], '#547bab', 4);
+  const { goalHalfWidth: post, crossbar: bar } = pitch;
+  const back = half + 2;
+  for (const k of [-1, 1]) {
+    const rail = [
+      line(half, k * post, 0),
+      line(half, k * depth, 0),
+      line(half, k * depth, 1),
+      line(half, k * post, 1),
+    ];
+    shape(rail, '#102553c0');
+    stroke(rail.slice(2), '#57efff', 7);
+    for (let i = depth; i > post; i -= 2) stroke([line(half, k * i, 0), line(half, k * i, 1)], '#547bab', 4);
+  }
   const mesh = '#cff5ffd0';
-  for (let z = -3.65; z <= 3.66; z += 0.45) {
-    stroke([line(half, z, 2.6), line(half + 1.66, z, 2.6), line(half + 1.66, z, 0)], mesh, 2);
+  shape([line(half, -post, 0), line(back, -post, 0), line(back, post, 0), line(half, post, 0)], '#0b183b99');
+  for (let i = 0; i <= 20; i++) {
+    const z = post * (i / 10 - 1);
+    stroke([line(half, z, bar), line(back, z, bar), line(back, z, 0)], mesh, 2);
   }
-  for (let y = 0; y <= 2.62; y += 0.37) {
-    stroke(
-      [line(half, -3.65, y), line(half + 1.66, -3.65, y), line(half + 1.66, 3.65, y), line(half, 3.65, y)],
-      mesh,
-      2,
-    );
+  for (let i = 0; i <= 8; i++) {
+    const y = (bar * i) / 8;
+    stroke([line(half, -post, y), line(back, -post, y), line(back, post, y), line(half, post, y)], mesh, 2);
   }
-  for (let x = half; x < half + 1.66; x += 0.38) stroke([line(x, -3.65, 2.6), line(x, 3.65, 2.6)], mesh, 2);
-  const frame = [line(half, -3.65, 0), line(half, -3.65, 2.6), line(half, 3.65, 2.6), line(half, 3.65, 0)];
+  for (let x = half; x <= back; x += 0.4) stroke([line(x, -post, bar), line(x, post, bar)], mesh, 2);
+  for (const k of [-1, 1])
+    stroke([line(half, k * post, bar), line(back, k * post, bar), line(back, k * post, 0)], '#cbebff', 6);
+  const frame = [line(half, -post, 0), line(half, -post, bar), line(half, post, bar), line(half, post, 0)];
   stroke(frame, '#152753', 15);
   stroke(frame, '#f9feff', 9);
-  for (const k of [-1, 1])
-    stroke(
-      [line(half, k * 3.65, 2.6), line(half + 1.66, k * 3.65, 2.6), line(half + 1.66, k * 3.65, 0)],
-      '#cbebff',
-      6,
-    );
 }
 
 fs.writeFileSync('assets/arcade/football-court.jpg', canvas.toBuffer('image/jpeg', 94));

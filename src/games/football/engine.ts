@@ -3,12 +3,21 @@ import { baseline, type Ratings } from '../../arcade/training';
 import { bootContact, dribble, fromBehind, rollBall } from './dribble';
 import { blockPaths } from '../playerContact';
 import type { Shot } from './shots';
-import { keeperLine, shape, teamSize, striker, type Formation, type Role } from './formations';
-import { assignRuns, choosePass, lane, throughTarget } from './tactics';
+import { keeperLine, shape, teamSize, striker, type Formation, type Tactic, type Role } from './formations';
+import {
+  assignRuns,
+  blockSpot,
+  choosePass,
+  closestBlocker,
+  lane,
+  markSpot,
+  openFinish,
+  throughTarget,
+} from './tactics';
 
 // Gamepal's enclosed street pitch. +x attacks the right goal, +z comes toward the camera.
 export const rules = {
-  id: 'gamepal-football-v7',
+  id: 'gamepal-football-v11',
   teamSize,
   striker,
   doubleTap: 0.26,
@@ -19,8 +28,8 @@ export const rules = {
   limit: 5,
   half: pitch.halfLength,
   width: pitch.halfWidth,
-  post: 3.65,
-  bar: 2.6,
+  post: pitch.goalHalfWidth,
+  bar: pitch.crossbar,
   radius: 0.29,
   slideTime: 0.6,
   pokeTime: 0.29,
@@ -31,6 +40,14 @@ export const rules = {
   firstFoul: 5,
   repeatFoul: 10,
   recharge: 7,
+  chargeSeconds: 1,
+  shotRamp: 0.9,
+  tapSeconds: 0.18,
+  passSeconds: 1,
+  shortRun: 3,
+  longRun: 11,
+  finishRange: 18,
+  closeDownSpeed: 8.4,
 } as const;
 export type Action = 'lob' | 'sprint' | 'shoot' | 'pass';
 export type Team = 0 | 1;
@@ -39,6 +56,7 @@ export type Player = Point & {
   role: Role;
   lane: number;
   run: Point;
+  mark: number;
   id: number;
   side: Team;
   keeper: boolean;
@@ -59,8 +77,8 @@ export type Player = Point & {
 };
 type Flight = {
   through?: boolean;
-  manual?: boolean;
-  startHeight?: number;
+  rise?: number;
+  bendX?: number;
   kind: 'shot' | 'pass' | 'lob';
   shot: Shot;
   start: Point;
@@ -72,8 +90,20 @@ type Flight = {
   fooled: boolean;
   reaction: number;
 };
+type PassKey = 'pass' | 'lob';
+type Exchange = {
+  kind: PassKey;
+  runner: number;
+  receiver: number;
+  origin: Point;
+  yaw: number;
+  expires: number;
+  destination?: Point;
+};
 export type Match = {
   formation: Formation;
+  tactic: Tactic;
+  buildUp: number;
   rethink: number;
   players: Player[];
   ratings: Ratings;
@@ -95,8 +125,12 @@ export type Match = {
   sprint: boolean;
   stamina: number;
   exhausted: boolean;
+  passHold: { kind: PassKey; seconds: number; x: number; z: number } | null;
+  exchange: Exchange | null;
+  shotYaw: number;
   charging: boolean;
   charge: number;
+  chargeTime: number;
   equipped: Shot;
   cooldown: number;
   tackle: number;
@@ -117,8 +151,9 @@ const dir = (s: Team) => (s === 0 ? 1 : -1);
 const opposite = (s: Team): Team => (s === 0 ? 1 : 0);
 const team = (id: number): Team => (id < teamSize ? 0 : 1);
 const tick = (n: number) => Math.max(0, n - dt);
+const nextSeed = (seed: number) => (Math.imul(seed, 1664525) + 1013904223) >>> 0;
 function random(g: Match) {
-  g.seed = (Math.imul(g.seed, 1664525) + 1013904223) >>> 0;
+  g.seed = nextSeed(g.seed);
   return g.seed / 4294967296;
 }
 function lineup(side: Team, formation: Formation) {
@@ -135,6 +170,7 @@ function lineup(side: Team, formation: Formation) {
       role,
       lane,
       run: { x: 0, z: 0 },
+      mark: -1,
       keeper: slot === 0,
       x: dir(s) * (centre ? (side === s ? -0.86 : -7.5) : kickoff),
       z: centre ? (side === s ? 0 : 3.7) : lane,
@@ -163,6 +199,8 @@ export function start(
 ): Match {
   return {
     formation,
+    tactic: 'Balance',
+    buildUp: 0,
     rethink: 0,
     players: lineup(0, formation),
     ratings: { ...ratings },
@@ -185,6 +223,10 @@ export function start(
     stamina: 1,
     exhausted: false,
     charge: 0,
+    chargeTime: 0,
+    passHold: null,
+    exchange: null,
+    shotYaw: 0,
     charging: false,
     equipped,
     cooldown: 0,
@@ -199,7 +241,12 @@ export function start(
     goals: 0,
   };
 }
+export function setTactic(g: Match, tactic: Tactic) {
+  g.tactic = tactic;
+  g.rethink = 0;
+}
 export function setFormation(g: Match, name: Formation) {
+  if (g.formation !== name) g.buildUp = 0;
   g.formation = name;
   const slots = lineup(g.kickoff, name);
   for (const p of g.players) {
@@ -234,6 +281,7 @@ function restart(g: Match) {
   }
   Object.assign(g, {
     phase: 'kickoff',
+    buildUp: 0,
     players,
     owner: id,
     last: id,
@@ -243,6 +291,10 @@ function restart(g: Match) {
     possession: 0,
     notice: 0,
     charge: 0,
+    chargeTime: 0,
+    passHold: null,
+    exchange: null,
+    shotYaw: 0,
     charging: false,
     cut: 0,
     sprint: false,
@@ -281,14 +333,16 @@ function nearest(g: Match, s: Team, to: Point, skip = -1) {
   return id;
 }
 function control(g: Match, id: number) {
+  g.buildUp =
+    g.target === id && team(g.last) === team(id) && g.flight && g.flight.kind !== 'shot' ? g.buildUp + 1 : 0;
   g.flight = null;
   g.owner = g.last = id;
   g.target = -1;
   g.possession = 0;
   g.rethink = 0;
   g.decision = 0.32 + random(g) * 0.32;
-  g.charging = false;
-  g.charge = 0;
+  // Receiving the opening pass is the only possession change that keeps a one-two alive.
+  if (g.exchange?.receiver !== id) stopKick(g);
   g.cut = 0;
   g.pickup = 0;
   const p = g.players[id];
@@ -346,29 +400,46 @@ function kick(g: Match, p: Player, flight: Flight, target = -1) {
   g.rethink = 0;
   g.target = target;
   g.pickup = 0.2;
-  g.charge = 0;
-  g.charging = false;
+  stopKick(g);
   p.kick = 0.32;
   p.yaw = Math.atan2(flight.end.x - p.x, flight.end.z - p.z);
   if (target >= 0 && p.side === 0) g.selected = target;
   if (p.side === 1 && target >= 0 && !g.locked) g.selected = nearest(g, 0, flight.end);
   g.event++;
 }
-type Pass = { lob: boolean; x?: number; z?: number; manual?: boolean; id?: number; through?: boolean };
-function pass(g: Match, { lob, x = 0, z = 0, manual = false, id: receiver, through = false }: Pass) {
+type Pass = {
+  lob: boolean;
+  x?: number;
+  z?: number;
+  id?: number;
+  through?: boolean;
+  weight?: number;
+  returnTo?: Point;
+};
+function pass(g: Match, { lob, x = 0, z = 0, id: receiver, through = false, weight, returnTo }: Pass) {
   const p = g.players[g.owner],
     id = receiver ?? passTarget(g, p, x, z, lob),
     q = g.players[id];
   if (!q) return;
-  const distance = dist(p, q),
-    duration = 0.13 + distance / (lob ? 21 : 28);
-  const ahead = lob ? 0.8 * dir(p.side) : 0;
-  const end = q.keeper
-    ? { x: q.x, z: q.z }
-    : {
-        x: clamp(q.x + q.vx * duration * 0.5 + ahead, half - 1.6),
-        z: clamp(q.z + q.vz * duration * 0.48, width - 0.8),
-      };
+  const speed = lob ? 21 : 28;
+  let duration = 0.13 + dist(p, q) / speed;
+  let end: Point;
+  if (q.keeper) {
+    end = { x: q.x, z: q.z };
+    through = false;
+  } else if (through) {
+    const rating = p.side ? 50 : g.ratings.passing;
+    end = returnTo ?? throughTarget(p, q, lob, rating, random(g) * 2 - 1, weight);
+    // Allow for the runner's turn and acceleration. The return is still interceptable.
+    const meet = dist(q, end) / 7.8 + (returnTo ? 0.08 : (rating - 70) * 0.003);
+    duration = Math.max(0.16, 0.13 + dist(g.ball, end) / speed, meet);
+    if (!p.side) notify(g, returnTo ? 'One-two!' : lob ? 'Lofted through ball' : 'Through ball');
+  } else {
+    end = {
+      x: clamp(q.x + q.vx * duration * 0.5 + (lob ? 0.8 * dir(p.side) : 0), half - 1.6),
+      z: clamp(q.z + q.vz * duration * 0.48, width - 0.8),
+    };
+  }
   kick(
     g,
     p,
@@ -378,7 +449,7 @@ function pass(g: Match, { lob, x = 0, z = 0, manual = false, id: receiver, throu
       age: 0,
       duration,
       kind: lob ? 'lob' : 'pass',
-      manual,
+      through,
       shot: 'Normal',
       lift: lob ? 2.95 : 0.17,
       curve: 0,
@@ -387,65 +458,179 @@ function pass(g: Match, { lob, x = 0, z = 0, manual = false, id: receiver, throu
     },
     id,
   );
-  if (through) leadRunner(g);
 }
 
-// The first tap starts the pass immediately. The second extends that same ball
-// from its current position, preserving height and the original receiver.
-function leadRunner(g: Match) {
-  const f = g.flight;
-  const p = g.players[g.last],
-    q = g.players[g.target];
-  if (!f || f.through || !q || q.keeper || q.bench) return;
-  const lob = f.kind === 'lob';
-  const rating = p.side ? 50 : g.ratings.passing;
-  const end = throughTarget(p, q, lob, rating, random(g) * 2 - 1);
-  const remaining = 1 - f.age / f.duration;
-  const speed = lob ? 21 : 28;
-  // Skilled passers also allow time for the receiver to turn and accelerate.
-  const meet = dist(q, end) / 7.8 + (rating - 70) * 0.003;
-  const duration = Math.max(0.16, 0.13 * remaining + dist(g.ball, end) / speed, meet);
-  f.start = { x: g.ball.x, z: g.ball.z };
-  f.startHeight = g.ball.y;
-  f.lift *= remaining * remaining;
-  f.age = 0;
-  f.duration = duration;
-  f.end = end;
-  f.through = true;
-  g.rethink = 0;
-  if (!p.side) notify(g, lob ? 'Lofted through ball' : 'Through ball');
+export function passPower(g: Match) {
+  const seconds = g.passHold?.seconds ?? 0;
+  const threshold = g.exchange?.destination ? 0 : rules.tapSeconds;
+  return Math.max(0, Math.min(1, (seconds - threshold) / (rules.passSeconds - threshold)));
 }
-export function shotAim(g: Match, z: number) {
-  const p = g.players[g.selected];
-  return Math.abs(z) > 0.12 ? clamp(z, 1) * 3.04 : (p.z >= 0 ? -1 : 1) * 2.6;
+
+// Preview the same pass error without consuming randomness on every rendered frame.
+export function passMarker(g: Match, x: number, z: number): Point | undefined {
+  if (g.exchange?.destination) return g.exchange.destination;
+  if (g.flight?.through && team(g.last) === 0) return g.flight.end;
+  if (g.charging || g.owner !== g.selected || (!x && !z && !g.passHold)) return;
+  if (g.phase !== 'play' && g.phase !== 'freeKick') return;
+  const lob = g.passHold?.kind === 'lob';
+  const p = g.players[g.owner];
+  const q = g.players[passTarget(g, p, x, z, lob)];
+  const weight = passPower(g);
+  if (!q || q.keeper || !weight) return q;
+  return throughTarget(p, q, lob, g.ratings.passing, nextSeed(g.seed) / 2147483648 - 1, weight);
 }
-// The aim guide and the moving ball share the same bend. Long-range error only applies on release.
-export function shotCurve(shot: Shot, endZ: number, travel: number) {
-  if (shot === 'Banana') return (endZ > 0 ? -1 : 1) * Math.min(4, travel * 0.32);
-  return shot === 'Thunder' ? 1.25 : 0;
+
+function updateRun(g: Match) {
+  const exchange = g.exchange;
+  if (!exchange) return;
+  const length = rules.shortRun + (rules.longRun - rules.shortRun) * passPower(g);
+  exchange.destination = {
+    x: clamp(exchange.origin.x + Math.sin(exchange.yaw) * length, half - 1.2),
+    z: clamp(exchange.origin.z + Math.cos(exchange.yaw) * length, width - 1),
+  };
 }
-export function lateral(shot: Shot, start: number, end: number, curve: number, u: number) {
-  return start + (end - start) * u + curve * Math.sin(Math.PI * u * (shot === 'Thunder' ? 2 : 1));
+
+function tryReturn(g: Match) {
+  const e = g.exchange;
+  if (!e?.destination || g.passHold || g.owner !== e.receiver) return;
+  const runner = g.players[e.runner];
+  if (runner.bench || runner.stun || runner.frozen) {
+    stopKick(g);
+    return;
+  }
+  pass(g, { lob: e.kind === 'lob', id: e.runner, through: true, returnTo: e.destination });
 }
-function shoot(g: Match, z: number) {
-  const p = g.players[g.owner],
-    s = p.side,
-    d = dir(s),
-    bot = s === 1;
-  const shot = bot ? 'Normal' : power(g);
-  const travel = half - g.ball.x * d;
-  const error =
-    (Math.max(0, travel - 11) * 0.185 + (bot ? 0.8 : 0.19)) *
-    (bot ? 1 : 1 - (g.ratings.finishing - 50) * 0.012);
-  const aim = bot ? (random(g) > 0.5 ? -1 : 1) * (1.5 + random(g) * 1.69) : shotAim(g, z);
-  const end = { x: d * half, z: aim + (random(g) * 2 - 1) * error };
-  const duration = Math.max(
-    0.16,
-    dist(g.ball, end) /
-      ((bot ? 18 : 20 + Math.min(1, g.charge) * 5) *
-        (shot === 'Fire' ? 1.5 : shot === 'Drop' ? 0.78 : shot === 'Thunder' ? 1.16 : 1)),
-  );
-  const curve = shotCurve(shot, end.z, travel);
+
+function stopKick(g: Match) {
+  g.exchange = null;
+  g.passHold = null;
+  g.charging = false;
+  g.chargeTime = g.charge = 0;
+}
+
+// The last quarter is deliberately short. A sample exactly on the peak is a full shot.
+export function setShotTime(g: Match, seconds: number) {
+  if (!g.charging) return;
+  g.chargeTime = Math.max(0, seconds);
+  const cycle = g.chargeTime / rules.chargeSeconds;
+  const t = cycle > 0.5 && Math.abs(cycle - Math.round(cycle)) < 1e-8 ? 1 : cycle % 1;
+  g.charge =
+    t <= rules.shotRamp
+      ? (0.75 * t) / rules.shotRamp
+      : 0.75 + (0.25 * (t - rules.shotRamp)) / (1 - rules.shotRamp);
+}
+
+export function setHoldTime(g: Match, seconds: number) {
+  if (g.charging) setShotTime(g, seconds);
+  if (g.passHold) {
+    g.passHold.seconds = seconds;
+    if (g.exchange) updateRun(g);
+  }
+}
+
+function aimSide(x: number) {
+  return Math.abs(x) > 0.25 ? Math.sign(x) : 0;
+}
+
+export function shotDirection(x: number, z: number) {
+  return {
+    side: aimSide(x),
+    height: z < -0.25 ? 'Loft' : z > 0.25 ? 'Ground' : 'Drive',
+  };
+}
+
+// Facing sets the initial line. Assist forward shots toward the goal mouth.
+// Facing away from goal still lets the player strike a clearance into the boards.
+export function shotTarget(g: Match, x: number): Point {
+  const p = g.players[g.selected],
+    b = g.ball;
+  const yaw = g.charging ? g.shotYaw : p.yaw;
+  const dx = Math.sin(yaw),
+    dz = Math.cos(yaw);
+  if (dx < 0.1) {
+    const toEnd = (half - Math.sign(dx) * b.x) / Math.abs(dx);
+    const toSide = (width - Math.sign(dz) * b.z) / Math.abs(dz);
+    const distance = Math.min(toEnd, toSide);
+    return { x: b.x + dx * distance, z: b.z + dz * distance };
+  }
+  const facing = Math.abs(dz) > 0.12 ? Math.sign(dz) : p.z >= 0 ? -1 : 1;
+  const side = aimSide(x) || facing;
+  return { x: half, z: side * (post - 0.52) * (0.65 + 0.35 * g.charge) };
+}
+
+// The preview reads the same flight as the kick without consuming any random numbers.
+export function shotPlan(g: Match, x: number, z: number, shot = power(g)): Flight {
+  const c = g.charge,
+    b = g.ball,
+    end = shotTarget(g, x);
+  const travel = dist(b, end);
+  const { side, height } = shotDirection(x, z);
+  const ground = shot === 'Shadow' || (height === 'Ground' && shot !== 'Drop');
+  const loft = height === 'Loft';
+  const speed =
+    (20 + c * 16) * (shot === 'Fire' ? 1.5 : shot === 'Drop' ? 0.78 : shot === 'Thunder' ? 1.16 : 1);
+  const bend = shot === 'Banana' ? 2.7 + c * 1.65 : shot === 'Thunder' ? 1.25 + c : 2.8 * c ** 1.6;
+  // For clearances, rotate curl into the shooter's local left/right axis.
+  const clearance = end.x !== half;
+  const yaw = g.players[g.selected].yaw;
+  const offset = -(side || Math.sign(end.z)) * Math.min((clearance ? travel : half - b.x) * 0.32, bend);
+  const curve = clearance ? offset * Math.sin(yaw) : offset;
+  const bendX = clearance ? -offset * Math.cos(yaw) : 0;
+  const lift = ground
+    ? 0
+    : shot === 'Drop'
+      ? 3.65
+      : loft
+        ? 1.45 + c
+        : shot === 'Thunder'
+          ? 1.6
+          : 0.55 + 0.5 * c;
+  const baseRise = loft ? 1.2 : 0.36;
+  const rise = ground ? 0 : baseRise + (rules.bar - radius - 0.46 - baseRise) * c;
+  return {
+    kind: 'shot',
+    shot,
+    start: { x: b.x, z: b.z },
+    end,
+    age: 0,
+    duration: Math.max(0.16, travel / speed),
+    curve,
+    bendX,
+    lift,
+    rise,
+    fooled: false,
+    reaction: 0,
+  };
+}
+
+function shoot(g: Match, { x = 0, z = 0, corner }: { x?: number; z?: number; corner?: number } = {}) {
+  const p = g.players[g.owner];
+  let flight: Flight;
+  if (p.side === 1) {
+    const aim = corner ?? (random(g) > 0.5 ? -1 : 1) * (1.5 + random(g) * (post - 2));
+    const error = Math.max(0, half + g.ball.x - 11) * 0.185 + 0.8;
+    const end = { x: -half, z: aim + (random(g) * 2 - 1) * error };
+    flight = {
+      kind: 'shot',
+      shot: 'Normal',
+      start: { x: g.ball.x, z: g.ball.z },
+      end,
+      age: 0,
+      duration: Math.max(0.16, dist(g.ball, end) / 18),
+      curve: 0,
+      lift: 1.1,
+      rise: 0.55,
+      fooled: false,
+      reaction: 0,
+    };
+  } else {
+    flight = shotPlan(g, x, z);
+    const range = dist(g.ball, flight.end);
+    const error =
+      (0.19 + Math.max(0, range - 11) * 0.09) * (1 - (g.ratings.finishing - 50) * 0.012) * (1 - g.charge);
+    if (flight.end.x === half) flight.end.z += (random(g) * 2 - 1) * error;
+  }
+  const { shot } = flight;
   if (shot !== 'Normal') {
     g.cooldown = rules.recharge;
     if (shot === 'Frost') {
@@ -455,31 +640,22 @@ function shoot(g: Match, z: number) {
       if (rivals.length) rivals[Math.floor(random(g) * Math.min(2, rivals.length))].frozen = 1;
     }
   }
-  kick(g, p, {
-    kind: 'shot',
-    shot,
-    start: { x: g.ball.x, z: g.ball.z },
-    end,
-    age: 0,
-    duration,
-    curve,
-    lift: shot === 'Drop' ? 3.65 : shot === 'Shadow' ? 0 : shot === 'Thunder' ? 1.6 : 1.1,
-    fooled: shot === 'Magic' && random(g) < 0.75,
-    reaction: 0.08 + random(g) * 0.16 + (g.remaining <= 0 ? 0.19 : 0),
-  });
+  flight.fooled = shot === 'Magic' && random(g) < 0.75;
+  // Reading a curling ball takes longer than following a straight strike.
+  flight.reaction =
+    0.08 + random(g) * 0.16 + Math.min(0.14, Math.abs(flight.curve) * 0.05) + (g.remaining <= 0 ? 0.19 : 0);
+  kick(g, p, flight);
   if (shot !== 'Normal') notify(g, shot + ' shot');
 }
 
 export function trajectory(f: Flight, t: number) {
   const u = Math.min(1, Math.max(0, t / f.duration));
+  // Bend around the defender early, then straighten into the chosen corner.
+  const bend = f.shot === 'Thunder' ? Math.sin(2 * Math.PI * u) : Math.sin(Math.PI * u) * (1 - u) * 1.72;
   return {
-    x: f.start.x + (f.end.x - f.start.x) * u,
-    z: lateral(f.shot, f.start.z, f.end.z, f.curve, u),
-    y:
-      radius +
-      ((f.startHeight ?? radius) - radius) * (1 - u) +
-      4 * f.lift * u * (1 - u) +
-      (f.kind === 'shot' && f.shot !== 'Shadow' ? 0.55 * u : 0),
+    x: f.start.x + (f.end.x - f.start.x) * u + (f.bendX ?? 0) * bend,
+    z: f.start.z + (f.end.z - f.start.z) * u + f.curve * bend,
+    y: radius + 4 * f.lift * u * (1 - u) + (f.rise ?? 0) * u,
   };
 }
 function steal(g: Match, p: Player, q: Player) {
@@ -492,20 +668,18 @@ function steal(g: Match, p: Player, q: Player) {
 export function press(g: Match, a: Action, x = 0, z = 0) {
   if (g.phase === 'over' || g.phase === 'goal' || (g.phase === 'kickoff' && g.kickoff === 1)) return;
   if (g.phase === 'freeKick' && (!attacking(g) || a === 'sprint')) return;
-  if (
-    g.phase === 'play' &&
-    g.flight?.manual &&
-    g.flight.kind === a &&
-    g.flight.age <= rules.doubleTap &&
-    team(g.last) === 0
-  ) {
-    leadRunner(g);
-    return;
-  }
   if (a === 'sprint') {
     g.sprint = true;
     return;
   }
+  if (g.charging || g.passHold) return;
+  if (g.exchange?.destination) return;
+  if ((a === 'pass' || a === 'lob') && g.exchange?.kind === a && g.time <= g.exchange.expires) {
+    g.passHold = { kind: a, seconds: 0, x, z };
+    updateRun(g);
+    return;
+  }
+  g.exchange = null;
   if (g.phase === 'kickoff') {
     g.phase = 'play';
     g.players[g.owner].yaw = Math.PI / 2;
@@ -513,9 +687,9 @@ export function press(g: Match, a: Action, x = 0, z = 0) {
   if (g.owner >= 0 && team(g.owner) === 0) {
     if (a === 'shoot') {
       if (g.players[g.owner].keeper && g.phase !== 'freeKick') return;
+      g.shotYaw = g.players[g.owner].yaw;
       g.charging = true;
-      g.charge = 0;
-    } else pass(g, { x, z, lob: a === 'lob', manual: true });
+    } else g.passHold = { kind: a, seconds: 0, x, z };
     return;
   }
   if (attacking(g)) return;
@@ -532,18 +706,38 @@ export function press(g: Match, a: Action, x = 0, z = 0) {
     g.tackle = p.sliding ? 1.05 : 0.54;
   }
 }
-export function release(g: Match, a: Action, z = 0, cancel = false) {
+export function release(g: Match, a: Action, z = g.passHold?.z ?? 0, cancel = false, x = g.passHold?.x ?? 0) {
+  if (g.passHold?.kind === a) {
+    const weight = passPower(g);
+    g.passHold = null;
+    if (cancel) return stopKick(g);
+    if (g.exchange) return tryReturn(g);
+    const p = g.players[g.owner];
+    if (!p || p.side || (g.phase !== 'play' && g.phase !== 'freeKick')) return;
+    const yaw = p.yaw;
+    pass(g, { x, z, lob: a === 'lob', through: weight > 0, weight });
+    if (!weight && !p.keeper && g.target > 0) {
+      g.exchange = {
+        kind: a,
+        runner: p.id,
+        receiver: g.target,
+        origin: { x: p.x, z: p.z },
+        yaw,
+        expires: g.time + rules.doubleTap,
+      };
+    }
+    return;
+  }
   if (a === 'sprint') g.sprint = false;
   if (a === 'shoot' && g.charging) {
-    if (!cancel && g.owner === g.selected && (g.phase === 'play' || g.phase === 'freeKick')) shoot(g, z);
-    g.charging = false;
-    g.charge = 0;
+    if (!cancel && g.owner === g.selected && (g.phase === 'play' || g.phase === 'freeKick'))
+      shoot(g, { x, z });
+    stopKick(g);
   }
 }
 export function clearInput(g: Match) {
-  if (g.flight) g.flight.manual = false;
-  g.sprint = g.charging = false;
-  g.charge = 0;
+  g.sprint = false;
+  stopKick(g);
 }
 // The leading foot reaches full extension early, glides, then retracts.
 export function tacklePose(p: Player) {
@@ -641,12 +835,14 @@ function ai(g: Match, p: Player, chaser: number) {
     const gap = dist(ahead, p);
     const pressured = gap < 3.4;
     if (!p.frozen && !p.stun && g.decision <= 0) {
+      const corner = openFinish(g, p, rules.finishRange);
+      if (corner !== undefined) {
+        shoot(g, { corner });
+        return;
+      }
       const range = dist(p, { x: -half, z: 0 });
-      if (
-        range < 11 ||
-        (range < 16 && lane(g, p, { x: -half, z: 0 }) > 1 && (pressured || random(g) < 0.32))
-      ) {
-        shoot(g, 0);
+      if (range < 11 || (range < 16 && pressured && lane(g, p, { x: -half, z: 0 }) > 1)) {
+        shoot(g);
         return;
       }
       const option = choosePass(g, p);
@@ -656,21 +852,28 @@ function ai(g: Match, p: Player, chaser: number) {
       }
       g.decision = 0.24 + random(g) * 0.24;
     }
-    // Drive into the clearer channel. From a wide position cut back towards goal.
-    x = -1;
-    z = -p.z * 0.085;
-    if (p.x < 5 - half && Math.abs(p.z) > 4) x = 0.4;
-    if (pressured && ahead.x < p.x + 1) {
-      const left = lane(g, p, { x: p.x - 5, z: p.z - 5 }),
-        right = lane(g, p, { x: p.x - 5, z: p.z + 5 });
-      z += (left > right ? -1 : 1) * 1.2;
-    }
+    x = p.run.x - p.x;
+    z = p.run.z - p.z;
     speed = pressured ? 5.1 : 7.4;
+  } else if (g.exchange?.destination && p.id === g.exchange.runner) {
+    x = (g.exchange.destination.x - p.x) * 3;
+    z = (g.exchange.destination.z - p.z) * 3;
+    speed = 7.8;
   } else if (p.id === g.target && g.flight) {
     x = (g.flight.end.x - p.x) * 3;
     z = (g.flight.end.z - p.z) * 3;
     speed = g.flight.through ? 7.8 : 6.7;
   } else if (chaser === p.id) {
+    if (g.charging && g.chargeTime <= rules.chargeSeconds + 0.6) {
+      const spot = blockSpot(g, p);
+      const dx = spot.x - p.x,
+        dz = spot.z - p.z;
+      if (Math.hypot(dx, dz) < 0.18) {
+        p.yaw = Math.atan2(b.x - p.x, b.z - p.z);
+        planRun(p, 0, 0, 0);
+      } else planRun(p, dx * 2, dz * 2, rules.closeDownSpeed);
+      return;
+    }
     // Close the lane ahead of a dribbler. The prediction is deliberately
     // short so a cut or a pass can still wrong-foot the defender.
     const carrier = g.players[g.owner];
@@ -705,15 +908,21 @@ function ai(g: Match, p: Player, chaser: number) {
       random(g) < dt * 2.4
     )
       beginChallenge(p, b, true);
+  } else if (p.mark >= 0) {
+    const spot = markSpot(p, g.players[p.mark]);
+    x = (spot.x - p.x) * 2.4;
+    z = (spot.z - p.z) * 2.4;
+    speed = 8.35;
+    if (Math.hypot(x, z) < 0.15) p.yaw = Math.atan2(b.x - p.x, b.z - p.z);
   } else {
     x = p.run.x - p.x;
     z = p.run.z - p.z;
-    speed =
-      role === 'defender'
-        ? 6.7
-        : role === 'attacker' && g.players[g.owner]?.role === 'midfielder'
-          ? 7.25
-          : 5.85;
+    const tactic = p.side ? 'Balance' : g.tactic;
+    const distance = Math.hypot(x, z);
+    if (team(g.last) === p.side) {
+      const push = tactic === 'Attack' || (tactic === 'Defend' && p.role === 'attacker' && p.run.x > 0);
+      speed = push ? 7.9 : tactic === 'Defend' && x < 0 ? 6.8 : Math.min(5.6, 3.8 + distance * 0.09);
+    } else speed = 6.3;
     if (Math.abs(x) + Math.abs(z) < 0.25) {
       x = z = 0;
       p.yaw = dir(p.side) * 1.16;
@@ -744,10 +953,6 @@ function moveBall(g: Match) {
     b.vz = (loc.z - b.z) / dt;
     b.vy = (loc.y - b.y) / dt;
     Object.assign(b, loc);
-    if (f.age >= f.duration) {
-      g.flight = null;
-      g.target = -1;
-    }
   } else {
     b.x += b.vx * dt;
     b.z += b.vz * dt;
@@ -780,10 +985,11 @@ function moveBall(g: Match) {
   for (const p of g.players) {
     if (p.bench || p.challengeTime || p.frozen || p.stun || (p.id === g.last && g.pickup > 0)) continue;
     // Let clearances leave the keeper's hands even when a forward is crowding the goal.
-    if (f && f.age < (g.players[g.last].keeper ? 0.19 : 0.047)) continue;
+    if (f && f.kind !== 'shot' && f.age < (g.players[g.last].keeper ? 0.19 : 0.047)) continue;
     const save = p.keeper && team(g.last) !== p.side;
     const reach = save ? (p.dive ? 1.69 : 1.09) : p.id === g.target ? 1.15 : 0.77;
-    if (dist(p, b) > reach || b.y > (save ? 2.35 : 1.16)) continue;
+    const height = save ? 2.35 : f?.kind === 'shot' ? 1.55 : 1.16;
+    if (dist(p, b) > reach || b.y > height) continue;
     if (f && f.kind !== 'shot' && p.side === team(g.last) && p.id !== g.target) continue;
     if (f?.kind === 'shot' && !save && (team(g.last) === p.side || f.shot === 'Shadow')) continue;
     const intercepted = p.side !== team(g.last);
@@ -791,6 +997,10 @@ function moveBall(g: Match) {
     if (save) notify(g, 'Save!');
     else if (intercepted) notify(g, 'Intercepted');
     return;
+  }
+  if (f && f.age >= f.duration) {
+    g.flight = null;
+    g.target = -1;
   }
 }
 // Give the taker a clear run-up without moving the ball off the contact spot.
@@ -824,6 +1034,7 @@ function foul(g: Match, p: Player, victim: Player, rear: boolean) {
   victim.frozen = 0;
   clearInput(g);
   control(g, victim.id);
+  g.buildUp = 0;
   g.phase = 'freeKick';
   g.delay = rules.freeKickDelay;
   g.tackle = 0;
@@ -840,12 +1051,11 @@ function foul(g: Match, p: Player, victim: Player, rear: boolean) {
 function freeKick(g: Match) {
   g.delay = tick(g.delay);
   g.notice = tick(g.notice);
-  if (g.charging) g.charge = Math.min(1, g.charge + dt * 1.45);
   if (attacking(g) || g.delay) return;
-  if (g.ball.x < 12 - half) shoot(g, 0);
+  if (g.ball.x < 12 - half) shoot(g);
   else {
     pass(g, { x: -1, lob: false });
-    if (!g.flight) shoot(g, 0);
+    if (!g.flight) shoot(g);
   }
 }
 
@@ -889,8 +1099,7 @@ function challenge(g: Match, p: Player) {
   g.last = p.id;
   g.flight = null;
   g.pickup = 0.19;
-  g.charge = 0;
-  g.charging = false;
+  stopKick(g);
   g.cut = 0;
   notify(g, 'Ball loose!');
 }
@@ -956,7 +1165,7 @@ function carry(g: Match) {
     b.x = p.x + dir(p.side) * 0.65;
     b.z = p.z;
     b.y = radius;
-    if (g.possession > 0.72) pass(g, { x: dir(p.side), z: random(g) * 1.6 - 0.8, lob: true });
+    if (!g.passHold && g.possession > 0.72) pass(g, { x: dir(p.side), z: random(g) * 1.6 - 0.8, lob: true });
     return;
   }
   const touch = dribble(p, b, dt, p.side ? 50 : g.ratings.control, g.cut);
@@ -968,8 +1177,7 @@ function carry(g: Match) {
   // A sudden stop or hard cut can leave a heavy touch out of reach.
   if (lead > 2.55 || (lead > 2.1 && Math.hypot(p.vx, p.vz) < 1)) {
     g.owner = -1;
-    g.charge = 0;
-    g.charging = false;
+    stopKick(g);
     g.pickup = 0.08;
     return;
   }
@@ -994,8 +1202,10 @@ function carry(g: Match) {
     }
   }
 }
-export function step(g: Match, x = 0, z = 0) {
+export function step(g: Match, x = 0, z = 0, heldSeconds?: number) {
   if (g.phase === 'over') return;
+  if (g.charging || g.passHold) setHoldTime(g, heldSeconds ?? (g.passHold?.seconds ?? g.chargeTime) + dt);
+  if (g.exchange && !g.exchange.destination && g.time > g.exchange.expires) g.exchange = null;
   if (g.phase === 'freeKick') {
     updateDugouts(g);
     freeKick(g);
@@ -1016,6 +1226,7 @@ export function step(g: Match, x = 0, z = 0) {
   g.remaining = Math.max(0, g.remaining - dt);
   if (!g.remaining && g.score[0] !== g.score[1]) {
     g.phase = 'over';
+    stopKick(g);
     return;
   }
   updateDugouts(g);
@@ -1027,7 +1238,6 @@ export function step(g: Match, x = 0, z = 0) {
   g.notice = tick(g.notice);
   g.decision -= dt;
   g.possession += dt;
-  if (g.charging) g.charge = Math.min(1, g.charge + dt * 1.45);
   if (!g.locked && !attacking(g)) {
     const best = nearest(g, 0, g.ball);
     if (dist(g.players[best], g.ball) + 2 < dist(g.players[g.selected], g.ball)) g.selected = best;
@@ -1039,10 +1249,16 @@ export function step(g: Match, x = 0, z = 0) {
   if (g.stamina <= 0) g.exhausted = true;
   else if (g.stamina > 0.3) g.exhausted = false;
   const loose = g.owner < 0 && !g.flight;
-  const red = loose || attacking(g) ? nearest(g, 1, g.ball) : -1;
+  const red = g.charging ? closestBlocker(g) : loose || attacking(g) ? nearest(g, 1, g.ball) : -1;
   const blue = loose || !attacking(g) ? nearest(g, 0, g.ball, g.selected) : -1;
   g.rethink -= dt;
-  if (g.rethink <= 0) {
+  // Hand a runner off immediately if their marker switches to pressing or manual play.
+  if (
+    g.rethink <= 0 ||
+    active.mark >= 0 ||
+    (red >= 0 && g.players[red].mark >= 0) ||
+    (blue >= 0 && g.players[blue].mark >= 0)
+  ) {
     assignRuns(g, 0, blue);
     assignRuns(g, 1, red);
     g.rethink = 0.22;
@@ -1060,8 +1276,6 @@ export function step(g: Match, x = 0, z = 0) {
     p.kick = tick(p.kick);
     p.dive = tick(p.dive);
     if (p === active && !p.keeper && p.id !== g.target) {
-      // Stick depth steers the shot independently of the player's run.
-      if (g.charging) z = 0;
       if (dash && p.id === g.owner && !g.cut) {
         const speed = Math.hypot(p.vx, p.vz);
         const alignment = (x * p.vx + z * p.vz) / Math.max(0.001, speed * Math.hypot(x, z));
@@ -1093,5 +1307,9 @@ export function step(g: Match, x = 0, z = 0) {
   const { x: oldX, z: oldZ } = g.ball;
   if (g.owner < 0) moveBall(g);
   else carry(g);
+  if (g.exchange) {
+    if (g.owner < 0 && !g.flight) stopKick(g);
+    else tryReturn(g);
+  }
   rollBall(g.roll, g.ball.x - oldX, g.ball.z - oldZ, radius);
 }

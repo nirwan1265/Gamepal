@@ -1,12 +1,15 @@
 {
-  "halfLength": 33,
-  "halfWidth": 20,
-  "width": 3200,
-  "height": 1584,
+  "halfLength": 41.25,
+  "halfWidth": 24,
+  "goalHalfWidth": 4.4,
+  "crossbar": 3.05,
+  "width": 4000,
+  "height": 1802,
   "lengthScale": 40,
-  "midfieldY": 984,
+  "midfieldY": 1093,
   "depthScale": 27.2,
-  "benchZ": -20.65,
+  "heightScale": 40,
+  "benchZ": -24.65,
   "firstSeat": 9,
   "seatSpacing": 1.46
 }

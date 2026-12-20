@@ -19,7 +19,7 @@ export function enteringPlayers(players: Match['players'], elapsed: number) {
       dz = p.z + rules.width;
     const distance = Math.hypot(dx, dz);
     // Two steps through the tunnel, then fan out across the turf.
-    const duration = 0.22 + distance / 14.5;
+    const duration = 0.22 + distance / 17.5;
     if (t >= duration) {
       visible.push(p);
       continue;

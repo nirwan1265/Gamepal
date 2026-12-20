@@ -1,11 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, Text, View, type GestureResponderEvent, type PointerEvent } from 'react-native';
+import {
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+  type GestureResponderEvent,
+  type PointerEvent,
+} from 'react-native';
 import { spikes, type Spike } from '../../games/volleyball/spikes';
 import { SpikeIcon } from './SpikeIcon';
 
 type Props<T extends Spike> = {
   options: readonly T[];
   label?: 'Spike' | 'Shoot';
+  face?: import('react').ReactElement;
   size: number;
   spacing: number;
   pad: number;
@@ -25,6 +33,7 @@ type Props<T extends Spike> = {
 export function SpikeButton<T extends Spike>({
   options: spikeOrder,
   label = 'Spike',
+  face,
   size,
   spacing,
   pad,
@@ -45,7 +54,10 @@ export function SpikeButton<T extends Spike>({
   const touch = useRef<{ id: number; x: number; y: number; selected?: T } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const cols = spikeOrder.length / 2;
-  const cell = Math.max(48, Math.min(72, Math.floor((width - 36) / cols), size + (label === 'Shoot' ? 6 : 12)));
+  const cell = Math.max(
+    48,
+    Math.min(72, Math.floor((width - 36) / cols), size + (label === 'Shoot' ? 6 : 12)),
+  );
   const center = swapped ? width - pad - size / 2 : pad + 2 * spacing + size / 2;
   // In landscape, park the football picker between the controls, clear of the aim line and goal.
   const beside = label === 'Shoot' && width >= 2 * (pad + 2 * spacing + size) + cols * cell + 20;
@@ -130,6 +142,7 @@ export function SpikeButton<T extends Spike>({
             backgroundColor: active ? '#fff2aeeb' : '#111936b0',
             opacity: disabled ? 0.55 : 1,
           },
+          face && { borderWidth: 0, backgroundColor: 'transparent' },
         ]}
         {...(Platform.OS === 'web'
           ? {
@@ -155,20 +168,22 @@ export function SpikeButton<T extends Spike>({
               onAccessibilityTap: tap,
             })}
       >
-        <View pointerEvents="none" style={[styles.face, { borderColor: spikes[current].color }]}>
-          {!tossing && current !== 'Normal' && (
-            <SpikeIcon football={label === 'Shoot'} power={current} size={size * 0.42} />
-          )}
-          <Text
-            style={{
-              fontSize: Math.min(15, size * 0.22),
-              color: active ? '#352044' : 'white',
-              fontWeight: '900',
-            }}
-          >
-            {label}
-          </Text>
-        </View>
+        {face ?? (
+          <View pointerEvents="none" style={[styles.face, { borderColor: spikes[current].color }]}>
+            {!tossing && current !== 'Normal' && (
+              <SpikeIcon football={label === 'Shoot'} power={current} size={size * 0.42} />
+            )}
+            <Text
+              style={{
+                fontSize: Math.min(15, size * 0.22),
+                color: active ? '#352044' : 'white',
+                fontWeight: '900',
+              }}
+            >
+              {label}
+            </Text>
+          </View>
+        )}
       </View>
       {open && (
         <View

@@ -16,6 +16,11 @@ import { shots, type Shot } from './shots';
 
 const opponentStriker = rules.teamSize + rules.striker;
 
+function tap(g: Match, action: 'pass' | 'lob', x = 0, z = 0) {
+  press(g, action, x, z);
+  release(g, action, z, false, x);
+}
+
 function advance(g: Match, ticks: number, x = 0, z = 0) {
   for (let i = 0; i < ticks; i++) step(g, x, z);
 }
@@ -38,12 +43,29 @@ function loose() {
 }
 
 describe('street football', () => {
+  it('adds half the old playing area while keeping the pitch longer than wide', () => {
+    expect(4 * rules.half * rules.width).toBe(66 * 40 * 1.5);
+    expect(rules.half).toBeGreaterThan(rules.width);
+  });
+  it.each([-1, 1])('scores inside the wider upper corner at end %i and rejects high or wide shots', (d) => {
+    for (const [z, y, score] of [
+      [4, 2.7, 1],
+      [4.5, 2.7, 0],
+      [4, 3.2, 0],
+    ]) {
+      const g = loose();
+      Object.assign(g.ball, { x: d * g.ball.x, vx: d * g.ball.vx, z, y });
+      step(g);
+      expect(g.score[d > 0 ? 0 : 1]).toBe(score);
+      expect(g.goals).toBe(score);
+    }
+  });
   it('lets the ball travel through the expanded wings before bouncing off the new walls', () => {
     const g = loose();
     Object.assign(g.ball, { x: rules.half - 7.5, z: rules.width - 4, vx: 16, vz: 9 });
     advance(g, 24);
-    expect(g.ball.x).toBeGreaterThan(27.5);
-    expect(g.ball.z).toBeGreaterThan(16);
+    expect(g.ball.x).toBeGreaterThan(33);
+    expect(g.ball.z).toBeGreaterThan(20);
     advance(g, 75);
     expect(g.ball.vx).toBeLessThan(0);
     expect(g.ball.vz).toBeLessThan(0);
@@ -120,12 +142,12 @@ describe('street football', () => {
   });
   it.each(['pass', 'lob'] as const)('aims a %s back to keeper zero and allows a manual outlet', (action) => {
     const g = start();
-    press(g, action, -1, 0);
+    tap(g, action, -1, 0);
     expect(g.target).toBe(0);
     expect(g.selected).toBe(0);
     advance(g, Math.ceil(g.flight!.duration / rules.step));
     expect(g.owner).toBe(0);
-    press(g, 'pass', 1, 0);
+    tap(g, 'pass', 1, 0);
     expect(g.target).toBeGreaterThan(0);
     expect(g.target).toBeLessThan(rules.teamSize);
     expect(g.flight?.kind).toBe('pass');
@@ -138,7 +160,7 @@ describe('street football', () => {
     g.phase = 'play';
     Object.assign(g.ball, { x: p.x, z: p.z });
     k.z = -2;
-    press(g, 'pass', k.x - p.x, k.z - p.z);
+    tap(g, 'pass', k.x - p.x, k.z - p.z);
     expect(g.target).toBe(0);
     advance(g, Math.ceil(g.flight!.duration / rules.step));
     expect(g.owner).toBe(0);
@@ -148,13 +170,13 @@ describe('street football', () => {
   });
   it('switches control to the chosen wing and lofts a lob over defenders', () => {
     const g = start();
-    press(g, 'pass', 0, -1);
+    tap(g, 'pass', 0, -1);
     const id = g.target;
     expect(g.players[id].z).toBeLessThan(0);
     expect(g.selected).toBe(id);
     advance(g, 70);
     expect(g.owner).toBe(id);
-    press(g, 'lob', 1, 0);
+    tap(g, 'lob', 1, 0);
     const f = g.flight!;
     expect(f.kind).toBe('lob');
     expect(trajectory(f, f.duration / 2).y).toBeGreaterThan(2.5);
@@ -170,7 +192,7 @@ describe('street football', () => {
     expect(g.message).toBe('Save!');
     g.players[opponentStriker].x = g.players[0].x + 1.3;
     g.players[opponentStriker].z = 0;
-    press(g, 'lob');
+    tap(g, 'lob');
     step(g);
     expect(g.owner).toBe(-1);
     expect(g.target).toBeGreaterThan(0);
@@ -182,13 +204,13 @@ describe('street football', () => {
     g.phase = 'play';
     g.owner = g.last = opponentStriker;
     expect(attacking(g)).toBe(false);
-    press(g, 'pass');
+    tap(g, 'pass');
     expect(g.selected).not.toBe(rules.striker);
     const p = g.players[g.selected];
     Object.assign(g.players[opponentStriker], { x: p.x + 1.35, z: p.z });
     g.ball.x = p.x + 0.2;
     g.ball.z = p.z;
-    press(g, 'lob');
+    tap(g, 'lob');
     expect(p.challengeTime).toBeGreaterThan(0);
     step(g);
     expect(g.owner).toBe(-1);
@@ -290,9 +312,9 @@ describe('street football', () => {
   it('replays a complete seeded match deterministically', () => {
     function play() {
       const g = start(42, 'Banana');
-      press(g, 'pass');
+      tap(g, 'pass');
       for (let j = 0; j < 120 * 180 && g.phase !== 'over'; j++) {
-        if (g.phase === 'freeKick' && attacking(g)) press(g, 'pass', 1);
+        if (g.phase === 'freeKick' && attacking(g)) tap(g, 'pass', 1);
         if (g.owner === g.selected && g.owner > 0 && g.ball.x > rules.half - 10) {
           press(g, 'shoot');
           release(g, 'shoot', g.ball.z > 0 ? -1 : 1);

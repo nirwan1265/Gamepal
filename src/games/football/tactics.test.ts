@@ -1,8 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { baseline } from '../../arcade/training';
-import { clearInput, press, rules, setFormation, start, step, trajectory, type Match } from './engine';
+import {
+  clearInput,
+  passMarker,
+  press,
+  release,
+  setHoldTime,
+  rules,
+  setFormation,
+  setTactic,
+  start,
+  step,
+  trajectory,
+  type Match,
+} from './engine';
 import { formations } from './formations';
-import { assignRuns, choosePass, throughTarget } from './tactics';
+import { assignRuns, choosePass, closestBlocker, firstLook, openFinish, throughTarget } from './tactics';
 
 function possess(g: Match, id: number) {
   g.phase = 'play';
@@ -33,6 +46,7 @@ describe('seven-a-side shape', () => {
   it('switches roles without moving a player or cancelling a live pass', () => {
     const g = start();
     press(g, 'lob');
+    release(g, 'lob');
     for (let i = 0; i < 12; i++) step(g);
     const before = structuredClone(g);
     setFormation(g, '1-2-3');
@@ -63,6 +77,115 @@ describe('seven-a-side shape', () => {
   });
 });
 
+describe('live team tactics', () => {
+  it.each(formations)('moves %s up together and keeps one outlet when defending', (name) => {
+    const g = start(1, 'Normal', undefined, name);
+    Object.assign(g.players[3], { x: 0, z: 0 });
+    possess(g, 3);
+    const support = g.players.filter((p) => !p.side && !p.keeper && p.id !== g.owner);
+    expect(g.tactic).toBe('Balance');
+    assignRuns(g, 0, -1);
+    const balanced = support.map((p) => p.run.x);
+    g.ball.x = g.players[3].x = 12;
+    assignRuns(g, 0, -1);
+    support.forEach((p, i) => expect(p.run.x).toBeGreaterThan(balanced[i]));
+    g.ball.x = g.players[3].x = 0;
+    setTactic(g, 'Attack');
+    assignRuns(g, 0, -1);
+    support.forEach((p, i) => expect(p.run.x).toBeGreaterThan(balanced[i]));
+    setTactic(g, 'Defend');
+    assignRuns(g, 0, -1);
+    expect(support.filter((p) => p.run.x > 0).map((p) => p.role)).toEqual(['attacker']);
+  });
+
+  it('alternates 2-2-2 on completions, keeping runs stable between passes and resetting on a turnover', () => {
+    const g = start();
+    for (const next of [-1, 1, -1]) {
+      press(g, 'pass');
+      release(g, 'pass');
+      const receiver = g.target;
+      expect(receiver).toBeGreaterThan(0);
+      expect(firstLook(g, 0)).toBe(-next);
+      for (let i = 0; i < 300 && g.owner === -1; i++) step(g);
+      expect(g.owner).toBe(receiver);
+      expect(firstLook(g, 0)).toBe(next);
+      for (let i = 0; i < 3; i++) assignRuns(g, 0, -1);
+      expect(firstLook(g, 0)).toBe(next);
+    }
+    g.owner = -1;
+    Object.assign(g.ball, { x: g.players[10].x, z: g.players[10].z });
+    step(g);
+    expect(g.owner).toBe(10);
+    expect(firstLook(g, 1)).toBe(1);
+  });
+
+  it.each(['1-2-3', '1-3-2', '3-2-1'] as const)('keeps the %s preference across passes', (name) => {
+    const g = start(1, 'Normal', undefined, name);
+    for (const count of [0, 1, 2]) {
+      g.buildUp = count;
+      expect(firstLook(g, 0)).toBe(name === '3-2-1' ? -1 : 1);
+    }
+  });
+
+  it('uses open space behind a midfielder when the preferred forward lanes are covered', () => {
+    const g = start(1, 'Normal', undefined, '1-3-2');
+    possess(g, 6);
+    assignRuns(g, 0, -1);
+    expect(g.players[3].run.x).toBeGreaterThan(2);
+    for (let i = 0; i < 5; i++) Object.assign(g.players[8 + i], { x: 5.5, z: (i - 2) * 4 });
+    assignRuns(g, 0, -1);
+    expect(g.players[3].run.x).toBeLessThan(2);
+  });
+
+  it('lets the computer dribble out sideways when the forward lanes close', () => {
+    const g = start();
+    const carrier = g.players[10];
+    Object.assign(carrier, { x: 0, z: 0 });
+    possess(g, 10);
+    for (const p of g.players.slice(1, 7)) p.x = -20;
+    assignRuns(g, 1, -1);
+    expect(carrier.run.x).toBeLessThan(0);
+    for (let i = 0; i < 3; i++) Object.assign(g.players[1 + i], { x: -3, z: (i - 1) * 3 });
+    assignRuns(g, 1, -1);
+    expect(carrier.run.x).toBeGreaterThanOrEqual(0);
+    expect(Math.abs(carrier.run.z)).toBeGreaterThan(1);
+  });
+
+  it('shields the goal from the closest midfielder and hands off when the only back presses', () => {
+    const g = start(1, 'Normal', undefined, '1-3-2');
+    possess(g, 12);
+    Object.assign(g.players[10], { x: -30, z: 1 });
+    assignRuns(g, 0, 4);
+    expect(g.players[1].mark).toBe(10);
+    expect(g.players[1].run.x).toBeLessThan(-30);
+    expect(g.players[1].run.x).toBeGreaterThan(-32);
+    assignRuns(g, 0, 1);
+    expect(g.players[1].mark).toBe(-1);
+    expect(g.players.filter((p) => p.mark === 10).map((p) => p.role)).toEqual(['midfielder']);
+    possess(g, 6);
+    setTactic(g, 'Attack');
+    assignRuns(g, 0, -1);
+    expect(g.players[1].mark).toBe(10);
+    expect(g.players[6].mark).toBe(-1);
+  });
+
+  it('changes the plan during a pass without moving players or losing the receiver', () => {
+    const g = start();
+    press(g, 'lob');
+    release(g, 'lob');
+    step(g);
+    const before = structuredClone(g);
+    setTactic(g, 'Attack');
+    expect(g.rethink).toBe(0);
+    expect(g.flight).toEqual(before.flight);
+    expect(g.target).toBe(before.target);
+    expect(g.players).toEqual(before.players);
+    expect(g.ball).toEqual(before.ball);
+    step(g);
+    expect(g.players[g.target].mark).toBe(-1);
+  });
+});
+
 function midfield() {
   const g = start();
   const mid = g.players[10],
@@ -73,6 +196,61 @@ function midfield() {
   possess(g, mid.id);
   return { g, mid, runner };
 }
+
+it.each(['midfielder', 'attacker'] as const)('has a free %s shoot even with a passing option', (role) => {
+  const { g, mid, runner } = midfield();
+  mid.role = role;
+  Object.assign(mid, { x: -rules.half + 15, z: 0 });
+  Object.assign(runner, { x: -rules.half + 8, z: 6 });
+  possess(g, mid.id);
+  g.decision = 0;
+  if (role === 'midfielder') expect(choosePass(g, mid)?.id).toBe(runner.id);
+  step(g);
+  expect(g.flight).toMatchObject({ kind: 'shot', end: { x: -rules.half } });
+});
+
+it('takes the uncovered corner or passes if both lanes are closed', () => {
+  const { g, mid, runner } = midfield();
+  Object.assign(mid, { x: -rules.half + 15, z: 0 });
+  Object.assign(runner, { x: -rules.half + 8, z: 6 });
+  possess(g, mid.id);
+  g.players[0].z = 1;
+  expect(openFinish(g, mid, rules.finishRange)).toBeLessThan(0);
+  Object.assign(g.players[1], { x: -rules.half + 7, z: -1.8, frozen: 0 });
+  expect(openFinish(g, mid, rules.finishRange)).toBeGreaterThan(0);
+  Object.assign(g.players[2], { x: -rules.half + 7, z: 1.8, frozen: 0 });
+  expect(openFinish(g, mid, rules.finishRange)).toBeUndefined();
+  g.decision = 0;
+  step(g);
+  expect(g.flight?.kind).toBe('pass');
+});
+
+it('keeps control of the human carrier in front of an open goal', () => {
+  const g = start();
+  g.players[g.selected].x = rules.half - 9;
+  possess(g, g.selected);
+  g.decision = 0;
+  step(g);
+  expect(g.owner).toBe(g.selected);
+  expect(g.flight).toBeNull();
+});
+
+it('sends one available opponent into the shot lane while others cover their marks', () => {
+  const g = start();
+  press(g, 'shoot');
+  const closest = g.players[closestBlocker(g)];
+  const next = g.players[12];
+  closest.frozen = 2;
+  expect(closestBlocker(g)).toBe(next.id);
+  closest.frozen = 0;
+  const ticks = rules.chargeSeconds / rules.step;
+  for (let i = 1; i <= ticks; i++) step(g);
+  expect(g.charge).toBeCloseTo(1);
+  expect(closest.x).toBeGreaterThan(g.ball.x);
+  expect(Math.abs(closest.z - g.ball.z)).toBeLessThan(0.8);
+  const near = g.players.filter((p) => p.side && Math.hypot(p.x - g.ball.x, p.z - g.ball.z) < 4);
+  expect(near.map((p) => p.id)).toEqual([closest.id]);
+});
 
 it('sends a runner through on the ground and chips over a blocked lane', () => {
   for (const blocked of [false, true]) {
@@ -103,59 +281,128 @@ it('presses with a defender when a heavy touch exposes the ball', () => {
   expect(back.challengeTime + back.followThrough).toBeGreaterThan(0);
 });
 
-describe.each(['pass', 'lob'] as const)('double-tap %s', (action) => {
-  function setup(rating = 50) {
+describe.each(['pass', 'lob'] as const)('%s gestures', (action) => {
+  function setup(seconds = 0, rating = 50) {
     const g = start(185, 'Normal', { ...baseline, passing: rating });
     possess(g, 3);
     const q = g.players[5];
     q.x = 4;
+    g.players[3].yaw = Math.PI / 2;
     for (const p of g.players) if (p.side) p.frozen = 5;
     press(g, action, q.x - g.ball.x, q.z - g.ball.z);
+    setHoldTime(g, seconds);
+    expect(g.flight).toBeNull();
+    release(g, action);
     expect(g.target).toBe(q.id);
     return g;
   }
-  it('starts on the first tap and extends the same flight without a height jump', () => {
-    const g = setup();
-    const short = g.flight!.end.x;
-    for (let i = 0; i < 15; i++) step(g);
-    expect(g.flight?.through).toBeFalsy();
-    press(g, action);
-    const f = g.flight!;
-    expect(f.through).toBe(true);
-    expect(f.end.x).toBeGreaterThan(short + 2);
-    expect(trajectory(f, 0)).toEqual({ x: g.ball.x, y: g.ball.y, z: g.ball.z });
+  it('taps to feet, holds to lead and caps the distance at full power', () => {
+    const short = setup(0.1),
+      medium = setup(0.5),
+      full = setup(1);
+    expect(short.flight?.through).toBeFalsy();
+    expect(medium.flight?.through).toBe(true);
+    expect(medium.flight!.end.x).toBeGreaterThan(short.flight!.end.x);
+    expect(full.flight!.end.x).toBeGreaterThan(medium.flight!.end.x);
+    expect(full.flight).toEqual(setup(2).flight);
+    const f = full.flight!;
     expect(trajectory(f, f.duration / 2).y > 1.2).toBe(action === 'lob');
-    const sent = structuredClone(f);
+  });
+  it('previews the through ball at release without changing the next kick', () => {
+    const g = start(68);
     press(g, action);
-    expect(g.flight).toEqual(sent);
+    const seed = g.seed;
+    setHoldTime(g, 0.5);
+    const near = passMarker(g, 0, 0)!;
+    setHoldTime(g, 1);
+    const far = passMarker(g, 0, 0)!;
+    expect(far.x).toBeGreaterThan(near.x);
+    expect(g.seed).toBe(seed);
+    release(g, action);
+    expect(g.flight?.end).toEqual(far);
+  });
+  it('cancels a held kick without losing the ball', () => {
+    const g = start();
+    press(g, action);
+    setHoldTime(g, 0.85);
+    release(g, action, 0, true);
+    expect(g.passHold).toBeNull();
+    expect(g.owner).toBe(rules.striker);
+    expect(g.flight).toBeNull();
+  });
+  it('runs on the original heading and gets the return only after receipt', () => {
+    const g = setup();
+    const first = g.flight;
+    const runner = g.players[3],
+      startX = runner.x,
+      startZ = runner.z;
+    press(g, action);
+    release(g, action);
+    expect(g.flight).toBe(first);
+    expect(g.exchange?.destination).toEqual({ x: startX + rules.shortRun, z: startZ });
+    for (let i = 0; i < 240 && g.last === 3; i++) step(g);
+    expect(runner.x).toBeGreaterThan(startX);
+    expect(g.last).toBe(5);
+    expect(g.target).toBe(3);
+    expect(g.flight?.kind).toBe(action);
+    expect(g.exchange).toBeNull();
+    for (let i = 0; i < 240 && g.owner < 0; i++) step(g);
+    expect(g.owner).toBe(3);
+  });
+  it('holds the second tap for a longer run even beyond the first reception', () => {
+    const g = setup();
+    const x = g.players[3].x;
+    press(g, action);
+    for (let i = 0; i < 130; i++) step(g);
+    expect(g.owner).toBe(5);
+    expect(g.players[3].x).toBeGreaterThan(x + rules.shortRun);
+    release(g, action);
+    expect(g.flight?.end.x).toBeCloseTo(x + rules.longRun);
+    expect(g.target).toBe(3);
+  });
+  it('abandons a one-two when the first pass is intercepted', () => {
+    const g = setup();
+    press(g, action);
+    const defender = g.players[9];
+    defender.frozen = 0;
+    for (let i = 0; g.flight && i < 180; i++) {
+      Object.assign(defender, { x: g.ball.x, z: g.ball.z });
+      step(g);
+    }
+    expect(g.owner).toBe(9);
+    release(g, action);
+    expect(g.exchange).toBeNull();
+    expect(g.flight).toBeNull();
   });
   it('ignores late, mixed and cancelled taps and protects back-passes', () => {
     const g = setup();
     press(g, action === 'lob' ? 'pass' : 'lob');
-    expect(g.flight?.through).toBeFalsy();
-    for (let i = 0; i < 33; i++) step(g);
-    press(g, action);
-    expect(g.flight?.through).toBeFalsy();
+    expect(g.exchange).toBeNull();
+    const late = setup();
+    for (let i = 0; i < 33; i++) step(late);
+    press(late, action);
+    expect(late.exchange).toBeNull();
     const paused = setup();
-    clearInput(paused);
     press(paused, action);
-    expect(paused.flight?.through).toBeFalsy();
+    clearInput(paused);
+    release(paused, action);
+    expect(paused.exchange).toBeNull();
     const back = start();
     press(back, action, -1);
-    press(back, action, -1);
+    setHoldTime(back, 1);
+    release(back, action);
     expect(back.target).toBe(0);
     expect(back.flight?.through).toBeFalsy();
+    expect(back.exchange).toBeNull();
   });
   it('reduces excess distance and sideways error with Passing training', () => {
-    const novice = setup(),
-      elite = setup(100);
-    const ideal = throughTarget(elite.players[3], elite.players[5], action === 'lob', 100, 0);
-    press(novice, action);
-    press(elite, action);
+    const novice = setup(1),
+      elite = setup(1, 100);
+    const ideal = throughTarget(elite.players[3], elite.players[5], action === 'lob', 100, 0, 1);
     expect(novice.flight!.end.x).toBeGreaterThan(ideal.x);
     expect(novice.flight!.end.z).not.toBe(ideal.z);
     expect(elite.flight!.end).toEqual(ideal);
-    for (let i = 0; i < 180 && elite.owner < 0; i++) step(elite);
+    for (let i = 0; i < 240 && elite.owner < 0; i++) step(elite);
     expect(elite.owner).toBe(5);
   });
 });

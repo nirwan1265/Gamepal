@@ -1,6 +1,6 @@
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { games, type Game } from '../data/games';
-import { kits, shots, shotOrder } from '../games/football/shots';
+import { bibs, kits, shots, shotOrder } from '../games/football/shots';
 import Svg, { Path } from 'react-native-svg';
 import { spikeOrder, spikes } from '../games/volleyball/spikes';
 import { SpikeIcon } from '../components/volleyball/SpikeIcon';
@@ -82,7 +82,11 @@ function Equipment({ game, item }: { game: Game; item: (id: SkinId) => ReactNode
                   strokeWidth={2}
                 />
                 <Path
-                  d="M21 5Q32 20 43 5M17 51H47M3 23L14 29M50 29L61 23M26 22H38L30 40"
+                  d="M21 5L16 8Q22 19 16 28V53H48V28Q42 19 48 8L43 5Q32 21 21 5Z"
+                  fill={bibs.home.color}
+                />
+                <Path
+                  d="M21 5Q32 20 43 5M3 23L14 29M50 29L61 23"
                   fill="none"
                   stroke={kits[kit].trim}
                   strokeWidth={4}
@@ -92,7 +96,7 @@ function Equipment({ game, item }: { game: Game; item: (id: SkinId) => ReactNode
           }))}
         />
         <Text style={s.copy}>
-          All shots are unlocked. Hold Shoot and drag to switch or press 1–9 or 0. Powers recharge in seven seconds.
+          Your team wears yellow bibs over this kit. Drag from Shoot or press 1–8 to switch shots. Powers recharge in seven seconds.
         </Text>
         <Options
           title="Shot powers"

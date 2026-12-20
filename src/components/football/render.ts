@@ -6,16 +6,15 @@ import { presets, type Look } from '../../character/catalog';
 import { program, athlete, vertex, fragment, spriteBatch, spriteVertex } from '../sports/athletes';
 import {
   rules,
-  shotAim,
+  shotPlan,
   tacklePose,
   trajectory,
-  passTarget,
+  passMarker,
   power,
-  shotCurve,
-  lateral,
   type Match,
 } from '../../games/football/engine';
-import { kits, type Shot } from '../../games/football/shots';
+import { closestBlocker } from '../../games/football/tactics';
+import { bibs, kits, type Shot } from '../../games/football/shots';
 import { spikes } from '../../games/volleyball/spikes';
 
 const ballFragment = `
@@ -63,14 +62,14 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
     feetFirst = people.loc('feetFirst'),
     kickRoll = people.loc('kickRoll');
   const models = Array.from({ length: 2 * rules.teamSize }, (_, i) => {
-    const clothes =
-      i === 0
-        ? { shirt: '#ffb316', trim: '#201945' }
-        : i === rules.teamSize
-          ? { shirt: '#892bdf', trim: '#fff1a8' }
-          : i < rules.teamSize
-            ? kits[kit]
-            : { shirt: '#ef123b', trim: '#ffffff' };
+    const home = i < rules.teamSize;
+    const keeper = i % rules.teamSize === 0;
+    const bib = home ? bibs.home : bibs.away;
+    const clothes = keeper
+      ? { shirt: home ? '#02c6eb' : '#892bdf', trim: bib.color }
+      : home
+        ? kits[kit]
+        : { shirt: '#fffaf0', trim: '#852139' };
     return athlete(
       gl,
       {
@@ -81,6 +80,7 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
         trim: clothes.trim,
       },
       true,
+      keeper ? undefined : bib,
     );
   });
   gl.clearColor(0, 0, 0, 0);
@@ -99,7 +99,8 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       const size = perspectiveAt;
       const sx = (x: number, z: number) => (projectX(x, z) * l.width) / l.unit;
-      const sy = (z: number) => (((-z * pitch.depthScale) / pitch.height) * l.height) / l.unit;
+      const sy = (z: number, height = 0) =>
+        (((height * pitch.heightScale * size(z) - z * pitch.depthScale) / pitch.height) * l.height) / l.unit;
       const players = enteringPlayers(g.players, entrance);
       const entering = players !== g.players;
       const b = g.ball,
@@ -137,15 +138,7 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
         disk(x, y, 0.75, 0.32, 1, 0.87, 0.16, 1);
         disk(x, y, 0.63, 0.24, 0.08, 0.18, 0.09, 0.9);
       }
-      const recipient =
-        f?.through && g.last < rules.teamSize
-          ? f.end
-          : (g.phase === 'play' || g.phase === 'freeKick') &&
-              !g.charging &&
-              g.owner === g.selected &&
-              (axis || aim)
-            ? g.players[passTarget(g, g.players[g.owner], axis, aim, false)]
-            : undefined;
+      const recipient = passMarker(g, axis, aim);
       if (recipient) {
         for (let i = 0; i < 10; i++) {
           const angle = (i * Math.PI) / 5;
@@ -163,20 +156,22 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
       }
       if (g.charging) {
         const shot = g.cooldown ? 'Normal' : (preview ?? power(g));
-        const z = shotAim(g, aim),
-          curve = shotCurve(shot, z, rules.half - b.x);
-        for (let i = 0; i <= 22; i++) {
-          const t = i / 22,
-            h = lateral(shot, b.z, z, curve, t);
-          disk(sx(b.x + (rules.half - b.x) * t, h), sy(h), 0.073, 0.073, 1, 1, 0.6, 0.8);
+        const plan = shotPlan(g, axis, aim, shot);
+        for (let i = 1; i < 24; i++) {
+          const q = trajectory(plan, (plan.duration * i) / 24);
+          disk(sx(q.x, q.z), sy(q.z, q.y), 0.087, 0.087, 1, 1, 0.6, 0.9);
         }
-        disk(sx(rules.half, z), sy(z), 0.48, 0.26, 1, 0.35, 0.13, 1);
-        disk(sx(rules.half, z), sy(z), 0.32, 0.16, 1, 0.98, 0.62, 1);
+        const target = trajectory(plan, plan.duration);
+        const tx = sx(target.x, target.z),
+          ty = sy(target.z, target.y);
+        disk(tx, ty, 0.44, 0.44, 1, 0.35, 0.13, 1);
+        disk(tx, ty, 0.28, 0.28, 1, 0.98, 0.62, 1);
       }
       disk(sx(b.x, b.z), sy(b.z), 0.33, 0.13, 0.04, 0.04, 0.21, 0.57);
       flush(l);
       gl.enable(gl.DEPTH_TEST);
       people.use(l);
+      const blocker = g.charging && g.phase === 'play' ? closestBlocker(g) : -1;
       for (const p of players) {
         const m = models[p.id],
           run = Math.min(1, Math.hypot(p.vx, p.vz) / 5);
@@ -186,6 +181,9 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
           slide = p.sliding ? contact : 0,
           poke = p.sliding ? 0 : contact,
           kick = Math.sin((Math.PI * p.kick) / 0.32);
+        // Set the feet and bend both knees as the runner closes the shooting lane.
+        const brace =
+          p.id === blocker ? (1 - run) * Math.min(1, Math.max(0, 4 - Math.hypot(p.x - b.x, p.z - b.z))) : 0;
         const sitting = p.bench === 'seated';
         const celebration = !p.bench && g.phase === 'goal' && p.side !== g.kickoff;
         const bounce = celebration
@@ -200,22 +198,29 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
           pose,
           stride * 0.75 * (1 - kick) * (1 - contact),
           0,
-          (0.025 + 0.15 * run) * (1 - contact) - 1.02 * slide + 0.26 * poke - 0.12 * kick,
+          (0.025 + 0.15 * run) * (1 - contact) - 1.02 * slide + 0.26 * poke - 0.12 * kick + 0.17 * brace,
           0.15 * dive,
         );
         const running = run * (1 - kick) * (1 - dive) * (1 - contact);
         gl.uniform2f(gait, Math.cos(p.stride) * running, running);
         gl.uniform4f(
           landing,
-          sitting ? -1.48 : -0.31 * poke,
-          sitting ? 1.48 : 0.52 * poke,
+          sitting ? -1.48 : -0.31 * poke - 0.34 * brace,
+          sitting ? 1.48 : 0.52 * poke + 0.68 * brace,
           sitting
             ? 0.7
-            : 1.32 * slide * slide + 0.12 * poke + (p.followThrough ? 0 : 0.54 * Math.min(1, p.stun * 4)),
+            : 1.32 * slide * slide +
+                0.12 * poke +
+                0.09 * brace +
+                (p.followThrough ? 0 : 0.54 * Math.min(1, p.stun * 4)),
           0.18,
         );
         gl.uniform2f(kickRoll, 1.13 * kick + 1.16 * poke, (p.side ? 1 : -1) * dive * 1.12);
-        const spread = celebration ? 2.3 : p.keeper ? 0.54 + dive : 0.1 + 0.65 * kick + 0.54 * contact;
+        const spread = celebration
+          ? 2.3
+          : p.keeper
+            ? 0.54 + dive
+            : 0.1 + 0.65 * kick + 0.54 * contact + 0.28 * brace;
         if (sitting) gl.uniform4f(arms, -0.34, -0.34, 1.04, 0.04);
         else gl.uniform4f(arms, -0.2, -0.2, 0.53 * (1 - dive), spread);
         gl.bindBuffer(gl.ARRAY_BUFFER, m.buffer);
@@ -262,7 +267,7 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
       const sign = qw < 0 ? -1 : 1;
       const ball = (x: number, z: number, alpha: number) => {
         const r = 0.32 * size(z);
-        disk(sx(x, z), sy(z) + b.y, r, r, sign * qx, sign * qy, sign * qz, -alpha);
+        disk(sx(x, z), sy(z, b.y), r, r, sign * qx, sign * qy, sign * qz, -alpha);
       };
       if (f) {
         const color = spikes[f.shot].color;
@@ -274,7 +279,7 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
           const q = trajectory(f, age),
             r = 1 - i / (count + 1),
             x = sx(q.x, q.z),
-            y = sy(q.z) + q.y;
+            y = sy(q.z, q.y);
           if (f.shot === 'Fire') {
             disk(x, y, 0.54 * r, 0.47 * r, 1, 0.15, 0.025, 0.66);
             disk(x, y, 0.4 * r, 0.31 * r, 1, 0.75, 0.08, 1);
@@ -287,7 +292,7 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
             disk(x, y, 0.34 * r, 0.32 * r, tint[0], tint[1], tint[2], 0.8 * r);
             if (f.shot === 'Magic') {
               const z = q.z - (2 * f.end.z * age) / f.duration;
-              disk(sx(q.x, z), sy(z) + q.y, 0.29 * r, 0.29 * r, 0.7, 0.32, 1, r * 0.8);
+              disk(sx(q.x, z), sy(z, q.y), 0.29 * r, 0.29 * r, 0.7, 0.32, 1, r * 0.8);
             }
           }
         }
@@ -297,7 +302,7 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
         }
       }
       const x = sx(b.x, b.z),
-        y = sy(b.z) + b.y;
+        y = sy(b.z, b.y);
       if (f?.shot === 'Shadow' && f.age / f.duration < 0.76) {
         disk(x, y - 0.2, 0.59, 0.26, 0.14, 0.03, 0.26, 0.98);
         disk(x, y - 0.2, 0.38, 0.14, 0.78, 0.38, 1, 0.9);

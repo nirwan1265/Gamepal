@@ -14,6 +14,9 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { formations, type Formation } from '@/src/games/football/formations';
+import { ActionGear } from '@/src/components/football/ActionGear';
+import { ShotMeter } from '@/src/components/football/ShotMeter';
+import { TacticSwitch } from '@/src/components/football/TacticSwitch';
 import { FormationPicker } from '@/src/components/football/FormationPicker';
 import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
 import { useJoystick } from '@/src/hooks/useJoystick';
@@ -27,7 +30,7 @@ import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useGameMenu } from '@/src/components/useGameMenu';
 import { GamePad } from '@/src/components/sports/GamePad';
 import { SpikeButton } from '@/src/components/volleyball/SpikeButton';
-import { kits, shotOrder, type Shot } from '@/src/games/football/shots';
+import { bibs, shotOrder, type Shot } from '@/src/games/football/shots';
 import { entranceDuration } from '@/src/components/football/entrance';
 import { follow, layout, magnification, openingCamera } from '@/src/components/football/camera';
 import { scene } from '@/src/components/football/render';
@@ -38,6 +41,10 @@ import {
   release,
   start,
   setFormation,
+  setTactic,
+  setHoldTime,
+  passPower,
+  shotDirection,
   step,
   clearInput,
   power,
@@ -48,17 +55,25 @@ import {
 
 const formationKey = 'gamepal.football.formation.v1';
 const guide = [
-  'Attack right. Move with the stick or arrows. The yellow arrow follows the player you control.',
+  'You wear yellow. Attack right. Move with the stick or arrows. The yellow arrow follows the player you control.',
+  'Choose Attack to push forward, Balance to move with the ball, or Defend to stay deep with one counterattacker.',
   'Jog for close control. Hold Sprint (W) for longer touches. Release before turning. Pass (S) or Lob (A) to a teammate.',
-  'Double-tap Pass or Lob to lead a runner into space. Train Passing in Skills to avoid overhitting the ball.',
+  'Hold Pass or Lob and release for a through ball. Hold longer to lead the receiver farther.',
+  'Double-tap the same button for a one-two. Hold the second tap to make a longer run before the return.',
   'Aim toward your keeper and pass back. Pass again to distribute or let the keeper clear.',
-  'Tap Shoot (D) or hold, steer up or down and release. Drag to a power or press 1–8. Normal shots are always available.',
+  'Keep running as you hold Shoot (D). Release near red for a powerful curl. The last quarter takes just 0.1 seconds before the meter resets at one second.',
+  'While holding, steer left or right to bend. Add up to loft or down to keep it low. Drag from Shoot or press 1–8 for powers.',
   'Switch (S), tap Tackle (D) for a short poke or Slide (A) feet first for more reach.',
   'A tackle from behind or into a player before the ball gives the other team a free kick. Pass, lob or shoot from the spot.',
   'The offender runs to the dugout for 5 seconds of play, then 10 on repeat fouls.',
   'First to five or ahead after 90 seconds wins. Ties go to golden goal.',
 ];
-function hud(g: Match, ball = { left: 0.5, top: 0.5 }) {
+function hud(g: Match, ball = { left: 0.5, top: 0.5 }, x = 0, z = 0) {
+  const { side, height } = shotDirection(x, z);
+  const percent = Math.round((g.charging ? g.charge : passPower(g)) * 100);
+  const held = g.charging ? 'shoot' : g.passHold?.kind;
+  const passHint = g.exchange?.destination ? 'One-two' : held === 'lob' ? 'Lob' : 'Pass';
+  const direction = side < 0 ? ' left' : side > 0 ? ' right' : '';
   const t = Math.ceil(g.remaining),
     attack = attacking(g),
     score = g.score;
@@ -72,38 +87,44 @@ function hud(g: Match, ball = { left: 0.5, top: 0.5 }) {
   const hint = ready
     ? 'Move or pass to kick off  ›'
     : g.phase === 'kickoff'
-      ? 'Red kicks off'
+      ? 'Orange kicks off'
       : g.charging
-        ? (g.cooldown > 0 ? 'Normal   ·   ' : 'Aim ↑ ↓   ·   ') + Math.round(g.charge * 100) + '%'
-        : g.phase === 'freeKick'
-          ? attack
-            ? 'Your free kick · Pass, lob or shoot'
-            : 'Red free kick'
-          : g.notice
-            ? g.message
-            : g.cooldown > 0
-              ? g.equipped + '  ·  ' + Math.ceil(g.cooldown) + 's'
-              : attack
-                ? g.equipped + ' shot'
-                : 'Defend';
+        ? height + direction + '  ·  ' + percent + '%'
+        : g.passHold
+          ? passHint + '  ·  ' + percent + '%'
+          : g.phase === 'freeKick'
+            ? attack
+              ? 'Your free kick · Pass, lob or shoot'
+              : 'Orange free kick'
+            : g.notice
+              ? g.message
+              : g.cooldown > 0
+                ? g.equipped + '  ·  ' + Math.ceil(g.cooldown) + 's'
+                : attack
+                  ? g.equipped + ' shot'
+                  : 'Defend';
   return {
     phase: g.phase,
     attack,
+    tactic: g.tactic,
+    fadeTactics: ball.top > 0.76,
     fadeLeft: ball.top > 0.55 && ball.left < 0.26,
     fadeRight: ball.top > 0.55 && ball.left > 0.74,
     shot: power(g),
-    blue: score[0],
-    red: score[1],
+    home: score[0],
+    away: score[1],
     time,
     hint,
     charging: g.charging,
+    held,
+    percent,
     keeper: g.owner === 0 && g.phase !== 'freeKick',
     tackle: g.tackle > 0,
     penalties: g.players
       .filter((p) => p.bench)
       .map(
         (p) =>
-          (p.side ? 'Red' : 'You') +
+          (p.side ? 'Orange' : 'You') +
           ' #' +
           ((p.id % rules.teamSize) + 1) +
           ' · ' +
@@ -223,6 +244,7 @@ export default function Football() {
   useEffect(() => {
     select.current = choose;
   });
+  const holdStart = useRef(0);
   const input = useRef({ x: 0, z: 0, keys: new Set<string>() }).current;
   const steer = useCallback(
     (x: number, z: number) => {
@@ -247,13 +269,20 @@ export default function Football() {
   }, [game, input, steer]);
   const down = useCallback(
     (a: Action) => {
-      if (!paused && gl && look) press(game, a, axis(), depth());
+      if (paused || !gl || !look) return;
+      if (a !== 'sprint' && (game.charging || game.passHold)) return;
+      press(game, a, axis(), depth());
+      if (a !== 'sprint' && (game.charging || game.passHold)) holdStart.current = performance.now();
     },
     [game, gl, look, paused, axis, depth],
   );
   const up = useCallback(
-    (a: Action, cancel = false) => release(game, a, depth(), cancel || paused),
-    [game, depth, paused],
+    (a: Action, cancel = false) => {
+      if ((a === 'shoot' && game.charging) || a === game.passHold?.kind)
+        setHoldTime(game, (performance.now() - holdStart.current) / 1000);
+      release(game, a, depth(), cancel || paused, axis());
+    },
+    [game, depth, axis, paused],
   );
   useEffect(() => {
     if (paused || ended) reset();
@@ -309,10 +338,12 @@ export default function Football() {
       goals = game.goals;
     const tick = (now: number) => {
       const elapsed = last ? Math.min(0.1, (now - last) / 1000) : 0;
-      acc += elapsed * (game.charging && game.charge < 1 ? 0.55 : 1);
+      const held =
+        game.charging || game.passHold ? (performance.now() - holdStart.current) / 1000 : undefined;
+      acc += elapsed;
       last = now;
       while (acc >= rules.step) {
-        step(game, axis(), depth());
+        step(game, axis(), depth(), held);
         acc -= rules.step;
       }
       if (event !== game.event) {
@@ -324,13 +355,13 @@ export default function Football() {
         reset();
         cue('chip');
       }
-      const ball = follow(camera.current, game, elapsed, reducedMotion.current);
+      const ball = follow(camera.current, game, elapsed, reducedMotion.current, axis());
       if (!drawn || game.phase !== 'kickoff' || game.goals) {
         view.x.setValue(-camera.current.x * width);
         view.y.setValue((-camera.current.y * field.height) / magnification);
         view.scale.setValue(camera.current.zoom / magnification);
       }
-      const next = hud(game, ball),
+      const next = hud(game, ball, axis(), depth()),
         key = JSON.stringify(next);
       if (previous !== key) {
         previous = key;
@@ -355,7 +386,9 @@ export default function Football() {
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [paused, ended, game, gl, look, gear.kit, field, width, view, axis, depth, cue, reset, loaded, failed]);
-  const labels = board.attack ? ['Sprint', 'Lob', 'Shoot', 'Pass'] : ['Sprint', 'Slide', 'Tackle', 'Switch'];
+  const labels = board.attack
+    ? (['Sprint', 'Lob', 'Shoot', 'Pass'] as const)
+    : (['Sprint', 'Slide', 'Tackle', 'Switch'] as const);
   const small = w < 620;
   return (
     <View style={s.page}>
@@ -380,11 +413,11 @@ export default function Football() {
       <SafeAreaView style={StyleSheet.absoluteFill} pointerEvents="box-none">
         <View style={{ flex: 1 }} pointerEvents="box-none">
           <View pointerEvents="none" style={s.score}>
-            <Text style={[s.team, { backgroundColor: kits[gear.kit].shirt }]}>
-              {small ? 'YOU' : 'YOU  ›'} {board.blue}
+            <Text style={[s.team, { backgroundColor: bibs.home.color }]}>
+              {small ? 'YOU' : 'YOU  ›'} {board.home}
             </Text>
             <Text style={s.clock}>{board.time}</Text>
-            <Text style={[s.team, { backgroundColor: '#cf2242' }]}>{board.red} RED</Text>
+            <Text style={[s.team, { backgroundColor: bibs.away.color }]}>{board.away} ORANGE</Text>
           </View>
           {!goal && !ended && !error && (
             <View pointerEvents="none" style={s.status}>
@@ -401,45 +434,76 @@ export default function Football() {
               h={h}
               paused={paused}
               swapped={swapped}
+              besideActions={
+                <TacticSwitch
+                  faded={board.fadeTactics}
+                  value={board.tactic}
+                  disabled={paused}
+                  choose={(tactic) => {
+                    setTactic(game, tactic);
+                    update((current) => ({ ...current, tactic }));
+                  }}
+                />
+              }
               onMove={steer}
               frozen={false}
-              fadeLeft={board.fadeLeft}
-              fadeRight={board.fadeRight}
+              fadeLeft={board.fadeLeft && (!board.held || swapped)}
+              fadeRight={board.fadeRight && (!board.held || !swapped)}
               hint=""
-              actions={(['sprint', 'lob', 'shoot', 'pass'] as const).map((a, i) => ({
-                label: labels[i],
-                press: () => down(a),
-                release: (cancel) => up(a, cancel),
-                disabled:
-                  (board.phase === 'freeKick' && (!board.attack || a === 'sprint')) ||
-                  ((a === 'lob' || a === 'shoot') && !board.attack && board.tackle),
-                highlight:
-                  a === 'sprint' ? board.dash : board.tackling && a === (board.sliding ? 'lob' : 'shoot'),
-                control:
-                  a === 'shoot' && board.attack
-                    ? (size, spacing, pad) => (
-                        <SpikeButton
-                          label="Shoot"
-                          options={shotOrder}
-                          size={size}
-                          spacing={spacing}
-                          pad={pad}
-                          width={w}
-                          swapped={swapped}
-                          disabled={paused || board.keeper}
-                          active={board.charging}
-                          tossing={false}
-                          equipped={board.shot}
-                          press={() => down('shoot')}
-                          release={(cancel) => up('shoot', cancel)}
-                          choose={choose}
-                          preview={(s) => {
-                            preview.current = s;
-                          }}
-                        />
-                      )
-                    : undefined,
-              }))}
+              actions={(['sprint', 'lob', 'shoot', 'pass'] as const).map((a, i) => {
+                const highlight =
+                  a === 'sprint' ? board.dash : board.tackling && a === (board.sliding ? 'lob' : 'shoot');
+                const face = (
+                  <ActionGear
+                    label={labels[i]}
+                    active={highlight}
+                    percent={board.held === a ? board.percent : undefined}
+                    reduced={reducedMotion.current}
+                  />
+                );
+                return {
+                  face,
+                  value: board.held === a ? board.percent + '%' : undefined,
+                  label: labels[i],
+                  press: () => down(a),
+                  release: (cancel) => up(a, cancel),
+                  disabled:
+                    (board.phase === 'freeKick' && (!board.attack || a === 'sprint')) ||
+                    ((a === 'lob' || a === 'shoot') && !board.attack && board.tackle),
+                  highlight,
+                  control:
+                    a === 'shoot' && board.attack
+                      ? (size, spacing, pad) => (
+                          <>
+                            {board.charging && (
+                              <ShotMeter size={size} swapped={swapped} percent={board.percent} />
+                            )}
+                            <SpikeButton
+                              face={face}
+                              dragOnly
+                              label="Shoot"
+                              options={shotOrder}
+                              size={size}
+                              spacing={spacing}
+                              pad={pad}
+                              width={w}
+                              swapped={swapped}
+                              disabled={paused || board.keeper}
+                              active={board.charging}
+                              tossing={false}
+                              equipped={board.shot}
+                              press={() => down('shoot')}
+                              release={(cancel) => up('shoot', cancel)}
+                              choose={choose}
+                              preview={(s) => {
+                                preview.current = s;
+                              }}
+                            />
+                          </>
+                        )
+                      : undefined,
+                };
+              })}
             />
           )}
         </View>
@@ -453,15 +517,15 @@ export default function Football() {
                 : ended
                   ? board.won
                     ? 'You win!'
-                    : 'Red wins'
+                    : 'Orange wins'
                   : game.kickoff === 1
                     ? 'GOAL!'
-                    : 'Red scores!'}
+                    : 'Orange scores!'}
             </Text>
             {ended && (
               <>
                 <Text style={s.scoreline}>
-                  {board.blue} – {board.red}
+                  {board.home} – {board.away}
                 </Text>
                 <Text style={s.reward}>
                   {saveFailed ? 'Progress temporary' : '+' + reward(board.won) + ' ★'}
@@ -559,7 +623,7 @@ const s = StyleSheet.create({
   team: {
     fontFamily: 'Lilita',
     fontSize: 18,
-    color: 'white',
+    color: '#100f34',
     borderRadius: 11,
     paddingHorizontal: 12,
     paddingVertical: 5,

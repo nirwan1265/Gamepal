@@ -9,6 +9,8 @@ export type PadProps = {
 };
 type Button = {
   label: string;
+  face?: import('react').ReactElement;
+  value?: string;
   control?: (size: number, spacing: number, pad: number) => import('react').ReactNode;
   highlight?: boolean;
   disabled?: boolean;
@@ -29,16 +31,31 @@ export function GamePad({
   paused,
   hint,
   actions,
+  besideActions,
   frozen,
   fadeLeft,
   fadeRight,
-}: PadProps & { fadeLeft?: boolean; fadeRight?: boolean; hint: string; actions: Button[]; frozen: boolean }) {
-  const size = Math.max(44, Math.min(74, Math.round(h * 0.121), Math.floor(w * 0.155)));
+}: PadProps & {
+  fadeLeft?: boolean;
+  fadeRight?: boolean;
+  hint: string;
+  actions: Button[];
+  besideActions?: import('react').ReactElement;
+  frozen: boolean;
+}) {
+  const size = Math.max(
+    44,
+    Math.min(74, Math.round(h * (actions[0].face ? 0.145 : 0.121)), Math.floor(w * 0.155)),
+  );
   const spacing = Math.round(size * 0.81);
   const diameter = size + 2 * spacing;
   const pad = Math.max(10, Math.min(46, w * 0.028));
   const compact = w < diameter * 2 + pad * 2 + 165;
 
+  // Leave room for the shot meter and three 44pt tactics targets.
+  const space = w - 2 * (diameter + pad) - 44;
+  const stack = space < 3 * 44 + 8;
+  const inset = stack ? pad + (swapped ? 32 : 0) : pad + diameter + (swapped ? 8 : 36);
   return (
     <>
       {hint !== '' && (
@@ -66,6 +83,18 @@ export function GamePad({
           },
         ]}
       >
+        {besideActions && (
+          <View
+            style={{
+              position: 'absolute',
+              bottom: stack ? diameter + 8 : 0,
+              width: stack ? 200 : Math.min(200, space),
+              [swapped ? 'right' : 'left']: inset,
+            }}
+          >
+            {besideActions}
+          </View>
+        )}
         <View
           pointerEvents="box-none"
           style={{ width: diameter, height: diameter, opacity: (swapped ? fadeRight : fadeLeft) ? 0.53 : 1 }}
@@ -87,7 +116,7 @@ export function GamePad({
                   {actions[i].control(size, spacing, pad)}
                 </View>
               );
-            const { label, highlight: active, press, release } = actions[i];
+            const { label, face, value, highlight: active, press, release } = actions[i];
             const disabled = paused || actions[i].disabled;
             const hit = () => {
               if (!disabled) press();
@@ -101,6 +130,7 @@ export function GamePad({
                 key={i}
                 accessibilityRole="button"
                 accessibilityLabel={label}
+                accessibilityValue={value ? { text: value } : undefined}
                 disabled={disabled}
                 {...(Platform.OS === 'web'
                   ? {
@@ -135,29 +165,32 @@ export function GamePad({
                     transform: [{ scale: pressed ? 0.91 : 1 }],
                     boxShadow: active ? '0px 0px 13px #fff058' : '0px 2px 5px #15113444',
                   },
+                  face && { borderWidth: 0, backgroundColor: 'transparent', boxShadow: 'none' },
                 ]}
               >
-                <View
-                  pointerEvents="none"
-                  style={[styles.face, { borderColor: active ? '#66371688' : color + 'a0' }]}
-                >
-                  <Text
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    style={[
-                      styles.caption,
-                      {
-                        fontSize: Math.min(
-                          15,
-                          size * (label.length === 6 ? 0.185 : label === 'Smash' ? 0.208 : 0.232),
-                        ),
-                        color: active ? '#352044' : '#fff',
-                      },
-                    ]}
+                {face ?? (
+                  <View
+                    pointerEvents="none"
+                    style={[styles.face, { borderColor: active ? '#66371688' : color + 'a0' }]}
                   >
-                    {label === 'Jump serve' ? 'Jump' : label}
-                  </Text>
-                </View>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      style={[
+                        styles.caption,
+                        {
+                          fontSize: Math.min(
+                            15,
+                            size * (label.length === 6 ? 0.185 : label === 'Smash' ? 0.208 : 0.232),
+                          ),
+                          color: active ? '#352044' : '#fff',
+                        },
+                      ]}
+                    >
+                      {label === 'Jump serve' ? 'Jump' : label}
+                    </Text>
+                  </View>
+                )}
               </Pressable>
             );
           })}
