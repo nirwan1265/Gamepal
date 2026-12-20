@@ -1,21 +1,30 @@
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { spikes, type Spike } from '../../games/volleyball/spikes';
 
-export function SpikeIcon({ power, size }: { power: Spike; size: number }) {
+export function SpikeIcon({ power, size, football }: { power: Spike; size: number; football?: boolean }) {
   const color = spikes[power].color;
   const ball = (x: number, y: number, r: number, ghost = false) => (
     <G transform={`translate(${x} ${y}) scale(${r / 16})`} opacity={ghost ? 0.65 : 1}>
       <Circle r={16} fill="#fff7de" stroke="#24164a" strokeWidth={2} />
-      <Path
-        d="M-15 -3 Q-5 -16 9 -12 Q-2 -9 -1 -1 Q6 4 15 -4 Q16 7 7 13 Q9 4 -1 -1 Q-8 3 -6 14 Q-14 10 -15 -3"
-        fill={color}
-      />
-      <Path
-        d="M-15 -3 Q-5 -16 9 -12 M-1 -1 Q-2 -9 9 -12 M-1 -1 Q6 4 15 -4 M-1 -1 Q-8 3 -6 14 M-1 -1 Q9 4 7 13"
-        stroke="#24164a"
-        strokeWidth={1.6}
-        fill="none"
-      />
+      {football ? (
+        <Path
+          fill="#171936"
+          d="M0 -7L7 -2L4 6H-4L-7 -2ZM-6 -15L-4 -12H4L6 -15ZM15 -6L11 -5L10 2L15 5ZM9 13L6 9L0 12V16ZM-14 7L-9 6L-6 12L-9 13ZM-15 -4L-10 -3L-8 -9L-11 -11Z"
+        />
+      ) : (
+        <>
+          <Path
+            d="M-15 -3 Q-5 -16 9 -12 Q-2 -9 -1 -1 Q6 4 15 -4 Q16 7 7 13 Q9 4 -1 -1 Q-8 3 -6 14 Q-14 10 -15 -3"
+            fill={color}
+          />
+          <Path
+            d="M-15 -3 Q-5 -16 9 -12 M-1 -1 Q-2 -9 9 -12 M-1 -1 Q6 4 15 -4 M-1 -1 Q-8 3 -6 14 M-1 -1 Q9 4 7 13"
+            stroke="#24164a"
+            strokeWidth={1.6}
+            fill="none"
+          />
+        </>
+      )}
       <Circle cx={-7} cy={-7} r={3} fill="white" />
     </G>
   );
@@ -56,6 +65,24 @@ export function SpikeIcon({ power, size }: { power: Spike; size: number }) {
           <Path fill="#100826" stroke={color} strokeWidth={3} d="M6 52a30 10 0 1 0 60 0a30 10 0 1 0-60 0" />
           <Path fill={color} d="M18 26Q22 48 36 53Q50 48 54 26L36 40Z" />
           {ball(36, 23, 17)}
+        </>
+      )}
+      {power === 'Tornado' && (
+        <>
+          <Path
+            d="M7 15Q36 -1 65 15Q80 30 16 31Q5 44 59 35Q57 50 24 51L40 64"
+            fill="none"
+            stroke={color}
+            strokeWidth={5}
+          />
+          {ball(38, 23, 14)}
+        </>
+      )}
+      {power === 'Meteor' && (
+        <>
+          <Path fill="#ff5126" d="M5 39L25 3L30 43ZM34 47L64 5L61 52Z" />
+          {ball(18, 40, 12)}
+          {ball(48, 48, 15)}
         </>
       )}
       {power === 'Thunder' && (

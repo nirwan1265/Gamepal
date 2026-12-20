@@ -26,6 +26,8 @@ const unit = (a: Point): Point => {
 };
 // Welded rings with smooth normals, batched into one draw for the whole character.
 export class Model {
+  // Distant athletes need fewer radial samples than the studio close-up.
+  compact = false;
   vertices: number[] = [];
   indices: number[] = [];
   // Contiguous limb ranges for posing a finished model without rebuilding it.
@@ -36,6 +38,7 @@ export class Model {
   height = 1;
   scale = 1;
   surface(color: string, steps: number, point: (angle: number, index: number) => Point, n = 24, gloss = 0.09) {
+    if (this.compact && n < 56) n = Math.max(5, Math.ceil(n * 0.48));
     const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255);
     const start = this.vertices.length / 11;
     const grid = Array.from({ length: steps + 1 }, (_, j) =>
@@ -91,7 +94,7 @@ export class Model {
     n = 16,
     gloss = 0.09,
   ) {
-    const steps = Math.ceil(n * 0.65);
+    const steps = this.compact ? Math.max(3, Math.ceil(n * 0.32)) : Math.ceil(n * 0.65);
     this.surface(
       color,
       steps,
@@ -117,8 +120,9 @@ export class Model {
         b = path[i],
         c = path[i + 1],
         d = path[Math.min(path.length - 1, i + 2)];
-      for (let j = 0; j < 4; j++) {
-        const t = j / 4;
+      const steps = this.compact ? 2 : 4;
+      for (let j = 0; j < steps; j++) {
+        const t = j / steps;
         pts.push(
           b.map(
             (v, k) =>

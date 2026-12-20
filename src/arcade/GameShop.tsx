@@ -1,5 +1,7 @@
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { games, type Game } from '../data/games';
+import { kits, shots, shotOrder } from '../games/football/shots';
+import Svg, { Path } from 'react-native-svg';
 import { spikeOrder, spikes } from '../games/volleyball/spikes';
 import { SpikeIcon } from '../components/volleyball/SpikeIcon';
 import { LudoStyles, useLudoLook } from '../components/ludo/LudoStyles';
@@ -62,11 +64,53 @@ function Options({
 
 function Equipment({ game, item }: { game: Game; item: (id: SkinId) => ReactNode }) {
   const { gear, wear } = useWallet();
+  if (game.slug === 'football')
+    return (
+      <>
+        <Options
+          title="Team kit"
+          items={(Object.keys(kits) as (keyof typeof kits)[]).map((kit) => ({
+            label: kit,
+            active: gear.kit === kit,
+            select: () => wear({ kit }),
+            preview: (
+              <Svg width={66} height={62} viewBox="0 0 64 64">
+                <Path
+                  d="M21 5L8 11 1 26 13 32 17 25V58H47V25L51 32 63 26 56 11 43 5Q32 16 21 5Z"
+                  fill={kits[kit].shirt}
+                  stroke="#ffffff"
+                  strokeWidth={2}
+                />
+                <Path
+                  d="M21 5Q32 20 43 5M17 51H47M3 23L14 29M50 29L61 23M26 22H38L30 40"
+                  fill="none"
+                  stroke={kits[kit].trim}
+                  strokeWidth={4}
+                />
+              </Svg>
+            ),
+          }))}
+        />
+        <Text style={s.copy}>
+          All shots are unlocked. Hold Shoot and drag to switch or press 1–9 or 0. Powers recharge in seven seconds.
+        </Text>
+        <Options
+          title="Shot powers"
+          items={shotOrder.map((shot) => ({
+            label: shot,
+            active: gear.shot === shot,
+            select: () => wear({ shot }),
+            description: shots[shot],
+            preview: <SpikeIcon football power={shot} size={62} />,
+          }))}
+        />
+      </>
+    );
   if (game.slug === 'volleyball')
     return (
       <>
         <Text style={s.copy}>
-          All spikes are unlocked. Hold Spike and drag to switch in a match, or press 1–8.
+          All spikes are unlocked. Hold Spike and drag to switch in a match, or press 1–9 or 0.
         </Text>
         <Options
           title="Spike powers"

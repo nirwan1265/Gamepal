@@ -2,6 +2,76 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-19T00:57:12-05:00 — Codex
+
+- Added Outdoor and local 2v2 Volleyball with a seeded engine, animated studio characters, dotted serve aim, switchable controls, keyboard support and solo stats. See docs/VOLLEYBALL_RULESET.md.
+- Verified TypeScript, 329 tests, Pages and native exports. Chrome checks covered the saved character, simultaneous touch input, jump serve, dive, control persistence, quit confirmation, scoring through replay and stats. Video playback was unavailable. Next, test thumb reach, timing and graphics performance on physical iOS and Android phones.
+
+### 2026-12-19T00:29:52-05:00 — Codex
+
+- Added a profile character studio with 12 editable presets, a rotatable expo-gl model, appearance and outfit controls, and one saved look per player through the existing save store. Card and board games retain their comic seats. See docs/VISUAL_ASSETS.md for thumbnail generation.
+- Verified TypeScript, 319 tests, all three platform exports and 49 generated thumbnails. Chrome checks covered phone and desktop layouts, rotation, save, reload, reset and unsaved exit. Next, check frame rate and garment fit on physical iOS and Android devices. Purchases and outdoor game integration remain future work.
+
+### 2026-12-19T00:01:25-05:00 — Codex
+
+- Enabled GitHub Pages and added a guest-only workflow for pushes to main. The README links to https://nirwan1265.github.io/Gamepal/. The Pages export sets the /Gamepal base path and copies the app shell to 404.html for nested links. Emulator accounts and remote play remain local development features.
+- Verified TypeScript, 317 tests and the Pages export in Chrome, including a Chess move, a nested route reload, guest profile and Marriage deal. Next, check mobile touch and audio on the hosted site.
+
+### 2026-12-18T23:53:17-05:00 — Codex
+
+- Added guest profiles, XP and achievements. The opt-in local Firebase pilot supports verified test email, simulated web providers, ID-based friends, invitations, Chess with server-validated moves, save recovery, conflicts and deletion. See `docs/ACCOUNT_PILOT.md`.
+- Verified TypeScript, 317 tests, Expo web/iOS/Android exports, the emulator integration test and two-session Chrome play through checkmate. Also checked simulated social logins, Google linking, fresh-browser recovery and deletion. Live credentials, secure production storage, real-device testing and store disclosures remain open. Next, playtest the local pilot with disposable accounts.
+
+### 2026-12-18T23:20:20-05:00 — Codex
+
+- Board player labels match piece colors. Joker waits for human pair selection on the deal and after matching draws. Drag or tap Discard to send pairs face up to scattered positions.
+- Verified TypeScript, 315 tests including full manual local games, web export and Chrome checks of five board games and Joker at 844×390 and 568×320. Next, check pair drags on physical phones.
+
+### 2026-12-18T22:51:08-05:00 — Codex
+
+- All fourteen games share the Snakes & Ladders setup layout through `src/components/GameSetup.tsx`. Flash and In Between use a seat-count dropdown. Removed the separate landing button from Snakes & Ladders.
+- Verified TypeScript, 312 tests and web, iOS and Android exports. Chrome checks covered solo and local starts across all games, a manual token tap and invalid In Between boot recovery. Next, check setup scrolling and drag comfort on physical phones.
+
+### 2026-12-18T22:41:46-05:00 — Codex
+
+- Kitti groups land directly on the table and fly to the winning seat’s stack. Removed routine hand reveal prompts from all nine card games, including shared-device play. Flash peeks, private side shows and Marriage’s Tiplu peek remain separate.
+- Verified TypeScript, 312 tests, web and both native exports, all nine local openings and a full solo Kitti deal in Chrome. Next, check Kitti drops and immediate local handoffs on physical phones.
+
+### 2026-12-18T22:34:16-05:00 — Codex
+
+- Snakes & Ladders has separate setup, nine fixed layouts (100/250/500 × Easy/Medium/Hard), three SVG board themes, Ludo pieces, tappable seats and automatic turn tracking. Hard keeps moving heads. The app now depends on react-native-svg.
+- Verified TypeScript, 312 tests including seeded races on all nine layouts, and Expo exports for web, Android and iOS. Chrome checks covered all three lengths, small landscape and portrait layouts, dice throws, automatic scrolling after a manual pan and a token drag. Next, check touch and scrolling on physical devices.
+
+### 2026-12-18T22:19:39-05:00 — Codex
+
+- Ludo and Snakes & Ladders share an instant Roll button and repeating Auto rolls. Manual cup throws keep their physics. Token selection and Auto-move are independent of rolling.
+- Verified TypeScript, 312 tests, web and both native exports. Chrome checks covered one roll, repeated rolls, stopping Auto and shaking both cups. Next, test control spacing and touch on phones.
+
+### 2026-12-18T22:14:21-05:00 — Codex
+
+- All fourteen games use `useGameMenu` for Back and Settings. Quitting active play requires Yes. The menu pauses new computer turns and replaces in-play exit controls. Ludo token options and the Kitti and In Between pot splits are in Settings.
+- Verified TypeScript, 312 tests and Expo exports for web, Android and iOS. Chrome touch checks covered Back, No and Settings → Quit game → Yes in all fourteen games, plus Ludo token positions and browser Back from a menu launch. Next, check native hardware Back and swipe navigation on phones.
+
+### 2026-12-18T22:03:21-05:00 — Codex
+
+- Replaced the Ludo and Snakes turn banners with seat highlights, a numeric roll and Auto. The die tumbles in the cup until release and carries its pose and pip layout into flight. Auto rolls for human seats and leaves piece selection and Snakes Auto-move unchanged.
+- Verified TypeScript, 312 tests, web and both native exports. Chrome checks covered holding through a pause, release, manual moves, automatic rolling and switching it off. Next, check grip and readability on physical phones.
+
+### 2026-12-18T21:54:07-05:00 — Codex
+
+- Added tap and shake rolls to Ludo and Snakes & Ladders. A pause or lift releases the die. Speed and direction drive the tumble, wall rebounds and settling while each game keeps its original random draw.
+- Verified TypeScript, 310 tests and web, iOS and Android exports. Chrome checks covered pause and lift, emulated touch and cancellation, landscape tap, reduced motion and Hard manual play. Next, check the release delay and haptics on physical phones.
+
+### 2026-12-18T21:39:15-05:00 — Codex
+
+- Raised the shared landscape card hand onto the lower rail. Call Break and 29 now place cards by relative seat directly on the theme and collect each trick into a face-down stack at the winner.
+- Verified TypeScript, 306 tests and web, Android and iOS exports. Played Call Break through collection in Chrome and checked 568×320, 844×390 and 1280×680. Next, verify physical phone drags and 29 handoffs.
+
+### 2026-12-18T21:31:11-05:00 — Codex
+
+- Ludo setup saves Original, Palace or Slate and Round, Crown, Pawn or Dharahara independently. Removed visible token codes while retaining stack counts and accessibility labels.
+- Verified TypeScript, 306 tests, web and native exports, phone-sized Chrome setup persistence, four- and six-player layouts and dice taps. Next, check piece visibility and dragging on physical phones.
+
 ### 2026-12-18T21:15:08-05:00 — Codex
 
 - Set portrait orientation on phone board-game routes, retained landscape menus and card games, and allowed both orientations on tablet boards. Reduced portrait Ludo margins and moved the live Snakes & Ladders viewport above turn controls.

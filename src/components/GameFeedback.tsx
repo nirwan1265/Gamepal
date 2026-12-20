@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
-type Cue = 'card' | 'chip' | 'dice' | 'piece';
+type Cue = 'card' | 'chip' | 'dice' | 'piece' | 'spike';
 type Preference = 'sound' | 'vibration';
 
 const storageKeys = { sound: 'gamepal.feedback.sound', vibration: 'gamepal.feedback.vibration' };
@@ -23,6 +23,7 @@ export function GameFeedback({ children }: { children: ReactNode }) {
   const card = useAudioPlayer(require('../../assets/sounds/card.wav'));
   const chip = useAudioPlayer(require('../../assets/sounds/chip.wav'));
   const dice = useAudioPlayer(require('../../assets/sounds/dice.wav'));
+  const spike = useAudioPlayer(require('../../assets/sounds/spike.wav'));
   const piece = useAudioPlayer(require('../../assets/sounds/piece.wav'));
 
   useEffect(() => {
@@ -47,7 +48,7 @@ export function GameFeedback({ children }: { children: ReactNode }) {
 
   const cue = useCallback((event: Cue) => {
     if (sound) {
-      const player = { card, chip, dice, piece }[event];
+      const player = { card, chip, dice, piece, spike }[event];
       // Reset before each one-shot cue. Keep web play in the gesture when one is present.
       void player.seekTo(0).catch(() => {});
       player.play();
@@ -58,7 +59,7 @@ export function GameFeedback({ children }: { children: ReactNode }) {
         : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       void pulse.catch(() => {});
     }
-  }, [card, chip, dice, piece, sound, vibration]);
+  }, [card, chip, dice, piece, spike, sound, vibration]);
 
   return <FeedbackContext.Provider value={{ sound, vibration, ready, setPreference, cue }}>
     {children}

@@ -3,8 +3,9 @@ import { Model, tone, tau, type Ring } from './geometry';
 import { details, wrist } from './wardrobe';
 import { head } from './head';
 
-export function buildModel(l: Look) {
+export function buildModel(l: Look, compact = false) {
   const m = new Model();
+  m.compact = compact;
   const { skin, fabric: c, trim: t, outfit: o, build } = l;
   const male = l.frame === 'Male',
     jersey = o === 'Jersey',

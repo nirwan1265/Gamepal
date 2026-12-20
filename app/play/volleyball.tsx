@@ -1,17 +1,21 @@
 import { Component, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   AppState,
   Platform,
   Pressable,
   StyleSheet,
-  Switch,
   Text,
   View,
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { defaults, drawCup, nextRound, type Options, type Cup } from '@/src/games/volleyball/modes';
+import { Setup, Bracket } from '@/src/components/volleyball/Setup';
+import { RunSpeed } from '@/src/components/volleyball/RunSpeed';
+import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
+import { useJoystick } from '@/src/hooks/useJoystick';
 import { useFocusEffect } from 'expo-router';
 import { spikeOrder, type Spike } from '@/src/games/volleyball/spikes';
 import { useWallet } from '@/src/arcade/WalletProvider';
@@ -28,36 +32,46 @@ import { bindings } from '@/src/games/volleyball/input';
 import {
   beginSpike,
   releaseSpike,
+  releaseSet,
+  rallySpeed,
   aimServe,
   court,
   press,
   start,
   step,
   type Action,
+  type TeamSize,
 } from '@/src/games/volleyball/engine';
 
-const controlKey = 'gamepal.volleyball.swap.v1';
-const team = ['Blue', 'Red'];
-function Score({ board: b, compact }: { board: BoardStatus; compact: boolean }) {
+const speedKey = 'gamepal.volleyball.runSpeed.v1';
+
+function Score({ board: b, compact, opponent }: { board: BoardStatus; compact: boolean; opponent: string }) {
   return (
     <View pointerEvents="none" style={s.scoreWrap}>
-      <View
-        style={s.score}
-        accessibilityLiveRegion="polite"
-        accessible
-        accessibilityLabel={`Blue ${b.blue}, Red ${b.red}`}
-      >
-        <Text style={[s.team, { backgroundColor: '#1564de', fontSize: compact ? 15 : 20 }]}>
-          {!b.server ? '● ' : ''}BLUE
+      {b.drill ? (
+        <Text style={[s.team, { backgroundColor: '#141642', fontSize: 16 }]}>
+          {b.drill} practice · {b.success} / {b.reps}
         </Text>
-        <Text style={[s.tally, { fontSize: compact ? 22 : 28 }]}>
-          {b.blue} – {b.red}
-        </Text>
-        <Text style={[s.team, { backgroundColor: '#df254c', fontSize: compact ? 15 : 20 }]}>
-          RED{b.server ? ' ●' : ''}
-        </Text>
-      </View>
-      {b.phase !== 'live' && <Text style={s.set}>FIRST TO {court.points}</Text>}
+      ) : (
+        <View
+          style={s.score}
+          accessibilityLiveRegion="polite"
+          accessible
+          accessibilityLabel={`Blue ${b.blue}, ${opponent} ${b.red}`}
+        >
+          <Text style={[s.team, { backgroundColor: '#1564de', fontSize: compact ? 15 : 20 }]}>
+            {!b.server ? '● ' : ''}BLUE
+          </Text>
+          <Text style={[s.tally, { fontSize: compact ? 22 : 28 }]}>
+            {b.blue} – {b.red}
+          </Text>
+          <Text style={[s.team, { backgroundColor: '#df254c', fontSize: compact ? 15 : 20 }]}>
+            {opponent.toUpperCase()}
+            {b.server ? ' ●' : ''}
+          </Text>
+        </View>
+      )}
+      {!b.drill && b.phase !== 'live' && <Text style={s.set}>FIRST TO {b.points}</Text>}
     </View>
   );
 }
@@ -77,6 +91,68 @@ class CourtBoundary extends Component<{ onFailure: () => void; children: ReactNo
 }
 
 export default function Volleyball() {
+  const [options, configure] = useState<Options>(defaults);
+  const [size, resize] = useState<TeamSize>(3);
+  const [cup, setCup] = useState<Cup>();
+  const [playing, play] = useState(false);
+  const reset = () => {
+    setCup(undefined);
+    play(false);
+  };
+  if (playing)
+    return (
+      <MatchScreen
+        options={options}
+        size={size}
+        cup={cup}
+        setup={reset}
+        advance={() => {
+          if (cup) setCup(nextRound(cup, true));
+          play(false);
+        }}
+      />
+    );
+  if (cup) return <Bracket cup={cup} back={reset} start={() => play(true)} />;
+  return (
+    <Lobby
+      options={options}
+      setOptions={configure}
+      size={size}
+      setSize={resize}
+      play={() => {
+        if (options.format === 'Tournament') setCup(drawCup(options.teams, Date.now()));
+        else play(true);
+      }}
+    />
+  );
+}
+function Lobby(props: Omit<import('react').ComponentProps<typeof Setup>, 'tools'>) {
+  const menu = useGameMenu(false);
+  return <Setup {...props} tools={menu.tools} />;
+}
+function MatchScreen({
+  options,
+  size,
+  cup,
+  setup,
+  advance,
+}: {
+  options: Options;
+  size: TeamSize;
+  cup?: Cup;
+  setup: () => void;
+  advance: () => void;
+}) {
+  const opponent = cup?.field[1] ?? 'Red';
+  const drill = options.format === 'Training';
+  const [reduced, reduce] = useState(false);
+  useEffect(() => {
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then(reduce)
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', reduce);
+    return () => sub.remove();
+  }, []);
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const w = width - insets.left - insets.right,
@@ -86,16 +162,32 @@ export default function Volleyball() {
     [width, height, insets.left, insets.right, insets.bottom],
   );
   const storage = useSaveStore();
+  const [runSpeed, setRunSpeed] = useState(100);
+  const [speedError, setSpeedError] = useState(false);
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(speedKey)
+      .then((raw) => {
+        const value = Number(raw);
+        if (active && value >= 70 && value <= 150) setRunSpeed(value);
+      })
+      .catch(() => {
+        if (active) setSpeedError(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [look, setLook] = useState<Look>();
   const [gl, setGL] = useState<ExpoWebGLRenderingContext>();
   const [error, setError] = useState(false);
-  const [swapped, setSwapped] = useState(false);
+  const [swapped] = useJoystick();
   const {
     data: { training },
     ready,
     saveFailed,
   } = useProgress();
-  const [game, setGame] = useState(() => start(Date.now(), training.ratings, 3));
+  const [game] = useState(() => start(Date.now(), training.ratings, size, options));
   const { gear, wear, ready: walletReady, failed: walletFailed } = useWallet();
   const [board, update] = useState(() => status(game));
   useEffect(() => {
@@ -130,6 +222,7 @@ export default function Volleyball() {
   const vertical = useRef(0),
     keysZ = useRef(0);
   const depth = useCallback(() => keysZ.current || vertical.current, []);
+  const endSet = useCallback((cancel: boolean) => releaseSet(game, cancel), [game]);
   const release = useCallback((cancel: boolean) => releaseSpike(game, cancel), [game]);
   const move = useCallback(() => keyboard.current || analog.current, []);
   const steer = useCallback((axis: number, z: number) => {
@@ -138,7 +231,7 @@ export default function Volleyball() {
   }, []);
   const scene = useRef<ReturnType<typeof createScene> | null>(null);
   const ended = board.phase === 'over';
-  useCompletedGame('volleyball', true, ended ? { won: board.point === 0 } : undefined);
+  useCompletedGame('volleyball', true, ended && !drill ? { won: board.point === 0 } : undefined);
   useEffect(() => {
     let active = true;
     storage
@@ -147,11 +240,6 @@ export default function Volleyball() {
       .then((raw) => {
         if (active) setLook(readLook(raw));
       });
-    AsyncStorage.getItem(controlKey)
-      .then((saved) => {
-        if (active) setSwapped(saved === 'yes');
-      })
-      .catch(() => {});
     const sub = AppState.addEventListener('change', (next) => setForeground(next === 'active'));
     return () => {
       active = false;
@@ -169,14 +257,17 @@ export default function Volleyball() {
   );
   useEffect(() => {
     keyboard.current = keysZ.current = 0;
-    if (paused) release(true);
+    if (paused) {
+      release(true);
+      endSet(true);
+    }
     if (paused || ended || Platform.OS !== 'web') return;
     const held = new Set<string>();
     const key = (e: KeyboardEvent) => {
       const name = bindings[e.code];
       const down = e.type === 'keydown';
-      if (down && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && /^Digit[1-8]$/.test(e.code)) {
-        chooseRef.current(spikeOrder[Number(e.code.slice(-1)) - 1]);
+      if (down && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && /^Digit[0-9]$/.test(e.code)) {
+        chooseRef.current(spikeOrder[(Number(e.code.slice(-1)) + 9) % 10]);
         return;
       }
       if (!name || (down && (e.metaKey || e.ctrlKey || e.altKey))) return;
@@ -195,11 +286,13 @@ export default function Volleyball() {
         keysZ.current = Number(held.has('ArrowDown')) - Number(held.has('ArrowUp'));
       } else if (down) action(name);
       else if (name === 'spike') release(false);
+      else if (name === 'pass') endSet(false);
     };
     const blur = () => {
       held.clear();
       keyboard.current = keysZ.current = 0;
       release(true);
+      endSet(true);
     };
     window.addEventListener('keydown', key);
     window.addEventListener('keyup', key);
@@ -209,7 +302,7 @@ export default function Volleyball() {
       window.removeEventListener('keyup', key);
       window.removeEventListener('blur', blur);
     };
-  }, [paused, action, game, release, ended]);
+  }, [paused, action, game, release, endSet, ended]);
   useEffect(() => {
     if (!gl || !look) return;
     try {
@@ -232,15 +325,25 @@ export default function Volleyball() {
       previous = '',
       point = game.point;
     const tick = (now: number) => {
-      if (last) acc += Math.min(0.1, (now - last) / 1000);
+      // Keep real-time windows for serves, dives and timed powers.
+      const impact = game.impact;
+      const age = impact ? game.time - impact.time : 1;
+      const slow =
+        !reduced &&
+        impact?.perfect &&
+        age < 0.085 &&
+        game.hit === 'Spike' &&
+        !game.pending &&
+        game.shot !== 'Tornado';
+      if (last) acc += Math.min(0.1, (now - last) / 1000) * (slow ? 0.48 : rallySpeed(game));
       last = now;
       while (acc >= court.step) {
-        step(game, move(), depth());
+        step(game, move(), depth(), runSpeed);
         acc -= court.step;
       }
       if (contacts !== game.contacts) {
         contacts = game.contacts;
-        cue('piece');
+        cue(game.hit === 'Spike' ? 'spike' : 'piece');
       }
       if (point !== game.point) {
         point = game.point;
@@ -253,59 +356,55 @@ export default function Volleyball() {
         update(next);
         previous = key;
       }
-      canvas.draw(game, layout);
+      canvas.draw(game, layout, reduced);
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [game, look, gl, paused, layout, cue, ended, move, depth]);
+  }, [game, look, gl, paused, layout, cue, ended, move, depth, runSpeed, reduced]);
 
   return (
     <View style={s.page}>
       <View style={s.surface}>
-        <Valley layout={layout} />
+        <Valley layout={layout} venue={options.venue} />
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <CourtBoundary onFailure={() => setError(true)}>
             <GLView style={StyleSheet.absoluteFill} onContextCreate={setGL} />
           </CourtBoundary>
         </View>
-        <Net layout={layout} />
+        <Net layout={layout} flex={reduced ? 0 : board.flex} />
+        {board.call && (
+          <View
+            pointerEvents="none"
+            style={[
+              s.call,
+              {
+                left: width / 2 + board.call.x * layout.unit * (1 + (0.15 * board.call.z) / 3) - 31,
+                top: Math.max(
+                  48,
+                  layout.ground +
+                    (board.call.z * (board.call.z < 0 ? layout.back : layout.front)) / 3 -
+                    2.17 * layout.unit -
+                    30,
+                ),
+              },
+            ]}
+          >
+            <Text style={s.callText}>{board.call.text}</Text>
+          </View>
+        )}
         <SafeAreaView style={StyleSheet.absoluteFill} pointerEvents="box-none">
           <View style={{ flex: 1 }} pointerEvents="box-none">
-            <Score board={board} compact={h < 445 || w < 500 || board.phase === 'live'} />
-            {board.serving && !board.blue && !board.red && (
-              <View style={[s.formats, w >= 690 ? { top: 5, right: 62 } : { top: 59 }]}>
-                {([3, 2] as const).map((size) => (
-                  <Pressable
-                    key={size}
-                    accessibilityRole="radio"
-                    accessibilityLabel={size + 'v' + size}
-                    aria-checked={game.size === size}
-                    style={[s.format, game.size === size && s.selected]}
-                    onPress={() => {
-                      if (game.phase !== 'serve' || game.contacts || game.size === size) return;
-                      const next = start(game.seed, game.ratings, size);
-                      next.spike = game.spike;
-                      next.aim = game.aim;
-                      next.aimZ = game.aimZ;
-                      setGame(next);
-                      update(status(next));
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontFamily: 'Lilita',
-                        color: game.size === size ? '#171940' : '#fff',
-                        fontSize: 16,
-                      }}
-                    >
-                      {game.size === size ? '✓ ' : ''}
-                      {size}v{size}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
+            <View pointerEvents="none" style={[s.meter, { top: w < 615 ? 59 : 10, left: w < 615 ? 6 : 64 }]}>
+              <View style={[s.fill, { width: `${board.energy}%` }]} />
+              <Text style={s.energy}>Energy {board.energy}</Text>
+            </View>
+            {drill && (
+              <Pressable style={[s.drills, { right: 60 }]} accessibilityRole="button" onPress={setup}>
+                <Text style={s.energy}>Drills</Text>
+              </Pressable>
             )}
+            <Score opponent={opponent} board={board} compact={h < 445 || w < 500 || board.phase === 'live'} />
             <View style={s.buttons} pointerEvents="box-none">
               {menu.tools}
             </View>
@@ -317,6 +416,7 @@ export default function Volleyball() {
                 h={h}
                 onAction={action}
                 onRelease={release}
+                onSetRelease={endSet}
                 onChoose={chooseSpike}
                 onPreview={(spike) => {
                   if (game.aiming) game.aiming.preview = spike;
@@ -331,7 +431,17 @@ export default function Volleyball() {
           <View style={[s.feedback, ended && s.over]} pointerEvents={ended ? 'auto' : 'none'}>
             <View style={s.result}>
               <Text style={s.title}>
-                {ended ? (board.point === 0 ? 'You win!' : 'Red wins') : team[board.point!] + ' scores!'}
+                {drill
+                  ? board.point === 0
+                    ? 'Nice!'
+                    : 'Try again'
+                  : ended
+                    ? board.point === 0
+                      ? cup?.field.length === 2
+                        ? 'Champions!'
+                        : 'You win!'
+                      : opponent + ' wins'
+                    : (board.point === 0 ? 'Blue' : opponent) + ' scores!'}
               </Text>
               {ended && (
                 <>
@@ -343,19 +453,33 @@ export default function Volleyball() {
                       ? 'Progress temporary'
                       : '+' + reward(board.point === 0) + ' ★  ·  ' + training.stars + ' total'}
                   </Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    style={s.restart}
-                    onPress={() => {
-                      Object.assign(game, start(Date.now(), training.ratings, game.size), {
-                        spike: game.spike,
-                      });
-                      vertical.current = analog.current = keyboard.current = keysZ.current = 0;
-                      update(status(game));
-                    }}
-                  >
-                    <Text style={s.restartText}>Play again</Text>
-                  </Pressable>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <Pressable accessibilityRole="button" style={s.restart} onPress={setup}>
+                      <Text style={s.restartText}>Setup</Text>
+                    </Pressable>
+                    {cup ? (
+                      board.point === 0 &&
+                      cup.field.length > 2 && (
+                        <Pressable accessibilityRole="button" style={s.restart} onPress={advance}>
+                          <Text style={s.restartText}>Next round</Text>
+                        </Pressable>
+                      )
+                    ) : (
+                      <Pressable
+                        accessibilityRole="button"
+                        style={s.restart}
+                        onPress={() => {
+                          Object.assign(game, start(Date.now(), training.ratings, game.size, options), {
+                            spike: game.spike,
+                          });
+                          vertical.current = analog.current = keyboard.current = keysZ.current = 0;
+                          update(status(game));
+                        }}
+                      >
+                        <Text style={s.restartText}>Play again</Text>
+                      </Pressable>
+                    )}
+                  </View>
                 </>
               )}
             </View>
@@ -371,17 +495,15 @@ export default function Volleyball() {
       </View>
       {menu.dialog(
         <View style={s.settings}>
-          <View style={s.row}>
-            <Text style={s.settingTitle}>Swap volleyball controls</Text>
-            <Switch
-              accessibilityLabel="Swap volleyball controls"
-              value={swapped}
-              onValueChange={(v) => {
-                setSwapped(v);
-                void AsyncStorage.setItem(controlKey, v ? 'yes' : 'no').catch(() => {});
-              }}
-            />
-          </View>
+          <RunSpeed
+            value={runSpeed}
+            change={(value) => {
+              setRunSpeed(value);
+              setSpeedError(false);
+              void AsyncStorage.setItem(speedKey, String(value)).catch(() => setSpeedError(true));
+            }}
+          />
+          {speedError && <Text accessibilityRole="alert">Couldn’t save running speed on this device.</Text>}
           <Text style={s.explain}>
             Move on the {swapped ? 'left' : 'right'} · Actions on the {swapped ? 'right' : 'left'}
           </Text>
@@ -389,18 +511,20 @@ export default function Volleyball() {
             Drag in any direction to aim or run. Tap Float to serve or Jump then Spike near the top of the toss.
           </Text>
           <Text style={s.explain}>
-            Follow the yellow mark. Bump or Set as the ball drops. Jump at the net to block. Dive for low balls.
+            Use the yellow ring to judge where the ball will land. Tap Set for a quick arc or hold as the pass
+            comes in for up to one second for full height. Jump at the net to block. Dive for low balls.
           </Text>
           <Text style={s.explain}>
             {game.spike} spike · Hold Spike and drag to a power to equip it. You can choose before serving.
           </Text>
           <Text style={s.explain}>
-            Tap Spike to use your equipped power. Hold Spike and steer the dots with the stick, then release
-            before the ball falls. For Thunder, steer for 1.5 seconds after contact.
+            Jump first. Tap Spike at contact or hold to aim and release at contact. Hit above your shoulders to
+            use your power. A late swing hits the net. Perfect timing earns 20 energy. Powers are free. Aim
+            Thunder’s real bolt for 1.5 seconds after contact. Shadow chooses its own landing spot.
           </Text>
           {Platform.OS === 'web' && (
             <Text style={s.explain}>
-              Arrows move and aim · W jump · A dive · S bump / set · D spike · 1–8 select power
+              Arrows move and aim · W jump · A dive · S bump / set · D spike · 1–9 and 0 select power
             </Text>
           )}
         </View>,
@@ -417,15 +541,40 @@ const s = StyleSheet.create({
     userSelect: 'none',
     ...{ touchAction: 'none' },
   },
-  formats: {
+  call: {
     position: 'absolute',
-    alignSelf: 'center',
-    flexDirection: 'row',
-    borderRadius: 22,
-    backgroundColor: '#141642',
+    width: 62,
+    alignItems: 'center',
+    backgroundColor: '#fff6cf',
+    borderColor: '#152467',
+    borderWidth: 2,
+    borderRadius: 14,
+    borderBottomRightRadius: 2,
+    paddingVertical: 3,
   },
-  format: { minHeight: 44, width: 76, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
-  selected: { backgroundColor: '#ffce49' },
+  callText: { fontFamily: 'Lilita', color: '#182467', fontSize: 15 },
+  meter: {
+    position: 'absolute',
+    width: 100,
+    height: 27,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: '#fff7b7',
+    overflow: 'hidden',
+    backgroundColor: '#161643',
+    justifyContent: 'center',
+  },
+  fill: { position: 'absolute', height: '100%', backgroundColor: '#a65806' },
+  energy: { fontFamily: 'Lilita', color: '#fffbd6', textAlign: 'center', fontSize: 14 },
+  drills: {
+    position: 'absolute',
+    top: 4,
+    minWidth: 57,
+    minHeight: 44,
+    borderRadius: 22,
+    backgroundColor: '#1d2159',
+    justifyContent: 'center',
+  },
   buttons: {
     position: 'absolute',
     top: 5,
@@ -479,7 +628,5 @@ const s = StyleSheet.create({
   restartText: { fontFamily: 'Lilita', fontSize: 23, color: '#282053' },
   resultText: { color: '#fff', fontSize: 17, padding: 20, backgroundColor: '#231b57' },
   settings: { backgroundColor: '#fff', borderRadius: 16, padding: 15, gap: 8 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 },
-  settingTitle: { fontSize: 18, fontWeight: '900', color: '#191442', flex: 1 },
   explain: { fontSize: 16, color: '#2c3160', fontWeight: '600' },
 });

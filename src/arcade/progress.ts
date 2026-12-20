@@ -33,7 +33,7 @@ export function recordGame(state: Progress, { slug, solo, won, day, change = 0, 
     net: old.net + (solo ? change : 0),
     wagered: old.wagered + (solo ? wagered : 0),
   };
-  const sports = solo && (slug === 'volleyball' || slug === 'table-tennis');
+  const sports = solo && (slug === 'volleyball' || slug === 'table-tennis' || slug === 'football');
   const next = {
     ...state,
     training: sports ? { ...state.training, stars: state.training.stars + reward(won) } : state.training,

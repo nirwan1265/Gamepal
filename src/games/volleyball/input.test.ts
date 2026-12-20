@@ -26,7 +26,7 @@ describe('Volleyball controls', () => {
     expect(g.aim - 6).toBeCloseTo((full.aim - 6) / 2);
     press(g, 'pass');
     for (let i = 0; i < 60; i++) step(g, half);
-    expect(g.players[0].vx).toBeCloseTo(court.speed / 2);
+    expect(g.players[0].vx).toBeCloseTo(court.speed * court.manualPace * 0.34);
     for (let i = 0; i < 24; i++) step(g, 0);
     expect(g.players[0].vx).toBe(0);
   });

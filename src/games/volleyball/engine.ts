@@ -1,22 +1,42 @@
+import { defaults, difficulties, type Options } from './modes';
 import type { Spike } from './spikes';
 import { diveTime, diveSpeed, digWindow } from './dive';
 import { baseline, type Ratings } from '../../arcade/training';
 // Doubles and trios on a court with lateral (x), height (y) and depth (z) axes. Fixed steps and a seeded opponent keep replays independent of rendering.
 export const court = {
-  id: 'gamepal-volleyball-v2',
-  points: 5,
+  id: 'gamepal-volleyball-v4',
+  points: defaults.points,
+  spikeLine: 1.74,
+  energy: { Bump: 5, Set: 8, Spike: 10, Perfect: 20, Block: 25, Dig: 20 },
+  topspin: 1.4,
+  meteorTime: 1.05,
+  landingTime: 0.26,
   line: 8.5,
   depth: 3,
   net: 2.22,
   radius: 0.265,
   gravity: 10.4,
-  speed: 5.9,
+  speed: 6.35,
+  manualPace: 0.9,
+  playerRing: 0.63,
+  setRing: 0.72,
+  rallyPace: 1.09,
+  passLead: 0.13,
+  quickSetTime: 1.62,
+  setTime: 2.02,
+  fullSetHold: 1,
+  contact: { bump: 1.38, set: 2.23, spike: 2.24 },
+  reach: { bump: 0.74, set: 0.46, spike: 0.52 },
   jump: 1.43,
   air: 0.92,
   step: 1 / 120,
   freeze: 0.45,
   sink: 0.16,
   thunderAim: 1.5,
+  thunderReveal: 0.8,
+  shadowFeint: 1,
+  powerAir: 1.5,
+  burn: 2,
 } as const;
 export type Action = 'pass' | 'jump' | 'spike' | 'dive';
 // Signed horizontal input, from full left (-1) to full right (+1).
@@ -30,6 +50,7 @@ export type Athlete = {
   vx: number;
   stride: number;
   airborne: number;
+  burn: number;
   diving: number;
   z: number;
   vz: number;
@@ -39,9 +60,23 @@ export type Athlete = {
   swing: number;
   intent: Action | null;
   buffer: number;
+  passLead: number;
+  // Keep the contact pose through the follow-through, even as the next player moves.
+  impact: number;
+  impactReach: number;
+  landing: number;
 };
 export type TeamSize = 2 | 3;
 export type Match = {
+  options: Options;
+  energy: number;
+  impact: null | { time: number; x: number; y: number; z: number; perfect: boolean };
+  netHit: null | { time: number; direction: number };
+  pattern: null | { x: number; z: number; count: number };
+  call: null | { id: number; message: string; until: number };
+  ghost: boolean;
+  reps: number;
+  success: number;
   size: TeamSize;
   spike: Spike;
   // Snapshot the move at contact. Changing the default cannot change a shot in flight.
@@ -49,17 +84,32 @@ export type Match = {
   decoyZ: number;
   frozen: number | null;
   // No receiver is assigned until the ball reappears.
-  pending: { kind: 'Shadow' | 'Thunder'; until: number; x: number; z: number } | null;
+  pending:
+    | { kind: 'Shadow'; until: number; x: number; z: number; fromX: number; fromZ: number; phase: number }
+    | { kind: 'Thunder' | 'Meteor'; until: number; x: number; z: number }
+    | null;
+  decoy: { x: number; z: number; fooled: boolean } | null;
   players: Athlete[];
   phase: Phase;
   elapsed: number;
   time: number;
   score: [number, number];
   server: Side;
-  ball: { x: number; y: number; vx: number; vy: number; z: number; vz: number; az: number };
+  ball: {
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    z: number;
+    vz: number;
+    az: number;
+    fall?: number;
+    wave?: { elapsed: number; duration: number; amplitude: number };
+  };
   ratings: Ratings;
   aimZ: number;
-  aiming: null | { x: number; z: number; held: number; released: boolean; preview?: Spike };
+  setCharge: null | { held: number; holding: boolean };
+  aiming: null | { x: number; z: number; held: number; steered: boolean; preview?: Spike };
   aim: number;
   side: Side;
   touches: number;
@@ -72,6 +122,8 @@ export type Match = {
   reaction: number;
   error: number;
   reason: string;
+  feedback: string;
+  feedbackTime: number;
   contacts: number;
   point: Side | null;
 };
@@ -108,6 +160,7 @@ function lineup(server: Side, size: TeamSize) {
       vx: 0,
       stride: 0,
       airborne: 0,
+      burn: 0,
       diving: 0,
       z: serving ? 0 : position.z,
       vz: 0,
@@ -117,22 +170,42 @@ function lineup(server: Side, size: TeamSize) {
       swing: 0,
       intent: null,
       buffer: 0,
+      passLead: 0,
+      impact: 0,
+      impactReach: 0,
+      landing: 0,
     };
   });
 }
 function held(server: Side) {
   return { x: -8.63 * sign(server), y: 1.45, vx: 0, vy: 0, z: 0, vz: 0, az: 0 };
 }
-export function start(seed = 1, ratings: Ratings = baseline, size: TeamSize = 2): Match {
-  return {
+export function start(
+  seed = 1,
+  ratings: Ratings = baseline,
+  size: TeamSize = 2,
+  options: Partial<Options> = {},
+): Match {
+  const g: Match = {
+    options: { ...defaults, ...options },
+    energy: 0,
+    impact: null,
+    netHit: null,
+    pattern: null,
+    call: null,
+    ghost: false,
+    reps: 0,
+    success: 0,
     size,
     spike: 'Normal',
     shot: 'Normal',
     decoyZ: 0,
     frozen: null,
     pending: null,
+    decoy: null,
     ratings: { ...ratings },
     aimZ: 0,
+    setCharge: null,
     aiming: null,
     players: lineup(0, size),
     phase: 'serve',
@@ -153,23 +226,74 @@ export function start(seed = 1, ratings: Ratings = baseline, size: TeamSize = 2)
     reaction: 0,
     error: 0,
     reason: '',
+    feedback: '',
+    feedbackTime: 0,
     contacts: 0,
     point: null,
   };
+  if (practice(g)) feed(g);
+  return g;
+}
+function practice(g: Match) {
+  return g.options.format === 'Training';
+}
+// Each repetition starts from a playable ball. Reuse normal contact, timing and scoring physics.
+function feed(g: Match) {
+  const { drill } = g.options;
+  const p = g.players[0];
+  if (drill === 'Serve') return;
+  if (drill === 'Block') {
+    Object.assign(p, { x: -0.75, z: 0 });
+    const attacker = g.size + 1;
+    Object.assign(g.players[attacker], { x: 2.2, z: 0 });
+    Object.assign(g.players[g.size], { x: 5 + court.reach.set, z: 0 });
+    Object.assign(g.ball, { x: 5, y: court.contact.set, z: 0 });
+    g.touches = 1;
+    launch(g, g.size, 'Set', 1.3, court.setTime, attacker);
+  } else if (drill === 'Spike') {
+    Object.assign(p, { x: -2.6, z: 0 });
+    Object.assign(g.ball, { x: -1.2, y: court.contact.set, z: 0 });
+    g.players[1].x = -1.66;
+    g.players[1].z = 0;
+    g.touches = 1;
+    launch(g, 1, 'Set', -2.6, court.setTime, 0);
+  } else {
+    Object.assign(p, { x: -3, z: 0 });
+    Object.assign(g.ball, { x: -5, y: court.contact.bump, z: 0 });
+    g.players[1].x = -5 - court.reach.bump;
+    g.players[1].z = 0;
+    const t = 1.59;
+    const { vy } = velocity(-5, g.ball.y, 0, t);
+    const arrival = (vy + Math.sqrt(vy * vy + 2 * gravity * (g.ball.y - court.contact.set))) / gravity;
+    launch(g, 1, 'Bump', -5 + ((2 + court.reach.set) * t) / arrival, t, 0);
+  }
 }
 function phase(g: Match, p: Phase) {
   g.phase = p;
   g.elapsed = 0;
 }
 function point(g: Match, winner: Side, reason: string) {
+  g.setCharge = null;
   g.aiming = null;
   g.frozen = null;
   g.pending = null;
+  g.decoy = null;
+  g.call = null;
+  if (practice(g)) {
+    g.reps++;
+    if (!winner) g.success++;
+    g.point = winner;
+    g.reason = reason;
+    g.server = 0;
+    phase(g, 'point');
+    return;
+  }
   g.score[winner]++;
   g.point = winner;
   g.reason = reason;
   g.server = winner;
-  phase(g, g.score[winner] >= court.points ? 'over' : 'point');
+  if (g.score[winner] >= g.options.points) for (const p of g.players) p.burn = 0;
+  phase(g, g.score[winner] >= g.options.points ? 'over' : 'point');
 }
 function reset(g: Match) {
   const s = g.server;
@@ -184,7 +308,10 @@ function reset(g: Match) {
   g.reason = '';
   g.aimZ = s ? (random(g) - 0.5) * 4.6 : 0;
   g.aim = s ? 3.5 + random(g) * 4.4 : 6;
+  g.ghost = false;
+  g.feedbackTime = 0;
   phase(g, 'serve');
+  if (practice(g)) feed(g);
 }
 
 // Rating 50 retains base handling. Only the locally trained athlete receives bonuses.
@@ -206,33 +333,78 @@ export function servePath(g: Match, jump = false) {
     (jump ? 1.09 - 0.07 * bonus(g, 'jump', g.server * g.size) : 1.52) +
     Math.max(0, 5.6 - g.aim) * (jump ? 0.116 : 0.052);
   const az = jump ? 0 : g.aimZ * (1.15 + 1.3 * bonus(g, 'serving', g.server * g.size));
-  return { x, y, ...lateral(0, g.aimZ, duration, az), ...velocity(x, y, target, duration), duration, target };
+  return {
+    x,
+    y,
+    wave: jump ? undefined : floatWave(duration),
+    ...lateral(0, g.aimZ, duration, az),
+    ...velocity(x, y, target, duration),
+    duration,
+    target,
+  };
+}
+function floatWave(duration: number) {
+  return { elapsed: 0, duration, amplitude: 0.17 };
+}
+function swerve(t: number, duration: number) {
+  const u = clamp(t / duration, 0, 1);
+  return Math.sin(2 * Math.PI * u);
+}
+export function ghostHidden(g: Match) {
+  return g.phase === 'live' && g.ghost && g.flight > 0.32 && g.flight < 0.78;
 }
 export function sample(b: Match['ball'], t: number) {
+  const w = b.wave;
+  const curve = w ? w.amplitude * (swerve(w.elapsed + t, w.duration) - swerve(w.elapsed, w.duration)) : 0;
   return {
-    z: b.z + b.vz * t + (b.az * t * t) / 2,
+    z: b.z + b.vz * t + (b.az * t * t) / 2 + curve,
     x: b.x + b.vx * t,
-    y: b.y + b.vy * t - (gravity * t * t) / 2,
+    y: b.y + b.vy * t - ((b.fall ?? gravity) * t * t) / 2,
   };
 }
 export function timeTo(g: Match, y: number) {
-  const { vy, y: h } = g.ball;
-  return (vy + Math.sqrt(Math.max(0, vy * vy + 2 * gravity * (h - y)))) / gravity;
+  const { vy, y: h, fall = gravity } = g.ball;
+  return (vy + Math.sqrt(Math.max(0, vy * vy + 2 * fall * (h - y)))) / fall;
 }
 export function contactHeight(g: Match) {
-  return g.touches === 2 ? 3.42 : g.touches === 1 ? 2.18 : 1.27;
+  return g.touches === 2
+    ? court.jump + court.contact.spike
+    : g.touches === 1
+      ? court.contact.set
+      : court.contact.bump;
 }
+function reach(g: Match) {
+  return g.touches === 2 ? court.reach.spike : g.touches === 1 ? court.reach.set : court.reach.bump;
+}
+// Project the same flight used for floor contact, including depth and lateral drift.
+export function setLanding(g: Match) {
+  return sample(g.ball, Math.max(0, timeTo(g, radius)));
+}
+
+// After a set passes spike height keep the original hand contact point.
+// A net rebound starts a new flight, so never project past its start.
+function interceptTime(g: Match) {
+  const t = timeTo(g, contactHeight(g));
+  return Math.max(g.touches === 2 ? -g.flight : 0, t);
+}
+// Position of the feet for contact in front of the body, separate from floor impact.
 export function intercept(g: Match) {
-  return g.ball.x + g.ball.vx * Math.max(0, timeTo(g, contactHeight(g)));
+  return g.ball.x + g.ball.vx * interceptTime(g) - sign(g.side) * reach(g);
 }
 export function interceptZ(g: Match) {
-  return sample(g.ball, Math.max(0, timeTo(g, contactHeight(g)))).z;
+  return sample(g.ball, interceptTime(g)).z;
 }
 function defender(g: Match) {
   const x = intercept(g),
     z = interceptZ(g);
   const base = g.side * g.size;
-  if (g.size === 2 && g.frozen === null) return base + Number(Math.abs(x) < 3.35);
+  if (g.size === 2 && g.frozen === null) {
+    // On a rotation the helper has already dropped behind the hitter.
+    const [captain, helper] = g.players;
+    if (!g.side && captain.x > -2.45 && helper.x < captain.x)
+      return Number(Math.hypot(x - helper.x, z - helper.z) < Math.hypot(x - captain.x, z - captain.z));
+    return base + Number(Math.abs(x) < 3.35);
+  }
   // Blue's two helpers cover incoming shots. The human still gets first refusal at contact.
   let closest = Infinity,
     receiver = base;
@@ -256,17 +428,68 @@ function launch(
   passTo?: number,
   targetZ = 0,
   az = 0,
+  power: Spike = 'Normal',
 ) {
-  g.aiming = null;
+  // A charged set belongs to the incoming pass. An airborne swing can span a teammate's touch.
+  if (g.setCharge) g.players[0].intent = null;
+  g.setCharge = null;
+  if (id === 0) g.aiming = null;
   const p = g.players[id],
     s = team(g, id);
+  // Resolve the save or block first. Its outgoing ball is independent of the burn.
+  if (g.shot === 'Fire' && g.last !== id) {
+    p.burn = court.burn;
+    p.vx = p.vz = 0;
+  }
+  g.decoy = null;
+  g.ghost = !id && g.options.ghost && (hit === 'Float' || hit === 'Jump serve');
+  g.call = null;
+  g.ball.wave = hit === 'Float' ? floatWave(duration) : undefined;
+  g.ball.fall = gravity;
+  if (hit === 'Spike') {
+    const perfect = id === 0 && spikeContact(g) === 'clean';
+    const { x, y, z } = g.ball;
+    // At the tape the wrist finishes just above the cord. Avoid a huge lob
+    // when a legal overhead hit starts only centimetres from the net.
+    if (id === 0 && y - p.y >= court.spikeLine) g.ball.y = Math.max(y, net + radius + 0.12);
+    g.impact = { time: g.time, x, y: g.ball.y, z, perfect };
+    if (id === 0 && power === 'Tornado') {
+      const shallow = Math.max(1.5, -x * 0.27);
+      target = shallow + random(g) * (7.5 - shallow);
+      targetZ = (random(g) - 0.5) * 4.7;
+      duration = court.powerAir;
+      g.ball.wave = { elapsed: 0, duration, amplitude: targetZ >= 0 ? 1.75 : -1.75 };
+    }
+    if (!id && power !== 'Shadow' && power !== 'Tornado' && power !== 'Thunder' && y - p.y >= court.spikeLine) {
+      const prev = g.pattern;
+      const same = prev && Math.hypot(target - prev.x, targetZ - prev.z) < 1.95;
+      g.pattern = { x: target, z: targetZ, count: same ? Math.min(prev.count + 1, 4) : 1 };
+    }
+  }
+  if (id === 0) {
+    const gain =
+      hit === 'Spike'
+        ? g.ball.y - p.y < court.spikeLine
+          ? 0
+          : g.impact?.perfect
+            ? court.energy.Perfect
+            : court.energy.Spike
+        : hit === 'Float' || hit === 'Jump serve'
+          ? 0
+          : hit === 'Return'
+            ? court.energy.Bump
+            : court.energy[hit];
+    g.energy = Math.min(100, g.energy + gain);
+  }
+  p.impact = g.ball.y - p.y;
+  p.impactReach = (g.ball.x - p.x) * sign(s);
   p.pose = hit;
   p.swing = 0.39;
   p.intent = null;
   g.contacts++;
   g.last = id;
   g.hit = hit;
-  g.shot = id === 0 && hit === 'Spike' ? g.spike : 'Normal';
+  g.shot = power;
   // The illusion shares height and forward speed, but separates into the opposite lane.
   g.decoyZ = g.shot === 'Magic' ? ((targetZ < 0 ? 2.7 : -2.7) - targetZ) / duration : 0;
   g.target = target;
@@ -279,10 +502,27 @@ function launch(
     velocity(g.ball.x, g.ball.y, target, duration),
   );
   g.frozen = g.shot === 'Frost' ? g.size + Math.floor(random(g) * g.size) : null;
-  if (g.shot === 'Shadow' || g.shot === 'Thunder') {
+  // A little extra downward acceleration gives a driven shot topspin while preserving the target.
+  if (hit === 'Spike' && power !== 'Tornado' && g.ball.y - p.y >= court.spikeLine) {
+    g.ball.fall = gravity + court.topspin;
+    g.ball.vy += (court.topspin / 2) * duration;
+  }
+  if (g.shot === 'Shadow' || g.shot === 'Thunder' || g.shot === 'Meteor') {
     const shadow = g.shot === 'Shadow';
-    const until = shadow ? court.sink + 0.75 + random(g) * 1.2 : court.thunderAim;
-    g.pending = { kind: g.shot, until, x: target, z: targetZ };
+    g.pending = shadow
+      ? {
+          kind: 'Shadow',
+          until: court.sink + 0.75 + random(g) * 1.2,
+          fromX: g.ball.x,
+          fromZ: g.ball.z,
+          x: 0.85 + random(g) * (line - 1.7),
+          z: (random(g) * 2 - 1) * (court.depth - 0.4),
+          phase: random(g) * 2 * Math.PI,
+        }
+      : g.shot === 'Meteor'
+        ? { kind: 'Meteor', until: 0.45, x: target, z: targetZ }
+        : { kind: 'Thunder', until: court.thunderAim, x: target, z: targetZ };
+    g.ball.fall = gravity;
     g.receiver = -1;
     g.target = 0;
     Object.assign(g.ball, { vx: 0, vz: 0, az: 0, vy: shadow ? -g.ball.y / court.sink : 16 });
@@ -298,6 +538,15 @@ function assignReceiver(g: Match, passTo?: number) {
   // Seed the opponent’s reaction delay and error for this touch.
   g.reaction = 0.13 + random(g) * 0.22;
   g.error = (random(g) - 0.5) * (g.touches ? 0.42 : 0.98);
+  if (g.side === 1 && !practice(g)) {
+    const plan = difficulties[g.options.difficulty];
+    const familiar = g.hit === 'Spike' && (g.pattern?.count ?? 0) >= 2;
+    g.reaction = Math.max(0.035, g.reaction + plan.delay - (familiar ? plan.anticipate * 0.18 : 0));
+    if (!g.touches) g.error *= plan.error;
+    if (g.ghost) g.reaction += 0.17;
+  }
+  if (!g.side && g.receiver > 0 && g.touches < 2)
+    g.call = { id: g.receiver, message: g.touches ? 'Set!' : 'Mine!', until: g.time + 0.78 };
   // Defenders sometimes commit early to a short or deep attack and need to recover.
   const hit = g.hit;
   if (!g.touches && (hit === 'Spike' || hit === 'Block' || hit === 'Jump serve')) {
@@ -308,35 +557,55 @@ function assignReceiver(g: Match, passTo?: number) {
   }
 }
 
-// Shadow sinks on the hitter's side, crosses below the net, then pops up for a one-second arc.
-// Thunder travels straight up while the attacker steers. Only the reveal starts the defense clock.
+// Sample the same seeded path for the moving shadow and its fading wake.
+export function shadowPosition(p: Extract<NonNullable<Match['pending']>, { kind: 'Shadow' }>, time: number) {
+  const u = clamp((time - court.sink) / (p.until - court.sink), 0, 1);
+  const envelope = Math.sin(Math.PI * u);
+  const turn = u * Math.PI * 6 + p.phase;
+  const x = p.fromX + (p.x - p.fromX) * u + envelope * (1.38 * Math.sin(turn) + 0.42 * Math.sin(turn * 2.7));
+  const z =
+    p.fromZ + (p.z - p.fromZ) * u + envelope * (1.92 * Math.cos(turn * 1.25) + 0.42 * Math.sin(turn * 3));
+  return { x: clamp(x, -line, line), z: clamp(z, -court.depth, court.depth) };
+}
+
 function stepPending(g: Match, move: number, depth: number, dt: number) {
   const pending = g.pending;
   if (!pending) return;
   const b = g.ball;
-  const shadow = pending.kind === 'Shadow';
-  if (shadow) {
+  if (pending.kind === 'Shadow') {
     if (g.flight <= court.sink) b.y = Math.max(0, b.y + b.vy * dt);
-    else {
-      b.y = 0;
-      const remaining = pending.until - g.flight;
-      const fraction = dt / Math.max(dt, remaining + dt);
-      b.x += (pending.x - b.x) * fraction;
-      b.z += (pending.z - b.z) * fraction;
-    }
+    else Object.assign(b, shadowPosition(pending, g.flight), { y: 0 });
   } else {
-    pending.x = clamp(pending.x + move * dt * 6, 0.47, 8.23);
-    pending.z = clamp(pending.z + depth * dt * 5, -2.75, 2.75);
+    if (pending.kind === 'Thunder') {
+      pending.x = clamp(pending.x + move * dt * 6, 0.47, 8.23);
+      pending.z = clamp(pending.z + depth * dt * 5, -2.75, 2.75);
+    }
     b.y += b.vy * dt;
   }
   if (g.flight + 1e-9 < pending.until) return;
   g.pending = null;
   g.flight = 0;
   g.target = pending.x;
-  const y = shadow ? radius : 6.6;
-  Object.assign(b, { x: pending.x, y, z: pending.z }, velocity(pending.x, y, pending.x, shadow ? 1 : 0.78));
+  const { x, z } = pending;
+  const t = pending.kind === 'Meteor' ? court.meteorTime : court.powerAir;
+  if (pending.kind === 'Shadow') {
+    Object.assign(b, { x, y: radius, z }, velocity(x, radius, x, t));
+    // A fooled receiver chases the last bend, then recovers toward the real ball.
+    const bend = shadowPosition(pending, court.sink + (pending.until - court.sink) * 0.63);
+    g.decoy = { x: clamp(bend.x, 0.5, line), z: bend.z, fooled: random(g) < 0.5 };
+  } else {
+    // A gentler acceleration lets the strike descend for the full window without rising first.
+    const y = 5.1,
+      vy = -1.2;
+    Object.assign(b, { x, y, z, vy, fall: (2 * (y + vy * t - radius)) / (t * t) });
+    g.decoy = {
+      x: x < line / 2 ? 5.8 + random(g) * 2.15 : 0.75 + random(g) * 1.95,
+      z: (z > 0 ? -1 : 1) * (0.55 + 1.9 * random(g)),
+      fooled: random(g) < 0.5,
+    };
+  }
   assignReceiver(g);
-  if (shadow) g.reaction += 0.13;
+  if (pending.kind === 'Shadow') g.reaction += 0.13;
 }
 function serve(g: Match, jump: boolean) {
   const { x, y, duration, target, az } = servePath(g, jump);
@@ -355,26 +624,46 @@ export function aimServe(g: Match, delta: number, depth = 0) {
   if (g.phase === 'serve' && !g.server) g.aimZ = clamp(g.aimZ + depth, -2.72, 2.72);
   if (g.phase === 'serve' && !g.server) g.aim = clamp(g.aim + delta, 2.8, 8.24);
 }
-export function beginSpike(g: Match) {
-  if (g.phase !== 'live') {
-    press(g, 'spike');
+function advise(g: Match, message: string) {
+  g.feedback = message;
+  g.feedbackTime = 0.58;
+}
+export function beginSpike(g: Match): void {
+  if (g.phase === 'toss') return press(g, 'spike');
+  const p = g.players[0];
+  if (g.phase !== 'live' || p.burn || p.diving || g.aiming || (p.swing && p.pose === 'Spike')) return;
+  if (!p.airborne) {
+    advise(g, 'Jump first');
     return;
   }
-  const p = g.players[0];
-  if (g.side === 1 || g.last === 0 || p.diving || (g.aiming && !g.aiming.released)) return;
-  press(g, 'spike');
-  g.aiming = { held: 0, released: false, x: clamp(-p.x, 0.47, 8.23), z: p.z };
+  g.setCharge = null;
+  p.swing = 0;
+  p.intent = 'spike';
+  p.buffer = p.airborne;
+  g.aiming = { held: 0, steered: false, x: clamp(-p.x, 0.47, 8.23), z: p.z };
 }
 export function releaseSpike(g: Match, cancel = false) {
   const a = g.aiming;
-  if (!a || a.released) return;
-  if (cancel) {
-    g.aiming = null;
-    if (g.players[0].intent === 'spike') g.players[0].intent = null;
-  } else {
-    a.preview = undefined;
-    a.released = true;
+  if (!a) return;
+  const p = g.players[0];
+  p.intent = null;
+  g.aiming = null;
+  if (cancel || g.phase !== 'live' || !p.airborne) return;
+  // Resolve exactly once, at release. A missed swing cannot catch a later ball.
+  const quality = spikeContact(g);
+  if (quality === 'miss') {
+    p.swing = 0.39;
+    p.pose = 'Spike';
+    p.impact = court.contact.spike;
+    p.impactReach = court.reach.spike;
+    if (!g.side && g.last !== 0) advise(g, g.ball.y - p.y > 3.04 ? 'Too early' : 'Out of reach');
+    return;
   }
+  a.preview = undefined;
+  const path = spikePath(g, a);
+  launch(g, 0, 'Spike', path.target, path.duration, undefined, path.depth, path.az, path.power);
+  if (quality === 'low') advise(g, 'Too late');
+  else if (quality === 'clean') advise(g, 'Perfect!');
 }
 function dive(p: Athlete, dx: number, dz: number) {
   const length = Math.hypot(dx, dz);
@@ -384,8 +673,34 @@ function dive(p: Athlete, dx: number, dz: number) {
   p.intent = 'dive';
   p.buffer = digWindow;
 }
+export function rallySpeed(g: Match) {
+  return g.phase === 'live' &&
+    !g.pending &&
+    g.frozen === null &&
+    g.shot !== 'Shadow' &&
+    g.shot !== 'Thunder' &&
+    g.shot !== 'Tornado' &&
+    g.shot !== 'Meteor' &&
+    !g.players.some((p) => p.diving || p.burn)
+    ? court.rallyPace
+    : 1;
+}
+
+export function releaseSet(g: Match, cancel = false) {
+  if (!g.setCharge) return;
+  const p = g.players[0];
+  if (cancel) {
+    g.setCharge = null;
+    p.intent = null;
+    p.buffer = 0;
+    return;
+  }
+  g.setCharge.holding = false;
+}
+
 export function press(g: Match, action: Action, move: Move = 0, depth = 0) {
   const p = g.players[0];
+  if (p.burn) return;
   if (g.phase === 'serve' && g.server === 0) {
     if (action === 'pass') serve(g, false);
     if (action === 'jump') toss(g);
@@ -401,23 +716,26 @@ export function press(g: Match, action: Action, move: Move = 0, depth = 0) {
     jump(p);
     return;
   }
-  if (action === 'pass') g.aiming = null;
+  if (action === 'spike') return beginSpike(g);
+  if (action === 'pass') {
+    if (g.side || g.last === 0 || p.intent === 'pass' || (g.flight < 0.04 && g.touches !== 1)) return;
+    if (g.touches === 1) g.setCharge = { held: 0, holding: true };
+    g.aiming = null;
+    p.passLead = timeTo(g, (g.touches === 1 ? court.contact.set : court.contact.bump) + p.y);
+  }
   if (action === 'dive') {
     if (p.airborne > 0) return;
     const explicit = !!(move || depth);
     const dx = explicit ? move : intercept(g) - p.x,
       dz = explicit ? depth : interceptZ(g) - p.z;
+    g.setCharge = null;
     return dive(p, dx, dz);
   }
-  if (action === 'spike') {
-    jump(p);
-    g.aiming = null;
-  }
   p.intent = action;
-  p.buffer = action === 'spike' ? 0.77 : 0.48;
+  p.buffer = 0.42;
 }
 
-function movePlayer(g: Match, id: number, dir: number, dz: number, dt: number) {
+function movePlayer(g: Match, id: number, dir: number, dz: number, dt: number, pace = 1) {
   const p = g.players[id],
     side = team(g, id);
   if (id === g.frozen) {
@@ -429,15 +747,26 @@ function movePlayer(g: Match, id: number, dir: number, dz: number, dt: number) {
   p.buffer = Math.max(0, p.buffer - dt);
   if (!p.buffer) p.intent = null;
   p.diving = Math.max(0, p.diving - dt);
+  p.landing = p.airborne > 0 && p.airborne <= dt ? court.landingTime : Math.max(0, p.landing - dt);
   p.airborne = Math.max(0, p.airborne - dt);
   const progress = p.airborne / air;
   p.y = 4 * court.jump * (1 + 0.14 * bonus(g, 'jump', id)) * progress * (1 - progress);
   const slide = diveSpeed(p.diving);
-  const v = scale * (p.diving ? p.direction * slide : dir * speed);
-  const vz = scale * (p.diving ? p.diveZ * slide : dz * speed);
-  p.vz += clamp(vz - p.vz, -dt * 54, dt * 54);
+  const v = scale * (p.diving ? p.direction * slide : dir * speed * pace);
+  const vz = scale * (p.diving ? p.diveZ * slide : dz * speed * pace);
+  // Brake quickly when the thumb eases off, without shortening dives or changing bot motion.
+  const running = id === 0 && !p.diving && !p.airborne && !p.intent;
+  const accel = (current: number, target: number) =>
+    !running ? 54 : current * (target - current) < 0 ? 138 : 44;
+  const ax = dt * accel(p.vx, v);
+  const az = dt * accel(p.vz, vz);
+  p.vz += clamp(vz - p.vz, -az, az);
+  p.vx += clamp(v - p.vx, -ax, ax);
+  if (p.burn > 0) {
+    p.vx = p.vz = 0;
+    return;
+  }
   const z = clamp(p.z + p.vz * dt, -court.depth, court.depth);
-  p.vx += clamp(v - p.vx, -dt * 54, dt * 54);
   // Keep the near corners in the camera while still allowing a run behind the line.
   const limit = 9.21 - Math.max(0, z) * 0.28;
   // Brake before the reaching hands cross the net. Never snap a close diver backwards.
@@ -448,6 +777,26 @@ function movePlayer(g: Match, id: number, dir: number, dz: number, dt: number) {
   p.z = z;
   p.x = next;
 }
+// Pick the least covered of six lanes, excluding a player relocating into a gap.
+function openSpace(g: Match, s: Side, ignore = -1) {
+  let best = { x: 0, z: 0 },
+    score = -1;
+  for (const distance of [1.9, 4.5, 7.1])
+    for (const z of [-1.65, 1.65]) {
+      const x = -sign(s) * distance;
+      let clearance = Infinity;
+      for (let i = s * g.size; i < (s + 1) * g.size; i++) {
+        if (i === ignore) continue;
+        const p = g.players[i];
+        clearance = Math.min(clearance, (x - p.x) ** 2 + (z - p.z) ** 2);
+      }
+      if (clearance > score) {
+        score = clearance;
+        best = { x, z };
+      }
+    }
+  return best;
+}
 function cpu(g: Match, id: number) {
   const p = g.players[id],
     s = team(g, id),
@@ -455,11 +804,16 @@ function cpu(g: Match, id: number) {
   const position = formation[g.size][id % g.size];
   let dest = -position.x * d;
   let depth = position.z;
-  if (g.frozen === id) return [0, 0] as const;
-  if (g.receiver === id && g.flight > g.reaction) {
+  if (g.frozen === id || p.burn > 0) return [0, 0] as const;
+  const plan = difficulties[g.options.difficulty];
+  if (g.receiver === id && g.flight > g.reaction && !ghostHidden(g)) {
     const t = timeTo(g, contactHeight(g));
-    dest = intercept(g) + g.error;
+    dest = intercept(g) + g.error * 0.4;
     depth = interceptZ(g);
+    if (g.decoy?.fooled && g.flight < (g.shot === 'Thunder' ? court.thunderReveal : court.shadowFeint)) {
+      dest = g.decoy.x - d * court.reach.bump;
+      depth = g.decoy.z;
+    }
     if (g.shot === 'Magic' && t > 0.23) depth += g.decoyZ * (g.flight + t);
     if (g.touches === 2 && t < 0.45 && t > 0) {
       jump(p);
@@ -473,48 +827,118 @@ function cpu(g: Match, id: number) {
       Math.hypot(p.x - dest, p.z - depth) > 1.22
     ) {
       dive(p, dest - p.x, depth - p.z);
-    } else if (g.touches < 2 && !p.diving && t < 0.19) {
+    } else if (g.touches < 2 && !p.diving && t < court.passLead && p.intent !== 'pass') {
+      p.passLead = t;
       p.intent = 'pass';
       p.buffer = 0.24;
     }
-  } else if (s === 1 && id === g.size + 1 && g.side === 0 && g.touches === 2 && g.error > 0.136) {
+  } else if (
+    s === 1 &&
+    id === g.size + 1 &&
+    g.side === 0 &&
+    g.touches === 2 &&
+    g.error > (0.5 - plan.block) * 0.42
+  ) {
     dest = 0.71;
     depth = interceptZ(g);
-    if (timeTo(g, 3.42) < 0.26) jump(p);
+    if (timeTo(g, contactHeight(g)) < 0.26) jump(p);
   } else if (g.size === 3 && id % g.size === 1 && g.side === s && g.touches === 2) {
     // Clear the attack lane after a set.
     dest = -3.9 * d;
     depth = interceptZ(g) > 0 ? -1.7 : 1.7;
-  } else if (g.size === 2 && s === 0 && ((g.side === 0 && g.touches === 2) || g.players[0].x > -2.45))
-    dest = -5.4;
+  } else if (g.size === 2 && s === 0 && g.side === 0 && g.touches === 2) dest = -5.4;
+  else if (s === 0 && g.side === 1 && !practice(g)) {
+    const human = g.players[0];
+    if ((g.size === 3 && id === 2) || (g.size === 2 && human.x > -2.45)) {
+      // Cover behind an approaching attacker and rotate across the open back lane.
+      dest = -6.1;
+      depth = human.z > 0 ? -1.65 : 1.65;
+    } else if (g.size === 3 && id === 1 && human.x > -3.2) {
+      dest = -3.8;
+      depth = human.z > 0 ? -1.45 : 1.45;
+    }
+  } else if (s === 1 && g.side === 0 && g.pattern && g.pattern.count >= 2 && !practice(g)) {
+    const read = plan.anticipate;
+    if (Math.abs(g.pattern.x - position.x) < 2.7) {
+      dest += (g.pattern.x + court.reach.bump - dest) * read;
+      depth += (g.pattern.z - depth) * read;
+    }
+  }
   return [clamp((dest - p.x) * 5, -1, 1), clamp((depth - p.z) * 5, -1, 1)] as const;
 }
 export function spikeTarget(spike: Spike, x: number) {
   return spike === 'Drop' ? clamp(x, 0.72, 1.85) : clamp(x, 0.47, 8.23);
 }
-// Compute a ballistic shot from the contact point, including clearance over the tape.
-export function spikePath(g: Match) {
+// Signed jump velocity matters even at the same contact height.
+function rise(p: Athlete) {
+  return p.airborne ? (2 * p.airborne) / air - 1 : 0;
+}
+export function spikeContact(g: Match) {
   const b = g.ball,
-    p = g.players[0],
-    a = g.aiming;
-  const aimed = a && a.held >= 0.12;
-  const power = a?.preview ?? g.spike;
-  const target = spikeTarget(power, aimed ? a.x : -p.x);
-  const depth = aimed ? a.z : p.z;
+    p = g.players[0];
+  const height = b.y - p.y;
+  const offset = Math.hypot(b.x - p.x - court.reach.spike, b.z - p.z);
+  if (
+    g.side ||
+    g.last === 0 ||
+    g.pending ||
+    p.burn ||
+    !p.airborne ||
+    p.y < 0.24 ||
+    b.x >= 0 ||
+    g.flight < 0.115 ||
+    offset > 0.82 ||
+    b.x < p.x - 0.1 ||
+    height < 1.22 ||
+    height > 3.04
+  )
+    return 'miss';
+  if (height < court.spikeLine) return 'low';
+  if (offset > 0.22) return 'wide';
+  if (Math.abs(height - court.contact.spike) > 0.18 || Math.abs(rise(p)) > 0.35) return 'normal';
+  return 'clean';
+}
+// Every reachable hit above the line uses the selected shot. Precision only affects the bonus.
+export function spikePath(g: Match, a = g.aiming) {
+  const b = g.ball,
+    p = g.players[0];
+  const quality = spikeContact(g);
+  const overhead = quality === 'clean' || quality === 'normal' || quality === 'wide';
+  const power = overhead ? (a?.preview ?? g.spike) : 'Normal';
+  const height = b.y - p.y;
+  const lift = rise(p);
+  const aim = a?.x ?? -p.x;
+  const depth = clamp((a?.z ?? p.z) + (quality === 'wide' ? (b.z - p.z) * 1.1 : 0), -2.8, 2.8);
+  let target = spikeTarget(power, aim);
+  if (quality === 'low') target = Math.min(0.25, -b.x * 0.22);
+  if (overhead && power !== 'Drop')
+    target = spikeTarget(power, target + lift * 1.15 + (height - court.contact.spike) * 0.9);
+  // Deep hits need a little space past the cord, even with a short aim.
+  if (overhead) target = Math.max(target, -b.x * 0.17);
   const range = Math.hypot(target - b.x, depth - b.z);
-  const f = clamp(-b.x / (target - b.x), 0.02, 0.98);
+  // Compute clearance at the actual crossing, after aim and jump momentum.
+  const f = clamp(-b.x / (target - b.x), 0.001, 0.999);
+  const y = overhead ? Math.max(b.y, net + radius + 0.12) : b.y;
   const clear = Math.sqrt(
-    Math.max(0, (2 * (net + radius + 0.08 - b.y * (1 - f) - radius * f)) / (gravity * f * (1 - f))),
+    Math.max(0, (2 * (net + radius + 0.08 - y * (1 - f) - radius * f)) / (gravity * f * (1 - f))),
   );
-  const duration =
-    Math.max(
-      Math.min(clear, 1.52),
-      clamp(range / 11.5, 0.72, 1.34) * (1 - 0.18 * bonus(g, 'power')) * (power === 'Fire' ? 0.73 : 1),
-    ) + (power === 'Banana' ? 0.1 : 0);
+  // Carry some of the jump's vertical speed into the outgoing arc. The flight
+  // time fixes vertical velocity for the chosen landing spot under gravity.
+  const arc = overhead ? 1 + 0.2 * lift : 1;
+  let duration =
+    clamp(range / 11.5, 0.72, 1.34) * (1 - 0.18 * bonus(g, 'power')) * (power === 'Fire' ? 0.73 : 1) * arc +
+    (power === 'Banana' ? 0.1 : 0);
+  if (overhead) duration = Math.max(duration, clear + 0.38 * Math.max(0, lift));
+  if (quality === 'low') duration = clamp(0.46 + 0.17 * (height - 1.6) + 0.12 * lift, 0.32, 0.57);
+  const fall = overhead ? gravity + court.topspin : gravity;
+  const v = velocity(b.x, y, target, duration);
   return {
+    power,
     x: b.x,
-    y: b.y,
-    ...velocity(b.x, b.y, target, duration),
+    y,
+    ...v,
+    fall,
+    vy: v.vy + ((fall - gravity) * duration) / 2,
     // At mid-flight the curved shot bows up to two units toward the open lane.
     ...lateral(
       b.z,
@@ -532,8 +956,7 @@ function hitBall(g: Match, id: number, move: Move) {
     s = team(g, id),
     d = sign(s),
     b = g.ball;
-  const dist = Math.hypot(p.x - b.x, p.z - b.z);
-  if (g.last === id || id === g.frozen || g.flight < 0.115) return;
+  if (g.last === id || id === g.frozen || p.burn > 0 || g.flight < 0.115) return;
   if (
     !g.touches &&
     p.airborne &&
@@ -546,7 +969,11 @@ function hitBall(g: Match, id: number, move: Move) {
     (g.hit === 'Spike' || g.hit === 'Return')
   ) {
     b.x = 0.61 * d;
-    launch(g, id, 'Block', d * (1.7 + random(g) * 2), 0.65);
+    const timed = Math.abs(rise(p)) < 0.32;
+    const distance = timed ? 1.3 + random(g) * 5.8 : clamp(Math.abs(g.players[g.last].x), 1.5, 7.9);
+    const lane = timed ? (random(g) - 0.5) * 5.2 : b.z;
+    launch(g, id, 'Block', d * distance, 0.58 + distance * 0.045, undefined, lane);
+    if (!id) advise(g, timed ? 'Angle block!' : 'Block');
     return;
   }
   if (b.x * d > 0 || b.vy > 0 || !p.intent || p.swing > 0.23) return;
@@ -556,12 +983,12 @@ function hitBall(g: Match, id: number, move: Move) {
   const partner =
     g.size === 2 ? id ^ 1 : g.touches === 0 ? base + (id === base + 1 ? 2 : 1) : base + Number(id === base);
   const strike =
-    (!g.aiming || g.aiming.released || id !== 0) &&
+    id !== 0 &&
     p.intent === 'spike' &&
     p.y > 0.32 &&
-    dist < 1.35 &&
-    b.y > p.y + 1.49 &&
-    b.y < p.y + 2.59;
+    Math.hypot(p.x + d * court.reach.spike - b.x, p.z - b.z) < 0.82 &&
+    b.y > p.y + 1.55 &&
+    b.y < p.y + court.contact.spike;
   // Sweep a narrow reach along the extended arms instead of catching behind the diver.
   let dig = false;
   if (p.intent === 'dive' && b.y < 1.14) {
@@ -570,71 +997,136 @@ function hitBall(g: Match, id: number, move: Move) {
     const along = clamp(dx * p.direction + dz * p.diveZ, 0, Math.min(1.22, (diveTime - p.diving) * 10));
     dig = Math.hypot(dx - along * p.direction, dz - along * p.diveZ) < 0.57;
   }
+  const setting = g.touches === 1;
+  const expected = setting ? court.contact.set : court.contact.bump;
+  const contactX = p.x + d * (setting ? court.reach.set : court.reach.bump);
   const pass =
     p.intent === 'pass' &&
-    dist < 1.2 + 0.3 * bonus(g, 'receiving', id) &&
-    b.y < (g.touches === 1 ? 2.38 : 1.86) + p.y + 0.21 * bonus(g, 'receiving', id);
+    Math.hypot(contactX - b.x, p.z - b.z) < 0.63 + 0.3 * bonus(g, 'receiving', id) &&
+    b.y <= expected + p.y + 0.055 &&
+    b.y > expected + p.y - 0.68;
   if (!strike && !dig && !pass) return;
-  if (strike || g.touches === 2) {
-    if (id === 0 && strike) {
-      const path = spikePath(g);
-      launch(g, id, 'Spike', path.target, path.duration, undefined, path.depth, path.az);
-      return;
-    }
-    const aim = move;
-    const deep = id === 0 ? (aim > 0 ? 8.18 : aim < 0 ? 2.24 : 5.4) : 2.4 + random(g) * 5.75;
-    const range = Math.abs(b.x) + deep;
-    const duration = strike ? clamp(range / 11.5, 0.72, 1.34) : 1.6;
+  if (strike || (dig && g.touches === 2)) {
+    const aimOpen = s === 1 && strike && !practice(g) && random(g) < difficulties[g.options.difficulty].aim;
+    const open = aimOpen ? openSpace(g, 0) : null;
+    const deep = open
+      ? Math.abs(open.x)
+      : id === 0
+        ? move > 0
+          ? 8.18
+          : move < 0
+            ? 2.24
+            : 5.4
+        : 2.4 + random(g) * 5.75;
+    const duration = strike ? clamp((Math.abs(b.x) + deep) / 11.5, 0.72, 1.34) : 1.6;
     launch(
       g,
       id,
-      strike ? 'Spike' : dig ? 'Dig' : 'Return',
+      strike ? 'Spike' : 'Dig',
       deep * d,
       duration,
       undefined,
-      id === 0 ? p.z : (random(g) - 0.5) * 4.8,
+      open?.z ?? (id === 0 ? p.z : (random(g) - 0.5) * 4.8),
     );
-  } else {
-    // Aim at the teammate's contact point, compensating for the rest of the descent.
-    const height = g.touches === 0 ? 2.18 : 3.42;
-    const attack = g.size === 3 && partner === 0 ? clamp(-g.players[0].x - 2, 2.02, 6.9) : 2.02;
-    const dest = g.touches === 0 ? (partner % g.size === 1 ? -1.75 : -4.5) * d : -attack * d;
-    const duration = g.touches === 0 ? 1.62 : 1.76;
-    const { vy } = velocity(b.x, b.y, dest, duration);
-    const arrival = (vy + Math.sqrt(Math.max(0, vy * vy + 2 * gravity * (b.y - height)))) / gravity;
-    launch(
-      g,
-      id,
-      dig ? 'Dig' : g.touches === 0 ? 'Bump' : 'Set',
-      b.x + ((dest - b.x) * duration) / arrival,
-      duration,
-      partner,
-      b.z +
-        (((g.touches === 0
-          ? 0
-          : clamp(g.players[partner].z, -2, 2) + g.error * (1 - bonus(g, 'receiving', id))) -
-          b.z) *
-          duration) /
-          arrival,
-    );
+    return;
   }
+
+  // Lead is measured on the press. Reaching the ball low also costs lift,
+  // even if the button was pressed at the right time from too far away.
+  const low = Math.min(0, (b.y - expected - p.y) / Math.max(3, -b.vy));
+  const error = dig ? 0 : (p.passLead - court.passLead + low) / (1 + bonus(g, 'receiving', id) * 0.22);
+  const early = clamp((error - 0.045) / 0.21, 0, 1),
+    late = clamp((-error - 0.04) / 0.145, 0, 1);
+  const lift = 1 - 0.62 * early - 0.75 * late;
+  const push = d * late * (7 + 0.26 * Math.abs(b.vx));
+  const returning = g.touches === 2;
+  if (!id && !dig)
+    advise(
+      g,
+      early > 0.2
+        ? 'Early · Soft'
+        : late > 0.2
+          ? 'Late · Forward'
+          : returning
+            ? 'Good return'
+            : setting
+              ? 'Good set'
+              : 'Good bump',
+    );
+
+  // Give the human a reachable landing spot even when the setter is deep in
+  // the court. Bots still approach the ball at the projected contact height.
+  const humanSet = setting && partner === 0;
+  const height = setting ? court.contact.spike + court.jump : court.contact.set;
+  const runner = g.players[0];
+  const approachingNet = humanSet && runner.vx > 0.7 && runner.x < -2.4;
+  const attack = approachingNet
+    ? clamp(-runner.x - 2.6, 1.8, 5.5)
+    : g.size === 3 && partner === 0
+      ? clamp(-g.players[0].x - 2, 2.02, 6.9)
+      : 2.02;
+  const dest =
+    (returning
+      ? move > 0
+        ? 8.18
+        : move < 0
+          ? 2.24
+          : 5.4
+      : setting
+        ? -attack + (humanSet ? 0 : court.reach.spike)
+        : (partner % g.size === 1 ? -1.75 : -4.5) + court.reach.set) * d;
+  const fraction = id === 0 && g.setCharge ? g.setCharge.held / court.fullSetHold : 1;
+  const setTime = court.quickSetTime + (court.setTime - court.quickSetTime) * fraction;
+  const duration = returning ? 1.6 : setting ? setTime : 1.59;
+  const { vy } = velocity(b.x, b.y, dest, duration);
+  const arrival =
+    returning || humanSet
+      ? duration
+      : (vy + Math.sqrt(Math.max(0, vy * vy + 2 * gravity * (b.y - height)))) / gravity;
+  const lane = returning
+    ? p.z
+    : setting
+      ? clamp(g.players[partner].z + (approachingNet ? runner.vz * 0.24 : 0), -2, 2) +
+        g.error * (1 - bonus(g, 'receiving', id))
+      : 0;
+  const upward = vy * lift;
+  const flight = (upward + Math.sqrt(upward * upward + 2 * gravity * (b.y - radius))) / gravity;
+  const forward = ((dest - b.x) / arrival) * (1 - 0.34 * early - late) + push;
+  launch(
+    g,
+    id,
+    returning ? 'Return' : dig ? 'Dig' : setting ? 'Set' : 'Bump',
+    b.x + forward * flight,
+    flight,
+    returning ? undefined : partner,
+    b.z + ((lane - b.z) * flight) / arrival,
+  );
 }
 
-export function step(g: Match, move: Move, depth = 0) {
+export function step(g: Match, move: Move, depth = 0, runSpeed = 100) {
   depth = clamp(depth, -1, 1);
   move = clamp(move, -1, 1);
   const dt = court.step;
   if (g.phase === 'over') return;
+  g.feedbackTime = Math.max(0, g.feedbackTime - dt);
+  for (const p of g.players) if (p.burn > 0) p.burn = p.burn <= dt + 1e-9 ? 0 : p.burn - dt;
   g.time += dt;
   g.elapsed += dt;
   if (g.phase === 'point') {
-    for (const [id, p] of g.players.entries()) if (p.diving) movePlayer(g, id, 0, 0, dt);
-    if (g.elapsed > 1.45) reset(g);
+    // Let a failed attack fall back off the mesh during the score beat.
+    if (g.reason === 'Net' && g.ball.y > radius) {
+      Object.assign(g.ball, sample(g.ball, dt));
+      g.ball.vy -= gravity * dt;
+      g.ball.y = Math.max(radius, g.ball.y);
+    }
+    for (const [id, p] of g.players.entries())
+      if (p.diving || p.airborne || p.landing || p.swing) movePlayer(g, id, 0, 0, dt);
+    if (g.elapsed > 1.14) reset(g);
     return;
   }
   if (g.phase === 'serve') {
     if (!g.server) aimServe(g, move * dt * 4.3, depth * dt * 4.3);
-    else if (g.elapsed > 1.28) {
+    else if (g.elapsed > 1.04) {
       if (random(g) > 0.72) toss(g);
       else serve(g, false);
     }
@@ -649,37 +1141,125 @@ export function step(g: Match, move: Move, depth = 0) {
     return;
   }
   g.flight += dt;
+  const charge = g.setCharge;
+  if (charge?.holding) {
+    charge.held = Math.min(court.fullSetHold, charge.held + dt / rallySpeed(g));
+    g.players[0].buffer = 0.42;
+    // Readying the hands early is intentional on a sustained set. Late presses still lose lift.
+    if (charge.held >= 0.15) g.players[0].passLead = Math.min(court.passLead, g.players[0].passLead);
+  }
   if (g.frozen !== null && g.flight + 1e-9 >= court.freeze) g.frozen = null;
   const a = g.aiming;
-  if (a && !a.released) {
+  if (a) {
     a.held += dt;
-    if (a.held >= 0.12) {
-      a.x = clamp(a.x + move * dt * 18, 0.47, 8.23);
-      a.z = clamp(a.z + depth * dt * 12, -2.75, 2.75);
-    }
+    if (move || depth) a.steered = true;
+    a.x = clamp(a.x + move * dt * 18, 0.47, 8.23);
+    a.z = clamp(a.z + depth * dt * 12, -2.75, 2.75);
   }
-  const lineUp = g.players[0].intent === 'spike' || g.pending?.kind === 'Thunder';
-  movePlayer(g, 0, lineUp ? 0 : move, lineUp ? 0 : depth, dt);
-  if (g.players[0].intent !== 'spike') g.aiming = null;
+  const human = g.players[0];
+  const lineUp = human.intent === 'spike' || g.pending?.kind === 'Thunder';
+  // The mark is where the ball will land. A jump from there needs a short
+  // approach to meet the ball earlier and in front of the hitting shoulder.
+  const approaching = human.airborne > 0 && g.touches === 2 && g.receiver === 0 && !g.side;
+  // A standing third touch needs the forearm position, not the overhead spike intercept.
+  const bump = human.intent === 'pass' && g.touches === 2 && !human.airborne && !g.side;
+  const lowBall = bump ? sample(g.ball, Math.max(0, timeTo(g, court.contact.bump))) : null;
+  const dx = (lowBall ? lowBall.x - court.reach.bump : intercept(g)) - human.x,
+    dz = (lowBall ? lowBall.z : interceptZ(g)) - human.z;
+  const close = Math.hypot(dx, dz);
+  const adjust = human.intent === 'pass' && !g.side && close < 1.2 + 0.3 * bonus(g, 'receiving');
+  let correction = adjust ? 4 : 0;
+  if (approaching && human.intent !== 'pass' && (lineUp || (!move && !depth))) {
+    const mark = setLanding(g);
+    const onMark = Math.hypot(mark.x - human.x, mark.z - human.z) < 0.77;
+    if (close < 0.77 || (onMark && close < 1.65)) correction = 1.1;
+  }
+  // Use one response curve for both axes so small nudges keep their direction.
+  const tilt = Math.min(1, Math.hypot(move, depth));
+  const pace = court.manualPace * (clamp(runSpeed, 70, 150) / 100) * (0.36 + 0.64 * tilt);
+  movePlayer(
+    g,
+    0,
+    correction ? dx * correction : lineUp ? 0 : move,
+    correction ? dz * correction : lineUp ? 0 : depth,
+    dt,
+    correction ? 1 : pace,
+  );
+  if (human.intent !== 'pass') g.setCharge = null;
+  if (human.intent !== 'spike') g.aiming = null;
+  else if (a && !a.steered) {
+    // A neutral stick mirrors the hitter at contact, just like an instant tap.
+    a.x = clamp(-human.x, 0.47, 8.23);
+    a.z = human.z;
+  }
   for (let i = 1; i < g.players.length; i++) movePlayer(g, i, ...cpu(g, i), dt);
   if (g.pending) return stepPending(g, move, depth, dt);
   const b = g.ball,
     old = b.x;
-  Object.assign(b, sample(b, dt));
-  b.vy -= gravity * dt;
-  b.vz += b.az * dt;
-  if (old * b.x <= 0 && Math.abs(old) > 0 && b.y < net + radius) {
-    point(g, opposite(team(g, g.last)), 'Net');
+  // Stop exactly at the floor rather than advancing x and z a fraction
+  // of a step beyond the predicted landing point.
+  const fall = b.fall ?? gravity;
+  const travel = b.y + b.vy * dt - (fall * dt * dt) / 2 <= radius ? clamp(timeTo(g, radius), 0, dt) : dt;
+  const crossing = b.vx ? -old / b.vx : Infinity;
+  const hitsNet = crossing > 0 && crossing <= travel && sample(b, crossing).y < net + radius;
+  Object.assign(b, sample(b, travel));
+  if (b.wave) b.wave.elapsed += travel;
+  b.vy -= fall * travel;
+  b.vz += b.az * travel;
+  if (hitsNet) {
+    g.netHit = { time: g.time, direction: Math.sign(b.vx) };
+    b.wave = undefined;
+    b.x = Math.sign(old) * 0.11;
+    b.vx *= -0.24;
+    b.vy = Math.min(0.8, b.vy * 0.25);
+    b.vz *= 0.35;
+    b.az = 0;
+    g.flight = 0;
+    if (practice(g)) point(g, 1, 'Net');
+    else if (g.touches === 0) point(g, opposite(team(g, g.last)), 'Net');
+    else {
+      g.target = b.x + b.vx * timeTo(g, radius);
+      g.reaction = 0.06;
+      g.aiming = null;
+      advise(g, 'Off the net');
+    }
     return;
   }
   if (b.y <= radius + 1e-9) {
     b.y = radius;
+    if (practice(g)) {
+      const success =
+        g.last === 0 &&
+        ((g.options.drill === 'Serve' && (g.hit === 'Float' || g.hit === 'Jump serve')) ||
+          (g.options.drill === 'Spike' && g.hit === 'Spike') ||
+          (g.options.drill === 'Block' && g.hit === 'Block')) &&
+        b.x > 0 &&
+        b.x <= line &&
+        Math.abs(b.z) <= court.depth;
+      point(g, success ? 0 : 1, success ? 'In' : 'Miss');
+      return;
+    }
     const out = Math.abs(b.x) > line || Math.abs(b.z) > court.depth;
     point(g, out ? opposite(team(g, g.last)) : b.x < 0 ? 1 : 0, out ? 'Out' : 'Grounded');
     return;
   }
   // A human can cover either lane. The partner only commits to assigned balls.
   if (!g.side) hitBall(g, 0, move);
+  if (practice(g)) {
+    if (
+      g.options.drill === 'Set' &&
+      g.last === 0 &&
+      g.hit === 'Set' &&
+      g.flight > 0.15 &&
+      b.vy <= 0 &&
+      b.y >= court.jump + court.contact.spike &&
+      b.x < 0
+    )
+      point(g, 0, 'Set');
+    else if (g.options.drill === 'Block' && g.touches === 2 && g.side && g.receiver > 0)
+      hitBall(g, g.receiver, 0);
+    return;
+  }
   if (g.receiver !== 0 && team(g, g.receiver) === g.side) hitBall(g, g.receiver, 0);
   const blocker = g.size + 1;
   if (g.side === 1 && g.receiver !== blocker && g.players[blocker].airborne) hitBall(g, blocker, 0);

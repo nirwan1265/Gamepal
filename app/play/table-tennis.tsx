@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Platform, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useJoystick } from '@/src/hooks/useJoystick';
 import { useCompletedGame, useProgress } from '@/src/arcade/ProgressProvider';
 import { Lettering, Raised } from '@/src/arcade/Arcade';
 import { reward } from '@/src/arcade/training';
@@ -12,7 +12,6 @@ import { GamePad } from '@/src/components/sports/GamePad';
 import { Table, Rally, geometry, frame } from '@/src/components/table-tennis/Table';
 import { press, start, step, travel, rules, type Shot, type Match } from '@/src/games/table-tennis/engine';
 
-const swaps = 'gamepal.tennis.swap.v1';
 const shots: Shot[] = ['Smash', 'Left', 'Right', 'Drive'];
 const keys: Record<string, Shot> = {
   KeyW: 'Smash',
@@ -68,8 +67,8 @@ export default function TableTennis() {
   const layout = useMemo(() => geometry(width, height), [width, height]);
   const [g] = useState(() => start(Date.now()));
   const [board, show] = useState(() => snapshot(g));
-  const [swapped, swap] = useState(false),
-    [focused, focus] = useState(false),
+  const [swapped] = useJoystick();
+  const [focused, focus] = useState(false),
     [foreground, active] = useState(true);
   const stick = useRef([0, 0]);
   const steer = useCallback((x: number, z: number) => {
@@ -94,9 +93,6 @@ export default function TableTennis() {
   );
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => active(s === 'active'));
-    AsyncStorage.getItem(swaps)
-      .then((v) => swap(v === 'yes'))
-      .catch(() => {});
     return () => sub.remove();
   }, []);
   useEffect(() => {
@@ -104,10 +100,7 @@ export default function TableTennis() {
     const key = (e: KeyboardEvent) => {
       const shot = keys[e.code];
       if (
-        (!shot &&
-          !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(
-            e.code,
-          )) ||
+        (!shot && !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) ||
         e.ctrlKey ||
         e.metaKey ||
         e.altKey
@@ -238,17 +231,6 @@ export default function TableTennis() {
       )}
       {menu.dialog(
         <View style={{ gap: 10 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={s.help}>Swap table tennis controls</Text>
-            <Switch
-              accessibilityLabel="Swap table tennis controls"
-              value={swapped}
-              onValueChange={(v) => {
-                swap(v);
-                void AsyncStorage.setItem(swaps, v ? 'yes' : 'no').catch(() => {});
-              }}
-            />
-          </View>
           <Text style={s.help}>
             Move your blue paddle sideways. Push up for a short return or down for a deeper bounce. Your grip
             switches automatically.

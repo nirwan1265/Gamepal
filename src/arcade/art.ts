@@ -14,6 +14,7 @@ export const art: Record<string, { image: number; color: string }> = {
   'baghchal': { image: require('../../assets/arcade/baghchal.png'), color: '#dc3f48' },
   'chess': { image: require('../../assets/arcade/chess.png'), color: '#5950be' },
   'table-tennis': {image:require('../../assets/arcade/table-tennis.png'),color:'#7338d9'},
+  'football': {image:require('../../assets/arcade/football.png'),color:'#0677bf'},
   'volleyball': { image: require('../../assets/arcade/volleyball.png'), color: '#f95321' },
   'quests': { image: require('../../assets/arcade/quests.png'), color: '#8833e7' },
   'stats': { image: require('../../assets/arcade/stats.png'), color: '#2386e5' },

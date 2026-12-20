@@ -65,3 +65,22 @@ it('restores unlocked equipment without changing the balance or rejecting old sa
   expect(readWallet(JSON.stringify(initialWallet))).toEqual(initialWallet);
   expect(readWallet(JSON.stringify({...saved,gear:{spike:'invalid'}})).gear?.spike).toBe('Normal');
 });
+
+it('restores football kits and shots independently of volleyball including on older devices', () => {
+  const load = (gear: object) => readWallet(JSON.stringify({ ...initialWallet, gear })).gear;
+  expect(load({ spike: 'Meteor', shot: 'Tornado' })).toMatchObject({ spike: 'Meteor', shot: 'Normal' });
+  expect(load({ spike: 'Frost' })).toMatchObject({ kit: 'Royal', shot: 'Normal', spike: 'Frost' });
+  expect(load({ kit: 'Mint', shot: 'Fire', spike: 'Drop' })).toMatchObject({
+    kit: 'Mint', shot: 'Fire', spike: 'Drop',
+  });
+  expect(load({ kit: 'unavailable', shot: 'invalid' })).toMatchObject({ kit: 'Royal', shot: 'Normal' });
+});
+
+it('records football results and credits the shared outdoor stars', () => {
+  const game = { slug: 'football', day: '2026-12-19', solo: true };
+  const win = recordGame(initialProgress, { ...game, won: true });
+  const loss = recordGame(win, { ...game, won: false });
+  expect(win.training.stars).toBe(25);
+  expect(loss.training.stars).toBe(35);
+  expect(loss.stats.football).toMatchObject({ played: 2, solo: 2, wins: 1 });
+});

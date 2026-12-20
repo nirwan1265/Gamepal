@@ -144,7 +144,7 @@ export function GamePad({
                     style={[
                       styles.caption,
                       {
-                        fontSize: Math.min(15, size * (label === 'Smash' ? 0.208 : 0.232)),
+                        fontSize: Math.min(15, size * (label.length === 6 ? 0.185 : label === 'Smash' ? 0.208 : 0.232)),
                         color: active ? '#352044' : '#fff',
                       },
                     ]}

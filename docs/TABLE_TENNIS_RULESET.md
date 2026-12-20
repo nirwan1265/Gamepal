@@ -16,4 +16,4 @@ Tap any shot to serve. A serve bounces once on each half. A return must clear th
 
 Swing as the ball bounces on your half. A press queues the shot for up to 0.4 seconds. Rallies get faster and the computer can misread direction changes. The game samples arcs, rebounds and paddle reach in 1/120 second steps with seeded opponent decisions.
 
-Settings swaps the controls. A finished match adds 25 stars for winning or 10 for losing to the same profile balance as [Volleyball](./VOLLEYBALL_RULESET.md#skills-and-stars). Volleyball training has no effect on paddle handling.
+Main **Settings → Joystick position** switches sides for all three sports. A finished match adds 25 stars for winning or 10 for losing to the same profile balance as [Volleyball](./VOLLEYBALL_RULESET.md#skills-and-stars). Volleyball training has no effect on paddle handling.

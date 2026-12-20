@@ -372,3 +372,329 @@ gloss.addColorStop(0.52, '#ffffff00');
 gloss.addColorStop(1, '#24137499');
 ellipse(0, 0, 178, 178, gloss);
 fs.writeFileSync('assets/arcade/volleyball.png', canvas.toBuffer('image/png'));
+
+// Local tournament panoramas. Keep the bottom strip clear of the playable floor.
+canvas = createCanvas(1920, 768);
+c = canvas.getContext('2d');
+c.scale(0.8, 0.8);
+function glow(x, y, r, tint) {
+  const g = c.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, tint);
+  g.addColorStop(1, tint.slice(0, 7) + '00');
+  ellipse(x, y, r, r, g);
+}
+function outdoors(top, mid, low, sx) {
+  rect(0, 0, 2400, 960, gradient(0, 800, top, mid, low));
+  glow(sx, 253, 482, '#fff5a577');
+  ellipse(sx, 253, 88, 88, '#fff7ca');
+  for (let i = 0; i < 16; i++) {
+    const x = rand() * 2400,
+      y = 60 + rand() * 362,
+      w = rand() * 175 + 81;
+    for (let j = -4; j < 5; j++) ellipse(x + j * w * 0.2, y, w * 0.32, 9 + rand() * w * 0.14, '#fffadd45');
+  }
+  for (let k = 0; k < 3; k++) {
+    const pts = Array.from({ length: 121 }, (_, i) => [
+      20 * i,
+      480 + k * 80 + 66 * Math.sin(i * 0.09 + k) + 45 * Math.cos(i * 0.15) + rand() * 24,
+    ]);
+    path([[0, 960], ...pts, [2400, 960]], ['#64569066', '#47447966', '#47326066'][k]);
+  }
+}
+function city(y, scale, colors) {
+  for (let x = -50; x < 2400; ) {
+    const w = (90 + rand() * 90) * scale,
+      h = (80 + rand() * 180) * scale;
+    rect(x, y - h, w, h, colors[Math.floor(rand() * colors.length)]);
+    rect(x, y - h, w * 0.27, h, '#39245644');
+    rect(x - 4, y - h, w + 8, 10 * scale, '#512e54');
+    for (let j = y - h + 23 * scale; j < y - 30 * scale; j += 53 * scale)
+      for (let i = x + w * 0.34; i < x + w * 0.84; i += 30 * scale) {
+        rect(i, j, 17 * scale, 29 * scale, '#472d49');
+        rect(i + 3, j + 3, 12 * scale, 21 * scale, rand() < 0.3 ? '#ffce7c' : '#82424b');
+      }
+    x += w - 2;
+  }
+}
+function garland(x, y, x2, y2, n) {
+  const pos = (i) => [x + ((x2 - x) * i) / n, y + ((y2 - y) * i) / n + Math.sin((Math.PI * i) / n) * 83];
+  path(
+    Array.from({ length: n + 1 }, (_, i) => pos(i)),
+    '#432f55',
+    3,
+  );
+  for (let i = 0; i < n; i++) {
+    const [a, b] = pos(i),
+      [u, v] = pos(i + 0.88);
+    path(
+      [
+        [a, b],
+        [u, v],
+        [u - 5, v + 45],
+        [a - 5, b + 41],
+      ],
+      flags[i % 5],
+    );
+    path(
+      [
+        [a, b],
+        [u, v],
+        [u, v + 9],
+        [a, b + 9],
+      ],
+      '#ffffff77',
+    );
+  }
+}
+function finish(name, base, trim) {
+  rect(0, 842, 2400, 118, base);
+  rect(0, 843, 2400, 7, trim);
+  for (let i = 0; i < 12; i++) {
+    const x = i * 200;
+    rect(x + 4, 861, 193, 84, '#ffffff12');
+    for (let j = 0; j < 3; j++) {
+      const a = x + 46 + j * 45;
+      path(
+        [
+          [a, 903],
+          [a + 12, 891],
+          [a + 24, 903],
+          [a + 12, 915],
+        ],
+        trim,
+      );
+    }
+  }
+  fs.writeFileSync('assets/arcade/venue-' + name + '.jpg', canvas.toBuffer('image/jpeg', 89));
+}
+outdoors('#247bd0', '#81daf9', '#fff0dc', 1560);
+ridge(600, 112, 760, 580);
+ridge(1140, 267, 530, 470);
+ridge(2170, 154, 670, 540);
+for (let i = 0; i < 37; i++) {
+  const x = i * 71,
+    y = 436 + 60 * Math.sin(i / 3) + rand() * 80;
+  path(
+    [
+      [x - 130, 805],
+      [x - 40, y + 8],
+      [x + 30, y],
+      [x + 120, 805],
+    ],
+    '#bd7052',
+  );
+  path(
+    [
+      [x - 130, 805],
+      [x - 40, y + 8],
+      [x + 30, y],
+      [x + 2, y + 86],
+    ],
+    '#f4bd7e',
+  );
+}
+city(864, 1, ['#f6c184', '#f8ebc5', '#ebd097']);
+for (const x of [320, 1960]) {
+  rect(x - 141, 484, 282, 373, '#fff5d4');
+  rect(x - 151, 467, 302, 32, '#9f3c30');
+  for (let i = -2; i < 3; i++) {
+    rect(x + 51 * i - 16, 543, 32, 65, '#472e40');
+    rect(x + 51 * i - 17, 619, 34, 7, '#bf5e39');
+  }
+  rect(x - 44, 670, 88, 171, '#3b748a');
+  rect(x - 4, 345, 7, 140, '#522f39');
+  path(
+    [
+      [x, 345],
+      [x + 84, 375],
+      [x, 394],
+    ],
+    '#e04937',
+  );
+}
+garland(0, 60, 1020, 5, 21);
+garland(1670, -20, 2400, 82, 15);
+finish('mustang', '#90453a', '#ffe692');
+
+outdoors('#5155bb', '#fe9581', '#ffc781', 1740);
+city(772, 0.94, ['#90607c', '#ae6580', '#ce795c']);
+city(863, 0.67, ['#f8ad70', '#e78364', '#ffd1a2']);
+const center = 520;
+ellipse(center, 749, 343, 271, gradient(470, 320, '#fffdf1', '#e8c8c5', '#aa82aa'));
+rect(center - 93, 367, 186, 131, '#ffbd44');
+rect(center - 103, 365, 206, 11, '#9f5939');
+for (const side of [-1, 1]) {
+  const x = center + side * 43;
+  ellipse(x, 431, 30, 13, '#fff');
+  ellipse(x, 431, 12, 12, '#211c51');
+  path(
+    [
+      [x - side * 33, 423],
+      [x, 407],
+      [x + side * 39, 413],
+    ],
+    '#292255',
+    7,
+  );
+}
+path(
+  [
+    [center, 443],
+    [center - 8, 460],
+    [center + 8, 469],
+    [center, 480],
+  ],
+  '#26419e',
+  5,
+);
+for (let i = 0; i < 13; i++) {
+  const w = 86 - i * 5;
+  rect(center - w, 350 - i * 15, 2 * w, 15, '#e87924');
+  rect(center - w - 3, 350 - i * 15, 2 * w + 6, 6, '#ffe772');
+}
+ellipse(center, 141, 26, 28, '#ffc133');
+garland(520, 163, 0, 585, 16);
+garland(520, 163, 1690, 663, 31);
+pagoda(2185, 800, 1.53);
+finish('rooftop', '#462e6a', '#ffb354');
+
+outdoors('#19a7dd', '#8fe5ca', '#ffe284', 696);
+for (let i = 0; i < 180; i++) {
+  const x = rand() * 2400,
+    y = 490 + rand() * 90,
+    r = 55 + rand() * 54;
+  ellipse(x, y, r, r, '#16625f');
+  ellipse(x, y - 26, r * 0.8, r * 0.84, '#228964');
+  ellipse(x - 15, y - 58, r * 0.53, r * 0.59, '#80b850');
+}
+rect(0, 573, 2400, 340, gradient(573, 290, '#14767f', '#49d8d2', '#aff5ce'));
+for (let i = 0; i < 490; i++)
+  rect(rand() * 2400, 580 + rand() * 250, 15 + rand() * 90, rand() * 6, '#edfecc77');
+for (const x of [110, 315, 2120, 2320]) {
+  const dir = x < 1000 ? 1 : -1;
+  path(
+    [
+      [x, 863],
+      [x + dir * 21, 440],
+      [x + dir * 66, 250],
+    ],
+    '#633d3d',
+    37,
+  );
+  for (let i = 0; i < 14; i++) {
+    const a = i * 0.45,
+      dx = Math.cos(a) * 283,
+      dy = Math.sin(a) * 195;
+    c.save();
+    c.translate(x + dir * 66, 250);
+    path(
+      [
+        [0, 0],
+        [dx * 0.5, dy * 0.45 - 70],
+        [dx, dy],
+        [dx * 0.5, dy * 0.55 + 15],
+      ],
+      i % 2 ? '#145359' : '#298757',
+    );
+    c.restore();
+  }
+}
+for (const x of [790, 1760]) {
+  path(
+    [
+      [x - 135, 665],
+      [x + 118, 665],
+      [x + 87, 690],
+      [x - 83, 690],
+    ],
+    '#713b37',
+  );
+  rect(x - 52, 633, 123, 32, '#c9423b');
+  rect(x - 56, 626, 132, 8, '#ffb640');
+}
+finish('river', '#246268', '#ffefa4');
+
+for (const night of [true, false]) {
+  const accent = night ? '#63fbff' : '#ffc350';
+  rect(
+    0,
+    0,
+    2400,
+    960,
+    gradient(0, 940, ...(night ? ['#0c1042', '#523aa9', '#fc58ad'] : ['#14264a', '#477393', '#152c55'])),
+  );
+  if (night) {
+    for (let i = 0; i < 250; i++) ellipse(rand() * 2400, rand() * 510, 2, 2, '#ffffffe0');
+    city(625, 0.8, ['#292254', '#373474']);
+    ellipse(1830, 164, 73, 73, '#fffcdd');
+    pagoda(360, 613, 1.37);
+  } else {
+    for (let x = -1200; x <= 3600; x += 300)
+      path(
+        [
+          [x, 0],
+          [1200 + (x - 1200) * 0.39, 352],
+        ],
+        '#172541',
+        18,
+      );
+    for (let y = 0; y < 360; y += 71) rect(0, y, 2400, 16, '#152039');
+    for (let x = 30; x < 2400; x += 156)
+      path(
+        [
+          [x, 169],
+          [x + 90, 169],
+          [x + 90, 301],
+          [x + 45, 340],
+          [x, 301],
+        ],
+        flags[((x - 30) / 156) % 5],
+      );
+  }
+  for (let tier = 0; tier < 2; tier++) {
+    const h = (night ? 515 : 370) + tier * (night ? 156 : 232);
+    rect(0, h, 2400, 245, '#141d46');
+    rect(0, h, 2400, 14, accent);
+    for (let i = 0; i < 2200; i++) {
+      const x = rand() * 2400,
+        y = h + 29 + rand() * (night ? 124 : 194);
+      ellipse(x, y, 9, 12, ['#6668ac', '#9982b5', '#2b3261', '#b34a70', '#3175a3'][i % 5]);
+      if (i % 23 === 0) glow(x, y, 14, '#fffde8ee');
+    }
+  }
+  for (const x of [220, 2180]) {
+    rect(x - 15, 160, 30, 420, '#292354');
+    rect(x - 151, 105, 302, 142, '#181735');
+    for (let i = -3; i <= 3; i++)
+      for (let j = 0; j < 3; j++) ellipse(x + i * 40, 132 + j * 43, 16, 17, '#ffffff');
+    glow(x, 170, 365, '#8addffbb');
+    glow(x, 170, 200, '#ffffffac');
+    path(
+      [
+        [x - 90, 217],
+        [x + 90, 217],
+        [x + 420, 850],
+        [x - 420, 850],
+      ],
+      '#adf7ff19',
+    );
+  }
+  finish(night ? 'night' : 'arena', night ? '#311273' : '#153469', accent);
+}
+outdoors('#f47957', '#ffc45f', '#ffe7a4', 912);
+city(859, 1.38, ['#d87b51', '#c16146', '#ad5546']);
+for (const [x, s] of [
+  [80, 1.43],
+  [819, 1.45],
+  [1480, 1.12],
+  [1860, 2.37],
+  [2220, 1.4],
+  [425, 2.74],
+]) {
+  pagoda(x, 771, s);
+  rect(x - 120 * s, 754, 240 * s, 93, '#732e39');
+  for (let j = 0; j < 4; j++) rect(x - (113 + 5 * j) * s, 768 + j * 21, (226 + j * 10) * s, 7, '#df7542');
+}
+garland(2, 89, 930, -36, 21);
+garland(1630, -60, 2400, 84, 18);
+finish('square', '#792e3a', '#ffa853');

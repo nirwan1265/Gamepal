@@ -2,6 +2,10 @@
 
 The catalog illustrations and board textures were generated with the built-in ImageGen tool. The atlases were split into individual JPEGs for the app.
 
+## Football
+
+Run `node tools/render-football.cjs` with `@napi-rs/canvas` available to regenerate the original rooftop court and catalog tile in `assets/arcade/`. The court projection is shared by convention with `src/components/football/render.ts`. The game uses compact versions of the studio meshes for fourteen players. Football and Volleyball share the GL helpers and joint shader in `src/components/sports/athletes.ts`.
+
 ## Table Tennis
 
 Run `node tools/render-tennis.cjs` with `@napi-rs/canvas` available to generate the stadium, catalog tile and two paddles under `assets/arcade/`. The perspective table, net, bounce markers and animated rally are in `src/components/table-tennis/Table.tsx`.

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View, type GestureResponderEvent, type PointerEvent } from 'react-native';
-import { spikeOrder, spikes, type Spike } from '../../games/volleyball/spikes';
+import { spikes, type Spike } from '../../games/volleyball/spikes';
 import { SpikeIcon } from './SpikeIcon';
 
-type Props = {
+type Props<T extends Spike> = {
+  options: readonly T[];
+  label?: 'Spike' | 'Shoot';
   size: number;
   spacing: number;
   pad: number;
@@ -12,14 +14,17 @@ type Props = {
   disabled: boolean;
   active: boolean;
   tossing: boolean;
-  equipped: Spike;
-  preview: (power?: Spike) => void;
+  dragOnly?: boolean;
+  equipped: T;
+  preview: (power?: T) => void;
   press: () => void;
   release: (cancel: boolean) => void;
-  choose: (spike: Spike) => void;
+  choose: (spike: T) => void;
 };
 
-export function SpikeButton({
+export function SpikeButton<T extends Spike>({
+  options: spikeOrder,
+  label = 'Spike',
   size,
   spacing,
   pad,
@@ -28,27 +33,33 @@ export function SpikeButton({
   disabled,
   active,
   tossing,
+  dragOnly = false,
   equipped,
   preview,
   press,
   release,
   choose,
-}: Props) {
+}: Props<T>) {
   const [open, setOpen] = useState(false);
-  const [hover, setHover] = useState<Spike>();
-  const touch = useRef<{ id: number; x: number; y: number; selected?: Spike } | null>(null);
+  const [hover, setHover] = useState<T>();
+  const touch = useRef<{ id: number; x: number; y: number; selected?: T } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const cols = 4;
-  const cell = Math.max(48, Math.min(72, Math.floor((width - 36) / cols), size + 12));
+  const cols = spikeOrder.length / 2;
+  const cell = Math.max(48, Math.min(72, Math.floor((width - 36) / cols), size + (label === 'Shoot' ? 6 : 12)));
   const center = swapped ? width - pad - size / 2 : pad + 2 * spacing + size / 2;
-  const left =
-    Math.max(10, Math.min(width - cols * cell - 10, center - (swapped ? cols - 0.4 : 0.4) * cell)) - center;
-  const top = -2 * cell - size / 2 - 12;
+  // In landscape, park the football picker between the controls, clear of the aim line and goal.
+  const beside = label === 'Shoot' && width >= 2 * (pad + 2 * spacing + size) + cols * cell + 20;
+  const left = beside
+    ? swapped
+      ? -(2 * spacing + size / 2 + cols * cell + 10)
+      : size / 2 + 10
+    : Math.max(10, Math.min(width - cols * cell - 10, center - (swapped ? cols - 0.4 : 0.4) * cell)) - center;
+  const top = beside ? spacing + size / 2 - 2 * cell - 4 : -2 * cell - size / 2 - 12;
   function begin(id: number, x: number, y: number) {
     if (disabled || touch.current) return;
     touch.current = { id, x, y };
     press();
-    if (!tossing) timer.current = setTimeout(() => setOpen(true), 160);
+    if (!tossing && !dragOnly) timer.current = setTimeout(() => setOpen(true), 160);
   }
   function move(id: number, x: number, y: number) {
     const t = touch.current;
@@ -56,7 +67,7 @@ export function SpikeButton({
     const col = Math.floor((x - t.x - left) / cell),
       row = Math.floor((y - t.y - top) / cell);
     const next = col >= 0 && col < cols && row >= 0 && row < 2 ? spikeOrder[row * cols + col] : undefined;
-    if (next) setOpen(true);
+    if (next || (dragOnly && y < t.y - size * 0.55)) setOpen(true);
     t.selected = next;
     preview(next);
     setHover(next);
@@ -103,9 +114,9 @@ export function SpikeButton({
       <View
         accessible
         accessibilityRole="button"
-        accessibilityLabel="Spike"
+        accessibilityLabel={label}
         accessibilityValue={{ text: equipped }}
-        accessibilityHint="Hold and drag to equip a spike"
+        accessibilityHint="Hold and drag to choose a power"
         accessibilityActions={spikeOrder.map((name) => ({ name, label: 'Equip ' + name }))}
         onAccessibilityAction={(e) => {
           const option = spikeOrder.find((name) => name === e.nativeEvent.actionName);
@@ -145,7 +156,9 @@ export function SpikeButton({
             })}
       >
         <View pointerEvents="none" style={[styles.face, { borderColor: spikes[current].color }]}>
-          {!tossing && current !== 'Normal' && <SpikeIcon power={current} size={size * 0.42} />}
+          {!tossing && current !== 'Normal' && (
+            <SpikeIcon football={label === 'Shoot'} power={current} size={size * 0.42} />
+          )}
           <Text
             style={{
               fontSize: Math.min(15, size * 0.22),
@@ -153,7 +166,7 @@ export function SpikeButton({
               fontWeight: '900',
             }}
           >
-            Spike
+            {label}
           </Text>
         </View>
       </View>
@@ -174,7 +187,7 @@ export function SpikeButton({
                 current === power && { borderColor: spikes[power].color, backgroundColor: '#493279' },
               ]}
             >
-              <SpikeIcon power={power} size={cell * 0.6} />
+              <SpikeIcon football={label === 'Shoot'} power={power} size={cell * 0.6} />
               <Text style={[styles.label, { fontSize: cell * 0.195 }]}>{power}</Text>
             </View>
           ))}

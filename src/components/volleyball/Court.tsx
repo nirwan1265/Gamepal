@@ -1,6 +1,7 @@
 import { Image, View } from 'react-native';
 import Svg, { Path, Rect, Defs, LinearGradient, Stop, G } from 'react-native-svg';
 import { court } from '../../games/volleyball/engine';
+import type { Options } from '../../games/volleyball/modes';
 import type { Layout } from './render';
 
 export function panorama(width: number, height: number, sideInset = 0, bottomInset = 0): Layout {
@@ -17,11 +18,49 @@ export function panorama(width: number, height: number, sideInset = 0, bottomIns
   };
 }
 
-export function Valley({ layout: l }: { layout: Layout }) {
+export const scenery: Record<Options['venue'], { image: number; floor: string[]; edge: string }> = {
+  'Himalayan Valley': {
+    image: require('../../../assets/arcade/valley.jpg'),
+    floor: ['#ffac5b', '#ef683f'],
+    edge: '#1597bc',
+  },
+  'Mustang School': {
+    image: require('../../../assets/arcade/venue-mustang.jpg'),
+    floor: ['#dea46c', '#bd673b'],
+    edge: '#9d522f',
+  },
+  'Swayambhu Rooftop': {
+    image: require('../../../assets/arcade/venue-rooftop.jpg'),
+    floor: ['#a98afb', '#6047b4'],
+    edge: '#342853',
+  },
+  'Chitwan Riverside': {
+    image: require('../../../assets/arcade/venue-river.jpg'),
+    floor: ['#f4c56e', '#d48c45'],
+    edge: '#168b92',
+  },
+  'Dasharath Nights': {
+    image: require('../../../assets/arcade/venue-night.jpg'),
+    floor: ['#4140ad', '#241559'],
+    edge: '#d940a5',
+  },
+  'Indoor Arena': {
+    image: require('../../../assets/arcade/venue-arena.jpg'),
+    floor: ['#f2a354', '#eb6337'],
+    edge: '#1376ba',
+  },
+  'Basantapur Square': {
+    image: require('../../../assets/arcade/venue-square.jpg'),
+    floor: ['#d97958', '#aa3a36'],
+    edge: '#764250',
+  },
+};
+export function Valley({ layout: l, venue }: { layout: Layout; venue: Options['venue'] }) {
+  const { image, floor, edge: edgeColor } = scenery[venue];
   const { width: w, height: h, unit: u, ground: y } = l;
   const rear = Math.min(h * 0.16, u * 1.8);
   const horizon = y - rear;
-  const backdrop = Math.min(horizon, w * 0.58);
+  const backdrop = horizon;
   const edge = court.line * u;
   const { back, front } = l;
   const near = 1.15;
@@ -30,7 +69,7 @@ export function Valley({ layout: l }: { layout: Layout }) {
     <>
       <View style={{ position: 'absolute', top: 0, width: w, height: horizon, backgroundColor: '#1483ec' }} />
       <Image
-        source={require('../../../assets/arcade/valley.jpg')}
+        source={image}
         resizeMode={horizon > w * 0.45 ? 'cover' : 'stretch'}
         style={{ position: 'absolute', width: w, height: backdrop, top: horizon - backdrop }}
       />
@@ -38,11 +77,11 @@ export function Valley({ layout: l }: { layout: Layout }) {
         <Svg width="100%" height="100%">
           <Defs>
             <LinearGradient id="clay" x1="0" x2="0" y1="0" y2="1">
-              <Stop offset="0" stopColor="#ffac5b" />
-              <Stop offset="1" stopColor="#ef683f" />
+              <Stop offset="0" stopColor={floor[0]} />
+              <Stop offset="1" stopColor={floor[1]} />
             </LinearGradient>
             <LinearGradient id="turf" x1="0" x2="0" y1="0" y2="1">
-              <Stop offset="0" stopColor="#1597bc" />
+              <Stop offset="0" stopColor={edgeColor} />
               <Stop offset=".5" stopColor="#106aa2" />
               <Stop offset="1" stopColor="#0f336d" />
             </LinearGradient>
@@ -71,7 +110,7 @@ export function Valley({ layout: l }: { layout: Layout }) {
   );
 }
 
-export function Net({ layout: { unit: u, ground, width, height } }: { layout: Layout }) {
+export function Net({ layout: { unit: u, ground, width, height }, flex }: { layout: Layout; flex: number }) {
   const foot = (((height - ground) * 0.84) / u) * 100 + 279;
   return (
     <View
@@ -79,18 +118,29 @@ export function Net({ layout: { unit: u, ground, width, height } }: { layout: La
       style={{
         position: 'absolute',
         top: ground - (court.net + 0.57) * u,
-        left: width / 2 - 0.32 * u,
-        width: 0.64 * u,
+        left: width / 2 - 0.62 * u,
+        width: 1.24 * u,
         height: ((foot + 18) * u) / 100,
       }}
     >
-      <Svg width="100%" height="100%" viewBox={`0 0 64 ${foot + 18}`}>
+      <Svg width="100%" height="100%" viewBox={`-30 0 124 ${foot + 18}`}>
         <Rect x={14} y={20} width={12} height={218} rx={4} fill="#413f78" />
-        <Path d="M20 26 L45 83 V187 L20 124Z" fill="#17254780" stroke="#1d3460" strokeWidth={3} />
+        <Path
+          d={`M20 26 Q${32 + flex} 55 45 83 V187 Q${32 + flex} 156 20 124Z`}
+          fill="#17254780"
+          stroke="#1d3460"
+          strokeWidth={3}
+        />
         {Array.from({ length: 8 }, (_, i) => (
-          <Path key={i} d={`M20 ${26 + 14 * i} l25 57`} stroke="#1d3460" strokeWidth={2} />
+          <Path
+            key={i}
+            d={`M20 ${26 + 14 * i} q${12 + flex} 29 25 57`}
+            stroke="#1d3460"
+            fill="none"
+            strokeWidth={2}
+          />
         ))}
-        <Path d="M20 26 L45 83" stroke="#fff" strokeWidth={11} />
+        <Path d={`M20 26 Q${32 + flex} 55 45 83`} stroke="#fff" fill="none" strokeWidth={11} />
         <Path d="M44 0v120" stroke="#fff" strokeWidth={6} />
         <Path d="M44 0v120" stroke="#f43d4d" strokeWidth={6} strokeDasharray="13 13" />
         <Rect x={31} y={76} width={23} height={foot - 67} rx={7} fill="#222658" />

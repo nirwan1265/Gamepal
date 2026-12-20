@@ -1,4 +1,5 @@
-import { useNavigation, usePreventRemove, useRouter } from 'expo-router';
+import { games } from '../data/games';
+import { usePathname, useNavigation, usePreventRemove, useRouter } from 'expo-router';
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +9,8 @@ import { TableAction } from './TableAction';
 type Panel = 'settings' | 'quit';
 
 export function useGameMenu(active: boolean) {
+  const slug = usePathname().split('/').pop();
+  const kind = games.find(game => game.slug === slug)?.kind;
   const navigation = useNavigation();
   const router = useRouter();
   const [panel, setPanel] = useState<Panel>();
@@ -27,8 +30,8 @@ export function useGameMenu(active: boolean) {
   }, [active, leave]);
   const settings = useCallback(() => {
     if (active) setPanel('settings');
-    else router.push('/settings');
-  }, [active, router]);
+    else router.push({ pathname: '/settings', params: { game: slug } });
+  }, [active, router, slug]);
 
   const disablePrevention = usePreventRemove(active && !leaving, ({ repeat }) => {
     if (panel) return close();
@@ -72,7 +75,7 @@ export function useGameMenu(active: boolean) {
           <Text accessibilityRole="header" style={s.title}>Settings</Text>
           <TableAction label="Close" onPress={close} />
         </View>
-        <GameSettings>
+        <GameSettings kind={kind}>
           <Pressable accessibilityRole="button" style={[s.button, s.quit]} onPress={back}>
             <Text style={s.label}>Quit game</Text>
           </Pressable>

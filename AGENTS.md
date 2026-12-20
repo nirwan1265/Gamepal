@@ -4,9 +4,9 @@ This file is the durable handoff between Codex, Claude, and future contributors.
 
 ## Product
 
-Gamepal is a cross-platform mobile collection of Nepali games and tabletop classics plus outdoor sports for iOS and Android. The catalog includes Marriage, Flash/Faras, Kitti, Call Break, 29, Joker, In Between, Ludo, Carrom, Snakes & Ladders, Baghchal, Dhumbal/Jhyap, Joot Paati/Jutpatti, Chess, Volleyball and Table Tennis.
+Gamepal is a cross-platform mobile collection of Nepali games and tabletop classics plus outdoor sports for iOS and Android. The catalog includes Marriage, Flash/Faras, Kitti, Call Break, 29, Joker, In Between, Ludo, Carrom, Snakes & Ladders, Baghchal, Dhumbal/Jhyap, Joot Paati/Jutpatti, Chess, Volleyball, Table Tennis and Football.
 
-Current milestone: all sixteen catalog games have local playable prototypes. Volleyball is a landscape 3v3 or 2v2 solo arcade match with computer teammates and the saved studio character. See docs/VOLLEYBALL_RULESET.md. Table Tennis is a solo arcade match. See docs/TABLE_TENNIS_RULESET.md. 29 supports four-player partnerships and Easy/Medium/Hard solo play with a computer partner. Chess supports untimed two-player local play or Easy/Medium/Hard solo play as White or Black, with move highlights, drag gestures, and promotion choices. Ludo supports Easy/Medium/Hard solo opponents and local play on classic 2–4 or six-arm 2–6 boards with animated dice, movement, and captures. In Between supports solo against 1–16 Easy/Medium/Hard computers. Snakes & Ladders has nine fixed Easy, Medium, and Hard boards at three lengths, moving snake heads on Hard, animated dice and token movement, and solo against one to three computers that roll automatically. Human turns default to drag-to-move, with an Auto-move toggle. Joker supports solo against three random computers. Call Break supports solo against three Easy/Medium/Hard computers. Kitti supports solo against 1–4 Easy/Medium/Hard computers. Flash supports solo against 1–16 Easy/Medium/Hard computers and animates the shuffle, deal, wagers, and paid showdown. Marriage supports solo against 1–4 Easy/Medium/Hard computers and animates the shuffle, deal, draws, discards, and groups. Dhumbal and Jutpatti support solo against 1–5 Easy/Medium/Hard computers and local pass-and-play. Baghchal supports solo as Tigers or Goats against Easy/Medium/Hard, plus two-player local play, a beginner guide, legal-move highlights, and animated placements, steps, and captures. Carrom supports Easy/Medium/Hard solo singles/doubles as either colour, a computer partner in doubles and initial goti-direction previews. It uses a single-board preset with simplified foul/break handling; see its rules document. Board-game visuals and touch/physics feel still need owner playtesting. Guest profiles are device-local. The owner approved a loopback-only Firebase account, recovery, friends and Chess pilot. See docs/ACCOUNT_PILOT.md. Public multiplayer and live accounts remain disabled. Do not add networking, deposits, withdrawals, real-money payments, or a final visual system until the owner approves those decisions. Play-money ledgers have no real-world value.
+Current milestone: all seventeen catalog games have local playable prototypes. Football is a solo 7v7 street match with automatic keepers, shared outdoor stars and independent kit and shot choices. See docs/FOOTBALL_RULESET.md. Volleyball is a landscape 3v3 or 2v2 solo arcade match with computer teammates and the saved studio character. See docs/VOLLEYBALL_RULESET.md. Table Tennis is a solo arcade match. See docs/TABLE_TENNIS_RULESET.md. 29 supports four-player partnerships and Easy/Medium/Hard solo play with a computer partner. Chess supports untimed two-player local play or Easy/Medium/Hard solo play as White or Black, with move highlights, drag gestures, and promotion choices. Ludo supports Easy/Medium/Hard solo opponents and local play on classic 2–4 or six-arm 2–6 boards with animated dice, movement, and captures. In Between supports solo against 1–16 Easy/Medium/Hard computers. Snakes & Ladders has nine fixed Easy, Medium, and Hard boards at three lengths, moving snake heads on Hard, animated dice and token movement, and solo against one to three computers that roll automatically. Human turns default to drag-to-move, with an Auto-move toggle. Joker supports solo against three random computers. Call Break supports solo against three Easy/Medium/Hard computers. Kitti supports solo against 1–4 Easy/Medium/Hard computers. Flash supports solo against 1–16 Easy/Medium/Hard computers and animates the shuffle, deal, wagers, and paid showdown. Marriage supports solo against 1–4 Easy/Medium/Hard computers and animates the shuffle, deal, draws, discards, and groups. Dhumbal and Jutpatti support solo against 1–5 Easy/Medium/Hard computers and local pass-and-play. Baghchal supports solo as Tigers or Goats against Easy/Medium/Hard, plus two-player local play, a beginner guide, legal-move highlights, and animated placements, steps, and captures. Carrom supports Easy/Medium/Hard solo singles/doubles as either colour, a computer partner in doubles and initial goti-direction previews. It uses a single-board preset with simplified foul/break handling; see its rules document. Board-game visuals and touch/physics feel still need owner playtesting. Guest profiles are device-local. The owner approved a loopback-only Firebase account, recovery, friends and Chess pilot. See docs/ACCOUNT_PILOT.md. Public multiplayer and live accounts remain disabled. Do not add networking, deposits, withdrawals, real-money payments, or a final visual system until the owner approves those decisions. Play-money ledgers have no real-world value.
 
 ## Stack and commands
 
@@ -49,10 +49,10 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 ## Continuing from another Codex/Claude account
 
-- The stadium home screen opens a menu for each of the sixteen games with Play, Shop, Stats and How to play. Home and game menus share `src/arcade/ShopModal.tsx`. The Games tab and each game menu open `GameShop.tsx`. Volleyball powers in `src/games/volleyball/spikes.ts` are all unlocked. Settings also offers the free table picker. `WalletProvider.tsx` saves play balances, inventory and active skins together under `gamepal.wallet.v1`. Prices are in `src/arcade/shop.ts`. Keep this wallet independent of match ledgers and real money. The device stores completed results through `src/arcade/ProgressProvider.tsx`. Local games count as plays. Wins and play-money totals are solo only. Daily quests reset at local midnight and weekly quests on Mondays. Progress stores cumulative quest cash. The wallet applies new earnings since the last purchase via withRewards. The mode parameter initializes Solo or Local through `src/hooks/useInitialSolo.ts`. `src/components/GamePanels.tsx` provides shared turn and results UI. See `docs/VISUAL_ASSETS.md` for asset locations and generation prompts.
+- The stadium home screen opens a menu for each of the seventeen games with Play, Shop, Stats and How to play. Home and game menus share `src/arcade/ShopModal.tsx`. The Games tab and each game menu open `GameShop.tsx`. Volleyball powers in `src/games/volleyball/spikes.ts` are all unlocked. Card game settings also offer the free table picker. `WalletProvider.tsx` saves play balances, inventory and active skins together under `gamepal.wallet.v1`. Prices are in `src/arcade/shop.ts`. Keep this wallet independent of match ledgers and real money. The device stores completed results through `src/arcade/ProgressProvider.tsx`. Local games count as plays. Wins and play-money totals are solo only. Daily quests reset at local midnight and weekly quests on Mondays. Progress stores cumulative quest cash. The wallet applies new earnings since the last purchase via withRewards. The mode parameter initializes Solo or Local through `src/hooks/useInitialSolo.ts`. `src/components/GamePanels.tsx` provides shared turn and results UI. See `docs/VISUAL_ASSETS.md` for asset locations and generation prompts.
 - `src/components/TableResult.tsx` overlays results on the live table or board in all fourteen games. It plays a one-time star burst after settlement and honors Reduce Motion. View table or View board dismisses the overlay until Show results. `TableShowdown` keeps card reveals and chip transfers over the same table before settlement. The overlay uses existing seat icons and preserves game-specific scores and replay controls.
 - `TableSeatAvatar.tsx` uses the saved studio character for the profile seat (0). `AvatarProfile.tsx` supplies studio presets for other players. Map selectable sides to the profile seat in turn and result panels.
-- `src/components/GameFeedback.tsx` loads local WAV cues, uses Expo Audio and Haptics, and stores two independent device preferences with AsyncStorage. Both default off. Settings is available from the catalog and game headers.
+- `src/components/GameFeedback.tsx` loads local WAV cues, uses Expo Audio and Haptics, and stores two independent device preferences with AsyncStorage. Both default off. Settings is available from the catalog and game headers. Only main Settings offers joystick placement. All three sports read the same device preference through `useJoystick.ts`.
 - Open/pull this repository and read this file, then the relevant `docs/*RULESET*.md`. The durable handoff is the Git repository; do not assume access to the previous account’s chat.
 - Snakes & Ladders uses `gamepal-nine-boards-v3`. `src/games/snakes/engine.ts` loads fixed routes from `layouts.ts` and resolves each turn into bites, a landing, and an optional jump. `src/games/snakes/paths.ts` shares the board geometry with playback. `src/components/snakes/useTurnPlayback.ts` controls the animation sequence and pauses a manual turn on its rolled landing square before any slide or climb. `app/play/snakes-and-ladders.tsx` validates drops and pans to offscreen targets. Token taps, valid drops and Auto-move use the same playback, and computer turns bypass the pause. See `docs/SNAKES_AND_LADDERS_RULESET.md`.
 - Chess uses the chess.js library in `src/games/chess/engine.ts` for validation, position snapshots, and results. `computer.ts` supplies Easy random moves and bounded Medium/Hard searches without a server. `ChessBoard.tsx` renders move highlights and shares drag handling with the other board games. `app/play/chess.tsx` handles setup, board orientation, the large legal move list, promotion, and bot turn cancellation on blur.
@@ -83,6 +83,68 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 ## Handoff log
 
+### 2026-12-20T00:44:02-05:00 — Codex
+
+- Volleyball v4 adds local Quick Match, four repeatable drills, 8/16-team cups, seven venues and three AI levels. Reachable overhead spikes use free powers. Perfect hits earn double energy. Peak blocks angle away. Added Tornado, Meteor, Ghost Serve, rotation, calls and impact effects. Football keeps its own eight shots.
+- Verified TypeScript, 420 tests, web and both native exports, 480 simulated matches during tuning, and phone-sized Chrome checks for venue selection, Ghost, practice spikes and the bracket. Online remains disabled. Next, playtest energy feedback and difficulty on phones. No spending rules yet.
+
+### 2026-12-19T23:57:35-05:00 — Codex
+
+- Volleyball allows airborne practice swings and a wider normal contact window. Powers still require centered timing. Human sets scale from a quick tap to full height after a one-second hold. Bots keep full sets.
+- Verified TypeScript, 404 tests, Pages export and phone-sized Chrome checks for an off-ball swing, a Fire spike and the set meter at half and full charge. Next, playtest the timing on physical phones.
+
+### 2026-12-19T23:44:49-05:00 — Codex
+
+- Volleyball Shadow zigzags to a random spot and Thunder adds a decoy bolt. Both allow 1.5 seconds above court after the special phase. Fire burns the receiving defender’s hands and locks movement for two seconds. Updated shop descriptions and rules.
+- Verified TypeScript, 400 tests, web export, Chrome replays of all three powers and 1,200 seeded attacks across both team sizes. Next, check bolt visibility and balance on physical phones.
+
+### 2026-12-19T23:34:34-05:00 — Codex
+
+- Raised all Volleyball sets for both teams and kept high arcs visible below the scoreboard. Verified TypeScript, 394 tests, web export and a Chrome 3v3 rally through a Fire spike. Next, check timing on physical phones.
+
+### 2026-12-19T23:26:55-05:00 — Codex
+
+- Slowed manual Volleyball running by 10%, softened partial stick movement and shortened ground braking. Verified TypeScript, 392 tests, web export and a Chrome stick approach to the yellow mark followed by a Fire spike. Next, check small thumb movements on physical phones.
+
+### 2026-12-19T23:22:39-05:00 — Codex
+
+- Removed the Volleyball ring lock, restored the previous jump approach and corrected standing third-touch bumps. Only centered, well-timed hits activate spike powers. Verified TypeScript, 391 tests, web export and Chrome 3v3 replays for a standing return and Fire spike. Next, check the tighter power window on phones.
+
+### 2026-12-19T23:16:50-05:00 — Codex
+
+- Added a device-local Volleyball running speed slider and automatic alignment on contact with the smaller set ring. Jump and spike timing remain manual. Verified TypeScript, 392 tests, web export and Chrome checks for slider persistence, reset and a timed Fire spike. Next, check assisted approaches and slider feel on physical phones.
+
+### 2026-12-19T23:08:51-05:00 — Codex
+
+- Removed the minimum Volleyball spike hold and sped up the human swing. Tap at contact or hold to aim. Verified TypeScript, 386 tests, web export and both Fire spike inputs in Chrome. Next, check tap timing on a phone.
+
+### 2026-12-19T23:02:58-05:00 — Codex
+
+- Volleyball keeps the human in a ready pose when jumping under a set. Holding Spike draws the arm back until release. Verified TypeScript, 385 tests, web export and a Chrome 3v3 replay comparing Jump alone with a released Fire spike. Next, check the windup on a physical phone.
+
+### 2026-12-19T18:41:56-05:00 — Codex
+
+- Volleyball now marks a teammate’s set at floor impact and guides a jump from the ring toward overhead contact. Verified TypeScript, 385 tests, web export, 160 simulated matches and a missed set and powered hit in an 844×390 Chrome preview. Next, check jump alignment on phones.
+
+### 2026-12-19T18:35:43-05:00 — Codex
+
+- Volleyball keeps the yellow takeoff ring fixed throughout a teammate’s set. Spike aim uses a separate cyan target. Verified TypeScript, 382 tests including a diagonal set through late contact, web export and an 844×390 Chrome rally through a Fire spike. Next, check ring visibility on phones.
+
+### 2026-12-19T18:10:00-05:00 — Codex
+
+- Unified joystick placement in main Settings. Volleyball v3 adds timed passes, mesh rebounds and airborne release-to-spike with powers on clean hits. Normal rallies run 9% faster. Revised the ball, forearm, set, takeoff, swing and landing poses and added knee flexion to running in Volleyball and Football.
+- Verified TypeScript, 381 tests, web, Android and iOS exports and 320 seeded matches including runs with varied input timing. Chrome checks covered joystick placement in all three sports, 2v2 passing, setting and attacking, and 3v3 keyboard and two-thumb touch attacks. Next, test release timing and contact visibility on physical phones.
+
+### 2026-12-19T17:36:07-05:00 — Codex
+
+- Main Settings shows feedback and per-sport joystick sides. The shared useJoystick hook preserves existing preferences. Card setup and match settings have expandable card size, dealer, table and background controls. Seat avatars stay in card and board settings.
+- Verified TypeScript, 375 tests and Pages export. Chrome checks covered all nine card setup routes, live Marriage, Ludo and joystick placement in all three sports. Next, check the layout with large text on phones.
+
+### 2026-12-19T12:21:38-05:00 — Codex
+
+- Added Football under Outdoor with a seeded 7v7 engine, a rooftop pitch, possession-based controls, eight shots, three kits and 25/10 stars for wins/losses. Football and Volleyball share the athlete renderer and power picker. The studio character starts as the striker.
+- Verified TypeScript, 375 tests, web, iOS and Android exports and 75 seeded matches on the final balance settings. Chrome checks covered the shop, keyboard, emulated two-thumb shooting, swapping controls, quit cancellation, full time, stats, replay and a Volleyball serve. Next, check touch reach, frame rate and defender pressure on physical phones.
+
 ### 2026-12-19T11:06:36-05:00 — Codex
 
 - Frost briefly freezes one random defender and Banana has a slower curve. Shadow crosses underground and resurfaces for a one-second arc. Thunder gives the player 1.5 seconds to steer a private marker. Both are in the shop and picker, with keys 7 and 8.
@@ -112,73 +174,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 - Volleyball fills the screen with a translucent A/B/X/Y diamond on the left and a fading analog stick on the right. Settings swaps the sides. A/D steer, W jumps or blocks, S dives, J passes or serves and L spikes.
 - Verified TypeScript, all 332 tests and web, iOS and Android exports. Chrome touch emulation covered simultaneous movement and actions, swapped controls across reload and keyboard play. Next, check native multi-touch and thumb reach on physical phones.
-
-### 2026-12-19T00:57:12-05:00 — Codex
-
-- Added Outdoor and local 2v2 Volleyball with a seeded engine, animated studio characters, dotted serve aim, switchable controls, keyboard support and solo stats. See docs/VOLLEYBALL_RULESET.md.
-- Verified TypeScript, 329 tests, Pages and native exports. Chrome checks covered the saved character, simultaneous touch input, jump serve, dive, control persistence, quit confirmation, scoring through replay and stats. Video playback was unavailable. Next, test thumb reach, timing and graphics performance on physical iOS and Android phones.
-
-### 2026-12-19T00:29:52-05:00 — Codex
-
-- Added a profile character studio with 12 editable presets, a rotatable expo-gl model, appearance and outfit controls, and one saved look per player through the existing save store. Card and board games retain their comic seats. See docs/VISUAL_ASSETS.md for thumbnail generation.
-- Verified TypeScript, 319 tests, all three platform exports and 49 generated thumbnails. Chrome checks covered phone and desktop layouts, rotation, save, reload, reset and unsaved exit. Next, check frame rate and garment fit on physical iOS and Android devices. Purchases and outdoor game integration remain future work.
-
-### 2026-12-19T00:01:25-05:00 — Codex
-
-- Enabled GitHub Pages and added a guest-only workflow for pushes to main. The README links to https://nirwan1265.github.io/Gamepal/. The Pages export sets the /Gamepal base path and copies the app shell to 404.html for nested links. Emulator accounts and remote play remain local development features.
-- Verified TypeScript, 317 tests and the Pages export in Chrome, including a Chess move, a nested route reload, guest profile and Marriage deal. Next, check mobile touch and audio on the hosted site.
-
-### 2026-12-18T23:53:17-05:00 — Codex
-
-- Added guest profiles, XP and achievements. The opt-in local Firebase pilot supports verified test email, simulated web providers, ID-based friends, invitations, Chess with server-validated moves, save recovery, conflicts and deletion. See `docs/ACCOUNT_PILOT.md`.
-- Verified TypeScript, 317 tests, Expo web/iOS/Android exports, the emulator integration test and two-session Chrome play through checkmate. Also checked simulated social logins, Google linking, fresh-browser recovery and deletion. Live credentials, secure production storage, real-device testing and store disclosures remain open. Next, playtest the local pilot with disposable accounts.
-
-### 2026-12-18T23:20:20-05:00 — Codex
-
-- Board player labels match piece colors. Joker waits for human pair selection on the deal and after matching draws. Drag or tap Discard to send pairs face up to scattered positions.
-- Verified TypeScript, 315 tests including full manual local games, web export and Chrome checks of five board games and Joker at 844×390 and 568×320. Next, check pair drags on physical phones.
-
-### 2026-12-18T22:51:08-05:00 — Codex
-
-- All fourteen games share the Snakes & Ladders setup layout through `src/components/GameSetup.tsx`. Flash and In Between use a seat-count dropdown. Removed the separate landing button from Snakes & Ladders.
-- Verified TypeScript, 312 tests and web, iOS and Android exports. Chrome checks covered solo and local starts across all games, a manual token tap and invalid In Between boot recovery. Next, check setup scrolling and drag comfort on physical phones.
-
-### 2026-12-18T22:41:46-05:00 — Codex
-
-- Kitti groups land directly on the table and fly to the winning seat’s stack. Removed routine hand reveal prompts from all nine card games, including shared-device play. Flash peeks, private side shows and Marriage’s Tiplu peek remain separate.
-- Verified TypeScript, 312 tests, web and both native exports, all nine local openings and a full solo Kitti deal in Chrome. Next, check Kitti drops and immediate local handoffs on physical phones.
-
-### 2026-12-18T22:34:16-05:00 — Codex
-
-- Snakes & Ladders has separate setup, nine fixed layouts (100/250/500 × Easy/Medium/Hard), three SVG board themes, Ludo pieces, tappable seats and automatic turn tracking. Hard keeps moving heads. The app now depends on react-native-svg.
-- Verified TypeScript, 312 tests including seeded races on all nine layouts, and Expo exports for web, Android and iOS. Chrome checks covered all three lengths, small landscape and portrait layouts, dice throws, automatic scrolling after a manual pan and a token drag. Next, check touch and scrolling on physical devices.
-
-### 2026-12-18T22:19:39-05:00 — Codex
-
-- Ludo and Snakes & Ladders share an instant Roll button and repeating Auto rolls. Manual cup throws keep their physics. Token selection and Auto-move are independent of rolling.
-- Verified TypeScript, 312 tests, web and both native exports. Chrome checks covered one roll, repeated rolls, stopping Auto and shaking both cups. Next, test control spacing and touch on phones.
-
-### 2026-12-18T22:14:21-05:00 — Codex
-
-- All fourteen games use `useGameMenu` for Back and Settings. Quitting active play requires Yes. The menu pauses new computer turns and replaces in-play exit controls. Ludo token options and the Kitti and In Between pot splits are in Settings.
-- Verified TypeScript, 312 tests and Expo exports for web, Android and iOS. Chrome touch checks covered Back, No and Settings → Quit game → Yes in all fourteen games, plus Ludo token positions and browser Back from a menu launch. Next, check native hardware Back and swipe navigation on phones.
-
-### 2026-12-18T22:03:21-05:00 — Codex
-
-- Replaced the Ludo and Snakes turn banners with seat highlights, a numeric roll and Auto. The die tumbles in the cup until release and carries its pose and pip layout into flight. Auto rolls for human seats and leaves piece selection and Snakes Auto-move unchanged.
-- Verified TypeScript, 312 tests, web and both native exports. Chrome checks covered holding through a pause, release, manual moves, automatic rolling and switching it off. Next, check grip and readability on physical phones.
-
-### 2026-12-18T21:54:07-05:00 — Codex
-
-- Added tap and shake rolls to Ludo and Snakes & Ladders. A pause or lift releases the die. Speed and direction drive the tumble, wall rebounds and settling while each game keeps its original random draw.
-- Verified TypeScript, 310 tests and web, iOS and Android exports. Chrome checks covered pause and lift, emulated touch and cancellation, landscape tap, reduced motion and Hard manual play. Next, check the release delay and haptics on physical phones.
-
-### 2026-12-18T21:39:15-05:00 — Codex
-
-- Raised the shared landscape card hand onto the lower rail. Call Break and 29 now place cards by relative seat directly on the theme and collect each trick into a face-down stack at the winner.
-- Verified TypeScript, 306 tests and web, Android and iOS exports. Played Call Break through collection in Chrome and checked 568×320, 844×390 and 1280×680. Next, verify physical phone drags and 29 handoffs.
-
-### 2026-12-18T21:31:11-05:00 — Codex
-
-- Ludo setup saves Original, Palace or Slate and Round, Crown, Pawn or Dharahara independently. Removed visible token codes while retaining stack counts and accessibility labels.
-- Verified TypeScript, 306 tests, web and native exports, phone-sized Chrome setup persistence, four- and six-player layouts and dice taps. Next, check piece visibility and dragging on physical phones.

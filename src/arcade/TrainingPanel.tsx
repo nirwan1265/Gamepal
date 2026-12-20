@@ -194,7 +194,7 @@ export function TrainingPanel({ shop, showUpgrade }: { shop: () => void; showUpg
         })}
       </View>
       <Text style={s.copy}>
-        Win 25 stars or earn 10 for a loss in either outdoor game. Each upgrade raises that skill’s next price
+        Win 25 stars or earn 10 for a loss in any outdoor game. Each upgrade raises that skill’s next price
         by 10 stars.
       </Text>
       <Text style={s.copy}>

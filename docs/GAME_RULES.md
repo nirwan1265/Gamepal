@@ -1,8 +1,10 @@
 # Game rules research
 
+Football uses [Gamepal’s enclosed 7v7 street preset](./FOOTBALL_RULESET.md) with automatic keepers, wall rebounds, shot powers and golden goal.
+
 Table Tennis uses the [Gamepal arcade singles preset](./TABLE_TENNIS_RULESET.md) with alternating service every two points.
 
-Volleyball uses the original [Gamepal 3v3 and 2v2 house preset](./VOLLEYBALL_RULESET.md) for first-to-five solo matches.
+Volleyball uses the original [Gamepal 3v3 and 2v2 house preset](./VOLLEYBALL_RULESET.md) for local matches to 5, 10, 15 or 25, practice drills and knockout tournaments.
 
 29 supports four-seat local play and solo with a computer partner. Its two-part deal, auction, hidden trump and team scoring follow the [Nepali Games guide](https://nepali.games/29/how-to-play). See [TWENTY_NINE_RULESET.md](./TWENTY_NINE_RULESET.md) for the named preset and variants.
 
