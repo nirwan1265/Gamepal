@@ -2,6 +2,21 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-19T09:18:10-05:00 — Codex
+
+- Added Hourglass and Powerhouse builds, frame switching without losing edits, three face shapes, head sizing, seven hairstyles and a Makeup tab with lashes, shadow, glitter, blush and lip finishes. Scoped Hourglass to Female and Powerhouse to Male across editing, saved looks and shuffle. Regenerated the studio thumbnails. Updated seat portraits, Carrom layout and star exchanges. Existing saved characters load with defaults for new fields.
+- Verified TypeScript, 348 tests and web export. iOS and Android exports passed before the frame-specific filter. Chrome checks covered editing, saving, reloading and phone-sized portrait and landscape layouts. Next, check lash visibility and hair framing on physical phones.
+
+### 2026-12-19T01:45:21-05:00 — Codex
+
+- Added four-way Volleyball movement, tap or hold-to-aim spikes, six trainable ratings, Table Tennis singles and shared outdoor stars in the profile progress save. The shop previews star packs without payments. Added eight studio outfits, six beard styles and jewelry. WASD triggers the action diamond and arrows steer both games. See docs/VOLLEYBALL_RULESET.md and docs/TABLE_TENNIS_RULESET.md.
+- Verified TypeScript, 343 tests and web, iOS and Android exports. Chrome checks covered two-thumb spike aiming, Table Tennis, star rewards, training and saved looks. Ran 600 Table Tennis simulations. Next, check two-thumb reach and timing on phones and tune costs from playtests.
+
+### 2026-12-19T01:09:19-05:00 — Codex
+
+- Volleyball fills the screen with a translucent A/B/X/Y diamond on the left and a fading analog stick on the right. Settings swaps the sides. A/D steer, W jumps or blocks, S dives, J passes or serves and L spikes.
+- Verified TypeScript, all 332 tests and web, iOS and Android exports. Chrome touch emulation covered simultaneous movement and actions, swapped controls across reload and keyboard play. Next, check native multi-touch and thumb reach on physical phones.
+
 ### 2026-12-19T00:57:12-05:00 — Codex
 
 - Added Outdoor and local 2v2 Volleyball with a seeded engine, animated studio characters, dotted serve aim, switchable controls, keyboard support and solo stats. See docs/VOLLEYBALL_RULESET.md.

@@ -4,6 +4,7 @@ import { divePose } from '../../games/volleyball/dive';
 import { vertex, fragment, program, athlete, spriteVertex, spriteBatch } from '../sports/athletes';
 import { presets, type Look } from '../../character/catalog';
 import {
+  availableSpike,
   court,
   ghostHidden,
   contactHeight,
@@ -63,7 +64,7 @@ export function createScene(gl: GL, look: Look, size: Match['size']) {
   const limbs = [
     people.attr('aPos', 3, 11, 0),
     people.attr('aN', 3, 11, 3),
-    people.attr('aColor', 3, 11, 6),
+    people.attr('aColor', 4, 11, 6),
     people.attr('part', 1, 11, 10),
   ];
   const blue = [look, presets[look.frame === 'Female' ? 6 : 4].look, presets[10].look];
@@ -185,12 +186,12 @@ export function createScene(gl: GL, look: Look, size: Match['size']) {
       if (!hidden && !set && !thunderAim && !submerged && !bolts)
         disk(column(b.x, b.z), row(b.z), 0.27, 0.072, 0.24, 0.08, 0.17, 0.38);
       const aiming =
-        live && !g.side && g.last !== 0 && (g.aiming?.preview ?? g.spike) !== 'Tornado' ? g.aiming : null;
+        live && !g.side && g.last !== 0 && availableSpike(g) !== 'Tornado' ? g.aiming : null;
       const aimedPath = aiming ? spikePath(g) : null;
-      const shadowAim = aiming && (aiming.preview ?? g.spike) === 'Shadow';
+      const shadowAim = aiming && availableSpike(g) === 'Shadow';
       if (aiming && !shadowAim) {
         // The sight follows the stick. The dots still show timing penalties.
-        const x = column(aimedPath?.target ?? spikeTarget(aiming.preview ?? g.spike, aiming.x), aiming.z);
+        const x = column(aimedPath?.target ?? spikeTarget(availableSpike(g), aiming.x), aiming.z);
         const y = row(aiming.z);
         disk(x, y, 0.52, 0.15, 0.07, 0.1, 0.27, 0.95);
         disk(x, y, 0.45, 0.12, 0.28, 1, 1, 1);

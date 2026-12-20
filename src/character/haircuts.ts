@@ -15,7 +15,7 @@ export function haircut(m: Model, l: Look, w: number) {
         x = w * Math.sin(a),
         z = -0.717 * Math.cos(a);
       const end = (hair === 'Mullet' ? -1.08 : -0.845) + 0.21 * Math.abs(x) + 0.08 * Math.cos(i * 2.4);
-      m.stroke(
+      m.lock(
         shade(i),
         [
           [x * 0.63, 0.79, z * 0.74, 0.07],
@@ -29,28 +29,11 @@ export function haircut(m: Model, l: Look, w: number) {
     }
   }
   if (curtains || hair === 'Comma') {
+    partHair(m, l, w);
     for (const s of [-1, 1]) {
-      const part = hair === 'Comma' ? 0.285 : 0;
-      for (let i = 0; i < 6; i++) {
-        const t = i / 5,
-          depth = 0.805 - 0.54 * t;
-        const end = hair === 'Wolf cut' ? 0.055 : 0.17;
-        m.stroke(
-          shade(i),
-          [
-            [part, 0.735 + 0.15 * t, 0.33 - 0.48 * t, 0.081],
-            [part * 0.82 + s * 0.24, 0.809 + 0.19 * t, 0.51 - 0.4 * t, 0.176],
-            [part * 0.54 + s * 0.466, 0.717 + 0.196 * t, 0.585 - 0.46 * t, 0.169],
-            [s * (0.57 + 0.188 * t), 0.47 + 0.087 * t, 0.568 - 0.49 * t, 0.128],
-            [s * (0.49 + 0.351 * t), end + 0.12 * t, 0.659 - 0.608 * t, 0.054],
-            [s * (0.37 + 0.532 * t), end + 0.026 + 0.077 * t, depth - 0.125, 0.003],
-          ],
-          12,
-        );
-      }
       if (hair === 'Wolf cut') {
         for (let i = 0; i < 4; i++) {
-          m.stroke(
+          m.lock(
             shade(i),
             [
               [s * 0.42, 0.746, 0.23 - i * 0.16, 0.085],
@@ -66,7 +49,7 @@ export function haircut(m: Model, l: Look, w: number) {
     if (hair === 'Comma') {
       for (let i = 0; i < 4; i++) {
         const t = i / 3;
-        m.stroke(
+        m.lock(
           shade(i),
           [
             [0.28, 0.76, 0.495, 0.045],
@@ -85,7 +68,7 @@ export function haircut(m: Model, l: Look, w: number) {
       const x = i * (long ? 0.124 : 0.117),
         z = Math.sqrt(1 - (x / 0.845) ** 2);
       const end = (long ? 0.22 : 0.453) + 0.042 * Math.cos(i * 3) + x * x * 0.167;
-      m.stroke(
+      m.lock(
         shade(i),
         [
           [x * 0.48, 0.93, 0.009, 0.112],
@@ -101,16 +84,20 @@ export function haircut(m: Model, l: Look, w: number) {
   } else {
     const slick = hair === 'Slick back';
     for (let i = -4; i <= 4; i++) {
-      const x = i * 0.155;
-      m.stroke(
+      const x = i * 0.154;
+      const arch = 1 - (i / 4) ** 2;
+      const drift = slick ? 0.123 * arch : -0.037;
+      const crest = (slick ? 0.064 : 0) * Math.sin(i * 1.64);
+      m.lock(
         shade(i),
         [
-          [x, 0.52 - 0.24 * x * x, 0.695 - 0.63 * x * x, 0.057],
-          [x, 0.814 - 0.55 * x * x, 0.636 - 0.54 * x * x, 0.148],
-          [x * 0.976, 1.075 - 0.6 * x * x, 0.231, 0.169],
-          [x * 0.894, 1.052 - 0.59 * x * x, -0.265, 0.138],
-          [x * 0.91, slick ? 0.66 : 0.87, -0.75 + x * x * 0.47, 0.095],
-          [x * 0.8, slick ? 0.29 : 0.82, -0.881 + x * x * 0.5, 0.004],
+          [x, 0.49 - 0.32 * x * x, 0.586 - 0.58 * x * x, 0.036],
+          [x + 0.21 * drift, 0.585 - 0.347 * x * x + crest * 0.4, 0.679 - 0.61 * x * x, 0.104],
+          [x + drift, 0.814 - 0.69 * x * x + crest, 0.617 - 0.644 * x * x, 0.147],
+          [x * 0.975 + drift, 1.069 - 0.935 * x * x + crest, 0.231, 0.165],
+          [x * 0.924 + 0.36 * drift, 1.052 - 0.936 * x * x, -0.265, 0.138],
+          [x * 0.91, slick ? 0.663 - 0.42 * x * x : 0.87, -0.75 + x * x * 0.47, 0.095],
+          [x * 0.8, slick ? 0.259 - 0.36 * x * x : 0.82, -0.881 + x * x * 0.5, 0.004],
         ],
         12,
       );
@@ -118,7 +105,7 @@ export function haircut(m: Model, l: Look, w: number) {
     if (!slick)
       for (let i = -3; i <= 3; i++) {
         const x = 0.129 * i;
-        m.stroke(
+        m.lock(
           shade(i),
           [
             [x, 0.732, 0.48, 0.09],
@@ -131,4 +118,81 @@ export function haircut(m: Model, l: Look, w: number) {
       }
   }
   return true;
+}
+
+// Follow the curve of the cranium from a shared part, through the temple and
+// behind the ear. Vary the crest, sweep and fall independently on each side.
+export function partHair(m: Model, l: Look, w: number) {
+  const { hair, hairColor: c } = l;
+  const quiff = hair === 'Quiff';
+  const center = hair === 'Curtains' || hair === 'Wolf cut';
+  const loose = hair === 'Waves' || hair === 'Bob';
+  const part = center ? 0.024 : loose ? -0.157 : 0.281;
+  for (const s of [-1, 1]) {
+    const broad = s * part < 0;
+    const layers = broad ? 6 : 5;
+    // Shorter underlayers keep the sideburns flowing in the same direction.
+    for (let i = 0; i < 2; i++) {
+      const rise = i * 0.157;
+      m.lock(tone(c, 0.86 + i * 0.093), [
+        [s * 0.364, 0.564 + rise, 0.45, 0.041],
+        [s * (w - 0.115), 0.382 + rise, 0.438, 0.107],
+        [s * (w + 0.008), 0.174 + rise, 0.187, 0.109],
+        [s * (w + 0.021), 0.046 + rise, -0.158, 0.102],
+        [s * (w - 0.104), -0.086 + rise, -0.452, 0.094],
+        [s * (w - 0.274), -0.325 + rise, -0.597, 0.004],
+      ]);
+    }
+    for (let i = layers - 1; i >= 0; i--) {
+      const t = i / (layers - 1);
+      const crest = Math.sin(t * Math.PI * 0.77);
+      const lift = (quiff && broad ? 0.152 : 0) + (center ? 0.048 : 0);
+      const wave = Math.sin(4.1 * t + 0.6 * s);
+      const r = (broad ? 0.149 : 0.132) * (1 + 0.112 * wave);
+      const x = part * (1 - t * 0.8);
+      const y = 0.511 + 0.402 * t + 0.17 * crest;
+      const z = 0.622 - 0.814 * t ** 1.52;
+      const edge = w + 0.015;
+      const high = 0.629 + lift + 0.252 * t + 0.17 * crest + 0.034 * wave;
+      const drop = center || loose ? 0.088 : 0;
+      const flick = 0.041 * Math.cos(4 * i + s);
+      m.lock(
+        tone(c, 1.04 + 0.113 * Math.cos(5 * i + s)),
+        [
+          [x - s * 0.021, y - 0.119, z - 0.065, 0.046],
+          [x + s * 0.026, y + 0.002 + 0.16 * lift, z + 0.038, 0.76 * r],
+          [x * 0.69 + s * 0.225, high - 0.045, z + 0.064 - 0.057 * t, r * 1.06],
+          [s * (0.434 - 0.15 * t) + x * 0.39, high - 0.019 - drop * (1 - t), 0.597 - 0.96 * t, r * 1.11],
+          [
+            s * (edge - 0.126 - 0.217 * t) + x * 0.13,
+            high - 0.138 + flick * 0.34,
+            0.452 - 1.074 * t,
+            r * 1.01,
+          ],
+          [
+            s * (edge - 0.013 - 0.294 * t),
+            0.273 + 0.424 * t + 0.17 * lift + 0.042 * wave + flick,
+            0.186 - 0.924 * t,
+            r * 0.85,
+          ],
+          [s * (edge - 0.012 - 0.401 * t), 0.118 + 0.294 * t + flick, -0.25 - 0.623 * t, 0.111],
+          [s * (edge - 0.249 - 0.345 * t), -0.075 + 0.241 * t + flick, -0.627 - 0.244 * t, 0.075],
+          [s * (edge - 0.414 - 0.241 * t), -0.356 + 0.207 * t + flick, -0.646 - 0.187 * t, 0.002],
+        ],
+        16,
+      );
+    }
+    if (center || loose) {
+      const end = hair === 'Wolf cut' ? 0.017 : loose ? -0.44 : 0.162;
+      m.lock(tone(c, 1.18), [
+        [part, 0.436, 0.592, 0.019],
+        [part * 0.8 + s * 0.166, 0.639, 0.754, 0.104],
+        [part * 0.51 + s * 0.386, 0.671, 0.695, 0.139],
+        [s * 0.561, 0.508, 0.627, 0.122],
+        [s * (loose ? 0.641 : 0.596), 0.369, 0.562, 0.097],
+        [s * (loose ? 0.691 : 0.556), end + 0.1, loose ? 0.352 : 0.565, 0.063],
+        [s * (loose ? 0.779 : 0.452), end, loose ? 0.186 : 0.605, 0.003],
+      ]);
+    }
+  }
 }

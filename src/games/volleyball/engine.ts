@@ -1,13 +1,14 @@
+import { blockPaths } from '../playerContact';
 import { defaults, difficulties, type Options } from './modes';
 import type { Spike } from './spikes';
 import { diveTime, diveSpeed, digWindow } from './dive';
 import { baseline, type Ratings } from '../../arcade/training';
 // Doubles and trios on a court with lateral (x), height (y) and depth (z) axes. Fixed steps and a seeded opponent keep replays independent of rendering.
 export const court = {
-  id: 'gamepal-volleyball-v4',
+  id: 'gamepal-volleyball-v6',
   points: defaults.points,
   spikeLine: 1.74,
-  energy: { Bump: 5, Set: 8, Spike: 10, Perfect: 20, Block: 25, Dig: 20 },
+  rechargeSeconds: 20,
   topspin: 1.4,
   meteorTime: 1.05,
   landingTime: 0.26,
@@ -19,6 +20,8 @@ export const court = {
   speed: 6.35,
   manualPace: 0.9,
   playerRing: 0.63,
+  playerDiameter: 0.9,
+  contactBraking: 85,
   setRing: 0.72,
   rallyPace: 1.09,
   passLead: 0.13,
@@ -466,21 +469,6 @@ function launch(
       g.pattern = { x: target, z: targetZ, count: same ? Math.min(prev.count + 1, 4) : 1 };
     }
   }
-  if (id === 0) {
-    const gain =
-      hit === 'Spike'
-        ? g.ball.y - p.y < court.spikeLine
-          ? 0
-          : g.impact?.perfect
-            ? court.energy.Perfect
-            : court.energy.Spike
-        : hit === 'Float' || hit === 'Jump serve'
-          ? 0
-          : hit === 'Return'
-            ? court.energy.Bump
-            : court.energy[hit];
-    g.energy = Math.min(100, g.energy + gain);
-  }
   p.impact = g.ball.y - p.y;
   p.impactReach = (g.ball.x - p.x) * sign(s);
   p.pose = hit;
@@ -662,6 +650,7 @@ export function releaseSpike(g: Match, cancel = false) {
   a.preview = undefined;
   const path = spikePath(g, a);
   launch(g, 0, 'Spike', path.target, path.duration, undefined, path.depth, path.az, path.power);
+  if (path.power !== 'Normal') g.energy = 0;
   if (quality === 'low') advise(g, 'Too late');
   else if (quality === 'clean') advise(g, 'Perfect!');
 }
@@ -735,9 +724,8 @@ export function press(g: Match, action: Action, move: Move = 0, depth = 0) {
   p.buffer = 0.42;
 }
 
-function movePlayer(g: Match, id: number, dir: number, dz: number, dt: number, pace = 1) {
-  const p = g.players[id],
-    side = team(g, id);
+function prepareMove(g: Match, id: number, dir: number, dz: number, dt: number, pace = 1) {
+  const p = g.players[id];
   if (id === g.frozen) {
     p.vx = p.vz = 0;
     return;
@@ -762,20 +750,31 @@ function movePlayer(g: Match, id: number, dir: number, dz: number, dt: number, p
   const az = dt * accel(p.vz, vz);
   p.vz += clamp(vz - p.vz, -az, az);
   p.vx += clamp(v - p.vx, -ax, ax);
-  if (p.burn > 0) {
-    p.vx = p.vz = 0;
-    return;
+  if (p.burn > 0) p.vx = p.vz = 0;
+}
+
+// Bound the proposed step before contact and again if a slide meets the sideline.
+function courtBounds(p: Athlete, dt: number) {
+  const d = p.x < 0 ? 1 : -1;
+  p.vz = clamp(p.vz, (-court.depth - p.z) / dt, (court.depth - p.z) / dt);
+  const limit = 9.21 - Math.max(0, p.z + p.vz * dt) * 0.28;
+  const distance = Math.abs(p.x);
+  // Brake before a diver's hands cross the net without pulling them backwards.
+  const reach = p.diving && p.direction * d > 0 ? 1.4 * Math.abs(p.direction) : 0;
+  const stop = Math.max(0.47, Math.min(distance, reach));
+  p.vx = clamp(p.vx * d, (distance - limit) / dt, (distance - stop) / dt) * d;
+}
+
+function advancePlayers(g: Match, dt: number) {
+  // The net separates the halves. Opposing blockers may approach it independently.
+  for (const offset of [0, g.size]) {
+    blockPaths(g.players, offset, g.size, court, dt, courtBounds);
   }
-  const z = clamp(p.z + p.vz * dt, -court.depth, court.depth);
-  // Keep the near corners in the camera while still allowing a run behind the line.
-  const limit = 9.21 - Math.max(0, z) * 0.28;
-  // Brake before the reaching hands cross the net. Never snap a close diver backwards.
-  const reach = p.diving && p.direction * sign(side) > 0 ? 1.4 * Math.abs(p.direction) : 0;
-  const stop = Math.max(0.47, Math.min(Math.abs(p.x), reach));
-  const next = clamp((p.x + p.vx * dt) * sign(side), -limit, -stop) * sign(side);
-  p.stride += Math.hypot(next - p.x, z - p.z) * 3.7;
-  p.z = z;
-  p.x = next;
+  for (const p of g.players) {
+    p.x += p.vx * dt;
+    p.z += p.vz * dt;
+    p.stride += Math.hypot(p.vx, p.vz) * dt * 3.7;
+  }
 }
 // Pick the least covered of six lanes, excluding a player relocating into a gap.
 function openSpace(g: Match, s: Side, ignore = -1) {
@@ -815,7 +814,8 @@ function cpu(g: Match, id: number) {
       depth = g.decoy.z;
     }
     if (g.shot === 'Magic' && t > 0.23) depth += g.decoyZ * (g.flight + t);
-    if (g.touches === 2 && t < 0.45 && t > 0) {
+    // A mistimed set can peak below the tape even when the attacker is close.
+    if (g.touches === 2 && t < 0.45 && t > 0 && sample(g.ball, t).y >= net + radius) {
       jump(p);
       p.intent = 'spike';
       p.buffer = 0.65;
@@ -846,8 +846,11 @@ function cpu(g: Match, id: number) {
     // Clear the attack lane after a set.
     dest = -3.9 * d;
     depth = interceptZ(g) > 0 ? -1.7 : 1.7;
-  } else if (g.size === 2 && s === 0 && g.side === 0 && g.touches === 2) dest = -5.4;
-  else if (s === 0 && g.side === 1 && !practice(g)) {
+  } else if (g.size === 2 && g.side === s && g.touches === 2 && g.receiver !== id) {
+    // Rotate behind the hitter through the other lane, not through their approach.
+    dest = -5.4 * d;
+    depth = interceptZ(g) > 0 ? -1.65 : 1.65;
+  } else if (s === 0 && g.side === 1 && !practice(g)) {
     const human = g.players[0];
     if ((g.size === 3 && id === 2) || (g.size === 2 && human.x > -2.45)) {
       // Cover behind an approaching attacker and rotate across the open back lane.
@@ -898,13 +901,16 @@ export function spikeContact(g: Match) {
   if (Math.abs(height - court.contact.spike) > 0.18 || Math.abs(rise(p)) > 0.35) return 'normal';
   return 'clean';
 }
-// Every reachable hit above the line uses the selected shot. Precision only affects the bonus.
+export function availableSpike(g: Match, aim = g.aiming): Spike {
+  return g.energy >= 100 ? (aim?.preview ?? g.spike) : 'Normal';
+}
+
 export function spikePath(g: Match, a = g.aiming) {
   const b = g.ball,
     p = g.players[0];
   const quality = spikeContact(g);
   const overhead = quality === 'clean' || quality === 'normal' || quality === 'wide';
-  const power = overhead ? (a?.preview ?? g.spike) : 'Normal';
+  const power = overhead ? availableSpike(g, a) : 'Normal';
   const height = b.y - p.y;
   const lift = rise(p);
   const aim = a?.x ?? -p.x;
@@ -1103,11 +1109,14 @@ function hitBall(g: Match, id: number, move: Move) {
   );
 }
 
-export function step(g: Match, move: Move, depth = 0, runSpeed = 100) {
+export function step(g: Match, move: Move, depth = 0, runSpeed = 100, simulationRate: number = rallySpeed(g)) {
   depth = clamp(depth, -1, 1);
   move = clamp(move, -1, 1);
   const dt = court.step;
   if (g.phase === 'over') return;
+  // Use active play time even when a rally speeds up or a perfect hit slows down.
+  const chargePercent = g.energy + (100 * dt) / (simulationRate * court.rechargeSeconds);
+  g.energy = chargePercent >= 100 - 1e-8 ? 100 : chargePercent;
   g.feedbackTime = Math.max(0, g.feedbackTime - dt);
   for (const p of g.players) if (p.burn > 0) p.burn = p.burn <= dt + 1e-9 ? 0 : p.burn - dt;
   g.time += dt;
@@ -1119,8 +1128,11 @@ export function step(g: Match, move: Move, depth = 0, runSpeed = 100) {
       g.ball.vy -= gravity * dt;
       g.ball.y = Math.max(radius, g.ball.y);
     }
-    for (const [id, p] of g.players.entries())
-      if (p.diving || p.airborne || p.landing || p.swing) movePlayer(g, id, 0, 0, dt);
+    for (const [id, p] of g.players.entries()) {
+      if (p.diving || p.airborne || p.landing || p.swing) prepareMove(g, id, 0, 0, dt);
+      else p.vx = p.vz = 0;
+    }
+    advancePlayers(g, dt);
     if (g.elapsed > 1.14) reset(g);
     return;
   }
@@ -1133,7 +1145,8 @@ export function step(g: Match, move: Move, depth = 0, runSpeed = 100) {
     return;
   }
   if (g.phase === 'toss') {
-    movePlayer(g, g.server * g.size, 0, 0, dt);
+    prepareMove(g, g.server * g.size, 0, 0, dt);
+    advancePlayers(g, dt);
     g.ball.y += g.ball.vy * dt - (gravity * dt * dt) / 2;
     g.ball.vy -= gravity * dt;
     if (g.server && g.elapsed > 0.43) serve(g, true);
@@ -1177,7 +1190,7 @@ export function step(g: Match, move: Move, depth = 0, runSpeed = 100) {
   // Use one response curve for both axes so small nudges keep their direction.
   const tilt = Math.min(1, Math.hypot(move, depth));
   const pace = court.manualPace * (clamp(runSpeed, 70, 150) / 100) * (0.36 + 0.64 * tilt);
-  movePlayer(
+  prepareMove(
     g,
     0,
     correction ? dx * correction : lineUp ? 0 : move,
@@ -1185,6 +1198,8 @@ export function step(g: Match, move: Move, depth = 0, runSpeed = 100) {
     dt,
     correction ? 1 : pace,
   );
+  for (let i = 1; i < g.players.length; i++) prepareMove(g, i, ...cpu(g, i), dt);
+  advancePlayers(g, dt);
   if (human.intent !== 'pass') g.setCharge = null;
   if (human.intent !== 'spike') g.aiming = null;
   else if (a && !a.steered) {
@@ -1192,7 +1207,6 @@ export function step(g: Match, move: Move, depth = 0, runSpeed = 100) {
     a.x = clamp(-human.x, 0.47, 8.23);
     a.z = human.z;
   }
-  for (let i = 1; i < g.players.length; i++) movePlayer(g, i, ...cpu(g, i), dt);
   if (g.pending) return stepPending(g, move, depth, dt);
   const b = g.ball,
     old = b.x;

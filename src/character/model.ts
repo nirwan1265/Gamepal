@@ -1,3 +1,4 @@
+import { faceProfile } from './face';
 import type { Look } from './catalog';
 import { Model, tone, tau, type Ring } from './geometry';
 import { details, wrist } from './wardrobe';
@@ -58,7 +59,10 @@ export function buildModel(l: Look, compact = false) {
   m.rings(armor ? metal : cloth, suit, 36, armor ? 0.4 : 0.09);
   m.rings(skin, [
     [3.091, 0.203, 0.2],
-    [3.37, 0.181, 0.185],
+    [3.256, 0.192, 0.188],
+    [3.32, 0.18, 0.18],
+    [3.39, 0.189, 0.19],
+    [3.5, 0.241, 0.22],
     [3.794, 0.256, 0.253],
   ]);
   m.rings(t, [
@@ -145,8 +149,14 @@ export function buildModel(l: Look, compact = false) {
       m.rings(jersey ? skin : pants, [
         [0.145, 0.115, 0.13, 0, x],
         [0.37, 0.14 * bulk, 0.146, 0, x],
-        [0.806, leg * 0.821, 0.205, -0.045, x],
-        [1.065, leg * 0.756, 0.197, 0, x],
+        [0.596, leg * 0.755, 0.183, -0.035, x],
+        [0.718, leg * 0.834, 0.207, -0.045, x + s * 0.012],
+        [0.828, leg * 0.811, 0.189, -0.024, x + s * 0.006],
+        [0.892, leg * 0.76, 0.168, 0.009, x],
+        [0.958, leg * 0.78, 0.183, 0.031, x],
+        [1.02, leg * 0.758, 0.182, 0.021, x],
+        [1.118, leg * 0.821, 0.203, 0.009, x],
+        [1.203, leg * 0.89, 0.215, 0, x],
         [1.531, leg, 0.24, 0, x],
         [1.806, leg, 0.236, 0, x],
       ]);
@@ -211,7 +221,8 @@ export function buildModel(l: Look, compact = false) {
       ],
       24,
     );
-    for (let i = 0; i < 3; i++) m.ball(t, x, 0.256 - i * 0.022, 0.296 + i * 0.052, 0.105, 0.019, 0.022, 0, 10);
+    for (let i = 0; i < 3; i++)
+      m.ball(t, x, 0.256 - i * 0.022, 0.296 + i * 0.052, 0.105, 0.019, 0.022, 0, 10);
     const armStart = m.vertices.length / 11;
     m.limbs.push({ first: legStart, end: armStart, side: s, arm: false, pivot: x });
     // Arms taper from the shoulder and turn forward at the wrist.
@@ -223,9 +234,13 @@ export function buildModel(l: Look, compact = false) {
     m.rings(skin, [
       [1.657, 0.104 * bulk, 0.102, 0.138, hand],
       [1.851, r * 0.747, r * 0.765, 0.091, hand],
-      [2.137, r * 0.923, r * 0.96, 0.024, ax + s * 0.044],
-      [2.298, r * 0.777, r * 0.822, 0, ax],
-      [2.51, r * (muscular ? 1.1 : 0.94), r * (muscular && !hood ? 1.14 : 0.94), 0.027, ax - s * 0.03],
+      [2.04, r * 0.914, r * 0.93, 0.054, ax + s * 0.065],
+      [2.128, r * 0.936, r * 0.951, 0.024, ax + s * 0.049],
+      [2.225, r * 0.874, r * 0.884, -0.008, ax + s * 0.027],
+      [2.298, r * 0.822, r * 0.85, 0, ax],
+      [2.368, r * 0.866, r * 0.901, 0.019, ax - s * 0.007],
+      [2.466, r * (muscular ? 1.036 : 0.959), r * (muscular ? 1.075 : 0.97), 0.027, ax - s * 0.022],
+      [2.552, r * (muscular ? 1.1 : 0.99), r * (muscular && !hood ? 1.14 : 1.02), 0.024, ax - s * 0.036],
       [2.635, r, r, 0.012, ax - s * 0.048],
       [2.932, r, r, 0, sx],
       [3.047, 0.08, 0.096, 0, sx],
@@ -258,20 +273,49 @@ export function buildModel(l: Look, compact = false) {
       [1.682, r * 0.816, r * 0.841, 0.123, hand],
       [1.785, r * 0.834, r * 0.831, 0.107, hand],
     ]);
-    m.ball(skin, hand, 1.526, 0.144, 0.183 * bulk, 0.23 * bulk, 0.191 * bulk, s * 0.112);
-    for (let i = 0; i < 4; i++)
-      m.ball(
+    // A relaxed fist. Taper the palm at the wrist and curl each finger
+    // independently around it, keeping the thumb on the inside of the grip.
+    const palm = Math.sqrt(bulk);
+    m.rings(
+      skin,
+      [
+        [1.362, 0.061 * palm, 0.089 * palm, 0.147, hand],
+        [1.423, 0.15 * palm, 0.19 * palm, 0.155, hand],
+        [1.521, 0.178 * palm, 0.2 * palm, 0.152, hand + s * 0.006],
+        [1.616, 0.152 * palm, 0.164 * palm, 0.147, hand],
+        [1.698, 0.121 * palm, 0.124 * palm, 0.128, hand],
+      ],
+      20,
+    );
+    for (let i = 0; i < 4; i++) {
+      const z = 0.153 + (i - 1.5) * 0.097 * palm;
+      const y = 1.387 + [0.064, 0.021, 0, 0.004][i];
+      const r = (i === 0 ? 0.057 : 0.065) * palm;
+      m.stroke(
         skin,
-        hand + s * 0.015,
-        1.38 + Math.abs(i - 1) * 0.021,
-        0.147 + (i - 1.5) * 0.079 * bulk,
-        0.157 * bulk,
-        0.129,
-        0.069 * bulk,
-        0,
-        12,
+        [
+          [hand + s * 0.094 * palm, y + 0.137, z, r * 0.8],
+          [hand + s * 0.114 * palm, y + 0.038, z, r * 1.08],
+          [hand + s * 0.075 * palm, y - 0.038, z, r],
+          [hand - s * 0.033 * palm, y - 0.057, z, r * 0.94],
+          [hand - s * 0.107 * palm, y - 0.012, z, r * 0.9],
+          [hand - s * 0.112 * palm, y + 0.042, z, r * 0.34],
+        ],
+        m.compact ? 10 : 14,
+        0.066,
       );
-    m.ball(skin, hand - s * 0.116, 1.55, 0.301, 0.098, 0.146, 0.092, -s * 0.56);
+    }
+    m.stroke(
+      skin,
+      [
+        [hand - s * 0.044, 1.621, 0.222, 0.086 * palm],
+        [hand - s * 0.108, 1.566, 0.286, 0.095 * palm],
+        [hand - s * 0.174, 1.498, 0.27, 0.078 * palm],
+        [hand - s * 0.179, 1.461, 0.22, 0.061 * palm],
+        [hand - s * 0.162, 1.454, 0.174, 0.019 * palm],
+      ],
+      16,
+    );
     wrist(m, l, hand - s * 0.016, r, s);
     if (s === 1) tattoo(m, l, arm, r);
     m.limbs.push({ first: armStart, end: m.vertices.length / 11, side: s, arm: true, pivot: sx });
@@ -349,22 +393,44 @@ export function buildModel(l: Look, compact = false) {
   if ((jersey || armor) && l.necklace === 'None')
     m.ball(gold, 0, 2.406, depth + 0.047, 0.083, 0.106, 0.043, 0, 10, 0.4);
   details(m, l, { bulk, hip, mid, depth, chest });
-  // Shape the clothed torso and its trim together, including pendants and jacket details.
-  if (!armor && (!male || muscular)) {
-    const fullness = male ? 0.061 : build === 'Hourglass' ? 0.154 : 0.092;
-    for (let i = 0; i < m.vertices.length; i += 11) {
-      const x = Math.abs(m.vertices[i]) / chest;
-      const y = m.vertices[i + 1] / m.height;
-      if (x > 1 || y < 2.32 || y > 3.2 || m.vertices[i + 2] <= 0) continue;
-      const rise = Math.sin((Math.PI * (y - 2.32)) / 0.88) ** 2;
-      const contour = (1 - x * x) * (0.78 + 0.39 * Math.sin(x * Math.PI) ** 2);
-      m.vertices[i + 2] += fullness * rise * contour * Math.min(1, m.vertices[i + 2] / depth);
+  // Keep the original trim fitted while bending the chest. Transform the
+  // normals with the same deformation so the contours catch light in profile.
+  const fullness = armor ? 0 : male ? (muscular ? 0.061 : 0) : build === 'Hourglass' ? 0.154 : 0.092;
+  const v = m.vertices;
+  for (let i = 0; i < v.length; i += 11) {
+    const x = Math.abs(v[i]) / chest;
+    const y = v[i + 1] / m.height,
+      z = v[i + 2];
+    if (fullness && x < 1 && y > 2.32 && y < 3.2 && z > 0) {
+      const a = (Math.PI * (y - 2.32)) / 0.88,
+        b = Math.PI * x;
+      const rise = Math.sin(a) ** 2;
+      const width = 0.78 + 0.39 * Math.sin(b) ** 2;
+      const contour = (1 - x * x) * width;
+      const d = Math.min(1, z / depth);
+      const dx = (((1 - x * x) * 0.39 * Math.PI * Math.sin(2 * b) - 2 * x * width) * Math.sign(v[i])) / chest;
+      const dy = (Math.PI * Math.sin(2 * a)) / (0.88 * m.height);
+      const nz = v[i + 5] / (1 + (z < depth ? (fullness * rise * contour) / depth : 0));
+      v[i + 2] += fullness * rise * contour * d;
+      v[i + 3] -= nz * fullness * rise * dx * d;
+      v[i + 4] -= nz * fullness * dy * contour * d;
+      v[i + 5] = nz;
     }
+    // Bake broad contact shadows once, without extra passes on the phone.
+    const neck = Math.max(0, Math.min(1, (y - 2.82) / 0.59)) * Math.max(0, 1 - x * x * 0.67);
+    const underArm = Math.max(0, 1 - Math.abs(1 - x) * 3) * Math.max(0, 1 - Math.abs(y - 2.55) * 2.45);
+    const shortHem = jersey && y < 1.137 ? Math.max(0, 1 - (1.137 - y) * 7) : 0;
+    const sleeve = x > 0.91 && y < 2.649 && y > 2.4 ? (y - 2.4) * 4 : 0;
+    const shadow = 0.42 * neck + 0.18 * underArm + 0.28 * shortHem + 0.16 * sleeve;
+    v[i + 6] *= 1 - shadow * 0.87;
+    v[i + 7] *= 1 - shadow;
+    v[i + 8] *= 1 - shadow * 0.92;
   }
+  const profile = faceProfile(l);
   m.scale = l.headSize / 100;
-  m.offset = 3.345 * m.height + 0.84 * m.scale;
+  m.offset = 3.345 * m.height + (0.84 + Math.max(0, profile.chin - 0.84) * 0.82) * m.scale;
   m.headStart = m.vertices.length / 11;
-  head(m, l);
+  head(m, l, profile);
   return m;
 }
 function tattoo(m: Model, l: Look, x: number, r: number) {

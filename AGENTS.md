@@ -83,6 +83,21 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 ## Handoff log
 
+### 2026-12-20T08:28:05-05:00 — Codex
+
+- Volleyball v6 charges a special spike every 20 seconds of unpaused play. Normal hits and misses preserve charge. The meter shows percentage and seconds remaining.
+- Verified TypeScript, 434 tests, Expo web export and the countdown through full charge in Chrome at 844×390. Next, check recharge balance during phone rallies.
+
+### 2026-12-20T03:08:27-05:00 — Codex
+
+- Volleyball v5 resolves player movement through `src/games/playerContact.ts` before ball contact. Teammates brake head-on and slide at an angle. Doubles setters clear the attack lane. Football does not use this yet.
+- Verified TypeScript, 432 tests, web export, 120 seeded matches and a Chrome replay of a blocked run and sidestep. Next, check spacing and braking on phones before adapting contact for Football.
+
+### 2026-12-20T02:59:32-05:00 — Codex
+
+- Rebuilt the nine face contours, sculpted facial features, hair, beards, limbs and hands, and shared the lighting between the studio and sports. Reduced eye size and projection, reshaped lids and brows, swept the hair around the temples and added close-up strand shading. Re-rendered 76 thumbnails. Existing saved looks keep their choices.
+- Verified TypeScript, 424 tests, web, iOS and Android exports, and phone-sized Chrome checks for editing, saving, reloading, Volleyball and Football. Next, verify appearance and frame rate on physical phones.
+
 ### 2026-12-20T00:44:02-05:00 — Codex
 
 - Volleyball v4 adds local Quick Match, four repeatable drills, 8/16-team cups, seven venues and three AI levels. Reachable overhead spikes use free powers. Perfect hits earn double energy. Peak blocks angle away. Added Tornado, Meteor, Ghost Serve, rotation, calls and impact effects. Football keeps its own eight shots.
@@ -159,18 +174,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 - Volleyball defaults to 3v3 with two helpers covering incoming shots and setting for the player. Choose 2v2 or 3v3 before the opening serve. Replays retain the selected format. Dives use directional reach and a timed push-off, landing, slide and recovery shared by humans and bots.
 - Verified TypeScript, 353 tests, web export and Chrome at 844×390 including team selection, serving and dive poses. Ran 320 seeded simulations before the dive changes. Next, check difficulty and six-character performance on phones.
-
-### 2026-12-19T09:18:10-05:00 — Codex
-
-- Added Hourglass and Powerhouse builds, frame switching without losing edits, three face shapes, head sizing, seven hairstyles and a Makeup tab with lashes, shadow, glitter, blush and lip finishes. Scoped Hourglass to Female and Powerhouse to Male across editing, saved looks and shuffle. Regenerated the studio thumbnails. Updated seat portraits, Carrom layout and star exchanges. Existing saved characters load with defaults for new fields.
-- Verified TypeScript, 348 tests and web export. iOS and Android exports passed before the frame-specific filter. Chrome checks covered editing, saving, reloading and phone-sized portrait and landscape layouts. Next, check lash visibility and hair framing on physical phones.
-
-### 2026-12-19T01:45:21-05:00 — Codex
-
-- Added four-way Volleyball movement, tap or hold-to-aim spikes, six trainable ratings, Table Tennis singles and shared outdoor stars in the profile progress save. The shop previews star packs without payments. Added eight studio outfits, six beard styles and jewelry. WASD triggers the action diamond and arrows steer both games. See docs/VOLLEYBALL_RULESET.md and docs/TABLE_TENNIS_RULESET.md.
-- Verified TypeScript, 343 tests and web, iOS and Android exports. Chrome checks covered two-thumb spike aiming, Table Tennis, star rewards, training and saved looks. Ran 600 Table Tennis simulations. Next, check two-thumb reach and timing on phones and tune costs from playtests.
-
-### 2026-12-19T01:09:19-05:00 — Codex
-
-- Volleyball fills the screen with a translucent A/B/X/Y diamond on the left and a fading analog stick on the right. Settings swaps the sides. A/D steer, W jumps or blocks, S dives, J passes or serves and L spikes.
-- Verified TypeScript, all 332 tests and web, iOS and Android exports. Chrome touch emulation covered simultaneous movement and actions, swapped controls across reload and keyboard play. Next, check native multi-touch and thumb reach on physical phones.

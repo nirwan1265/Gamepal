@@ -1,9 +1,12 @@
+import { characterLight } from './lighting';
 import type { ExpoWebGLRenderingContext } from 'expo-gl';
 import type { Model } from './geometry';
 
 const vertex = `
 attribute vec3 position, normal, color;
 attribute float gloss, eyelid;
+attribute vec2 strand;
+varying vec2 flow;
 uniform vec4 camera; // angle, pitch, center, head level
 uniform vec4 view; // width, height, breathing, blink
 varying vec3 N, C;
@@ -18,26 +21,10 @@ void main(){
  p=pitch*spin*p;
  gl_Position=vec4(p.xy*2./view.xy,-p.z*.2,1.);
  N=pitch*spin*normal;
- C=color;
+ C=mix(color, vec3(.135,.073,.112), eyelid*smoothstep(.64,.93,view.w));
  shine=gloss;
+ flow=strand;
 }`;
-const fragment = `
-precision mediump float;
-varying vec3 N,C;
-varying float shine;
-void main(){
- vec3 n=normalize(N);
- vec3 L=normalize(vec3(-.54,.77,.63));
- float direct=max(dot(n,L),0.);
- float soft=smoothstep(-.52,.76,dot(n,L));
- float edge=pow(1.-clamp(n.z,0.,1.),3.);
- vec3 lit=C*(vec3(.58,.53,.63)+soft*vec3(.45,.45,.38)+direct*.14);
- lit+=shine*pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),22.);
- lit+=edge*(.14+max(0.,n.y)*.54)*vec3(.68,.84,1.);
- lit+=pow(max(dot(n,normalize(vec3(.76,.56,-.29))),0.),4.)*vec3(.53,.32,.18);
- gl_FragColor=vec4(lit,1.);
-}`;
-
 export type Focus = 'Full' | 'Face' | 'Detail';
 export function renderer(gl: ExpoWebGLRenderingContext) {
   const program = gl.createProgram()!;
@@ -49,27 +36,31 @@ export function renderer(gl: ExpoWebGLRenderingContext) {
     gl.deleteShader(shader);
   }
   compile(gl.VERTEX_SHADER, vertex);
-  compile(gl.FRAGMENT_SHADER, fragment);
+  compile(gl.FRAGMENT_SHADER, '#define STUDIO\n' + characterLight);
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS))
     throw Error(gl.getProgramInfoLog(program) ?? 'Could not load character shader');
   gl.useProgram(program);
   const buffer = gl.createBuffer(),
+    strands = gl.createBuffer(),
     elements = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, elements);
   const camera = gl.getUniformLocation(program, 'camera'),
+    detail = gl.getUniformLocation(program, 'detail'),
     view = gl.getUniformLocation(program, 'view');
-  function attribute(name: string, size: number, start: number) {
+  function attribute(name: string, size: number, start: number, stride = 44) {
     const index = gl.getAttribLocation(program, name);
     gl.enableVertexAttribArray(index);
-    gl.vertexAttribPointer(index, size, gl.FLOAT, false, 44, start * 4);
+    gl.vertexAttribPointer(index, size, gl.FLOAT, false, stride, start * 4);
   }
   attribute('position', 3, 0);
   attribute('normal', 3, 3);
   attribute('color', 3, 6);
   attribute('gloss', 1, 9);
   attribute('eyelid', 1, 10);
+  gl.bindBuffer(gl.ARRAY_BUFFER, strands);
+  attribute('strand', 2, 0, 0);
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(0, 0, 0, 0);
   let count = 0,
@@ -77,6 +68,9 @@ export function renderer(gl: ExpoWebGLRenderingContext) {
     headScale = 1;
   return {
     upload(m: Model) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, strands);
+      gl.bufferData(gl.ARRAY_BUFFER, m.strandCoordinates(), gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.vertices), gl.STATIC_DRAW);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(m.indices), gl.STATIC_DRAW);
       count = m.indices.length;
@@ -99,6 +93,7 @@ export function renderer(gl: ExpoWebGLRenderingContext) {
           : head - 1.23;
       gl.viewport(0, 0, w, h);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.uniform1f(detail, Math.min(1, Math.max(0, ((h * headScale) / height - 36) / 115)));
       gl.uniform4f(camera, angle, 0.051, center, head);
       gl.uniform4f(
         view,
@@ -111,6 +106,7 @@ export function renderer(gl: ExpoWebGLRenderingContext) {
       gl.endFrameEXP?.();
     },
     dispose() {
+      gl.deleteBuffer(strands);
       gl.deleteBuffer(buffer);
       gl.deleteBuffer(elements);
       gl.deleteProgram(program);

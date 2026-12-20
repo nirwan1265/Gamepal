@@ -3,7 +3,8 @@ import { buildModel } from '../../character/model';
 import type { Look } from '../../character/catalog';
 
 export const vertex = `
-attribute vec3 aPos, aN, aColor;
+attribute vec3 aPos, aN;
+attribute vec4 aColor;
 attribute float part;
 uniform float perspective, handHeat;
 uniform vec2 kickRoll, gait;
@@ -11,6 +12,7 @@ uniform vec2 kickRoll, gait;
 uniform vec4 technique;
 uniform vec4 place, pose, arms, landing, screen;
 varying vec3 N,C;
+varying float shine;
 mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 void main(){
   vec3 p=aPos,n=aN;
@@ -63,20 +65,10 @@ void main(){
   p.y-=landing.w*p.z;
   vec2 world=p.xy*.426*perspective+place.xy;
   gl_Position=vec4(world*screen.xy+screen.zw,place.w-p.z*.026,1.);
-  N=n; C=aColor;
+  N=n; C=aColor.rgb; shine=aColor.a;
   if(arm && handHeat>0.) C=mix(C,vec3(1.7,.34,.025),handHeat*(1.-smoothstep(1.62,1.94,aPos.y)));
 }`;
-export const fragment = `
-precision mediump float;
-varying vec3 N,C;
-void main(){
- vec3 n=normalize(N);
- float l=dot(n,normalize(vec3(.42,.72,.65)));
- vec3 lit=C*(vec3(.54,.5,.67)+.6*smoothstep(-.56,.8,l));
- lit+=.16*pow(max(dot(n,normalize(vec3(.4,.64,1.))),0.),23.);
- lit+=vec3(.6,.42,.24)*max(n.y,0.)*pow(1.-max(0.,n.z),2.);
- gl_FragColor=vec4(lit,1.);
-}`;
+export { characterLight as fragment } from '../../character/lighting';
 export const spriteVertex = `
 attribute vec2 aPos, uv;
 attribute vec4 tint;

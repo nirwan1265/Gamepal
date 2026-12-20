@@ -3,6 +3,7 @@ import { spikeOrder, type Spike } from '../../games/volleyball/spikes';
 import { GamePad, type PadProps } from '../sports/GamePad';
 import type { Action, Match } from '../../games/volleyball/engine';
 import {
+  availableSpike,
   court,
   spikeContact,
   contactHeight,
@@ -40,7 +41,7 @@ export function status(g: Match) {
         ? 'Release!'
         : contact === 'low' || remaining <= 0
           ? 'Ball low'
-          : (g.aiming.preview ?? g.spike) === 'Tornado'
+          : availableSpike(g) === 'Tornado'
             ? 'Hold · Random target'
             : 'Hold · Aim';
       if (ready) highlight = 'spike';
@@ -106,7 +107,7 @@ export function status(g: Match) {
   const call = g.call && g.call.until > g.time ? g.call : null;
   const talker = call ? g.players[call.id] : null;
   return {
-    energy: g.energy,
+    energy: Math.floor(g.energy + 1e-9),
     flex,
     call: talker
       ? { text: call!.message, x: Math.round(talker.x * 8) / 8, z: Math.round(talker.z * 8) / 8 }

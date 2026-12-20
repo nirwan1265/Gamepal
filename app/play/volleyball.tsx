@@ -335,10 +335,11 @@ function MatchScreen({
         game.hit === 'Spike' &&
         !game.pending &&
         game.shot !== 'Tornado';
-      if (last) acc += Math.min(0.1, (now - last) / 1000) * (slow ? 0.48 : rallySpeed(game));
+      const pace = slow ? 0.48 : rallySpeed(game);
+      if (last) acc += Math.min(0.1, (now - last) / 1000) * pace;
       last = now;
       while (acc >= court.step) {
-        step(game, move(), depth(), runSpeed);
+        step(game, move(), depth(), runSpeed, pace);
         acc -= court.step;
       }
       if (contacts !== game.contacts) {
@@ -397,7 +398,11 @@ function MatchScreen({
           <View style={{ flex: 1 }} pointerEvents="box-none">
             <View pointerEvents="none" style={[s.meter, { top: w < 615 ? 59 : 10, left: w < 615 ? 6 : 64 }]}>
               <View style={[s.fill, { width: `${board.energy}%` }]} />
-              <Text style={s.energy}>Energy {board.energy}</Text>
+              <Text style={s.energy}>
+                {board.energy === 100
+                  ? '100% Ready'
+                  : `${board.energy}% · ${Math.ceil(((100 - board.energy) * court.rechargeSeconds) / 100)}s`}
+              </Text>
             </View>
             {drill && (
               <Pressable style={[s.drills, { right: 60 }]} accessibilityRole="button" onPress={setup}>
@@ -519,7 +524,7 @@ function MatchScreen({
           </Text>
           <Text style={s.explain}>
             Jump first. Tap Spike at contact or hold to aim and release at contact. Hit above your shoulders to
-            use your power. A late swing hits the net. Perfect timing earns 20 energy. Powers are free. Aim
+            use a charged power. Each special spike takes 20 seconds to recharge. A late swing hits the net. Aim
             Thunder’s real bolt for 1.5 seconds after contact. Shadow chooses its own landing spot.
           </Text>
           {Platform.OS === 'web' && (

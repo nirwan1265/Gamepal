@@ -1,6 +1,6 @@
 # Gamepal Volleyball
 
-`gamepal-volleyball-v4` is a local arcade game. Choose 3v3 (default) or 2v2. You wear blue against red computer players. Each rally scores one point and the winner serves next. Play again keeps the same match settings.
+`gamepal-volleyball-v6` is a local arcade game. Choose 3v3 (default) or 2v2. You wear blue against red computer players. Each rally scores one point and the winner serves next. Play again keeps the same match settings.
 
 ## Play options
 
@@ -52,6 +52,8 @@ These are Gamepal arcade effects. They apply to your spikes only. A new contact 
 
 Easy, Medium and Hard change opponent reaction time, targeting error, blocking frequency and how often attackers pick an open lane. Stronger opponents also shade toward repeated attacks during the match. They have no persistent memory. Blue helpers call “Mine!” and “Set!” and shift behind you as you approach the net. The setter can lead your approach.
 
+Players on each side share the court. Each player occupies a circle 0.9 units across, independent of their outfit or build. A straight run into a teammate slows to a stop without pushing them. Steer sideways to slide past, or wait for them to move. Jumps and dives keep that space on the floor. Arms and legs can still reach across it. In doubles, the setter rotates through the opposite lane to clear the approach. Computer attackers leave a set that peaks too low to clear the net.
+
 In 3v3 your two teammates cover the net and deep court. They recover sooner from a misread than the red defenders. You can still intercept a shot yourself. A teammate normally sets toward you for the attack. If you take the second touch, the front player attacks instead. In 2v2 you cover the deep court with one partner at the net.
 
 ## Rally
@@ -60,8 +62,8 @@ In 3v3 your two teammates cover the net and deep court. They recover sooner from
 - Each side gets up to three touches, alternating players. A block starts a new receiving sequence. Blocking near the peak of a jump sends the shot to a random lane and depth. Other successful blocks go straight back along the current lane.
 - Stand on the yellow mark. Press Bump just before the falling ball reaches the joined forearms. On the second touch, tap Set for a quick arc or start holding as the pass comes in. One second gives the full arc. Release to lock in a shorter hold, or keep holding until the ball meets your hands above your forehead. Aim for a lead of about 0.13 simulation seconds on taps. Early taps lose lift. A late contact drives the ball forward and can rebound from the net. A third-touch bump is a safe return only with good timing.
 - Jump when a set starts to fall. Jump alone keeps your arms ready. Tap Spike during any rally jump for an immediate swing, even away from the ball, or hold to aim. Only a reachable, legal contact changes the ball. Holding longer adds no power. Use the stick to steer the dots or leave it centered to aim about the same distance beyond the net. Release to swing when the ball is above and in front of the hitting shoulder. A grounded press cannot start a jump. A miss never strikes the ball later.
-- The hit cutoff is 1.74 court units above the player's feet. A reachable spike at or above the cutoff activates the equipped power. A lower hit dives into the net. Jump momentum and side contact still influence placement. The clean window awards extra energy.
-- Energy starts at 0 and caps at 100 per match. Bumps and third-touch returns add 5, sets 8, spikes 10, perfect spikes 20 total, blocks 25 and diving saves 20. There is no spending or power unlock requirement.
+- The hit cutoff is 1.74 court units above the player's feet. A reachable spike at or above the cutoff activates the equipped power at full charge. A lower hit dives into the net. Jump momentum and side contact still influence placement. Perfect hits keep their impact effects.
+- Power starts empty and fills to 100% over 20 seconds of unpaused play, including serve setup, breaks between points and training. A special spike spends the full charge on contact. Normal spikes, low hits, misses and cancelled swings preserve the meter. During recharge the selected special stays equipped and spikes use the normal trajectory.
 - Regular rallies run 9% faster than the base simulation. Perfect spikes briefly slow play except during timed power sequences. Reduce Motion skips the slowdown, shake, flash and net oscillation. The sound preference controls the spike cue.
 - A dive commits to its initial direction. The arms reach forward for low balls during the first 0.46 seconds. The player slides to a stop and returns to their feet after 0.84 seconds.
 - Ground contact inside a court loses the point for that side. A failed serve, attack into the net or out ball loses the point for the hitter. Passes off the mesh stay live while the team has touches left.

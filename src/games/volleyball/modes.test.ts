@@ -23,6 +23,7 @@ function practice(drill: (typeof drills)[number], seed = 123) {
 }
 function attack(spike: Match['spike'], seed = 123) {
   const g = practice('Spike', seed);
+  g.energy = 100;
   g.spike = spike;
   run(g, () => timeTo(g, contactHeight(g)) <= court.air / 2);
   press(g, 'jump');
@@ -73,20 +74,45 @@ it('hides a ghost serve briefly without drifting off target', () => {
   expect(g.ball.x).toBeCloseTo(g.aim);
   expect(g.success).toBe(1);
 });
-it('caps energy without spending it on a power and resets it for a new match', () => {
-  const g = practice('Spike');
-  g.energy = 95;
-  g.spike = 'Fire';
+it('charges in 20 active seconds and holds at full until used', () => {
+  const g = start();
+  expect(g.energy).toBe(0);
+  const half = Math.round(10 / court.step);
+  for (let i = 0; i < half; i++) step(g, 0);
+  expect(g.energy).toBeCloseTo(50);
+  for (let i = 0; i < half - 1; i++) step(g, 0);
+  expect(g.energy).toBeLessThan(100);
+  step(g, 0);
+  expect(g.energy).toBe(100);
+  step(g, 0);
+  expect(g.energy).toBe(100);
+});
+it('uses real seconds through slow motion and stops at full time', () => {
+  const g = start();
+  for (let i = 0; i < Math.round(5 / court.step); i++) step(g, 0, 0, 100, 0.5);
+  expect(g.energy).toBeCloseTo(50);
+  g.phase = 'over';
+  const charge = g.energy;
+  step(g, 0);
+  expect(g.energy).toBe(charge);
+});
+it('spends only special hits and recharges across training reps', () => {
+  expect(attack('Normal').energy).toBe(100);
+  const g = attack('Fire');
+  expect(g.energy).toBe(0);
+  run(g, () => g.reps === 1 && g.phase === 'live');
   run(g, () => timeTo(g, contactHeight(g)) <= court.air / 2);
   press(g, 'jump');
   run(g, () => timeTo(g, contactHeight(g)) <= 0);
   beginSpike(g);
+  const charge = g.energy;
+  expect(charge).toBeGreaterThan(0);
   releaseSpike(g);
-  expect(g.energy).toBe(100);
-  expect(g.shot).toBe('Fire');
-  run(g, () => g.reps === 1 && g.phase === 'live');
-  expect(g.energy).toBe(100);
-  expect(start().energy).toBe(0);
+  expect(g.hit).toBe('Spike');
+  expect(g.shot).toBe('Normal');
+  expect(g.spike).toBe('Fire');
+  expect(g.energy).toBe(charge);
+  run(g, () => g.energy === 100, 21);
 });
 it('covers behind a hitter rotating to the net and calls for the pass', () => {
   const g = start(123, undefined, 3);
@@ -112,7 +138,6 @@ it('feeds a second touch and credits a successful set', () => {
   const g = practice('Set');
   press(g, 'pass');
   run(g, () => g.phase === 'point');
-  expect(g.energy).toBe(8);
   expect(g.success).toBe(1);
   run(g, () => g.phase === 'live');
   expect(g.hit).toBe('Bump');
@@ -123,7 +148,6 @@ it('gives the blocker an attack to meet and credits a successful block', () => {
   press(g, 'jump');
   run(g, () => g.phase === 'point');
   expect(g.hit).toBe('Block');
-  expect(g.energy).toBe(25);
   expect(g.success).toBe(1);
 });
 it('deflects a peak block and returns a less precise block straight down its lane', () => {
@@ -147,7 +171,7 @@ it('deflects a peak block and returns a less precise block straight down its lan
 it('swerves twice before Tornado lands at a seeded spot after 1.5 seconds', () => {
   const g = attack('Tornado');
   const target = setLanding(g);
-  expect(g.energy).toBe(20);
+  expect(g.energy).toBe(0);
   expect(setLanding(attack('Tornado', 1234)).x).not.toBeCloseTo(target.x);
   run(g, () => g.flight >= 0.375);
   const bend = g.ball.z - target.z * 0.25;

@@ -179,7 +179,7 @@ export const games: Game[] = [
     rules: [
       'Drag the stick to aim the dots. Tap Float for a safe serve, or Jump and then Spike near the top of the toss.',
       'Move your blue ring to the yellow mark. Time Bump at your forearms. Tap Set for a quick arc or hold as the pass comes in. One second gives full height.',
-      'Jump as the set drops. Tap Spike or hold to aim and release above shoulder height. A low hit goes into the net. Powers are free. A perfect spike earns 20 energy instead of 10.',
+      'Jump as the set drops. Tap Spike or hold to aim and release above shoulder height. A low hit goes into the net. Special spikes recharge in 20 seconds. Until then you spike normally.',
       'Hold Spike and drag to a power to make it your default. You can also choose in the Volleyball shop or press 1–9 or 0. Aim Thunder with the stick or arrows for 1.5 seconds after contact. Jump serves stay the same.',
       'Block at the top of your jump for a surprise angle. Other blocks go straight back. Dive for a low ball.',
       'Pick a joystick side for all sports in main Settings. On a keyboard use arrows to move or aim, W to jump or block, A to dive, S to bump, set or serve and D to spike.',

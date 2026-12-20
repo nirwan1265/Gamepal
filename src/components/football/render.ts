@@ -45,7 +45,7 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
   const limbs = [
     people.attr('aPos', 3, 11, 0),
     people.attr('aN', 3, 11, 3),
-    people.attr('aColor', 3, 11, 6),
+    people.attr('aColor', 4, 11, 6),
     people.attr('part', 1, 11, 10),
   ];
   const perspective = people.loc('perspective'),

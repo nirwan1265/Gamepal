@@ -230,8 +230,8 @@ export function Setup({
           {!wide && extras}
           {!practice && !cup && (
             <Text style={s.note}>
-              {o.ghost ? 'Ghost serves vanish briefly in flight. ' : 'Float or jump serve. '}Powers are free.
-              Perfect spikes earn double energy.
+              {o.ghost ? 'Ghost serves vanish briefly in flight. ' : 'Float or jump serve. '}Special spikes
+              recharge in 20 seconds. You can spike normally while charging.
             </Text>
           )}
         </ScrollView>

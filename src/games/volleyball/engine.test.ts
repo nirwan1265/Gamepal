@@ -526,6 +526,7 @@ describe('timed contacts', () => {
   });
   it('gives a quick tap and a held spike identical placement and power at the same contact', () => {
     const tap = incoming(-2, 4.55, -1, 2);
+    tap.energy = 100;
     tap.spike = 'Fire';
     press(tap, 'jump');
     const held = structuredClone(tap);
@@ -541,6 +542,7 @@ describe('timed contacts', () => {
   });
   function swing(height: number, phase = 0.5, lane = 0) {
     const g = incoming(-3, 6, -1, 2);
+    g.energy = 100;
     g.spike = 'Fire';
     press(g, 'jump');
     beginSpike(g);
@@ -558,6 +560,8 @@ describe('timed contacts', () => {
       [0, 1],
     ] as const) {
       const g = incoming(-2, 5, -1, 2);
+      g.energy = 100;
+      g.spike = 'Fire';
       g.side = side;
       g.last = last;
       g.players[0].x = -6;
@@ -570,16 +574,18 @@ describe('timed contacts', () => {
       expect(playerPose(g, 0)).toBe('Spike');
       expect(g.contacts).toBe(0);
       expect(g.ball).toEqual(ball);
+      expect(g.energy).toBe(100);
     }
   });
   it('switches the equipped power on above the contact line', () => {
     for (const height of [1.34, 1.85, 2.7, 2.94]) {
       const g = swing(height);
       expect(g.hit).toBe('Spike');
+      expect(g.energy).toBe(height < court.spikeLine ? 100 : 0);
       expect(g.shot).toBe(height < court.spikeLine ? 'Normal' : 'Fire');
     }
   });
-  it('only awards perfect energy on a centred overhead hit and carries rising swings farther', () => {
+  it('only marks a perfect impact on a centred overhead hit and carries rising swings farther', () => {
     const clean = swing(2.24),
       early = swing(2.85),
       wide = swing(2.24, 0.5, 0.65);
@@ -588,13 +594,13 @@ describe('timed contacts', () => {
       const side = swing(2.24, 0.5, lane);
       expect(side.hit).toBe('Spike');
       expect(side.shot).toBe('Fire');
-      expect(side.energy).toBe(10);
+      expect(side.impact?.perfect).toBe(false);
     }
     expect(swing(2.45).shot).toBe('Fire');
-    expect(clean.energy).toBe(20);
+    expect(clean.impact?.perfect).toBe(true);
     expect(early.shot).toBe('Fire');
     expect(early.target).toBeGreaterThan(clean.target);
-    expect(early.energy).toBe(10);
+    expect(early.impact?.perfect).toBe(false);
     expect(wide.shot).toBe('Fire');
     expect(wide.ball.vz).toBeGreaterThan(0);
     const rising = swing(2.24, 0.36),
@@ -620,6 +626,7 @@ describe('spike powers', () => {
   function attack(power: Match['spike'], seed = 1) {
     const g = incoming(-2, 4.55, -1, 2);
     g.seed = seed;
+    g.energy = 100;
     g.spike = power;
     press(g, 'jump');
     beginSpike(g);
@@ -809,9 +816,11 @@ describe('spike powers', () => {
     press(g, 'jump');
     beginSpike(g);
     advance(g, 0.325);
+    g.energy = 100;
     g.aiming!.preview = 'Drop';
     expect(spikePath(g).target).toBeLessThan(2);
     releaseSpike(g, true);
+    expect(g.energy).toBe(100);
     expect(g.spike).toBe('Normal');
     const next = start();
     next.spike = 'Fire';

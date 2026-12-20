@@ -20,6 +20,8 @@ The profile opens `app/character.tsx`. Under `src/character/`, `catalog.ts` defi
 
 The Body and Face tabs share a frame selector that preserves other edits. The head uses its own 90–110% scale. `head.ts` blends blush and eye shadow into the mesh in head-local coordinates, adds separate upper and lower lashes, and applies glitter and lip finishes. `haircuts.ts` builds the layered cuts, including the mullet, two block and comma. Older saves load with a 100% head, bare lower lashes and satin lips.
 
+The nine facial profiles in `face.ts` define separate brow, temple, cheek, jaw and chin measurements. The eyes, lips and beard follow the same surface. The studio and sports scenes use `lighting.ts` with highlights from the gloss value at vertex offset 9. The studio adds a separate strand buffer for the close-up hair highlights. Swept layers in `haircuts.ts` follow the part and the temple. Match renderers keep the same silhouettes without the extra buffer. Football uses compact geometry. Keep every model under 65,536 vertices for the 16-bit index buffer.
+
 After changing presets or geometry, run `node tools/render-character.cjs` from the repository root with Chrome installed and Playwright and esbuild available to Node. Those are offline tooling requirements only. The script renders 160×160 PNGs in `assets/character/` and rewrites `src/character/previews.ts` with static asset imports so the selection grid needs no additional GL contexts. Each outfit uses the first starter wearing it, or falls back to fitting it on the first female starter.
 
 ## Arcade catalog and Violet

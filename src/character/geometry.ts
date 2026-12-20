@@ -37,10 +37,40 @@ export class Model {
   blink = 0;
   height = 1;
   scale = 1;
-  surface(color: string, steps: number, point: (angle: number, index: number) => Point, n = 24, gloss = 0.09) {
+  // Keep the studio's strand coordinates separate from the match vertex format.
+  // Store the angle as a unit vector so interpolation wraps across each ring seam.
+  private hairSurfaces: {
+    start: number;
+    n: number;
+    steps: number;
+    flow: (angle: number, row: number) => number;
+  }[] = [];
+  strandCoordinates() {
+    const data = new Float32Array((2 * this.vertices.length) / 11);
+    for (const { start, n, steps, flow } of this.hairSurfaces) {
+      let k = start * 2;
+      for (let j = 0; j <= steps; j++)
+        for (let i = 0; i < n; i++) {
+          const phase = flow((tau * i) / n, j);
+          data[k++] = cos(phase);
+          data[k++] = sin(phase);
+        }
+    }
+    return data;
+  }
+  surface(
+    color: string,
+    steps: number,
+    point: (angle: number, index: number) => Point,
+    n = 24,
+    gloss = 0.09,
+    tint?: (point: Point, angle: number, index: number, rgb: number[]) => Point,
+    flow?: (angle: number, row: number) => number,
+  ) {
     if (this.compact && n < 56) n = Math.max(5, Math.ceil(n * 0.48));
     const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255);
     const start = this.vertices.length / 11;
+    if (flow && !this.compact) this.hairSurfaces.push({ start, n, steps, flow });
     const grid = Array.from({ length: steps + 1 }, (_, j) =>
       Array.from({ length: n }, (_, i) => point((tau * i) / n, j)),
     );
@@ -58,8 +88,10 @@ export class Model {
           x * this.scale,
           this.offset + y * (this.offset ? this.scale : this.height),
           z * this.scale,
-          ...normal,
-          ...rgb,
+          normal[0],
+          normal[1] / (this.offset ? 1 : this.height),
+          normal[2],
+          ...(tint ? tint(grid[j][i], (tau * i) / n, j, rgb) : rgb),
           gloss,
           this.blink,
         );
@@ -113,14 +145,18 @@ export class Model {
     );
   }
   // Tapered, smoothly interpolated strokes for locks of hair, stitching and features.
-  stroke(color: string, path: [number, number, number, number][], n = 8, gloss = 0.08) {
+  lock(color: string, path: [number, number, number, number][], n = 12) {
+    // Grooves follow the curve of the lock and converge at the tapered tip.
+    this.stroke(color, path, this.compact ? n : Math.max(n, 18), 0.17, !this.compact);
+  }
+  stroke(color: string, path: [number, number, number, number][], n = 8, gloss = 0.08, grooved = false) {
     const pts: number[][] = [];
     for (let i = 0; i < path.length - 1; i++) {
       const a = path[Math.max(0, i - 1)],
         b = path[i],
         c = path[i + 1],
         d = path[Math.min(path.length - 1, i + 2)];
-      const steps = this.compact ? 2 : 4;
+      const steps = this.compact ? 2 : grooved && path.length <= 7 ? 3 : 4;
       for (let j = 0; j < steps; j++) {
         const t = j / steps;
         pts.push(
@@ -145,17 +181,29 @@ export class Model {
       axis = unit(cross(side, tangent));
       return { side, axis };
     });
+    const flow = (a: number, j: number) => {
+      const u = j / (pts.length - 1);
+      return a + 0.22 * sin(3 * u) + 0.072 * sin(3 * a + u);
+    };
+    const groove = (a: number, j: number) => (0.5 + 0.5 * cos(5 * flow(a, j))) ** 3;
     this.surface(
       color,
       pts.length - 1,
       (a, j) => {
         const { side, axis } = frames[j],
           p = pts[j];
-        const r = Math.max(0.0001, p[3]);
+        const r = Math.max(0.0001, p[3]) * (grooved ? 1 - 0.096 * groove(a, j) : 1);
         return [0, 1, 2].map((i) => p[i] + r * (sin(a) * side[i] + cos(a) * axis[i])) as Point;
       },
       n,
       gloss,
+      grooved
+        ? (_, a, j, [r, g, b]) => {
+            const light = 0.84 + 0.39 * sin((PI * j) / (pts.length - 1)) - 0.38 * groove(a, j);
+            return [r * light, g * light, b * light];
+          }
+        : undefined,
+      grooved ? flow : undefined,
     );
   }
 }

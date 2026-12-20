@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildsFor, presets, readLook, choices, shuffleLook } from './catalog';
 import { buildModel } from './model';
+import { eyeShape, faceProfile, section } from './face';
 
 describe('character studio', () => {
   it('round trips each preset and tolerates older and damaged saves', () => {
@@ -25,7 +26,10 @@ describe('character studio', () => {
       expect(allowed).toContain(shuffleLook(frame).build);
       for (const build of choices.build) {
         const look = { ...presets[0].look, frame, build };
-        expect(readLook(JSON.stringify(look))).toEqual({ ...look, build: allowed.includes(build) ? build : expected });
+        expect(readLook(JSON.stringify(look))).toEqual({
+          ...look,
+          build: allowed.includes(build) ? build : expected,
+        });
       }
     }
   });
@@ -61,6 +65,77 @@ describe('character studio', () => {
       const tinted = buildModel({ ...look, ...change });
       expect(tinted.vertices.some((v, i) => i % 11 === 6 && v !== base.vertices[i])).toBe(true);
     }
+  });
+  it('preserves distinct contours from the forehead to the jaw on both frames', () => {
+    for (const frame of choices.frame) {
+      const shape = (face: (typeof choices.face)[number]) => faceProfile({ ...presets[0].look, frame, face });
+      const profiles = choices.face.map(shape);
+      for (const { rows } of profiles) {
+        expect(rows.every(([y], i) => !i || rows[i - 1][0] < y)).toBe(true);
+      }
+      const silhouettes = profiles.map(({ rows }) =>
+        [0.272, -0.225, -0.51, -0.68].map((y) => section(rows, y)[1].toFixed(2)).join(','),
+      );
+      expect(new Set(silhouettes).size).toBe(choices.face.length);
+      expect(shape('Heart').brow).toBeGreaterThan(shape('Heart').jaw + 0.2);
+      expect(shape('Long').jaw).toBeLessThan(shape('Oblong').jaw);
+      expect(shape('Oval').chin).toBeGreaterThan(shape('Round').chin);
+      expect(shape('Diamond').jaw).toBeLessThan(shape('Square').jaw);
+      expect(shape('Pear').jaw).toBeGreaterThan(shape('Pear').brow);
+    }
+  });
+  it('keeps the eyes inset between the nose and temples across presets', () => {
+    for (const face of choices.face)
+      for (const eyes of choices.eyes) {
+        const look = { ...presets[0].look, face, eyes };
+        const { eyeX, temple } = faceProfile(look);
+        const [width, height] = eyeShape(look);
+        expect(eyeX - width).toBeGreaterThan(0.08);
+        expect(eyeX + width).toBeLessThan(0.7 * temple);
+        expect(height).toBeLessThan(0.125);
+      }
+  });
+  it('aligns the strand buffer with the mesh and omits it from compact hair', () => {
+    const look = { ...presets[6].look, hair: 'Curtains' as const };
+    const m = buildModel(look);
+    const data = m.strandCoordinates();
+    expect(data.length).toBe((2 * m.vertices.length) / 11);
+    expect(data.every(Number.isFinite)).toBe(true);
+    expect(data.subarray(0, 2 * m.headStart).every((v) => v === 0)).toBe(true);
+    expect(data.some((v) => v !== 0)).toBe(true);
+    expect(
+      buildModel(look, true)
+        .strandCoordinates()
+        .every((v) => v === 0),
+    ).toBe(true);
+  });
+  it('keeps the most layered looks within 16-bit indices and simplifies distant athletes', () => {
+    const look = {
+      ...presets[0].look,
+      face: 'Long',
+      hair: 'Wolf cut',
+      beard: 'Braided',
+      hat: 'Crown',
+      necklace: 'Pearls',
+      bangles: 'Beaded',
+      earrings: 'Hoops',
+      outfit: 'Rose gown',
+      tattoo: 'Sun',
+      lashes: 'Winged',
+      lowerLashes: 'Dramatic',
+      density: 5,
+      glitter: '#ffca47',
+      finish: 'Shimmer',
+    } as const;
+    const studio = buildModel(look);
+    const distant = buildModel(look, true);
+    expect(studio.vertices.length / 11).toBeLessThan(65536);
+    expect(distant.vertices.length).toBeLessThan(studio.vertices.length / 2);
+    expect(distant.offset).toBe(studio.offset);
+    expect(distant.limbs.map(({ side, arm, pivot }) => [side, arm, pivot])).toEqual(
+      studio.limbs.map(({ side, arm, pivot }) => [side, arm, pivot]),
+    );
+    expect(distant.vertices.every(Number.isFinite)).toBe(true);
   });
   it('produces finite indexed triangles within the mobile vertex budget', () => {
     const looks = [
