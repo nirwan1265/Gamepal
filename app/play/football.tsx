@@ -1,5 +1,7 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
+  AccessibilityInfo,
+  Animated,
   AppState,
   Image,
   Platform,
@@ -10,6 +12,9 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { formations, type Formation } from '@/src/games/football/formations';
+import { FormationPicker } from '@/src/components/football/FormationPicker';
 import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
 import { useJoystick } from '@/src/hooks/useJoystick';
 import { useFocusEffect } from 'expo-router';
@@ -23,13 +28,16 @@ import { useGameMenu } from '@/src/components/useGameMenu';
 import { GamePad } from '@/src/components/sports/GamePad';
 import { SpikeButton } from '@/src/components/volleyball/SpikeButton';
 import { kits, shotOrder, type Shot } from '@/src/games/football/shots';
-import { scene, layout } from '@/src/components/football/render';
+import { entranceDuration } from '@/src/components/football/entrance';
+import { follow, layout, magnification, openingCamera } from '@/src/components/football/camera';
+import { scene } from '@/src/components/football/render';
 import {
   attacking,
   bindings,
   press,
   release,
   start,
+  setFormation,
   step,
   clearInput,
   power,
@@ -38,19 +46,28 @@ import {
   type Action,
 } from '@/src/games/football/engine';
 
+const formationKey = 'gamepal.football.formation.v1';
 const guide = [
   'Attack right. Move with the stick or arrows. The yellow arrow follows the player you control.',
-  'Hold Sprint (A) for a burst. Aim at a teammate and tap Pass (S) or Lob (W). A dotted ring marks the short pass.',
+  'Jog for close control. Hold Sprint (W) for longer touches. Release before turning. Pass (S) or Lob (A) to a teammate.',
+  'Double-tap Pass or Lob to lead a runner into space. Train Passing in Skills to avoid overhitting the ball.',
+  'Aim toward your keeper and pass back. Pass again to distribute or let the keeper clear.',
   'Tap Shoot (D) or hold, steer up or down and release. Drag to a power or press 1–8. Normal shots are always available.',
-  'Defend with Switch (S), hold Press (W) to chase, or time a Tackle (D). Keepers play automatically.',
+  'Switch (S), tap Tackle (D) for a short poke or Slide (A) feet first for more reach.',
+  'A tackle from behind or into a player before the ball gives the other team a free kick. Pass, lob or shoot from the spot.',
+  'The offender runs to the dugout for 5 seconds of play, then 10 on repeat fouls.',
   'First to five or ahead after 90 seconds wins. Ties go to golden goal.',
 ];
-function hud(g: Match) {
+function hud(g: Match, ball = { left: 0.5, top: 0.5 }) {
   const t = Math.ceil(g.remaining),
     attack = attacking(g),
     score = g.score;
   const time =
-    g.phase === 'over' ? 'FT' : t ? Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') : 'Golden goal';
+    g.phase === 'over'
+      ? 'FT'
+      : t
+        ? Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0')
+        : 'Golden goal';
   const ready = g.phase === 'kickoff' && g.kickoff === 0;
   const hint = ready
     ? 'Move or pass to kick off  ›'
@@ -58,25 +75,43 @@ function hud(g: Match) {
       ? 'Red kicks off'
       : g.charging
         ? (g.cooldown > 0 ? 'Normal   ·   ' : 'Aim ↑ ↓   ·   ') + Math.round(g.charge * 100) + '%'
-        : g.notice
-          ? g.message
-          : g.cooldown > 0
-            ? g.equipped + '  ·  ' + Math.ceil(g.cooldown) + 's'
-            : attack
-              ? g.equipped + ' shot'
-              : 'Defend';
+        : g.phase === 'freeKick'
+          ? attack
+            ? 'Your free kick · Pass, lob or shoot'
+            : 'Red free kick'
+          : g.notice
+            ? g.message
+            : g.cooldown > 0
+              ? g.equipped + '  ·  ' + Math.ceil(g.cooldown) + 's'
+              : attack
+                ? g.equipped + ' shot'
+                : 'Defend';
   return {
     phase: g.phase,
     attack,
+    fadeLeft: ball.top > 0.55 && ball.left < 0.26,
+    fadeRight: ball.top > 0.55 && ball.left > 0.74,
     shot: power(g),
     blue: score[0],
     red: score[1],
     time,
     hint,
     charging: g.charging,
-    keeper: g.owner === 0,
+    keeper: g.owner === 0 && g.phase !== 'freeKick',
     tackle: g.tackle > 0,
-    press: g.pressure,
+    penalties: g.players
+      .filter((p) => p.bench)
+      .map(
+        (p) =>
+          (p.side ? 'Red' : 'You') +
+          ' #' +
+          ((p.id % rules.teamSize) + 1) +
+          ' · ' +
+          (p.bench === 'returning' ? 'Returning' : Math.ceil(p.out) + 's'),
+      )
+      .join('   '),
+    tackling: g.players[g.selected].challengeTime > 0,
+    sliding: g.players[g.selected].sliding,
     dash: g.sprint && !g.exhausted,
     won: score[0] > score[1],
   };
@@ -99,18 +134,50 @@ export default function Football() {
   const w = width - insets.left - insets.right,
     h = height - insets.top - insets.bottom;
   const field = useMemo(() => layout(width, height), [width, height]);
+  const camera = useRef(openingCamera());
+  const [view] = useState(() => ({
+    x: new Animated.Value(0),
+    y: new Animated.Value(0),
+    scale: new Animated.Value(1 / magnification),
+  }));
   const store = useSaveStore(),
     { cue } = useGameFeedback();
   const { gear, wear, ready: loaded, failed } = useWallet();
-  const { ready, saveFailed } = useProgress();
+  const {
+    ready,
+    saveFailed,
+    data: { training },
+  } = useProgress();
   const [look, setLook] = useState<Look>(),
     [gl, setGL] = useState<ExpoWebGLRenderingContext>();
   const [error, setError] = useState(false),
     [focused, focus] = useState(false),
     [visible, show] = useState(true);
   const [swapped] = useJoystick();
-  const [game] = useState(() => start(Date.now(), gear.shot));
+  const [game] = useState(() => start(Date.now(), gear.shot, training.ratings));
+  const [formation, selectFormation] = useState<Formation>(game.formation);
+  const [formationError, saveError] = useState(false);
+  const formationEdited = useRef(false);
+  function chooseFormation(name: Formation) {
+    formationEdited.current = true;
+    selectFormation(name);
+    setFormation(game, name);
+    saveError(false);
+    void AsyncStorage.setItem(formationKey, name).catch(() => saveError(true));
+  }
   const [board, update] = useState(() => hud(game));
+  const entrance = useRef(0);
+  const reducedMotion = useRef(false);
+  useEffect(() => {
+    const sync = (enabled: boolean) => {
+      reducedMotion.current = enabled;
+    };
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then(sync)
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', sync);
+    return () => sub.remove();
+  }, []);
   const ended = board.phase === 'over',
     goal = board.phase === 'goal';
   const menu = useGameMenu(!ended && !error);
@@ -124,22 +191,29 @@ export default function Football() {
   );
   useEffect(() => {
     let active = true;
-    store
-      .getItem(characterKey)
-      .catch(() => null)
-      .then((raw) => {
-        if (active) setLook(readLook(raw));
-      });
+    void Promise.all([
+      store.getItem(characterKey).catch(() => null),
+      AsyncStorage.getItem(formationKey).catch(() => null),
+    ]).then(([raw, saved]) => {
+      if (!active) return;
+      const name = formations.find((f) => f === saved);
+      if (name && !formationEdited.current) {
+        setFormation(game, name);
+        selectFormation(name);
+      }
+      setLook(readLook(raw));
+    });
     const sub = AppState.addEventListener('change', (s) => show(s === 'active'));
     return () => {
       active = false;
       sub.remove();
     };
-  }, [store]);
+  }, [store, game]);
   useEffect(() => {
+    game.ratings = training.ratings;
     game.equipped = gear.shot;
     update(hud(game));
-  }, [game, gear.shot]);
+  }, [game, gear.shot, training.ratings]);
   const choose = (s: Shot) => {
     game.equipped = s;
     if (gear.shot !== s) void wear({ shot: s });
@@ -234,7 +308,8 @@ export default function Football() {
       event = game.event,
       goals = game.goals;
     const tick = (now: number) => {
-      if (last) acc += Math.min(0.1, (now - last) / 1000) * (game.charging && game.charge < 1 ? 0.55 : 1);
+      const elapsed = last ? Math.min(0.1, (now - last) / 1000) : 0;
+      acc += elapsed * (game.charging && game.charge < 1 ? 0.55 : 1);
       last = now;
       while (acc >= rules.step) {
         step(game, axis(), depth());
@@ -249,15 +324,28 @@ export default function Football() {
         reset();
         cue('chip');
       }
-      const next = hud(game),
+      const ball = follow(camera.current, game, elapsed, reducedMotion.current);
+      if (!drawn || game.phase !== 'kickoff' || game.goals) {
+        view.x.setValue(-camera.current.x * width);
+        view.y.setValue((-camera.current.y * field.height) / magnification);
+        view.scale.setValue(camera.current.zoom / magnification);
+      }
+      const next = hud(game, ball),
         key = JSON.stringify(next);
       if (previous !== key) {
         previous = key;
         update(next);
       }
-      // The opening formation is static. Skip drawing the team again while idle.
-      if (!drawn || game.phase !== 'kickoff' || game.goals || game.sprint !== lastSprint) {
-        draw.draw(game, field, axis(), depth(), preview.current);
+      // Playing immediately skips the run-out. Pausing keeps its current frame.
+      const entering = entrance.current < entranceDuration;
+      if (entering) {
+        entrance.current =
+          reducedMotion.current || game.phase !== 'kickoff' || game.sprint
+            ? entranceDuration
+            : Math.min(entranceDuration, entrance.current + elapsed);
+      }
+      if (entering || !drawn || game.phase !== 'kickoff' || game.goals || game.sprint !== lastSprint) {
+        draw.draw(game, field, axis(), depth(), preview.current, entrance.current);
         drawn = true;
         lastSprint = game.sprint;
       }
@@ -266,21 +354,29 @@ export default function Football() {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [paused, ended, game, gl, look, gear.kit, field, axis, depth, cue, reset, loaded, failed]);
-  const labels = board.attack ? ['Lob', 'Sprint', 'Shoot', 'Pass'] : ['Press', 'Sprint', 'Tackle', 'Switch'];
+  }, [paused, ended, game, gl, look, gear.kit, field, width, view, axis, depth, cue, reset, loaded, failed]);
+  const labels = board.attack ? ['Sprint', 'Lob', 'Shoot', 'Pass'] : ['Sprint', 'Slide', 'Tackle', 'Switch'];
   const small = w < 620;
   return (
     <View style={s.page}>
-      <Image
-        source={require('../../assets/arcade/football-court.jpg')}
-        resizeMode="stretch"
-        style={{ width: field.w, height: field.h }}
-      />
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Animated.View
+        pointerEvents="none"
+        style={{
+          width: field.width,
+          height: field.height,
+          flexShrink: 0,
+          transform: [{ translateX: view.x }, { translateY: view.y }, { scale: view.scale }],
+        }}
+      >
+        <Image
+          source={require('../../assets/arcade/football-court.jpg')}
+          resizeMode="stretch"
+          style={{ width: field.width, height: field.height }}
+        />
         <GraphicsBoundary fail={() => setError(true)}>
-          <GLView style={StyleSheet.absoluteFill} onContextCreate={setGL} />
+          <GLView msaaSamples={0} style={StyleSheet.absoluteFill} onContextCreate={setGL} />
         </GraphicsBoundary>
-      </View>
+      </Animated.View>
       <SafeAreaView style={StyleSheet.absoluteFill} pointerEvents="box-none">
         <View style={{ flex: 1 }} pointerEvents="box-none">
           <View pointerEvents="none" style={s.score}>
@@ -290,10 +386,11 @@ export default function Football() {
             <Text style={s.clock}>{board.time}</Text>
             <Text style={[s.team, { backgroundColor: '#cf2242' }]}>{board.red} RED</Text>
           </View>
-          {board.charging && !ended && (
-            <Text pointerEvents="none" style={s.aim}>
-              {board.hint}
-            </Text>
+          {!goal && !ended && !error && (
+            <View pointerEvents="none" style={s.status}>
+              <Text style={s.aim}>{board.hint}</Text>
+              {!!board.penalties && <Text style={s.penalties}>Dugout · {board.penalties}</Text>}
+            </View>
           )}
           <View style={s.tools} pointerEvents="box-none">
             {menu.tools}
@@ -306,13 +403,18 @@ export default function Football() {
               swapped={swapped}
               onMove={steer}
               frozen={false}
-              hint={board.charging ? '' : board.hint}
-              actions={(['lob', 'sprint', 'shoot', 'pass'] as const).map((a, i) => ({
+              fadeLeft={board.fadeLeft}
+              fadeRight={board.fadeRight}
+              hint=""
+              actions={(['sprint', 'lob', 'shoot', 'pass'] as const).map((a, i) => ({
                 label: labels[i],
                 press: () => down(a),
                 release: (cancel) => up(a, cancel),
-                disabled: a === 'shoot' && !board.attack && board.tackle,
-                highlight: a === 'sprint' ? board.dash : a === 'lob' ? board.press : false,
+                disabled:
+                  (board.phase === 'freeKick' && (!board.attack || a === 'sprint')) ||
+                  ((a === 'lob' || a === 'shoot') && !board.attack && board.tackle),
+                highlight:
+                  a === 'sprint' ? board.dash : board.tackling && a === (board.sliding ? 'lob' : 'shoot'),
                 control:
                   a === 'shoot' && board.attack
                     ? (size, spacing, pad) => (
@@ -369,7 +471,9 @@ export default function Football() {
                   style={s.replay}
                   onPress={() => {
                     reset();
-                    Object.assign(game, start(Date.now(), game.equipped));
+                    entrance.current = 0;
+                    camera.current = openingCamera();
+                    Object.assign(game, start(Date.now(), game.equipped, training.ratings, game.formation));
                     update(hud(game));
                   }}
                 >
@@ -382,6 +486,8 @@ export default function Football() {
       )}
       {menu.dialog(
         <View style={s.options}>
+          <FormationPicker value={formation} choose={chooseFormation} />
+          {formationError && <Text accessibilityRole="alert">Formation changed for this match only.</Text>}
           {guide.map((txt) => (
             <Text key={txt} style={s.copy}>
               {txt}
@@ -402,10 +508,26 @@ const s = StyleSheet.create({
     userSelect: 'none',
     ...{ touchAction: 'none' },
   },
-  aim: {
+  status: {
     position: 'absolute',
-    alignSelf: 'center',
     top: 48,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 4,
+  },
+  penalties: {
+    color: '#ffde74',
+    backgroundColor: '#191844ed',
+    fontFamily: 'Lilita',
+    fontSize: 14,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 9,
+  },
+  aim: {
     color: '#fff6bd',
     fontFamily: 'Lilita',
     fontSize: 16,

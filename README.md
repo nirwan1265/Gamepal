@@ -6,7 +6,7 @@ Play solo or choose a supported game to play with friends on the same device. Gu
 
 A cross-platform mobile home for Nepali games, tabletop classics and outdoor sports, built with Expo and React Native for iOS and Android.
 
-**Outdoor → Football** starts a [7v7 street match](docs/FOOTBALL_RULESET.md) against the computer. Attack the right goal. Pass or lob into space, sprint and shoot. Hold Shoot and drag to pick a power, or use keys 1–8. First to five or ahead after 90 seconds wins. Ties go to golden goal.
+**Outdoor → Football** starts a [7v7 street match](docs/FOOTBALL_RULESET.md) against the computer. Attack the right goal. Choose a formation in match Settings. Tap Pass or Lob to find a teammate or double-tap to lead a runner into space. Hold Shoot and drag to pick a power, or use keys 1–8. First to five or ahead after 90 seconds wins. Ties go to golden goal.
 
 **Outdoor → Volleyball** offers [Quick Match, Training and local knockout tournaments](docs/VOLLEYBALL_RULESET.md) in 3v3 or 2v2. Choose among seven courts and three opponent levels. Drag the stick to aim and tap Float to serve. Time Bump and Set on the way down. Jump first, then tap Spike or hold to aim and release above shoulder height. Perfect hits earn double energy and all ten spikes are free. Start with the default character or choose a look in the profile studio.
 

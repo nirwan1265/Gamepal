@@ -1,9 +1,13 @@
 import type { ExpoWebGLRenderingContext as GL } from 'expo-gl';
+import pitch from '../../games/football/pitch.json';
+import { layout, projectX, perspectiveAt } from './camera';
+import { enteringPlayers, entranceDuration } from './entrance';
 import { presets, type Look } from '../../character/catalog';
 import { program, athlete, vertex, fragment, spriteBatch, spriteVertex } from '../sports/athletes';
 import {
   rules,
   shotAim,
+  tacklePose,
   trajectory,
   passTarget,
   power,
@@ -22,22 +26,24 @@ void main(){
  float r=length(coord);
  if(r>1.) discard;
  if(color.a>=0.) { gl_FragColor=color; return; }
- float a=atan(coord.y,coord.x);
- float sector=6.283185/5.;
- float edge=cos(mod(a,sector)-.5*sector)*r;
- float seam=abs(sin((a+sector*.5)*2.5));
- vec3 c=edge<.31||edge>.72||r>.91?vec3(.045,.035,.14):vec3(.95,.99,1.);
- if(seam<.054)c*=.45;
- c*=1.04-.23*r*r+.2*coord.y;
- gl_FragColor=vec4(c,-color.a);
+ // Reconstruct the sphere and rotate its surface into ball space.
+ vec3 n=vec3(coord,sqrt(max(0.,1.-r*r)));
+ vec3 v=-color.rgb;
+ float w=sqrt(max(0.,1.-dot(v,v)));
+ vec3 p=n+2.*cross(v,cross(v,n)+w*n);
+ // Clip each dark panel against the five adjacent icosahedron vertices.
+ vec3 t=abs(p);
+ vec3 nearest=.525731*t+.850651*t.yzx;
+ float d=max(nearest.x,max(nearest.y,nearest.z));
+ vec3 opposite=abs(.525731*t-.850651*t.yzx);
+ float next=max(max(min(nearest.x,nearest.y),min(max(nearest.x,nearest.y),nearest.z)),
+                max(opposite.x,max(opposite.y,opposite.z)));
+ vec3 leather=mix(vec3(.94,.97,1.),vec3(.025,.042,.105),smoothstep(.17,.27,d-next));
+ float diffuse=max(0.,dot(n,normalize(vec3(-.45,.7,.62))));
+ vec3 c=leather*(.48+.56*diffuse)+.18*pow(diffuse,16.);
+ gl_FragColor=vec4(c,-color.a*(1.-smoothstep(.90,1.,r)));
 }`;
 
-// These fractions match the ground plane in tools/render-football.cjs.
-export function layout(width: number, height: number) {
-  const h = Math.min(height, width * 0.78),
-    w = Math.min(width, height * 2.52);
-  return { width, height, h, w, ground: height / 2 + 0.075 * h, unit: Math.min(w / 48, h / 22) };
-}
 export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
   const people = program(gl, vertex, fragment),
     sprites = program(gl, spriteVertex, ballFragment);
@@ -54,20 +60,21 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
     arms = people.loc('arms'),
     gait = people.loc('gait'),
     landing = people.loc('landing'),
+    feetFirst = people.loc('feetFirst'),
     kickRoll = people.loc('kickRoll');
-  const models = Array.from({ length: 14 }, (_, i) => {
+  const models = Array.from({ length: 2 * rules.teamSize }, (_, i) => {
     const clothes =
       i === 0
         ? { shirt: '#ffb316', trim: '#201945' }
-        : i === 7
-          ? { shirt: '#1bb747', trim: '#f9fff2' }
-          : i < 7
+        : i === rules.teamSize
+          ? { shirt: '#892bdf', trim: '#fff1a8' }
+          : i < rules.teamSize
             ? kits[kit]
             : { shirt: '#ef123b', trim: '#ffffff' };
     return athlete(
       gl,
       {
-        ...(i === 6 ? look : presets[(i * 5 + 2) % presets.length].look),
+        ...(i === rules.striker ? look : presets[(i * 5 + 2) % presets.length].look),
         outfit: 'Jersey',
         height: 170,
         fabric: clothes.shirt,
@@ -80,18 +87,28 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
   gl.enable(gl.BLEND);
   gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   return {
-    draw(g: Match, l: ReturnType<typeof layout>, axis: number, aim: number, preview?: Shot) {
+    draw(
+      g: Match,
+      l: ReturnType<typeof layout>,
+      axis: number,
+      aim: number,
+      preview?: Shot,
+      entrance = entranceDuration,
+    ) {
       gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      const size = (z: number) => 1 + (0.13 * z) / rules.width;
-      const sx = (x: number, z: number) => (x * size(z) * l.w) / 50 / l.unit;
-      const sy = (z: number) => (((-z * 34) / 1200) * l.h) / l.unit;
+      const size = perspectiveAt;
+      const sx = (x: number, z: number) => (projectX(x, z) * l.width) / l.unit;
+      const sy = (z: number) => (((-z * pitch.depthScale) / pitch.height) * l.height) / l.unit;
+      const players = enteringPlayers(g.players, entrance);
+      const entering = players !== g.players;
       const b = g.ball,
         f = g.flight;
-      for (const p of g.players) {
+      for (const p of players) {
         const x = sx(p.x, p.z),
           y = sy(p.z);
         disk(x + 0.1, y - 0.024, 0.81, 0.29, 0.04, 0.07, 0.2, 0.33);
+        if (entering) continue;
         if (p.id === g.selected) {
           if (g.sprint && !g.exhausted && Math.hypot(p.vx, p.vz) > 6) {
             for (let j = 1; j <= 8; j++)
@@ -114,8 +131,22 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
           disk(x, y, 0.72, 0.22, p.side ? 0.88 : 0.1, 0.11, p.side ? 0.2 : 0.88, 1);
         }
       }
-      if (g.phase === 'play' && !g.charging && g.owner === g.selected && (axis || aim)) {
-        const recipient = g.players[passTarget(g, g.players[g.owner], axis, aim, false)];
+      if (g.phase === 'freeKick') {
+        const x = sx(b.x, b.z),
+          y = sy(b.z);
+        disk(x, y, 0.75, 0.32, 1, 0.87, 0.16, 1);
+        disk(x, y, 0.63, 0.24, 0.08, 0.18, 0.09, 0.9);
+      }
+      const recipient =
+        f?.through && g.last < rules.teamSize
+          ? f.end
+          : (g.phase === 'play' || g.phase === 'freeKick') &&
+              !g.charging &&
+              g.owner === g.selected &&
+              (axis || aim)
+            ? g.players[passTarget(g, g.players[g.owner], axis, aim, false)]
+            : undefined;
+      if (recipient) {
         for (let i = 0; i < 10; i++) {
           const angle = (i * Math.PI) / 5;
           disk(
@@ -139,72 +170,100 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
             h = lateral(shot, b.z, z, curve, t);
           disk(sx(b.x + (rules.half - b.x) * t, h), sy(h), 0.073, 0.073, 1, 1, 0.6, 0.8);
         }
-        disk(sx(20, z), sy(z), 0.48, 0.26, 1, 0.35, 0.13, 1);
-        disk(sx(20, z), sy(z), 0.32, 0.16, 1, 0.98, 0.62, 1);
+        disk(sx(rules.half, z), sy(z), 0.48, 0.26, 1, 0.35, 0.13, 1);
+        disk(sx(rules.half, z), sy(z), 0.32, 0.16, 1, 0.98, 0.62, 1);
       }
-      disk(sx(b.x, b.z), sy(b.z), 0.44, 0.18, 0.04, 0.04, 0.21, 0.57);
+      disk(sx(b.x, b.z), sy(b.z), 0.33, 0.13, 0.04, 0.04, 0.21, 0.57);
       flush(l);
       gl.enable(gl.DEPTH_TEST);
       people.use(l);
-      for (const p of g.players) {
+      for (const p of players) {
         const m = models[p.id],
           run = Math.min(1, Math.hypot(p.vx, p.vz) / 5);
         const stride = Math.sin(p.stride) * run;
         const dive = Math.sin((Math.PI * p.dive) / 0.46),
-          slide = Math.sin((Math.PI * p.slide) / 0.31),
+          contact = tacklePose(p),
+          slide = p.sliding ? contact : 0,
+          poke = p.sliding ? 0 : contact,
           kick = Math.sin((Math.PI * p.kick) / 0.32);
-        const celebration = g.phase === 'goal' && p.side !== g.kickoff;
-        const bounce = celebration ? 0.45 * Math.abs(Math.sin(8 * g.delay + p.id)) : 0.075 * Math.abs(stride);
+        const sitting = p.bench === 'seated';
+        const celebration = !p.bench && g.phase === 'goal' && p.side !== g.kickoff;
+        const bounce = celebration
+          ? 0.45 * Math.abs(Math.sin(8 * g.delay + p.id))
+          : 0.075 * Math.abs(stride) * (1 - contact);
         const yaw = p.keeper && dive > 0 ? p.yaw * (1 - dive) : p.yaw;
-        gl.uniform1f(perspective, 1.04 * size(p.z));
-        gl.uniform4f(place, sx(p.x, p.z), sy(p.z) + bounce + 0.21 * dive, yaw, -p.z * 0.064);
+        gl.uniform1f(feetFirst, slide);
+        const tunnelScale = entering ? 1 - Math.max(0, -rules.width - p.z) * 0.22 : 1;
+        gl.uniform1f(perspective, 1.04 * size(p.z) * tunnelScale);
+        gl.uniform4f(place, sx(p.x, p.z), sy(p.z) + bounce + 0.21 * dive, yaw, (-p.z / rules.width) * 0.71);
         gl.uniform4f(
           pose,
-          stride * 0.75 * (1 - kick),
+          stride * 0.75 * (1 - kick) * (1 - contact),
           0,
-          0.025 + 0.15 * run - 0.46 * slide - 0.12 * kick,
+          (0.025 + 0.15 * run) * (1 - contact) - 1.02 * slide + 0.26 * poke - 0.12 * kick,
           0.15 * dive,
         );
-        const running = run * (1 - kick) * (1 - dive) * (1 - slide);
+        const running = run * (1 - kick) * (1 - dive) * (1 - contact);
         gl.uniform2f(gait, Math.cos(p.stride) * running, running);
-        gl.uniform4f(landing, -slide * 0.52, 0.52 * slide, 0.82 * slide + 0.54 * Math.min(1, p.stun * 4), 0.18);
-        gl.uniform2f(kickRoll, 1.13 * kick + 0.75 * slide, (p.side ? 1 : -1) * dive * 1.12);
-        const spread = celebration ? 2.3 : p.keeper ? 0.54 + dive : 0.1 + 0.65 * kick;
-        gl.uniform4f(arms, -0.2, -0.2, 0.53 * (1 - dive), spread);
+        gl.uniform4f(
+          landing,
+          sitting ? -1.48 : -0.31 * poke,
+          sitting ? 1.48 : 0.52 * poke,
+          sitting
+            ? 0.7
+            : 1.32 * slide * slide + 0.12 * poke + (p.followThrough ? 0 : 0.54 * Math.min(1, p.stun * 4)),
+          0.18,
+        );
+        gl.uniform2f(kickRoll, 1.13 * kick + 1.16 * poke, (p.side ? 1 : -1) * dive * 1.12);
+        const spread = celebration ? 2.3 : p.keeper ? 0.54 + dive : 0.1 + 0.65 * kick + 0.54 * contact;
+        if (sitting) gl.uniform4f(arms, -0.34, -0.34, 1.04, 0.04);
+        else gl.uniform4f(arms, -0.2, -0.2, 0.53 * (1 - dive), spread);
         gl.bindBuffer(gl.ARRAY_BUFFER, m.buffer);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.elements);
         for (const bind of limbs) bind();
         gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0);
       }
-      for (const p of g.players) {
-        const x = sx(p.x, p.z),
-          y = sy(p.z),
-          h = size(p.z);
-        if (p.frozen) {
-          disk(x, y + h, 0.73, 1.38, 0.36, 1, 1, 0.56);
-          for (let j = 0; j < 3; j++) disk(x, y + 2.53, 0.28, 0.04, 0.95, 1, 1, 1, (j * Math.PI) / 3);
-        }
-        if (g.selected === p.id) {
-          const top = y + 3.04 * h + 0.09 * Math.sin(6 * g.time);
-          for (const d of [-1, 1]) {
-            disk(x + 0.14 * d, top, 0.285, 0.129, 0.06, 0.06, 0.21, 1, d * 0.72);
-            disk(x + 0.14 * d, top, 0.211, 0.085, 1, 0.92, 0.11, 1, d * 0.72);
+      if (!entering)
+        for (const p of players) {
+          const x = sx(p.x, p.z),
+            y = sy(p.z),
+            h = size(p.z);
+          if (p.bench === 'leaving') {
+            // Yellow marker follows the offender on the run to the stand.
+            disk(x, y + 2.82 * h, 0.22, 0.29, 0.11, 0.08, 0.12, 1);
+            disk(x, y + 2.82 * h, 0.16, 0.22, 1, 0.83, 0.1, 1);
           }
-          if (g.sprint || g.stamina < 0.99) {
-            disk(x, top + 0.34, 0.71, 0.108, 0.03, 0.06, 0.2, 0.87);
-            disk(
-              x - 0.66 * (1 - g.stamina),
-              top + 0.34,
-              0.66 * g.stamina,
-              0.072,
-              1,
-              g.exhausted ? 0.28 : 0.89,
-              0.12,
-              1,
-            );
+          if (p.frozen) {
+            disk(x, y + h, 0.73, 1.38, 0.36, 1, 1, 0.56);
+            for (let j = 0; j < 3; j++) disk(x, y + 2.53, 0.28, 0.04, 0.95, 1, 1, 1, (j * Math.PI) / 3);
+          }
+          if (g.selected === p.id) {
+            const top = y + 3.04 * h + 0.09 * Math.sin(6 * g.time);
+            for (const d of [-1, 1]) {
+              disk(x + 0.14 * d, top, 0.285, 0.129, 0.06, 0.06, 0.21, 1, d * 0.72);
+              disk(x + 0.14 * d, top, 0.211, 0.085, 1, 0.92, 0.11, 1, d * 0.72);
+            }
+            if (g.sprint || g.stamina < 0.99) {
+              disk(x, top + 0.34, 0.71, 0.108, 0.03, 0.06, 0.2, 0.87);
+              disk(
+                x - 0.66 * (1 - g.stamina),
+                top + 0.34,
+                0.66 * g.stamina,
+                0.072,
+                1,
+                g.exhausted ? 0.28 : 0.89,
+                0.12,
+                1,
+              );
+            }
           }
         }
-      }
+      const [qx, qy, qz, qw] = g.roll;
+      const sign = qw < 0 ? -1 : 1;
+      const ball = (x: number, z: number, alpha: number) => {
+        const r = 0.32 * size(z);
+        disk(sx(x, z), sy(z) + b.y, r, r, sign * qx, sign * qy, sign * qz, -alpha);
+      };
       if (f) {
         const color = spikes[f.shot].color;
         const tint = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255);
@@ -234,18 +293,16 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
         }
         if (f.shot === 'Magic') {
           const z = b.z - (2 * f.end.z * f.age) / f.duration;
-          disk(sx(b.x, z), sy(z) + b.y, 0.41, 0.41, 0, 0, 0, -0.84, g.time * 14);
+          ball(b.x, z, 0.84);
         }
       }
       const x = sx(b.x, b.z),
-        y = sy(b.z) + b.y,
-        r = 0.42 * size(b.z);
+        y = sy(b.z) + b.y;
       if (f?.shot === 'Shadow' && f.age / f.duration < 0.76) {
         disk(x, y - 0.2, 0.59, 0.26, 0.14, 0.03, 0.26, 0.98);
         disk(x, y - 0.2, 0.38, 0.14, 0.78, 0.38, 1, 0.9);
       } else {
-        disk(x, y, r + 0.04, r + 0.04, 1, 1, 1, 0.96);
-        disk(x, y, r, r, 0, 0, 0, -1, b.x * 1.16 + b.z * 0.51);
+        ball(b.x, b.z, 1);
       }
       if (g.phase === 'goal') {
         for (let i = 1; i <= 84; i++) {
@@ -253,7 +310,7 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
             s = i % 2 ? 1 : -1;
           const u = 0.22 + Math.abs(Math.sin(i * 74)) * 0.79;
           disk(
-            s * ((l.width * 0.46) / l.unit - age * u * 21),
+            s * ((l.width * 0.27) / l.unit - age * u * 16),
             -8 + (29 * u + 6) * age - 16 * age * age,
             0.175,
             0.079,

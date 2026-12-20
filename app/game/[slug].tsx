@@ -107,7 +107,7 @@ export default function GameScreen() {
                 : setPanel(item)}>
               <Lettering size={short ? (index ? 24 : 33) : (index ? 30 : 42)}>{item}</Lettering>
             </Raised>)}
-          {slug === 'volleyball' &&
+          {(slug === 'volleyball' || slug === 'football') &&
             <Raised label="Skills" color="#c0690a" style={[styles.button, short && styles.short]} onPress={() => setPanel('Skills')}>
               <Lettering size={24}>★ Skills</Lettering>
             </Raised>}
@@ -116,7 +116,7 @@ export default function GameScreen() {
       {panel === 'Shop' || panel === 'Stars' ? <Shop initial={panel === 'Stars' ? 'stars' : 'games'} game={game} close={() => setPanel(panel === 'Stars' ? 'Skills' : undefined)} /> :
         panel && <Popup scrollRef={panelScroll} title={panel === 'Play' ? 'Play ' + title : panel} close={() => setPanel(undefined)}>
         {panel === 'Skills' ?
-          <TrainingPanel showUpgrade={() => panelScroll.current?.scrollTo({ y: 0, animated: false })}
+          <TrainingPanel football={slug === 'football'} showUpgrade={() => panelScroll.current?.scrollTo({ y: 0, animated: false })}
             shop={() => setPanel('Stars')} /> : panel === 'Play' ? <>
           <Text style={s.copy}>{game.summary}</Text>
           {(['solo', 'local'] as const).map(mode =>

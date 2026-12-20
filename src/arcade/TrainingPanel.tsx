@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, Text, View, StyleSheet } from 'react-native';
 import { useProgress } from './ProgressProvider';
-import { type Skill, skillKeys, cost, skills, tier, starPacks } from './training';
+import { type Skill, footballKeys, volleyballKeys, cost, skills, tier, starPacks } from './training';
 import { s, Raised, Lettering } from './Arcade';
 
 import { useWallet } from './WalletProvider';
@@ -25,7 +25,12 @@ export function StarPacks() {
           Remaining balance · {num(wallet[currency] - price)} {currency}
         </Text>
         <View style={t.packs}>
-          <Pressable accessibilityRole="button" disabled={busy} style={t.buy} onPress={() => choose(undefined)}>
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            style={t.buy}
+            onPress={() => choose(undefined)}
+          >
             <Text style={t.price}>Cancel</Text>
           </Pressable>
           <Pressable
@@ -51,7 +56,8 @@ export function StarPacks() {
       <Text accessibilityLiveRegion="polite" style={s.copy}>
         {saveFailed
           ? 'Saving unavailable. Exchanges paused.'
-          : notice || 'Earn 25 stars per outdoor win or 10 per loss. Spend them in Volleyball Skills.'}
+          : notice ||
+            'Earn 25 stars per outdoor win or 10 per loss. Spend them in Football or Volleyball Skills.'}
       </Text>
       {exchangePacks.map((pack) => (
         <View key={pack.stars} style={t.offer}>
@@ -97,7 +103,15 @@ export function StarPacks() {
     </>
   );
 }
-export function TrainingPanel({ shop, showUpgrade }: { shop: () => void; showUpgrade: () => void }) {
+export function TrainingPanel({
+  football,
+  shop,
+  showUpgrade,
+}: {
+  football: boolean;
+  shop: () => void;
+  showUpgrade: () => void;
+}) {
   const {
     data: {
       training: { ratings, stars },
@@ -106,7 +120,8 @@ export function TrainingPanel({ shop, showUpgrade }: { shop: () => void; showUpg
     saveFailed,
     train,
   } = useProgress();
-  const [selected, select] = useState<Skill>('power');
+  const skillKeys = football ? footballKeys : volleyballKeys;
+  const [selected, select] = useState<Skill>(skillKeys[0]);
   if (!ready) return <Text style={s.copy}>Loading skills…</Text>;
   const [, ability, description] = skills[selected],
     level = ratings[selected],
@@ -194,8 +209,8 @@ export function TrainingPanel({ shop, showUpgrade }: { shop: () => void; showUpg
         })}
       </View>
       <Text style={s.copy}>
-        Win 25 stars or earn 10 for a loss in any outdoor game. Each upgrade raises that skill’s next price
-        by 10 stars.
+        Win 25 stars or earn 10 for a loss in any outdoor game. Each upgrade raises that skill’s next price by
+        10 stars.
       </Text>
       <Text style={s.copy}>
         Start at 50. Reach Skilled at 60, Advanced at 70, Expert at 85 and Elite at 100.

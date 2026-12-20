@@ -1,7 +1,10 @@
 // Original street arena and transparent catalog illustration. Run offline with @napi-rs/canvas.
 const { createCanvas } = require('@napi-rs/canvas');
 const fs = require('node:fs');
-let canvas = createCanvas(2400, 1200),
+const pitch = require('../src/games/football/pitch.json');
+const { halfLength: half, halfWidth: depth, width, height, lengthScale } = pitch;
+const centre = width / 2;
+let canvas = createCanvas(width, height),
   c = canvas.getContext('2d');
 let seed = 2026;
 const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -42,8 +45,8 @@ function glow(x, y, r, color) {
   oval(x, y, r, r, g);
 }
 const world = (x, z, y = 0) => [
-  1200 + x * 48 * (1 + (0.13 * z) / 11),
-  690 + 34 * z - 45 * y * (1 + (0.13 * z) / 11),
+  centre + x * lengthScale * (1 + (0.13 * z) / depth),
+  pitch.midfieldY + pitch.depthScale * z - 37 * y * (1 + (0.13 * z) / depth),
 ];
 const proj = (pts) => pts.map((a) => world(...a));
 const quad = (x, z, w, h, color) =>
@@ -57,15 +60,15 @@ const quad = (x, z, w, h, color) =>
     color,
   );
 const outline = (pts, col = '#e6fcff', w = 4) => stroke(proj(pts), col, w);
-rect(0, 0, 2400, 1200, grad(0, 245, '#202479', '#734aaf', '#ff788e', '#ffb666'));
+rect(0, 0, width, height, grad(0, 245, '#202479', '#734aaf', '#ff788e', '#ffb666'));
 glow(1710, 124, 346, '#ffdf8aaa');
 oval(1710, 129, 61, 61, '#fff6ba');
 for (let i = 0; i < 55; i++) {
-  let x = R() * 2400,
+  let x = R() * width,
     y = R() * 153;
   oval(x, y, 24 + R() * 115, 2 + R() * 7, '#ffc6ca24');
 }
-for (let i = -150; i < 2600; i += 170) {
+for (let i = -150; i < width + 200; i += 170) {
   const y = R() * 76 + 34,
     w = 210 + R() * 175;
   shape(
@@ -103,7 +106,7 @@ for (let i = -150; i < 2600; i += 170) {
   );
 }
 for (let row = 0; row < 2; row++) {
-  for (let i = 0; i < 2400; ) {
+  for (let i = 0; i < width; ) {
     let w = 30 + R() * 84,
       h = 30 + R() * 98,
       y = 201 - h + row * 43;
@@ -112,11 +115,12 @@ for (let row = 0; row < 2; row++) {
     rect(i + 12, y - 13, 18, 20, col);
     rect(i - 3, y, w + 5, 5, '#2e305f');
     for (let k = i + 6; k < i + w - 10; k += 14)
-      for (let r = y + 10; r < 201 + row * 43; r += 18) rect(k, r, 7, 10, R() > 0.73 ? '#ffbc71' : '#746db232');
+      for (let r = y + 10; r < 201 + row * 43; r += 18)
+        rect(k, r, 7, 10, R() > 0.73 ? '#ffbc71' : '#746db232');
     i += w + 2;
   }
 }
-for (const x of [313, 2010]) {
+for (const x of [545, width - 545]) {
   for (let i = 0; i < 3; i++) {
     const y = 62 + i * 49,
       w = 80 + i * 33;
@@ -149,7 +153,7 @@ for (const x of [313, 2010]) {
   rect(x - 3, 6, 6, 27, '#37183e');
   oval(x, 12, 7, 7, '#ec9648');
 }
-for (let i = 0; i <= 2400; i += 800) {
+for (let i = 0; i <= width; i += 800) {
   const pos = (t) => [i + 800 * t, -19 + 104 * Math.sin(t * Math.PI)];
   for (let k = 0; k < 32; k++) {
     const [x, y] = pos(k / 32),
@@ -172,9 +176,9 @@ for (let i = 0; i <= 2400; i += 800) {
     );
   }
 }
-rect(0, 191, 2400, 200, '#141a44');
+rect(0, 191, width, 200, '#141a44');
 for (let j = 0; j < 4; j++)
-  for (let i = R() * 21; i < 2430; i += 18) {
+  for (let i = R() * 21; i < width + 30; i += 18) {
     const y = 187 + 20 * j + R() * 14;
     const col = ['#de315e', '#356add', '#ffe280', '#7ba4da', '#4662af', '#ffd2a4', '#bd63de'][
       Math.floor(R() * 7)
@@ -194,7 +198,7 @@ for (let j = 0; j < 4; j++)
       );
     if (R() > 0.94) glow(i, y, 20, '#ffffffee');
   }
-for (const x of [140, 590, 1810, 2260]) {
+for (const x of [140, 850, width - 850, width - 140]) {
   rect(x - 7, 90, 14, 181, '#20274f');
   rect(x - 73, 66, 146, 53, '#171e43');
   for (let i = 0; i < 7; i++)
@@ -204,23 +208,156 @@ for (const x of [140, 590, 1810, 2260]) {
   glow(x, 90, 157, '#98e6ffff');
   glow(x, 90, 76, '#ffffffba');
 }
-rect(0, 257, 2400, 943, grad(257, 1190, '#1c2551', '#284c81', '#15193b'));
-rect(0, 256, 2400, 7, '#54eaf9');
-rect(0, 310, 2400, 6, '#ffce3b');
-for (let i = 0; i < 12; i++) {
-  rect(i * 200, 265, 198, 43, i % 2 ? '#213873' : '#0f1947');
-  c.font = 'italic 900 26px Arial';
-  c.textAlign = 'center';
-  c.fillStyle = i % 2 ? '#3ae4ff' : '#ffcf45';
-  c.fillText(i % 2 ? '7  ★  7' : 'GAMEPAL', i * 200 + 100, 296);
+const farLine = world(0, -depth)[1];
+const nearLine = world(0, depth)[1];
+rect(0, 257, width, height - 257, grad(257, nearLine, '#1c2551', '#284c81', '#15193b'));
+// Recess the tunnel into the centre of the stand. Paving runs right to the chalk.
+rect(0, 311, width, farLine - 311, grad(311, farLine, '#131b37', '#435877', '#536d87'));
+for (let x = -160; x <= width + 160; x += 94)
+  stroke(
+    [
+      [x, 311],
+      [x + (x - centre) * 0.06, farLine],
+    ],
+    '#1c325b66',
+    2,
+  );
+for (const y of [327, 356, 393]) rect(0, y, width, 2, '#26345288');
+for (const d of [-1, 1]) {
+  c.save();
+  c.translate(centre, 0);
+  c.scale(d, 1);
+  rect(145, 256, centre - 145, 7, '#54eaf9');
+  rect(145, 310, centre - 145, 6, '#ffce3b');
+  c.restore();
+  for (const [offset, width, label] of [
+    [229, 163, '7 V 7'],
+    [766, 200, 'GAMEPAL'],
+    [942, 148, '7 V 7'],
+    [1112, 188, 'GAMEPAL'],
+    [1300, 188, '7 V 7'],
+    [1497, 206, 'GAMEPAL'],
+  ]) {
+    const x = centre + d * offset;
+    rect(x - width / 2, 263, width - 3, 47, label === 'GAMEPAL' ? '#0f1947' : '#213873');
+    c.font = 'italic 900 26px Arial';
+    c.textAlign = 'center';
+    c.fillStyle = label === 'GAMEPAL' ? '#ffcf45' : '#3ae4ff';
+    c.fillText(label, x, 296);
+  }
 }
-// Alternating surface panels, inlays, centre star and court paint.
-quad(-20, -11, 40, 22, grad(316, 1064, '#0863bd', '#078ed2', '#0064ae'));
-for (let x = -20; x < 20; x += 4) quad(x, -11, 2, 22, '#2fcfff18');
-for (let i = 0; i < 32000; i++) {
-  const x = R() * 40 - 20,
-    z = R() * 22 - 11;
-  rect(...world(x, z), 2, 2, R() > 0.5 ? '#ffffff0e' : '#050d4111');
+// Arched players' gate with receding steel ribs, strip lights and a two-lane ramp.
+c.save();
+c.translate(centre, farLine);
+function arch(w, base, spring, rise, fill) {
+  c.beginPath();
+  c.moveTo(-w, base);
+  c.ellipse(0, spring, w, rise, 0, Math.PI, 2 * Math.PI);
+  c.lineTo(w, base);
+  c.closePath();
+  c.fillStyle = fill;
+  c.fill();
+}
+arch(156, -12, -110, 101, '#101637');
+arch(150, -12, -110, 95, grad(-206, -12, '#e7fcff', '#5c80ae', '#334076'));
+arch(136, -12, -110, 82, '#172954');
+arch(129, -12, -110, 75, '#79e9fa');
+arch(124, -12, -110, 70, '#080f24');
+for (let i = 0; i < 3; i++) {
+  const w = 106 - 18 * i;
+  arch(w, -21 - i * 14, -108, w * 0.5, '#2e446b');
+  arch(w - 5, -21 - i * 14, -108, w * 0.5 - 5, '#080f24');
+}
+shape(
+  [
+    [-64, -61],
+    [64, -61],
+    [126, 0],
+    [-126, 0],
+  ],
+  grad(-61, 0, '#141e3b', '#647991'),
+);
+for (const d of [-1, 1]) {
+  c.save();
+  c.scale(d, 1);
+  rect(135, -94, 15, 84, '#a7b8d2');
+  rect(126, -22, 37, 20, '#253456');
+  rect(126, -25, 37, 5, '#c2d6e8');
+  stroke(
+    [
+      [62, -61],
+      [121, -3],
+    ],
+    d < 0 ? '#498aff' : '#ff5269',
+    7,
+  );
+  for (let i = 0; i < 3; i++) rect(111 - 19 * i, -110, 5, 74 - 14 * i, '#bbeaff');
+  c.restore();
+}
+rect(-22, -201, 44, 18, '#ffbb37');
+rect(-22, -201, 44, 4, '#fff3bb');
+c.restore();
+// Six reserved seats per side. Match seatX() and benchZ in the match engine.
+for (const d of [-1, 1]) {
+  const [cx, floor] = world(d * (pitch.firstSeat + pitch.seatSpacing * 2.5), pitch.benchZ);
+  const paint = d < 0 ? '#347bff' : '#ff3d57';
+  const shade = d < 0 ? '#1741a9' : '#a61338';
+  c.save();
+  c.translate(cx, floor);
+  shape(
+    [
+      [-164, 17],
+      [164, 17],
+      [177, -3],
+      [136, -72],
+      [-136, -72],
+      [-177, -3],
+    ],
+    '#0c123d77',
+  );
+  rect(-161, -120, 322, 136, '#101537');
+  rect(-154, -105, 308, 105, grad(-105, 0, '#060e2a', '#334269'));
+  rect(-156, -9, 312, 22, '#505d7b');
+  rect(-162, 10, 324, 7, '#99a8b9');
+  for (let i = 0; i < 6; i++) {
+    const x = (i - 2.5) * pitch.seatSpacing * lengthScale * (1 + (0.13 * pitch.benchZ) / depth);
+    c.save();
+    c.translate(x, 0);
+    c.scale(0.8, 1);
+    c.translate(-x, 0);
+    c.beginPath();
+    c.roundRect(x - 26, -68, 52, 51, 9);
+    c.fillStyle = grad(-68, -17, shade, '#171f46');
+    c.fill();
+    rect(x - 25, -60, 50, 5, paint);
+    rect(x - 20, -23, 40, 16, '#0d1635');
+    rect(x - 28, -32, 56, 11, shade);
+    rect(x - 28, -33, 56, 4, paint);
+    c.restore();
+  }
+  for (const side of [-1, 1]) rect(side * 154 - 4, -107, 8, 116, '#b8cde2');
+  shape(
+    [
+      [-174, -130],
+      [174, -130],
+      [156, -110],
+      [-156, -110],
+    ],
+    shade,
+  );
+  rect(-174, -142, 348, 16, paint);
+  rect(-174, -143, 348, 4, '#f9ffff');
+  rect(-151, -111, 302, 4, '#fff2ca');
+  c.restore();
+}
+// Alternating mowing stripes and fine grass detail.
+
+quad(-half, -depth, half * 2, depth * 2 + 2, grad(farLine, nearLine, '#237844', '#41a65b', '#23834b'));
+for (let x = -half; x < half; x += 5) quad(x, -depth, 2.5, depth * 2 + 2, '#b5ee7024');
+for (let i = 0; i < 134000; i++) {
+  const x = R() * half * 2 - half,
+    z = R() * depth * 2 - depth;
+  rect(...world(x, z), 2, 1 + R() * 5, R() > 0.5 ? '#e5ff931a' : '#00381c1c');
 }
 function arc(x, z, r, a, b) {
   return Array.from({ length: 81 }, (_, i) => [
@@ -228,19 +365,19 @@ function arc(x, z, r, a, b) {
     z + r * Math.sin(a + ((b - a) * i) / 80),
   ]);
 }
-shape(proj(arc(0, 0, 4, 0, Math.PI * 2)), '#0437793a');
+shape(proj(arc(0, 0, 4, 0, Math.PI * 2)), '#17582b24');
 outline(arc(0, 0, 4, 0, Math.PI * 2));
 outline([
-  [0, -11],
-  [0, 11],
+  [0, -depth],
+  [0, depth],
 ]);
 for (const d of [-1, 1]) {
   const a = d === 1 ? Math.PI / 2 : -Math.PI / 2;
-  const box = arc(d * 20, 0, 7.35, a, a + Math.PI);
-  shape(proj(box), d === 1 ? '#501e8633' : '#0fffee26');
+  const box = arc(d * half, 0, 7.35, a, a + Math.PI);
+  shape(proj(box), '#0d582626');
   outline(box);
-  outline(arc(d * 20, 0, 4.05, a, a + Math.PI), '#d9f5ff9a', 3);
-  oval(...world(d * 15, 0), 9, 7, '#edfaff');
+  outline(arc(d * half, 0, 4.05, a, a + Math.PI), '#d9f5ff9a', 3);
+  oval(...world(d * (half - 5), 0), 9, 7, '#edfaff');
   for (let i = 0; i < 3; i++) {
     const x = d * (2.53 - 0.55 * i);
     outline(
@@ -249,60 +386,63 @@ for (const d of [-1, 1]) {
         [x + d * 0.39, 0],
         [x, 0.58],
       ],
-      '#86dbff66',
+      '#e7ffcb55',
       10,
     );
   }
   for (const k of [-1, 1])
     outline(
-      arc(d * 20, k * 11, 1.05, a + (k === d ? Math.PI / 2 : 0), a + (k === d ? Math.PI : 0.5 * Math.PI)),
+      arc(
+        d * half,
+        k * depth,
+        1.05,
+        a + (k === d ? Math.PI / 2 : 0),
+        a + (k === d ? Math.PI : 0.5 * Math.PI),
+      ),
       '#d1f5ff',
     );
 }
 oval(...world(0, 0), 12, 9, '#e4faff');
 outline(
   [
-    [-20, -11],
-    [20, -11],
-    [20, 11],
-    [-20, 11],
-    [-20, -11],
+    [-half, -depth],
+    [half, -depth],
+    [half, depth],
+    [-half, depth],
+    [-half, -depth],
   ],
   '#e9ffff',
   6,
 );
 for (const d of [-1, 1]) {
   const line = (x, z, y) => world(x * d, z, y);
-  const rail = [line(20, -11, 0), line(20, 11, 0), line(20, 11, 1), line(20, -11, 1)];
+  const rail = [line(half, -depth, 0), line(half, depth, 0), line(half, depth, 1), line(half, -depth, 1)];
   shape(rail, '#102553c0');
   stroke(rail.slice(2), '#57efff', 7);
-  for (let i = -11; i < 11; i += 2) stroke([line(20, i, 0), line(20, i, 1)], '#547bab', 4);
+  for (let i = -depth; i < depth; i += 2) stroke([line(half, i, 0), line(half, i, 1)], '#547bab', 4);
   const mesh = '#cff5ffd0';
   for (let z = -3.65; z <= 3.66; z += 0.45) {
-    stroke([line(20, z, 2.6), line(21.66, z, 2.6), line(21.66, z, 0)], mesh, 2);
+    stroke([line(half, z, 2.6), line(half + 1.66, z, 2.6), line(half + 1.66, z, 0)], mesh, 2);
   }
   for (let y = 0; y <= 2.62; y += 0.37) {
-    stroke([line(20, -3.65, y), line(21.66, -3.65, y), line(21.66, 3.65, y), line(20, 3.65, y)], mesh, 2);
+    stroke(
+      [line(half, -3.65, y), line(half + 1.66, -3.65, y), line(half + 1.66, 3.65, y), line(half, 3.65, y)],
+      mesh,
+      2,
+    );
   }
-  for (let x = 20; x < 21.66; x += 0.38) stroke([line(x, -3.65, 2.6), line(x, 3.65, 2.6)], mesh, 2);
-  const frame = [line(20, -3.65, 0), line(20, -3.65, 2.6), line(20, 3.65, 2.6), line(20, 3.65, 0)];
+  for (let x = half; x < half + 1.66; x += 0.38) stroke([line(x, -3.65, 2.6), line(x, 3.65, 2.6)], mesh, 2);
+  const frame = [line(half, -3.65, 0), line(half, -3.65, 2.6), line(half, 3.65, 2.6), line(half, 3.65, 0)];
   stroke(frame, '#152753', 15);
   stroke(frame, '#f9feff', 9);
   for (const k of [-1, 1])
-    stroke([line(20, k * 3.65, 2.6), line(21.66, k * 3.65, 2.6), line(21.66, k * 3.65, 0)], '#cbebff', 6);
+    stroke(
+      [line(half, k * 3.65, 2.6), line(half + 1.66, k * 3.65, 2.6), line(half + 1.66, k * 3.65, 0)],
+      '#cbebff',
+      6,
+    );
 }
-rect(0, 1074, 2400, 126, grad(1074, 1200, '#151e43', '#0d1531'));
-rect(0, 1069, 2400, 6, '#27dfed');
-for (let i = 0; i < 2400; i += 40)
-  shape(
-    [
-      [i, 1092],
-      [i + 20, 1092],
-      [i - 25, 1164],
-      [i - 45, 1164],
-    ],
-    '#172553',
-  );
+
 fs.writeFileSync('assets/arcade/football-court.jpg', canvas.toBuffer('image/jpeg', 94));
 // Catalog badge
 canvas = createCanvas(512, 512);

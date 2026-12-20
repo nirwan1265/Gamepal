@@ -2,6 +2,40 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-19T18:35:43-05:00 — Codex
+
+- Volleyball keeps the yellow takeoff ring fixed throughout a teammate’s set. Spike aim uses a separate cyan target. Verified TypeScript, 382 tests including a diagonal set through late contact, web export and an 844×390 Chrome rally through a Fire spike. Next, check ring visibility on phones.
+
+### 2026-12-19T18:10:00-05:00 — Codex
+
+- Unified joystick placement in main Settings. Volleyball v3 adds timed passes, mesh rebounds and airborne release-to-spike with powers on clean hits. Normal rallies run 9% faster. Revised the ball, forearm, set, takeoff, swing and landing poses and added knee flexion to running in Volleyball and Football.
+- Verified TypeScript, 381 tests, web, Android and iOS exports and 320 seeded matches including runs with varied input timing. Chrome checks covered joystick placement in all three sports, 2v2 passing, setting and attacking, and 3v3 keyboard and two-thumb touch attacks. Next, test release timing and contact visibility on physical phones.
+
+### 2026-12-19T17:36:07-05:00 — Codex
+
+- Main Settings shows feedback and per-sport joystick sides. The shared useJoystick hook preserves existing preferences. Card setup and match settings have expandable card size, dealer, table and background controls. Seat avatars stay in card and board settings.
+- Verified TypeScript, 375 tests and Pages export. Chrome checks covered all nine card setup routes, live Marriage, Ludo and joystick placement in all three sports. Next, check the layout with large text on phones.
+
+### 2026-12-19T12:21:38-05:00 — Codex
+
+- Added Football under Outdoor with a seeded 7v7 engine, a rooftop pitch, possession-based controls, eight shots, three kits and 25/10 stars for wins/losses. Football and Volleyball share the athlete renderer and power picker. The studio character starts as the striker.
+- Verified TypeScript, 375 tests, web, iOS and Android exports and 75 seeded matches on the final balance settings. Chrome checks covered the shop, keyboard, emulated two-thumb shooting, swapping controls, quit cancellation, full time, stats, replay and a Volleyball serve. Next, check touch reach, frame rate and defender pressure on physical phones.
+
+### 2026-12-19T11:06:36-05:00 — Codex
+
+- Frost briefly freezes one random defender and Banana has a slower curve. Shadow crosses underground and resurfaces for a one-second arc. Thunder gives the player 1.5 seconds to steer a private marker. Both are in the shop and picker, with keys 7 and 8.
+- Verified TypeScript, 362 tests, web and native exports, Chrome rally effects, emulated touch in both layouts and shop persistence. Simulated 600 attacks per power in each team size. Next, check balance and Thunder aiming on physical phones.
+
+### 2026-12-19T10:44:23-05:00 — Codex
+
+- Added Fire, Banana, Magic, Frost and Drop alongside Normal. Hold Spike and drag or use keys 1–6 to equip a default. Each game menu opens its shop, also available from Shop → Games. The wallet saves spike and equipment selections. All new powers are free.
+- Verified TypeScript, 358 tests and Expo web, Android and iOS exports. Chrome checks covered live spike effects, saved selections, touch dragging with both control layouts and shop navigation. Next, test simultaneous aiming and selection on physical phones and tune power balance before pricing.
+
+### 2026-12-19T09:47:05-05:00 — Codex
+
+- Volleyball defaults to 3v3 with two helpers covering incoming shots and setting for the player. Choose 2v2 or 3v3 before the opening serve. Replays retain the selected format. Dives use directional reach and a timed push-off, landing, slide and recovery shared by humans and bots.
+- Verified TypeScript, 353 tests, web export and Chrome at 844×390 including team selection, serving and dive poses. Ran 320 seeded simulations before the dive changes. Next, check difficulty and six-character performance on phones.
+
 ### 2026-12-19T09:18:10-05:00 — Codex
 
 - Added Hourglass and Powerhouse builds, frame switching without losing edits, three face shapes, head sizing, seven hairstyles and a Makeup tab with lashes, shadow, glitter, blush and lip finishes. Scoped Hourglass to Female and Powerhouse to Male across editing, saved looks and shuffle. Regenerated the studio thumbnails. Updated seat portraits, Carrom layout and star exchanges. Existing saved characters load with defaults for new fields.

@@ -6,7 +6,7 @@ export const vertex = `
 attribute vec3 aPos, aN;
 attribute vec4 aColor;
 attribute float part;
-uniform float perspective, handHeat;
+uniform float perspective, handHeat, feetFirst;
 uniform vec2 kickRoll, gait;
 // Hand convergence, reach, extra right elbow flexion and right-hand reach.
 uniform vec4 technique;
@@ -20,6 +20,12 @@ void main(){
   float down=pose.w;
   bool head=part==10.;
   bool arm=!head && abs(part)>3.;
+  if(head && feetFirst>0.){
+    // Keep the eyes on the ball as the shoulders drop behind the hips.
+    mat2 tuck=rot(.76*feetFirst);
+    p.yz=tuck*(p.yz-vec2(3.35,0.))+vec2(3.35,0.);
+    n.yz=tuck*n.yz;
+  }
   if(head && down>0.){
     // Lift the chin to watch the ball as the chest rotates towards the floor.
     mat2 neck=rot(-1.24*down);
@@ -34,6 +40,13 @@ void main(){
     float bend=arm?-.55*abs(walk)-arms.z: knee+leap*1.61+landing.y*(1.+side*.19);
     if(arm && side<0.)bend-=technique.z;
     if(!arm && side>0.)angle-=kickRoll.x;
+    if(feetFirst>0.){
+      // Extend the leading boot, fold the trailing knee and brace with one arm.
+      float target=arm?(side>0.?1.48:.12):(side>0.?-1.48:-2.44);
+      float flex=arm?(side>0.?-.32:-.8):(side>0.?.03:1.83);
+      angle=mix(angle,target,feetFirst);
+      bend=mix(bend,flex,feetFirst);
+    }
     float joint=arm?2.31:.95;
     mat2 hinge=rot(bend*(1.-smoothstep(joint-.14,joint+.14,p.y)));
     p.yz=hinge*(p.yz-vec2(joint,0.))+vec2(joint,0.);

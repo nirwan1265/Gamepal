@@ -6,7 +6,7 @@ This file is the durable handoff between Codex, Claude, and future contributors.
 
 Gamepal is a cross-platform mobile collection of Nepali games and tabletop classics plus outdoor sports for iOS and Android. The catalog includes Marriage, Flash/Faras, Kitti, Call Break, 29, Joker, In Between, Ludo, Carrom, Snakes & Ladders, Baghchal, Dhumbal/Jhyap, Joot Paati/Jutpatti, Chess, Volleyball, Table Tennis and Football.
 
-Current milestone: all seventeen catalog games have local playable prototypes. Football is a solo 7v7 street match with automatic keepers, shared outdoor stars and independent kit and shot choices. See docs/FOOTBALL_RULESET.md. Volleyball is a landscape 3v3 or 2v2 solo arcade match with computer teammates and the saved studio character. See docs/VOLLEYBALL_RULESET.md. Table Tennis is a solo arcade match. See docs/TABLE_TENNIS_RULESET.md. 29 supports four-player partnerships and Easy/Medium/Hard solo play with a computer partner. Chess supports untimed two-player local play or Easy/Medium/Hard solo play as White or Black, with move highlights, drag gestures, and promotion choices. Ludo supports Easy/Medium/Hard solo opponents and local play on classic 2–4 or six-arm 2–6 boards with animated dice, movement, and captures. In Between supports solo against 1–16 Easy/Medium/Hard computers. Snakes & Ladders has nine fixed Easy, Medium, and Hard boards at three lengths, moving snake heads on Hard, animated dice and token movement, and solo against one to three computers that roll automatically. Human turns default to drag-to-move, with an Auto-move toggle. Joker supports solo against three random computers. Call Break supports solo against three Easy/Medium/Hard computers. Kitti supports solo against 1–4 Easy/Medium/Hard computers. Flash supports solo against 1–16 Easy/Medium/Hard computers and animates the shuffle, deal, wagers, and paid showdown. Marriage supports solo against 1–4 Easy/Medium/Hard computers and animates the shuffle, deal, draws, discards, and groups. Dhumbal and Jutpatti support solo against 1–5 Easy/Medium/Hard computers and local pass-and-play. Baghchal supports solo as Tigers or Goats against Easy/Medium/Hard, plus two-player local play, a beginner guide, legal-move highlights, and animated placements, steps, and captures. Carrom supports Easy/Medium/Hard solo singles/doubles as either colour, a computer partner in doubles and initial goti-direction previews. It uses a single-board preset with simplified foul/break handling; see its rules document. Board-game visuals and touch/physics feel still need owner playtesting. Guest profiles are device-local. The owner approved a loopback-only Firebase account, recovery, friends and Chess pilot. See docs/ACCOUNT_PILOT.md. Public multiplayer and live accounts remain disabled. Do not add networking, deposits, withdrawals, real-money payments, or a final visual system until the owner approves those decisions. Play-money ledgers have no real-world value.
+Current milestone: all seventeen catalog games have local playable prototypes. Football is a solo 7v7 street match with four formations and automatic keepers, shared outdoor stars and independent kit and shot choices. See docs/FOOTBALL_RULESET.md. Volleyball is a landscape 3v3 or 2v2 solo arcade match with computer teammates and the saved studio character. See docs/VOLLEYBALL_RULESET.md. Table Tennis is a solo arcade match. See docs/TABLE_TENNIS_RULESET.md. 29 supports four-player partnerships and Easy/Medium/Hard solo play with a computer partner. Chess supports untimed two-player local play or Easy/Medium/Hard solo play as White or Black, with move highlights, drag gestures, and promotion choices. Ludo supports Easy/Medium/Hard solo opponents and local play on classic 2–4 or six-arm 2–6 boards with animated dice, movement, and captures. In Between supports solo against 1–16 Easy/Medium/Hard computers. Snakes & Ladders has nine fixed Easy, Medium, and Hard boards at three lengths, moving snake heads on Hard, animated dice and token movement, and solo against one to three computers that roll automatically. Human turns default to drag-to-move, with an Auto-move toggle. Joker supports solo against three random computers. Call Break supports solo against three Easy/Medium/Hard computers. Kitti supports solo against 1–4 Easy/Medium/Hard computers. Flash supports solo against 1–16 Easy/Medium/Hard computers and animates the shuffle, deal, wagers, and paid showdown. Marriage supports solo against 1–4 Easy/Medium/Hard computers and animates the shuffle, deal, draws, discards, and groups. Dhumbal and Jutpatti support solo against 1–5 Easy/Medium/Hard computers and local pass-and-play. Baghchal supports solo as Tigers or Goats against Easy/Medium/Hard, plus two-player local play, a beginner guide, legal-move highlights, and animated placements, steps, and captures. Carrom supports Easy/Medium/Hard solo singles/doubles as either colour, a computer partner in doubles and initial goti-direction previews. It uses a single-board preset with simplified foul/break handling; see its rules document. Board-game visuals and touch/physics feel still need owner playtesting. Guest profiles are device-local. The owner approved a loopback-only Firebase account, recovery, friends and Chess pilot. See docs/ACCOUNT_PILOT.md. Public multiplayer and live accounts remain disabled. Do not add networking, deposits, withdrawals, real-money payments, or a final visual system until the owner approves those decisions. Play-money ledgers have no real-world value.
 
 ## Stack and commands
 
@@ -83,6 +83,41 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 ## Handoff log
 
+### 2026-12-20T10:39:52-05:00 — Codex
+
+- Football v7 uses a 66 × 40 pitch, 7v7, six seats per dugout and four device-saved formations in match settings. tactics.ts handles marking, runs and pass choices. Double-tap Pass or Lob within 260 ms to lead the runner. Passing trains with stars.
+- Verified TypeScript, 480 tests, all platform exports and 80 seeded matches across the four formations. Chrome checks covered live changes, reload, keyboard and emulated touch through balls. Next, check the tap window, pressing balance and 14-player performance on physical phones.
+
+### 2026-12-20T10:16:33-05:00 — Codex
+
+- Football v6 doubles the playable area to 55 × 32. Updated the turf, formations, entrance, passing and defensive spacing. The camera follows play, frames the goal for shots and pulls back for restarts. Reduce Motion keeps the full pitch visible.
+- Verified TypeScript, 462 tests, web/iOS/Android exports and 75 seeded matches with passing. Chrome checks at 844 × 390 and 667 × 320 covered kickoff, keeper passes, shots, a wing run and a free kick. Next, check camera comfort and rendering speed on physical phones.
+
+### 2026-12-20T09:53:15-05:00 — Codex
+
+- Lowered the Football pitch, seated both dugouts against the far touchline and added a skippable team entrance through the central arch. Controls fade near the ball and hints sit under the clock. Pitch artwork and match positions share pitch.json.
+- Verified TypeScript, 458 tests, web/iOS/Android exports and Chrome phone layouts including tunnel, kickoff, back-pass and seated penalty. Next, check near-side control visibility and entrance timing on physical phones.
+
+### 2026-12-20T09:43:58-05:00 — Codex
+
+- Football v5 adds aimed keeper back-passes, free kicks at the foul spot, green turf and two dugouts. The offender runs off, sits for 5 or 10 seconds of live play and re-enters through an open lane. The opposing keeper wears purple for contrast.
+- Verified TypeScript, 457 tests, web/iOS/Android exports, Chrome keeper and dugout play, and 75 completed scripted matches. Next, check back-pass aiming and the restart pace on physical phones.
+
+### 2026-12-20T09:32:06-05:00 — Codex
+
+- Football v4 slows jogging and carries longer touches through sprint cuts. A slides feet first and D pokes while defending. The shared athlete shader uses a Football-only slide pose.
+- Verified TypeScript, 451 tests, web and native exports, Chrome keyboard play and 75 seeded matches. Scripted attacks still favour blue. Next, test sprint cuts and tackle timing on phones.
+
+### 2026-12-20T09:22:01-05:00 — Codex
+
+- Football v3 adds rolling dribble touches, sprint exposure, directional slide tackles, per-player 5/10-second suspensions and five separate Football skills using outdoor stars. W sprints, A lobs or slides, S passes or switches and D shoots or presses.
+- Verified TypeScript, 448 tests, web and native exports, Chrome skills and keyboard play, and 75 seeded matches. Scripted attacks still heavily favoured blue. Next, test sprint turns and slide timing on phones and tune computer defending.
+
+### 2026-12-20T09:08:05-05:00 — Codex
+
+- Football v2 uses a 5v5 diamond including the keeper. All ten players use Volleyball’s shared contact solver. Updated the pitch signage, formation, catalog and rules.
+- Verified TypeScript, 438 tests, Expo web export, Chrome kickoff, passing and shooting at 844×390 and spacing across 40 seeded matches. The scripted attack outscored the computer 199–48. Next, playtest defender pressure and turning on phones.
+
 ### 2026-12-20T08:28:05-05:00 — Codex
 
 - Volleyball v6 charges a special spike every 20 seconds of unpaused play. Normal hits and misses preserve charge. The meter shows percentage and seconds remaining.
@@ -140,37 +175,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 ### 2026-12-19T18:41:56-05:00 — Codex
 
 - Volleyball now marks a teammate’s set at floor impact and guides a jump from the ring toward overhead contact. Verified TypeScript, 385 tests, web export, 160 simulated matches and a missed set and powered hit in an 844×390 Chrome preview. Next, check jump alignment on phones.
-
-### 2026-12-19T18:35:43-05:00 — Codex
-
-- Volleyball keeps the yellow takeoff ring fixed throughout a teammate’s set. Spike aim uses a separate cyan target. Verified TypeScript, 382 tests including a diagonal set through late contact, web export and an 844×390 Chrome rally through a Fire spike. Next, check ring visibility on phones.
-
-### 2026-12-19T18:10:00-05:00 — Codex
-
-- Unified joystick placement in main Settings. Volleyball v3 adds timed passes, mesh rebounds and airborne release-to-spike with powers on clean hits. Normal rallies run 9% faster. Revised the ball, forearm, set, takeoff, swing and landing poses and added knee flexion to running in Volleyball and Football.
-- Verified TypeScript, 381 tests, web, Android and iOS exports and 320 seeded matches including runs with varied input timing. Chrome checks covered joystick placement in all three sports, 2v2 passing, setting and attacking, and 3v3 keyboard and two-thumb touch attacks. Next, test release timing and contact visibility on physical phones.
-
-### 2026-12-19T17:36:07-05:00 — Codex
-
-- Main Settings shows feedback and per-sport joystick sides. The shared useJoystick hook preserves existing preferences. Card setup and match settings have expandable card size, dealer, table and background controls. Seat avatars stay in card and board settings.
-- Verified TypeScript, 375 tests and Pages export. Chrome checks covered all nine card setup routes, live Marriage, Ludo and joystick placement in all three sports. Next, check the layout with large text on phones.
-
-### 2026-12-19T12:21:38-05:00 — Codex
-
-- Added Football under Outdoor with a seeded 7v7 engine, a rooftop pitch, possession-based controls, eight shots, three kits and 25/10 stars for wins/losses. Football and Volleyball share the athlete renderer and power picker. The studio character starts as the striker.
-- Verified TypeScript, 375 tests, web, iOS and Android exports and 75 seeded matches on the final balance settings. Chrome checks covered the shop, keyboard, emulated two-thumb shooting, swapping controls, quit cancellation, full time, stats, replay and a Volleyball serve. Next, check touch reach, frame rate and defender pressure on physical phones.
-
-### 2026-12-19T11:06:36-05:00 — Codex
-
-- Frost briefly freezes one random defender and Banana has a slower curve. Shadow crosses underground and resurfaces for a one-second arc. Thunder gives the player 1.5 seconds to steer a private marker. Both are in the shop and picker, with keys 7 and 8.
-- Verified TypeScript, 362 tests, web and native exports, Chrome rally effects, emulated touch in both layouts and shop persistence. Simulated 600 attacks per power in each team size. Next, check balance and Thunder aiming on physical phones.
-
-### 2026-12-19T10:44:23-05:00 — Codex
-
-- Added Fire, Banana, Magic, Frost and Drop alongside Normal. Hold Spike and drag or use keys 1–6 to equip a default. Each game menu opens its shop, also available from Shop → Games. The wallet saves spike and equipment selections. All new powers are free.
-- Verified TypeScript, 358 tests and Expo web, Android and iOS exports. Chrome checks covered live spike effects, saved selections, touch dragging with both control layouts and shop navigation. Next, test simultaneous aiming and selection on physical phones and tune power balance before pricing.
-
-### 2026-12-19T09:47:05-05:00 — Codex
-
-- Volleyball defaults to 3v3 with two helpers covering incoming shots and setting for the player. Choose 2v2 or 3v3 before the opening serve. Replays retain the selected format. Dives use directional reach and a timed push-off, landing, slide and recovery shared by humans and bots.
-- Verified TypeScript, 353 tests, web export and Chrome at 844×390 including team selection, serving and dive poses. Ran 320 seeded simulations before the dive changes. Next, check difficulty and six-character performance on phones.

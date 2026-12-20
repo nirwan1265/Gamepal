@@ -31,7 +31,8 @@ export function GamePad({
   actions,
   frozen,
   fadeLeft,
-}: PadProps & { fadeLeft?: boolean; hint: string; actions: Button[]; frozen: boolean }) {
+  fadeRight,
+}: PadProps & { fadeLeft?: boolean; fadeRight?: boolean; hint: string; actions: Button[]; frozen: boolean }) {
   const size = Math.max(44, Math.min(74, Math.round(h * 0.121), Math.floor(w * 0.155)));
   const spacing = Math.round(size * 0.81);
   const diameter = size + 2 * spacing;
@@ -67,7 +68,7 @@ export function GamePad({
       >
         <View
           pointerEvents="box-none"
-          style={{ width: diameter, height: diameter, opacity: fadeLeft && !swapped ? 0.53 : 1 }}
+          style={{ width: diameter, height: diameter, opacity: (swapped ? fadeRight : fadeLeft) ? 0.53 : 1 }}
         >
           {buttons.map(({ dx, dy, color }, i) => {
             if (actions[i].control)
@@ -104,7 +105,9 @@ export function GamePad({
                 {...(Platform.OS === 'web'
                   ? {
                       onPointerDown: (e: PointerEvent) => {
-                        (e.currentTarget as unknown as HTMLElement).setPointerCapture(e.nativeEvent.pointerId);
+                        (e.currentTarget as unknown as HTMLElement).setPointerCapture(
+                          e.nativeEvent.pointerId,
+                        );
                         hit();
                       },
                       onPointerUp: () => release?.(false),
@@ -144,7 +147,10 @@ export function GamePad({
                     style={[
                       styles.caption,
                       {
-                        fontSize: Math.min(15, size * (label.length === 6 ? 0.185 : label === 'Smash' ? 0.208 : 0.232)),
+                        fontSize: Math.min(
+                          15,
+                          size * (label.length === 6 ? 0.185 : label === 'Smash' ? 0.208 : 0.232),
+                        ),
                         color: active ? '#352044' : '#fff',
                       },
                     ]}
@@ -156,7 +162,7 @@ export function GamePad({
             );
           })}
         </View>
-        <View pointerEvents="box-none" style={{ opacity: fadeLeft && swapped ? 0.58 : 1 }}>
+        <View pointerEvents="box-none" style={{ opacity: (swapped ? fadeLeft : fadeRight) ? 0.58 : 1 }}>
           <Stick size={Math.round(diameter * 0.87)} onMove={onMove} disabled={paused || frozen} />
         </View>
       </View>

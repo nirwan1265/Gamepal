@@ -27,3 +27,16 @@ it('starts everyone at average, caps each skill and migrates older saves', () =>
     expect(upgrade(state, skill)).toBe(state);
   }
 });
+it('adds football skills to existing profiles without spending stars or changing volleyball', () => {
+  const old = { ...initialProgress, training: { stars: 120, ratings: { power: 72, speed: 60 } } };
+  const { training } = restoreProgress(JSON.parse(JSON.stringify(old)), '');
+  expect(training.ratings.control).toBe(50);
+  expect(training.ratings.passing).toBe(50);
+  const trained = upgrade(training, 'passing');
+  expect(trained.stars).toBe(20);
+  expect(restoreProgress({ ...initialProgress, training: trained }, '').training.ratings.passing).toBe(51);
+  const next = upgrade(training, 'control');
+  expect(next.ratings).toMatchObject({ control: 51, power: 72, speed: 60, tackling: 50 });
+  expect(next.stars).toBe(20);
+  expect(restoreProgress({ ...initialProgress, training: next }, '').training).toEqual(next);
+});

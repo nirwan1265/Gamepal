@@ -4,7 +4,7 @@ The catalog illustrations and board textures were generated with the built-in Im
 
 ## Football
 
-Run `node tools/render-football.cjs` with `@napi-rs/canvas` available to regenerate the original rooftop court and catalog tile in `assets/arcade/`. The court projection is shared by convention with `src/components/football/render.ts`. The game uses compact versions of the studio meshes for fourteen players. Football and Volleyball share the GL helpers and joint shader in `src/components/sports/athletes.ts`.
+Run `node tools/render-football.cjs` with `@napi-rs/canvas` available to regenerate the original rooftop court and catalog tile in `assets/arcade/`. The generator, renderer and engine share the pitch projection and bench positions in `src/games/football/pitch.json`. Regenerate the court after changing those dimensions. The turf image and GL scene share a single camera transform driven by `src/components/football/camera.ts`. Keep the scoreboard and controls outside this transform. `src/components/football/entrance.ts` supplies the opening poses at the central tunnel. The game uses compact versions of the studio meshes for fourteen players. Football and Volleyball share the GL helpers and joint shader in `src/components/sports/athletes.ts`.
 
 ## Table Tennis
 

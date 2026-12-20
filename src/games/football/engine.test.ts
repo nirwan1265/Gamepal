@@ -14,6 +14,8 @@ import {
 } from './engine';
 import { shots, type Shot } from './shots';
 
+const opponentStriker = rules.teamSize + rules.striker;
+
 function advance(g: Match, ticks: number, x = 0, z = 0) {
   for (let i = 0; i < ticks; i++) step(g, x, z);
 }
@@ -36,6 +38,17 @@ function loose() {
 }
 
 describe('street football', () => {
+  it('lets the ball travel through the expanded wings before bouncing off the new walls', () => {
+    const g = loose();
+    Object.assign(g.ball, { x: rules.half - 7.5, z: rules.width - 4, vx: 16, vz: 9 });
+    advance(g, 24);
+    expect(g.ball.x).toBeGreaterThan(27.5);
+    expect(g.ball.z).toBeGreaterThan(16);
+    advance(g, 75);
+    expect(g.ball.vx).toBeLessThan(0);
+    expect(g.ball.vz).toBeLessThan(0);
+    expect(g.score).toEqual([0, 0]);
+  });
   it('starts with six runners and a keeper apiece, waiting for the opening touch', () => {
     const g = start();
     for (const side of [0, 1]) {
@@ -53,7 +66,47 @@ describe('street football', () => {
     clearInput(g);
     expect(g.sprint).toBe(false);
   });
-  it('assists passes only to other outfield teammates even when aiming at the opposition', () => {
+  it.each([1, opponentStriker, rules.teamSize])(
+    'brakes against player %i without shoving and lets the runner turn away',
+    (id) => {
+      const g = start();
+      const runner = g.players[g.selected];
+      const blocker = g.players[id];
+      // Isolate the obstruction so a second defender cannot close the escape lane.
+      for (const p of g.players) if (p !== runner) p.frozen = 3;
+      Object.assign(blocker, { x: 2, z: 0, vx: -4 });
+      press(g, 'sprint');
+      advance(g, 60, 1);
+      expect(blocker.x).toBe(2);
+      expect(runner.x).toBeCloseTo(2 - rules.playerDiameter);
+      const stopped = runner.x;
+      advance(g, 30, 1);
+      expect(runner.x).toBeCloseTo(stopped, 8);
+      expect(runner.vx).toBeCloseTo(0);
+      advance(g, 40, 0, 1);
+      expect(runner.z).toBeGreaterThan(rules.playerDiameter);
+      advance(g, 45, 1);
+      expect(runner.x).toBeGreaterThan(blocker.x);
+    },
+  );
+  it('keeps opposing runners apart during a head-on challenge', () => {
+    const g = start();
+    const striker = g.players[g.selected];
+    const rival = g.players[opponentStriker];
+    striker.yaw = Math.PI / 2;
+    Object.assign(rival, { x: 2.5, z: 0 });
+    // Jog to keep the ball protected until the runners meet.
+    for (let i = 0; i < 75; i++) {
+      step(g, 1);
+      expect(Math.hypot(rival.x - striker.x, rival.z - striker.z)).toBeGreaterThanOrEqual(
+        rules.playerDiameter - 1e-8,
+      );
+    }
+    expect(rival.x - striker.x).toBeCloseTo(rules.playerDiameter);
+    expect(rival.vx).toBeCloseTo(0);
+    expect(striker.vx).toBeCloseTo(0);
+  });
+  it('assists passes only to teammates and keeps neutral passes outfield', () => {
     const g = start();
     for (const p of g.players)
       for (const lob of [true, false])
@@ -61,8 +114,37 @@ describe('street football', () => {
           for (const z of [-1, 0, 1]) {
             const id = passTarget(g, p, x, z, lob);
             expect(id).not.toBe(p.id);
-            expect(g.players[id]).toMatchObject({ side: p.side, keeper: false });
+            expect(g.players[id].side).toBe(p.side);
+            if (!x && !z) expect(g.players[id].keeper).toBe(false);
           }
+  });
+  it.each(['pass', 'lob'] as const)('aims a %s back to keeper zero and allows a manual outlet', (action) => {
+    const g = start();
+    press(g, action, -1, 0);
+    expect(g.target).toBe(0);
+    expect(g.selected).toBe(0);
+    advance(g, Math.ceil(g.flight!.duration / rules.step));
+    expect(g.owner).toBe(0);
+    press(g, 'pass', 1, 0);
+    expect(g.target).toBeGreaterThan(0);
+    expect(g.target).toBeLessThan(rules.teamSize);
+    expect(g.flight?.kind).toBe('pass');
+  });
+  it('tracks an angled back-pass and clears it automatically', () => {
+    const g = start();
+    const p = g.players[2],
+      k = g.players[0];
+    g.owner = g.selected = g.last = p.id;
+    g.phase = 'play';
+    Object.assign(g.ball, { x: p.x, z: p.z });
+    k.z = -2;
+    press(g, 'pass', k.x - p.x, k.z - p.z);
+    expect(g.target).toBe(0);
+    advance(g, Math.ceil(g.flight!.duration / rules.step));
+    expect(g.owner).toBe(0);
+    advance(g, 90);
+    expect(g.flight?.kind).toBe('lob');
+    expect(g.last).toBe(0);
   });
   it('switches control to the chosen wing and lofts a lob over defenders', () => {
     const g = start();
@@ -81,39 +163,39 @@ describe('street football', () => {
     const g = start();
     g.phase = 'play';
     g.owner = -1;
-    g.last = 13;
-    g.ball.x = -18.5;
+    g.last = opponentStriker;
+    g.ball.x = g.players[0].x;
     step(g);
     expect(g.owner).toBe(0);
     expect(g.message).toBe('Save!');
-    g.players[13].x = -17.9;
-    g.players[13].z = 0;
+    g.players[opponentStriker].x = g.players[0].x + 1.3;
+    g.players[opponentStriker].z = 0;
     press(g, 'lob');
     step(g);
     expect(g.owner).toBe(-1);
     expect(g.target).toBeGreaterThan(0);
-    expect(g.target).toBeLessThan(7);
+    expect(g.target).toBeLessThan(rules.teamSize);
     expect(g.flight?.kind).toBe('lob');
   });
-  it('switches, presses and wins possession with a timed slide', () => {
+  it('switches and knocks the ball loose with a timed slide', () => {
     const g = start();
     g.phase = 'play';
-    g.owner = g.last = 13;
+    g.owner = g.last = opponentStriker;
     expect(attacking(g)).toBe(false);
     press(g, 'pass');
-    expect(g.selected).not.toBe(6);
-    press(g, 'lob');
-    expect(g.pressure).toBe(true);
+    expect(g.selected).not.toBe(rules.striker);
     const p = g.players[g.selected];
-    Object.assign(g.players[13], { x: p.x + 0.95, z: p.z });
+    Object.assign(g.players[opponentStriker], { x: p.x + 1.35, z: p.z });
     g.ball.x = p.x + 0.2;
     g.ball.z = p.z;
-    press(g, 'shoot');
-    expect(p.slide).toBeGreaterThan(0);
+    press(g, 'lob');
+    expect(p.challengeTime).toBeGreaterThan(0);
     step(g);
-    expect(g.owner).toBe(p.id);
-    expect(p.slide).toBe(0);
-    expect(g.pressure).toBe(false);
+    expect(g.owner).toBe(-1);
+    expect(g.last).toBe(p.id);
+    expect(g.ball.vx).toBeGreaterThan(0);
+    expect(p.challengeTime).toBe(0);
+    expect(p.followThrough).toBeGreaterThan(0);
   });
   it('cancels an interrupted charge and gives a held shot extra speed', () => {
     const g = start(42, 'Fire');
@@ -180,7 +262,7 @@ describe('street football', () => {
     advance(g, 200);
     expect(g.remaining).toBe(clock);
     expect(g.kickoff).toBe(1);
-    expect(g.owner).toBe(13);
+    expect(g.owner).toBe(opponentStriker);
     advance(g, 150);
     expect(g.phase).toBe('play');
   });
@@ -198,7 +280,7 @@ describe('street football', () => {
     expect(timed.score).toEqual([0, 1]);
     const tied = loose();
     tied.remaining = rules.step;
-    tied.ball.x = 19.7;
+    tied.ball.x = rules.half - 0.3;
     step(tied);
     expect(tied.phase).toBe('play');
     advance(tied, 10);
@@ -210,7 +292,8 @@ describe('street football', () => {
       const g = start(42, 'Banana');
       press(g, 'pass');
       for (let j = 0; j < 120 * 180 && g.phase !== 'over'; j++) {
-        if (g.owner === g.selected && g.owner > 0 && g.ball.x > 10) {
+        if (g.phase === 'freeKick' && attacking(g)) press(g, 'pass', 1);
+        if (g.owner === g.selected && g.owner > 0 && g.ball.x > rules.half - 10) {
           press(g, 'shoot');
           release(g, 'shoot', g.ball.z > 0 ? -1 : 1);
         }
