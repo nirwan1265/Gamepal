@@ -1,3 +1,5 @@
+import { bracelet } from './bracelets';
+import { necklace } from './accessories';
 import type { Look } from './catalog';
 import { Model, tone, tau } from './geometry';
 
@@ -255,45 +257,12 @@ export function details(m: Model, l: Look, { bulk, hip, mid, depth, chest }: Fit
     }
     m.ball(brass, 0, 2.522, depth + 0.15, 0.12, 0.12, 0.063, 0, 10, 0.47);
   }
-  const n = l.necklace;
-  if (n === 'Choker') {
-    m.rings('#211436', [
-      [3.272, 0.228, 0.22],
-      [3.38, 0.214, 0.219],
-    ]);
-    m.ball(t, 0, 3.293, 0.229, 0.058, 0.084, 0.041, 0, 10, 0.61);
-  } else if (n !== 'None') {
-    const chain = n === 'Rope chain';
-    for (const d of [-1, 1]) {
-      const cord: [number, number, number, number][] = [];
-      for (let i = 0; i <= 14; i++) {
-        const u = i / 14;
-        const x = d * 0.258 * u;
-        const y = 3.207 - (chain ? 0.72 : 0.504) * (1 - u * u);
-        const z = depth + (hiphop ? 0.174 : 0.131) - u ** 5 * (depth - 0.121);
-        cord.push([x, y, z, chain ? 0.036 : 0.016]);
-        if (n === 'Pearls' && i % 2 === 0) m.ball(pearl, x, y, z, 0.047, 0.047, 0.047, 0, 10, 0.47);
-      }
-      m.stroke(brass, cord, 9, 0.46);
-    }
-    if (n === 'Pendant') {
-      m.rings(
-        brass,
-        [
-          [2.426, 0.008, 0.008, depth + 0.171],
-          [2.569, 0.123, 0.067, depth + 0.16],
-          [2.717, 0.009, 0.009, depth + 0.131],
-        ],
-        6,
-        0.45,
-      );
-      m.ball(t, 0, 2.574, depth + 0.216, 0.058, 0.088, 0.029, 0, 10, 0.55);
-    }
-  }
+  necklace(m, l, depth);
 }
 
 export function wrist(m: Model, l: Look, x: number, r: number, d: number) {
-  if (l.bangles === 'None') return;
+  if (l.bangles === 'None' || (l.wristSide === 'Left' && d < 0) || (l.wristSide === 'Right' && d > 0)) return;
+  if (!['Gold stack', 'Silver cuffs', 'Beaded'].includes(l.bangles)) return bracelet(m, l, x, r, d);
   if (l.bangles === 'Beaded') {
     for (let i = 0; i < 12; i++) {
       const a = (tau * i) / 12;

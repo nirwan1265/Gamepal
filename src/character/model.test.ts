@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { buildsFor, presets, readLook, choices, shuffleLook } from './catalog';
+import { headwear } from './hats';
+import { Model } from './geometry';
+import { wrist } from './wardrobe';
 import { buildModel } from './model';
-import { eyeShape, faceProfile, section } from './face';
+import { eyeShape, faceProfile, noseProfile, section } from './face';
 
 describe('character studio', () => {
   it('round trips each preset and tolerates older and damaged saves', () => {
@@ -16,6 +19,95 @@ describe('character studio', () => {
       expect(look.frame).toBe(frame);
       expect(readLook(JSON.stringify(look))).toEqual(look);
     }
+  });
+  it('saves independent finishes and keeps older jewelry wearable', () => {
+    const look = {
+      ...presets[0].look,
+      glasses: 'Type V',
+      lenses: 'Shades',
+      frameMetal: 'Silver',
+      earrings: 'Type XI',
+      earStone: 'Ruby',
+      earMetal: 'Rose gold',
+      earSize: 'Large',
+      necklace: 'Type VIII',
+      neckStone: 'Emerald',
+      neckMetal: 'Bronze',
+      neckSize: 'Small',
+    };
+    expect(readLook(JSON.stringify(look))).toEqual(look);
+    expect(readLook('{"earrings":"Pearls","necklace":"Pearls","glasses":"missing"}')).toMatchObject({
+      glasses: 'None',
+      lenses: 'Transparent',
+      earStone: 'Pearl',
+      neckStone: 'Pearl',
+    });
+    expect(readLook('{"necklace":"Choker"}').neckMetal).toBe('Onyx');
+  });
+  it('round trips hat colors and bracelet settings and upgrades earlier saves', () => {
+    const look = {
+      ...presets[0].look,
+      hat: 'Cowboy',
+      hatColor: '#225bce',
+      hatTrim: '#ffd03c',
+      bangles: 'Heart charm',
+      wristSide: 'Right',
+      wristSize: 'Large',
+      wristStone: 'Amber',
+      wristMetal: 'Silver',
+    };
+    expect(readLook(JSON.stringify(look))).toEqual(look);
+    expect(readLook('{"hat":"Topi","bangles":"Gold stack"}')).toMatchObject({
+      hat: 'Topi',
+      bangles: 'Gold stack',
+      wristSide: 'Both',
+      hatColor: 'Original',
+      hatTrim: 'Original',
+    });
+  });
+  it('fits each accessory into a finite studio and sports mesh on the chosen side', () => {
+    for (const compact of [false, true]) {
+      for (const hat of choices.hat.slice(1)) {
+        const m = new Model();
+        m.compact = compact;
+        headwear(m, { ...presets[0].look, hat }, 0.746);
+        expect(m.indices.length, hat).toBeGreaterThan(0);
+        expect(m.vertices.every(Number.isFinite), hat).toBe(true);
+      }
+      for (const bangles of choices.bangles.slice(1)) {
+        for (const wristSide of choices.wristSide) {
+          for (const d of [-1, 1]) {
+            const m = new Model();
+            m.compact = compact;
+            wrist(m, { ...presets[0].look, bangles, wristSide }, d * 0.74, 0.181, d);
+            expect(m.indices.length > 0, bangles).toBe(
+              wristSide === 'Both' || wristSide === (d > 0 ? 'Left' : 'Right'),
+            );
+            expect(m.vertices.every(Number.isFinite), bangles).toBe(true);
+            expect(m.vertices.length / 11, bangles).toBeLessThan(1200);
+          }
+        }
+      }
+    }
+  });
+  it('fits every nose between the eyes and mouth on each face and frame', () => {
+    for (const frame of choices.frame)
+      for (const face of choices.face) {
+        const look = { ...presets[0].look, frame, face };
+        const { chin, eyeX } = faceProfile(look);
+        const profiles = choices.nose.map((nose) => noseProfile({ ...look, nose }, chin));
+        expect(new Set(profiles.map((profile) => JSON.stringify(profile))).size).toBe(choices.nose.length);
+        for (const nose of profiles) {
+          expect(nose.tipY).toBeLessThan(-0.066);
+          expect(nose.baseY).toBeGreaterThan(-chin);
+          expect(nose.wingX).toBeLessThan(eyeX);
+        }
+      }
+    expect(readLook('{"face":"Pear","lips":"Bow"}')).toMatchObject({
+      face: 'Pear',
+      lips: 'Bow',
+      nose: 'Straight',
+    });
   });
   it('keeps frame-specific builds consistent for saved and shuffled looks', () => {
     for (const frame of choices.frame) {
@@ -116,9 +208,11 @@ describe('character studio', () => {
       hair: 'Wolf cut',
       beard: 'Braided',
       hat: 'Crown',
-      necklace: 'Pearls',
-      bangles: 'Beaded',
-      earrings: 'Hoops',
+      necklace: 'Type XII',
+      glasses: 'Type IX',
+      lenses: 'Shades',
+      bangles: 'Royal cuff',
+      earrings: 'Type XI',
       outfit: 'Rose gown',
       tattoo: 'Sun',
       lashes: 'Winged',
@@ -143,6 +237,8 @@ describe('character studio', () => {
       ...choices.outfit.map((outfit, i) => ({
         ...presets[i % presets.length].look,
         outfit,
+        glasses: choices.glasses[i % choices.glasses.length],
+        lenses: 'Shades' as const,
         earrings: choices.earrings[i % choices.earrings.length],
         bangles: choices.bangles[i % choices.bangles.length],
         necklace: choices.necklace[i % choices.necklace.length],

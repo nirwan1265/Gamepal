@@ -3,6 +3,8 @@ import type { Model, Point, Ring } from './geometry';
 
 export function eyeShape(l: Look) {
   return {
+    'Cat eye': [0.166, 0.072, 0.30],
+    Sleepy: [0.156, 0.069, -0.13],
     Open: [0.154, 0.098, 0.065],
     Almond: [0.162, 0.074, 0.115],
     Round: [0.146, 0.119, 0],
@@ -38,12 +40,14 @@ export function faceProfile({ face, frame }: Look) {
     Long: [0.651, 0.666, 0.671, 0.475, 0.32, 0.207, 1.008],
     Diamond: [0.646, 0.691, 0.748, 0.461, 0.308, 0.203, 0.929],
     Pear: [0.641, 0.661, 0.694, 0.651, 0.345, 0.295, 0.875],
+    Rectangle: [0.709, 0.713, 0.715, 0.652, 0.23, 0.365, 0.997],
+    'Inverted triangle': [0.786, 0.75, 0.675, 0.435, 0.31, 0.173, 0.932],
     Oblong: [0.677, 0.683, 0.689, 0.577, 0.237, 0.268, 0.998],
   }[face];
   const male = frame === 'Male';
   const j = jaw + (male ? 0.024 : 0);
   const tip = chinWidth + (male ? 0.037 : 0);
-  const cut = face === 'Angular' || face === 'Square';
+  const cut = face === 'Angular' || face === 'Square' || face === 'Rectangle';
   const jawY = jawHeight - chin;
   const taper =
     face === 'Pear' ? 0.85 : face === 'Round' ? 0.66 : face === 'Oval' ? 0.63 : cut ? 0.47 : 0.573;
@@ -70,7 +74,7 @@ export function faceProfile({ face, frame }: Look) {
     temple,
     brow,
     ear: (temple + cheek) * 0.5,
-    eyeX: 0.264 + (temple - 0.698) * 0.27,
+    eyeX: temple * 0.40,
   };
 }
 
@@ -94,11 +98,30 @@ export function section(rows: Ring[], y: number): Ring {
   return [y, curve(1), curve(2), curve(3)];
 }
 
+// Widths and projection are in head-local units. A positive tip offset turns the tip up.
+const noses = {
+  Straight: [0.084, 0.10, 0.104, 0.10, 0.097, 0],
+  Roman: [0.095, 0.164, 0.103, 0.105, 0.099, -0.012],
+  Hooked: [0.080, 0.15, 0.092, 0.148, 0.09, -0.049],
+  Snub: [0.084, 0.056, 0.112, 0.087, 0.105, 0.028],
+  Button: [0.070, 0.052, 0.089, 0.125, 0.081, 0.012],
+  Upturned: [0.072, 0.078, 0.104, 0.143, 0.105, 0.046],
+  Bulbous: [0.088, 0.091, 0.143, 0.164, 0.125, -0.01],
+  Wide: [0.109, 0.081, 0.127, 0.091, 0.146, 0],
+} as const;
+
+export function noseProfile(l: Look, chin: number) {
+  const [bridgeWidth, bridgeDepth, tipWidth, tipDepth, wingX, lift] = noses[l.nose ?? 'Straight'];
+  const baseY = -0.066 - (chin - 0.066) * 0.38;
+  return { bridgeWidth, bridgeDepth, tipWidth, tipDepth, wingX, baseY, tipY: baseY + 0.045 + lift };
+}
+
 // Sculpt all of the central features in one continuous surface. Eyes, lips,
 // makeup and facial hair sample that same surface, including on resized heads.
 export function sculptFace(m: Model, l: Look, rows: Ring[], eyeX: number, mouthY: number) {
   const [ex, ey, tilt] = eyeShape(l);
 
+  const nose = noseProfile(l, -rows[0][0]);
   const male = l.frame === 'Male';
   function relief(x: number, y: number) {
     const dx = x - eyeX;
@@ -106,17 +129,17 @@ export function sculptFace(m: Model, l: Look, rows: Ring[], eyeX: number, mouthY
     const orbit = spot(dx / (ex * 1.18), lid / (ey * 1.12));
     const brow = spot(dx / 0.235, (lid - ey - 0.104 + 0.96 * dx * dx) / 0.093);
     const cheek = spot((dx - 0.075) / 0.212, (y + 0.294 - dx * 0.19) / 0.161);
-    const bridge = spot(x / 0.084, (y + 0.154) / 0.19);
-    const tip = spot(x / 0.106, (y + 0.266) / 0.086);
-    const wing = spot((x - 0.097) / 0.055, (y + 0.289) / 0.048);
+    const bridge = spot(x / nose.bridgeWidth, (y - nose.tipY * 0.48) / 0.19);
+    const tip = spot(x / nose.tipWidth, (y - nose.tipY) / 0.086);
+    const wing = spot((x - nose.wingX) / 0.055, (y - nose.baseY - 0.018) / 0.048);
     const chin = spot(x / 0.182, (y - mouthY + 0.169) / 0.081);
     const smile = spot((x - 0.23) / 0.055, (y - mouthY - 0.05) / 0.056);
     return (
       -0.034 * orbit +
       (male ? 0.043 : 0.025) * brow +
       (l.face === 'Diamond' || l.face === 'Angular' ? 0.034 : 0.024) * cheek +
-      (male ? 0.102 : 0.08) * bridge +
-      0.095 * tip +
+      nose.bridgeDepth * bridge +
+      nose.tipDepth * tip +
       0.048 * wing +
       0.019 * chin -
       0.011 * smile +

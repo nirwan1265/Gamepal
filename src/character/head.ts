@@ -1,4 +1,7 @@
-import { sculptFace, eyeShape, hairline, type faceProfile, section } from './face';
+import { headwear } from './hats';
+import { coversHair } from './headwear';
+import { earring, eyewear } from './accessories';
+import { sculptFace, noseProfile, eyeShape, hairline, type faceProfile, section } from './face';
 import { haircut, partHair } from './haircuts';
 import type { Look } from './catalog';
 import { Model, tone, tau, type Ring } from './geometry';
@@ -10,7 +13,8 @@ export function head(m: Model, l: Look, profile: ReturnType<typeof faceProfile>)
   const { skin, beard, hairColor: h } = l;
   const male = l.frame === 'Male';
   const { rows, chin, jaw: j, temple: w, brow, ear, eyeX } = profile;
-  const mouthY = -0.498 - (chin - 0.84) * 0.32;
+  const nose = noseProfile(l, chin);
+  const mouthY = nose.baseY - (chin + nose.baseY) * 0.34;
   const front = sculptFace(m, l, rows, eyeX, mouthY);
   const blush = tone(skin, 0.82);
   for (const s of [-1, 1]) {
@@ -23,43 +27,7 @@ export function head(m: Model, l: Look, profile: ReturnType<typeof faceProfile>)
         [s * (ear + 0.088), -0.124, 0.094, 0.017],
         [s * (ear + 0.034), -0.212, 0.11, 0.008],
       ]);
-    if (l.earrings !== 'None') {
-      const ex = s * (ear + 0.034);
-      m.ball(gold, ex, -0.292, 0.097, 0.052, 0.058, 0.047, 0, 12, 0.5);
-      if (l.earrings === 'Hoops')
-        m.surface(
-          gold,
-          20,
-          (a, i) => {
-            const b = (i * tau) / 20;
-            return [
-              ex + (0.109 + 0.021 * Math.cos(a)) * Math.sin(b),
-              -0.439 + (0.152 + 0.021 * Math.cos(a)) * Math.cos(b),
-              0.115 + 0.021 * Math.sin(a),
-            ];
-          },
-          10,
-          0.6,
-        );
-      if (l.earrings === 'Drops' || l.earrings === 'Pearls') {
-        m.stroke(gold, [
-          [ex, -0.29, 0.1, 0.018],
-          [ex, -0.47, 0.12, 0.017],
-        ]);
-        if (l.earrings === 'Pearls') m.ball('#fff9f1', ex, -0.488, 0.12, 0.085, 0.092, 0.084, 0, 14, 0.39);
-        else
-          m.rings(
-            l.trim,
-            [
-              [-0.625, 0.004, 0.004, 0.12, ex],
-              [-0.511, 0.087, 0.086, 0.12, ex],
-              [-0.399, 0.005, 0.005, 0.12, ex],
-            ],
-            7,
-            0.61,
-          );
-      }
-    }
+    earring(m, l, s * (ear + 0.034));
     const [ex, ey, tilt] = eyeShape(l);
     const x = s * eyeX,
       y = -0.066;
@@ -126,7 +94,16 @@ export function head(m: Model, l: Look, profile: ReturnType<typeof faceProfile>)
           x + dx,
           y + dy,
           front(x + dx, y + dy) + 0.017,
-          (upper ? (bold ? 0.022 : 0.013) : 0.007) * (0.2 + Math.sin(a * 0.85)),
+          (upper
+            ? l.lashes === 'Thick line'
+              ? 0.032
+              : l.lashes === 'Thin line'
+                ? 0.009
+                : bold
+                  ? 0.022
+                  : 0.013
+            : 0.007) *
+            (0.2 + Math.sin(a * 0.85)),
         ]);
       }
       if (upper && !m.compact) {
@@ -148,7 +125,11 @@ export function head(m: Model, l: Look, profile: ReturnType<typeof faceProfile>)
           front(x + s * (ex + (l.lashes === 'Winged' ? 0.08 : 0.048)), y + 0.075),
           0.001,
         ]);
-      const applied = upper ? bold : l.lowerLashes !== 'Bare';
+      if (!upper && l.lashes === 'Double wing') {
+        const px = x + s * (ex + 0.074);
+        line.push([px, y + 0.022, front(px, y + 0.022) + 0.012, 0.001]);
+      }
+      const applied = upper ? bold : l.lowerLashes !== 'Bare' || l.lashes === 'Double wing';
       m.stroke(applied ? l.mascara : upper ? ink : blush, line);
       if (!applied) continue;
       const strength = upper ? 1 : l.lowerLashes === 'Dramatic' ? 0.82 : 0.52;
@@ -206,61 +187,77 @@ export function head(m: Model, l: Look, profile: ReturnType<typeof faceProfile>)
     ]);
   }
   for (const s of [-1, 1]) {
-    const x = s * 0.074;
-    m.ball(tone(skin, 0.47), x, -0.311, front(x, -0.311), 0.021, 0.011, 0.009, s * 0.28, 12, 0);
+    const x = s * nose.wingX * 0.78;
+    m.ball(tone(skin, 0.47), x, nose.baseY, front(x, nose.baseY), 0.021, 0.011, 0.009, s * 0.28, 12, 0);
   }
+  eyewear(m, l, eyeX, ear, front);
   const color = l.lipstick === 'Natural' ? tone(skin, 0.79) : l.lipstick;
-  const full = l.lips === 'Thin' ? 0.46 : l.lips === 'Full' ? 1.3 : 1;
-  const lips = (layer: number) => {
-    const line: [number, number, number, number][] = [];
-    for (let k = -6; k <= 6; k++) {
-      const t = k / 6,
-        x = t * (l.lips === 'Smile' ? 0.247 : 0.206),
-        f = 1 - t * t;
-      const y =
-        mouthY +
-        (0.038 + (l.lips === 'Smile' ? 0.044 : 0)) * t * t +
-        layer *
-          f *
-          full *
-          (layer > 0 ? 0.023 + (l.lips === 'Bow' ? 0.032 : 0.012) * Math.sin(Math.abs(t) * Math.PI) : 0.026);
-      line.push([
-        x,
-        y,
-        front(x, y) + (layer === 0 ? 0.037 : 0.017) * f + 0.008,
-        0.004 + f * (layer === 0 ? 0.009 : full * (layer > 0 ? 0.023 : 0.031)),
-      ]);
-    }
-    const shine = { Matte: 0, Satin: 0.08, Gloss: 0.76, Shimmer: 0.47 }[l.finish];
-    m.stroke(
-      layer === 0 ? '#501f24' : layer === 1 ? tone(color, 0.84) : color,
-      line,
-      10,
-      layer === 0 ? 0 : shine,
+  // Half-width, upper and lower volume, corner height and Cupid's bow depth.
+  const [width, upper, lower, corner, bow] = {
+    Smile: [0.247, 1, 1, 0.066, 0.012],
+    Full: [0.244, 1.36, 1.42, 0.019, 0.018],
+    Thin: [0.22, 0.5, 0.52, 0.014, 0.009],
+    Bow: [0.212, 1.06, 1, 0.023, 0.042],
+    Natural: [0.228, 0.85, 1, 0.014, 0.016],
+    'Thin upper': [0.225, 0.48, 1.18, 0.016, 0.012],
+    'Thin lower': [0.225, 1.16, 0.54, 0.016, 0.017],
+    Heart: [0.193, 1.24, 1.21, 0.029, 0.037],
+    Wide: [0.277, 0.84, 0.94, 0.022, 0.013],
+    Small: [0.16, 0.83, 0.9, 0.018, 0.012],
+    Oval: [0.213, 1.17, 1.14, 0.007, 0],
+    Downturned: [0.232, 1, 1, -0.038, 0.016],
+    Uneven: [0.229, 1, 1, 0.012, 0.018],
+    Sharp: [0.222, 0.9, 0.91, 0.012, 0.043],
+  }[l.lips];
+  // Both lips start on the same seam. Only the outer contour rises at the bow.
+  const seam = (t: number) => mouthY + corner * t * t + (l.lips === 'Uneven' ? 0.024 * t : 0);
+  const shine = { Matte: 0, Satin: 0.08, Gloss: 0.76, Shimmer: 0.47 }[l.finish];
+  const steps = m.compact ? 18 : 36;
+  for (const layer of [-1, 1]) {
+    m.surface(
+      layer > 0 ? tone(color, 0.84) : color,
+      steps,
+      (a, i) => {
+        const t = (2 * i) / steps - 1,
+          x = t * width,
+          f = 1 - t * t;
+        const arch =
+          l.lips === 'Sharp'
+            ? Math.max(0, 1 - Math.abs(Math.abs(t) - 1 / 3) * 3)
+            : Math.sin(Math.abs(t) * Math.PI);
+        const thickness = layer > 0 ? upper * (0.046 + bow * arch) : lower * 0.058;
+        const half = thickness * f * 0.5;
+        const y = seam(t) + (layer - Math.sin(a)) * half;
+        return [x, y, front(x, y) + 0.005 + f * (0.021 + 0.023 * Math.cos(a))];
+      },
+      16,
+      shine,
     );
-    if (layer === -1 && shine > 0.1) {
-      for (let i = 2; i <= 10; i++) {
-        const [x, y, z, r] = line[i];
-        if (l.finish === 'Gloss' && (i < 4 || i > 7)) continue;
-        const spark = l.finish === 'Shimmer';
-        m.ball(
-          spark ? '#ffd79a' : '#ffe9e5',
-          x,
-          y,
-          z + r,
-          spark ? 0.005 : 0.016,
-          spark ? 0.005 : 0.004,
-          0.003,
-          0,
-          8,
-          0.6,
-        );
-      }
+  }
+  const join: [number, number, number, number][] = [];
+  for (let k = -6; k <= 6; k++) {
+    const t = k / 6,
+      x = t * width,
+      f = 1 - t * t,
+      y = seam(t);
+    join.push([x, y, front(x, y) + 0.006 + 0.03 * f, 0.002 + 0.006 * f]);
+    if (shine > 0.1 && Math.abs(k) <= 4 && (l.finish === 'Shimmer' || (k >= -2 && k <= 1))) {
+      const py = y - lower * 0.029 * f;
+      m.ball(
+        l.finish === 'Shimmer' ? '#ffd79a' : '#ffe9e5',
+        x,
+        py,
+        front(x, py) + 0.005 + f * 0.044,
+        l.finish === 'Shimmer' ? 0.005 : 0.016,
+        0.004,
+        0.003,
+        0,
+        8,
+        0.6,
+      );
     }
-  };
-  lips(-1);
-  lips(1);
-  lips(0);
+  }
+  m.stroke('#501f24', join, 8, 0);
   if (beard === 'Handlebar' || beard === 'Van Dyke' || beard === 'Pencil') {
     for (const s of [-1, 1]) {
       const r = beard === 'Pencil' ? 0.022 : 0.056;
@@ -384,7 +381,7 @@ export function head(m: Model, l: Look, profile: ReturnType<typeof faceProfile>)
 }
 function hair(m: Model, l: Look, w: number, rows: Ring[]) {
   const { hair, hat, hairColor: c } = l;
-  const cropped = hat === 'Topi';
+  const cropped = coversHair(hat);
   const hairStart = m.vertices.length;
   if (hair !== 'Bald') {
     const lift = hair === 'Buzz' || cropped ? 0.053 : 0.089;
@@ -555,6 +552,24 @@ function hair(m: Model, l: Look, w: number, rows: Ring[]) {
       }
     }
   }
+  if (cropped || hat === 'Headband' || hat === 'Visor' || hat === 'Feather fan') {
+    // Ease the hair inside the band. Keep pigtails and ponytails below the brim.
+    for (let i = hairStart; i < m.vertices.length; i += 11) {
+      let y = (m.vertices[i + 1] - m.offset) / m.scale;
+      const x = m.vertices[i] / m.scale,
+        z = m.vertices[i + 2] / m.scale;
+      const radius = Math.hypot(x / Math.max(0.765, w + 0.054), z / 0.85);
+      if (cropped && radius > 1 && y > -0.16 && (hair === 'Pigtails' || hair === 'Ponytail')) {
+        y -= Math.min(0.265, (y + 0.16) * 0.44);
+        m.vertices[i + 1] = m.offset + y * m.scale;
+      }
+      if (y < 0.09 || (!cropped && y > 0.73)) continue;
+      const tuck = Math.min(1, (y - 0.09) / 0.21, cropped ? 1 : (0.73 - y) / 0.21);
+      const scale = 1 - tuck * Math.max(0, 1 - 0.99 / Math.max(radius, 0.01));
+      m.vertices[i] *= scale;
+      m.vertices[i + 2] *= scale;
+    }
+  }
   if (hat === 'Crown') {
     // Ease bulky curls and partings under the crown, leaving the ends free.
     for (let i = hairStart; i < m.vertices.length; i += 11) {
@@ -569,81 +584,5 @@ function hair(m: Model, l: Look, w: number, rows: Ring[]) {
       m.vertices[i + 2] *= ratio;
     }
   }
-  if (hat === 'Headband')
-    m.rings(
-      l.trim,
-      [
-        [0.254, w + 0.098, 0.843],
-        [0.426, w + 0.099, 0.829],
-      ],
-      48,
-    );
-  if (cropped) {
-    m.rings(
-      '#af2444',
-      [
-        [0.33, w + 0.07, 0.837],
-        [0.795, w - 0.022, 0.74],
-        [1.087, w - 0.084, 0.583, 0, -0.05],
-        [1.11, 0.001, 0.001],
-      ],
-      40,
-    );
-    for (let i = 0; i < 2; i++)
-      m.rings(
-        gold,
-        [
-          [0.37 + i * 0.349, w + 0.072 - i * 0.066, 0.847 - i * 0.083],
-          [0.41 + i * 0.349, w + 0.068 - i * 0.066, 0.84 - i * 0.083],
-        ],
-        40,
-      );
-    for (let i = 0; i < 16; i++)
-      m.ball(
-        '#ffdc9b',
-        (w + 0.035) * Math.sin((i * tau) / 16),
-        0.559,
-        0.803 * Math.cos((i * tau) / 16),
-        0.084,
-        0.102,
-        0.029,
-        0,
-        4,
-      );
-  }
-  if (hat === 'Crown') {
-    m.surface(
-      gold,
-      5,
-      (a, j) => [
-        0.85 * Math.sin(a),
-        0.606 + ((0.232 + 0.281 * Math.pow(Math.cos(4 * a), 6)) * j) / 5,
-        0.85 * Math.cos(a),
-      ],
-      96,
-      0.42,
-    );
-    m.rings(
-      gold,
-      [
-        [0.571, 0.858, 0.858],
-        [0.658, 0.881, 0.881],
-      ],
-      48,
-      0.46,
-    );
-    for (let i = 0; i < 8; i++)
-      m.ball(
-        '#e42357',
-        0.857 * Math.sin((i * tau) / 8),
-        0.79,
-        0.857 * Math.cos((i * tau) / 8),
-        0.068,
-        0.095,
-        0.068,
-        0,
-        12,
-        0.5,
-      );
-  }
+  headwear(m, l, w);
 }

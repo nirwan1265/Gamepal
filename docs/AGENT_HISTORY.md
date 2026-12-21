@@ -2,6 +2,21 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-20T03:08:27-05:00 — Codex
+
+- Volleyball v5 resolves player movement through `src/games/playerContact.ts` before ball contact. Teammates brake head-on and slide at an angle. Doubles setters clear the attack lane. Football does not use this yet.
+- Verified TypeScript, 432 tests, web export, 120 seeded matches and a Chrome replay of a blocked run and sidestep. Next, check spacing and braking on phones before adapting contact for Football.
+
+### 2026-12-20T02:59:32-05:00 — Codex
+
+- Rebuilt the nine face contours, sculpted facial features, hair, beards, limbs and hands, and shared the lighting between the studio and sports. Reduced eye size and projection, reshaped lids and brows, swept the hair around the temples and added close-up strand shading. Re-rendered 76 thumbnails. Existing saved looks keep their choices.
+- Verified TypeScript, 424 tests, web, iOS and Android exports, and phone-sized Chrome checks for editing, saving, reloading, Volleyball and Football. Next, verify appearance and frame rate on physical phones.
+
+### 2026-12-20T00:44:02-05:00 — Codex
+
+- Volleyball v4 adds local Quick Match, four repeatable drills, 8/16-team cups, seven venues and three AI levels. Reachable overhead spikes use free powers. Perfect hits earn double energy. Peak blocks angle away. Added Tornado, Meteor, Ghost Serve, rotation, calls and impact effects. Football keeps its own eight shots.
+- Verified TypeScript, 420 tests, web and both native exports, 480 simulated matches during tuning, and phone-sized Chrome checks for venue selection, Ghost, practice spikes and the bracket. Online remains disabled. Next, playtest energy feedback and difficulty on phones. No spending rules yet.
+
 ### 2026-12-19T23:57:35-05:00 — Codex
 
 - Volleyball allows airborne practice swings and a wider normal contact window. Powers still require centered timing. Human sets scale from a quick tap to full height after a one-second hold. Bots keep full sets.

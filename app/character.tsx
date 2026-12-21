@@ -8,12 +8,15 @@ import {
   buildsFor,
   characterKey,
   choices,
+  metals,
+  stones,
   palettes,
   presets,
   readLook,
   shuffleLook,
   type Look,
 } from '@/src/character/catalog';
+import { coversHair } from '@/src/character/headwear';
 import { previews } from '@/src/character/previews';
 import { Stage } from '@/src/character/Stage';
 import type { Focus } from '@/src/character/render';
@@ -27,7 +30,7 @@ const focusFor: Record<Tab, Focus> = {
   Makeup: 'Face',
   Hair: 'Face',
   Style: 'Full',
-  Gear: 'Detail',
+  Gear: 'Face',
   Ink: 'Detail',
 };
 const labels: Record<keyof Look, string> = {
@@ -37,6 +40,7 @@ const labels: Record<keyof Look, string> = {
   height: 'Height',
   skin: 'Skin tone',
   eyes: 'Eye shape',
+  nose: 'Nose shape',
   iris: 'Eye color',
   headSize: 'Head size',
   lashes: 'Upper lashes',
@@ -53,15 +57,47 @@ const labels: Record<keyof Look, string> = {
   hairColor: 'Hair color',
   beard: 'Facial hair',
   outfit: 'Outfit',
-  hat: 'Headwear',
+  hat: 'Hats',
+  hatColor: 'Hat color',
+  hatTrim: 'Hat trim',
   fabric: 'Main color',
   trim: 'Accent color',
+  glasses: 'Glasses',
+  lenses: 'Lenses',
+  frameMetal: 'Frame finish',
+  earMetal: 'Earring metal',
+  earStone: 'Earring stone',
+  earSize: 'Earring size',
+  neckMetal: 'Necklace metal',
+  neckStone: 'Necklace stone',
+  neckSize: 'Necklace size',
   earrings: 'Earrings',
-  bangles: 'Bangles',
+  bangles: 'Wrist',
+  wristSide: 'Wear on',
+  wristMetal: 'Bracelet metal',
+  wristStone: 'Bracelet stone',
+  wristSize: 'Bracelet size',
   necklace: 'Necklace',
   tattoo: 'Forearm tattoo',
 };
+const hatNames = [
+  'Original',
+  'Ivory',
+  'Black',
+  'Straw',
+  'Cocoa',
+  'Cherry',
+  'Orange',
+  'Gold',
+  'Forest',
+  'Mint',
+  'Blue',
+  'Violet',
+  'Pink',
+];
 const names: Record<keyof typeof palettes, string[]> = {
+  hatColor: hatNames,
+  hatTrim: hatNames,
   skin: ['Porcelain', 'Sand', 'Honey', 'Caramel', 'Amber', 'Bronze', 'Chestnut', 'Espresso'],
   hairColor: ['Black', 'Espresso', 'Auburn', 'Blond', 'Silver', 'Cherry', 'Violet', 'Blue', 'Teal', 'Pink'],
   iris: ['Brown', 'Amber', 'Honey', 'Green', 'Blue', 'Violet', 'Gray'],
@@ -87,6 +123,10 @@ const names: Record<keyof typeof palettes, string[]> = {
   fabric: ['Blue', 'Teal', 'Purple', 'Cherry', 'Orange', 'Yellow', 'Slate', 'Ivory', 'Burgundy', 'Black'],
   trim: ['Cream', 'Gold', 'Red', 'Pink', 'Mint', 'Blue', 'Purple', 'Black'],
 };
+const gearTabs = ['glasses', 'earrings', 'necklace', 'bangles', 'hat'] as const;
+type GearTab = (typeof gearTabs)[number];
+const gearFocus = (key: GearTab) => (key === 'bangles' ? 'Wrist' : key === 'necklace' ? 'Detail' : 'Face');
+
 function Title({ children }: { children: string }) {
   return <Text style={s.title}>{children}</Text>;
 }
@@ -121,6 +161,8 @@ export default function Character() {
   const { width, height } = useWindowDimensions();
   const wide = width > height || width >= 820;
   const [tab, setTab] = useState<Tab>('Looks');
+  const [gear, setGear] = useState<GearTab>('glasses');
+  const [customizing, setCustomizing] = useState(false);
   const [focus, setFocus] = useState<Focus>('Full');
   const [saved, setSaved] = useState<Look>();
   const [look, setLook] = useState<Look>(presets[0].look);
@@ -156,7 +198,8 @@ export default function Character() {
   function select(key: keyof Look, value: string | number) {
     if (key === 'frame' && (value === 'Male' || value === 'Female'))
       setLook({ ...look, frame: value, build: buildForFrame(value, look.build) });
-    else if (key === 'hair' && look.hat === 'Topi') setLook({ ...look, hair: value as Look['hair'], hat: 'None' });
+    else if (key === 'hair' && coversHair(look.hat))
+      setLook({ ...look, hair: value as Look['hair'], hat: 'None' });
     else if (
       (key === 'density' || key === 'mascara') &&
       look.lashes === 'Natural' &&
@@ -164,32 +207,71 @@ export default function Character() {
     )
       setLook({ ...look, lashes: 'Mascara', [key]: value });
     else setLook({ ...look, [key]: value });
-    if (key === 'hat' || key === 'earrings') setFocus('Face');
-    if (key === 'necklace' || key === 'bangles') setFocus('Detail');
+    if (key === 'hat' || key === 'earrings' || key === 'glasses') setFocus('Face');
+    if (key === 'necklace') setFocus('Detail');
+    if (key === 'bangles') setFocus('Wrist');
     if (key === 'outfit' || key === 'fabric' || key === 'trim') setFocus('Full');
   }
   function row(key: keyof typeof choices, showTitle = true) {
     const options = key === 'build' ? buildsFor(look.frame) : choices[key];
+    const accessory = gearTabs.some((tab) => key === tab);
     return (
       <View style={s.section}>
         {showTitle && <Title>{labels[key]}</Title>}
         <View style={s.grid}>
-          {options.map((label) => (
-            <Tile
-              key={label}
-              label={key === 'build' && look.frame === 'Male' && label === 'Petite' ? 'Lean' : label}
-              selected={look[key] === label}
-              onPress={() => select(key, label)}
-              image={
-                key === 'hair' || key === 'outfit'
-                  ? label
-                  : key === 'face'
-                    ? look.frame + label
-                    : key === 'beard'
-                      ? 'beard' + label
-                      : undefined
-              }
-            />
+          {options
+            .filter((label) => !accessory || label !== 'None')
+            .map((label) => (
+              <Tile
+                key={label}
+                label={
+                  key === 'face' && label === 'Pear'
+                    ? 'Triangle (pear)'
+                    : key === 'build' && look.frame === 'Male' && label === 'Petite'
+                      ? 'Lean'
+                      : label
+                }
+                selected={look[key] === label}
+                onPress={() => select(key, label)}
+                image={
+                  key === 'hair' || key === 'outfit'
+                    ? label
+                    : key === 'face'
+                      ? look.frame + label
+                      : accessory || ['beard', 'eyes', 'nose', 'lips'].includes(key)
+                        ? key + label
+                        : undefined
+                }
+              />
+            ))}
+        </View>
+      </View>
+    );
+  }
+  function material(
+    key: 'frameMetal' | 'earMetal' | 'neckMetal' | 'earStone' | 'neckStone' | 'wristMetal' | 'wristStone',
+  ) {
+    const palette: Record<string, string> = key.endsWith('Stone') ? stones : metals;
+    return (
+      <View style={s.section}>
+        <View style={s.between}>
+          <Title>{labels[key]}</Title>
+          <Text style={s.hint}>{look[key]}</Text>
+        </View>
+        <View style={s.grid}>
+          {choices[key].map((name) => (
+            <Pressable
+              key={name}
+              accessibilityRole="radio"
+              accessibilityLabel={labels[key] + ' ' + name}
+              aria-checked={name === look[key]}
+              onPress={() => select(key, name)}
+              style={[s.swatch, name === look[key] && s.selectedSwatch]}
+            >
+              <View style={[s.pigment, { backgroundColor: palette[name] }]}>
+                {name === look[key] && <Text style={s.tick}>✓</Text>}
+              </View>
+            </Pressable>
           ))}
         </View>
       </View>
@@ -218,10 +300,18 @@ export default function Character() {
                 <View
                   style={[
                     s.pigment,
-                    { backgroundColor: color === 'None' ? '#373262' : color === 'Natural' ? look.skin : color },
+                    {
+                      backgroundColor:
+                        color === 'None' || color === 'Original'
+                          ? '#373262'
+                          : color === 'Natural'
+                            ? look.skin
+                            : color,
+                    },
                   ]}
                 >
                   {color === 'None' && <View style={s.slash} />}
+                  {color === 'Original' && !active && <Text style={s.name}>↺</Text>}
                   {active && <Text style={s.tick}>✓</Text>}
                 </View>
               </Pressable>
@@ -302,7 +392,8 @@ export default function Character() {
                     aria-selected={tab === item}
                     onPress={() => {
                       setTab(item);
-                      setFocus(focusFor[item]);
+                      setCustomizing(false);
+                      setFocus(item === 'Gear' ? gearFocus(gear) : focusFor[item]);
                     }}
                     style={[
                       s.tab,
@@ -324,7 +415,40 @@ export default function Character() {
                   </Pressable>
                 ))}
               </View>
-              <ScrollView key={tab} contentContainerStyle={s.options} showsVerticalScrollIndicator>
+              {tab === 'Gear' && (
+                <View style={s.gearNav}>
+                  {gearTabs.map((key) => (
+                    <Pressable
+                      key={key}
+                      accessibilityRole="tab"
+                      aria-selected={key === gear}
+                      onPress={() => {
+                        setGear(key);
+                        setCustomizing(false);
+                        setFocus(gearFocus(key));
+                      }}
+                      style={[s.tab, { flexBasis: '20%' }, gear === key && s.chosen]}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        style={[
+                          s.name,
+                          { fontSize: (wide ? width < 800 : width < 400) ? 11 : 13 },
+                          gear === key && s.dark,
+                        ]}
+                      >
+                        {labels[key]}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+              <ScrollView
+                key={tab === 'Gear' ? gear : tab}
+                contentContainerStyle={s.options}
+                showsVerticalScrollIndicator
+              >
                 {tab === 'Looks' && (
                   <>
                     {row('frame', false)}
@@ -337,7 +461,9 @@ export default function Character() {
                             key={p.name}
                             label={p.name}
                             image={p.name}
-                            selected={(Object.keys(look) as (keyof Look)[]).every((k) => look[k] === p.look[k])}
+                            selected={(Object.keys(look) as (keyof Look)[]).every(
+                              (k) => look[k] === p.look[k],
+                            )}
                             onPress={() => {
                               setLook(p.look);
                               setFocus('Full');
@@ -372,6 +498,7 @@ export default function Character() {
                     {row('face')}
                     {row('eyes')}
                     {colors('iris')}
+                    {row('nose')}
                     {row('lips')}
                   </>
                 )}
@@ -400,14 +527,88 @@ export default function Character() {
                     {row('outfit')}
                     {colors('fabric')}
                     {colors('trim')}
-                    {row('hat')}
+                    {action(
+                      'Choose a hat',
+                      () => {
+                        setGear('hat');
+                        setCustomizing(false);
+                        setTab('Gear');
+                        setFocus('Face');
+                      },
+                      'Hats  ·  ' + look.hat + '  ›',
+                    )}
                   </>
                 )}
                 {tab === 'Gear' && (
                   <>
-                    {row('earrings')}
-                    {row('bangles')}
-                    {row('necklace')}
+                    <View style={s.grid}>
+                      <Tile
+                        label="None"
+                        selected={look[gear] === 'None'}
+                        onPress={() => {
+                          select(gear, 'None');
+                          setCustomizing(false);
+                        }}
+                      />
+                      <Pressable
+                        accessibilityRole="button"
+                        aria-expanded={customizing}
+                        onPress={() => setCustomizing(!customizing)}
+                        style={[s.tile, customizing && s.chosen]}
+                      >
+                        <Text style={[s.name, customizing && s.dark]}>
+                          {gear === 'hat'
+                            ? 'Hat colors'
+                            : gear === 'bangles'
+                              ? 'Bracelet options'
+                              : gear === 'glasses'
+                                ? 'Frame finish'
+                                : 'Materials & size'}{' '}
+                          {customizing ? '▴' : '▾'}
+                        </Text>
+                      </Pressable>
+                    </View>
+                    {gear === 'hat' && customizing && (
+                      <>
+                        {colors('hatColor')}
+                        {colors('hatTrim')}
+                      </>
+                    )}
+                    {gear === 'bangles' && customizing && (
+                      <>
+                        {row('wristSide')}
+                        {['Gold stack', 'Silver cuffs', 'Beaded'].includes(look.bangles) ? (
+                          <Text style={s.hint}>This classic bracelet has a fixed finish and size.</Text>
+                        ) : (
+                          <>
+                            {material('wristMetal')}
+                            {material('wristStone')}
+                            {row('wristSize')}
+                          </>
+                        )}
+                      </>
+                    )}
+                    {gear === 'glasses' && (
+                      <>
+                        {row('lenses', false)}
+                        {customizing && material('frameMetal')}
+                      </>
+                    )}
+                    {customizing && gear === 'earrings' && (
+                      <>
+                        {material('earMetal')}
+                        {look.earrings !== 'Hoops' && look.earrings !== 'Studs' && material('earStone')}
+                        {row('earSize')}
+                      </>
+                    )}
+                    {customizing && gear === 'necklace' && (
+                      <>
+                        {material('neckMetal')}
+                        {look.necklace !== 'Rope chain' && material('neckStone')}
+                        {row('neckSize')}
+                      </>
+                    )}
+                    {row(gear, false)}
                   </>
                 )}
                 {tab === 'Ink' && (
@@ -454,7 +655,13 @@ const s = StyleSheet.create({
   layout: { flex: 1, gap: 10 },
   landscape: { flexDirection: 'row' },
   panel: { flex: 1, backgroundColor: '#211d4e', borderRadius: 21, overflow: 'hidden' },
-  nav: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#302a69', padding: 4, flexWrap: 'wrap' },
+  nav: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#302a69',
+    padding: 4,
+    flexWrap: 'wrap',
+  },
   tab: {
     minWidth: 44,
     flex: 1,
@@ -466,6 +673,7 @@ const s = StyleSheet.create({
   },
   active: { backgroundColor: '#6ee6f9' },
   tabText: { fontFamily: 'Lilita', fontSize: 16, color: '#dcdafa' },
+  gearNav: { flexDirection: 'row', margin: 6, backgroundColor: '#312d64', borderRadius: 14 },
   options: { padding: 14, gap: 17, paddingBottom: 32 },
   section: { gap: 9 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },

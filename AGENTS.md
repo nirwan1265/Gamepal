@@ -83,6 +83,21 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 ## Handoff log
 
+### 2026-12-21T14:52:00-05:00 — Codex
+
+- Gear offers 48 hats with independent fabric and trim colors, and 39 bracelets with left, right or both wrists and a wrist close-up. The 36 new bracelets support separate metal, stone and size choices. All are unlocked. Style links to Hats.
+- Verified typecheck, 574 tests, web, iOS and Android exports, 239 preview renders and Chrome checks for saving, reopening and resetting at phone and desktop sizes. Next, check wide brims and sleeve clearance on devices. Shop placement remains open.
+
+### 2026-12-21T14:43:18-05:00 — Codex
+
+- Bow and Sharp lips now share a closed seam. Character studio Gear offers 12 frame designs with clear or shaded lenses, 16 earring designs and 16 necklaces. All are unlocked. The jewelry slots save independent finishes, stones and sizes. See `src/character/accessories.ts`.
+- Verified typecheck, 572 tests, web export, 152 rendered previews and Chrome save, reopen and reset checks at phone and desktop sizes. Next, check fit and performance on physical phones. Shop placement remains undecided.
+
+### 2026-12-21T14:24:01-05:00 — Codex
+
+- Both frames share 11 face shapes, six eye shapes, eight nose profiles and 14 lip contours. Eye spacing follows the temple width, and chin length sets the nose base and mouth height. Older saves default to the straight nose.
+- Verified typecheck, 571 tests and web export. Rendered 108 thumbnails and inspected sample faces. Next, check feature readability on a phone.
+
 ### 2026-12-21T12:49:13-05:00 — Codex
 
 - Football v16 assists passes and lobs toward the nearest teammate in the chosen direction. Tap to pass immediately, hold for a through ball and double-tap for a one-two. Untargeted passes can go out for kick-ins.
@@ -167,18 +182,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 - Volleyball v6 charges a special spike every 20 seconds of unpaused play. Normal hits and misses preserve charge. The meter shows percentage and seconds remaining.
 - Verified TypeScript, 434 tests, Expo web export and the countdown through full charge in Chrome at 844×390. Next, check recharge balance during phone rallies.
-
-### 2026-12-20T03:08:27-05:00 — Codex
-
-- Volleyball v5 resolves player movement through `src/games/playerContact.ts` before ball contact. Teammates brake head-on and slide at an angle. Doubles setters clear the attack lane. Football does not use this yet.
-- Verified TypeScript, 432 tests, web export, 120 seeded matches and a Chrome replay of a blocked run and sidestep. Next, check spacing and braking on phones before adapting contact for Football.
-
-### 2026-12-20T02:59:32-05:00 — Codex
-
-- Rebuilt the nine face contours, sculpted facial features, hair, beards, limbs and hands, and shared the lighting between the studio and sports. Reduced eye size and projection, reshaped lids and brows, swept the hair around the temples and added close-up strand shading. Re-rendered 76 thumbnails. Existing saved looks keep their choices.
-- Verified TypeScript, 424 tests, web, iOS and Android exports, and phone-sized Chrome checks for editing, saving, reloading, Volleyball and Football. Next, verify appearance and frame rate on physical phones.
-
-### 2026-12-20T00:44:02-05:00 — Codex
-
-- Volleyball v4 adds local Quick Match, four repeatable drills, 8/16-team cups, seven venues and three AI levels. Reachable overhead spikes use free powers. Perfect hits earn double energy. Peak blocks angle away. Added Tornado, Meteor, Ghost Serve, rotation, calls and impact effects. Football keeps its own eight shots.
-- Verified TypeScript, 420 tests, web and both native exports, 480 simulated matches during tuning, and phone-sized Chrome checks for venue selection, Ghost, practice spikes and the bracket. Online remains disabled. Next, playtest energy feedback and difficulty on phones. No spending rules yet.

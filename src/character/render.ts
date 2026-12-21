@@ -25,7 +25,7 @@ void main(){
  shine=gloss;
  flow=strand;
 }`;
-export type Focus = 'Full' | 'Face' | 'Detail';
+export type Focus = 'Full' | 'Face' | 'Detail' | 'Wrist';
 export function renderer(gl: ExpoWebGLRenderingContext) {
   const program = gl.createProgram()!;
   function compile(type: number, src: string) {
@@ -65,6 +65,7 @@ export function renderer(gl: ExpoWebGLRenderingContext) {
   gl.clearColor(0, 0, 0, 0);
   let count = 0,
     head = 0,
+    bodyScale = 1,
     headScale = 1;
   return {
     upload(m: Model) {
@@ -76,6 +77,7 @@ export function renderer(gl: ExpoWebGLRenderingContext) {
       count = m.indices.length;
       head = m.offset;
       headScale = m.scale;
+      bodyScale = m.height;
     },
     draw(angle: number, focus: Focus, seconds: number) {
       const w = gl.drawingBufferWidth,
@@ -85,16 +87,21 @@ export function renderer(gl: ExpoWebGLRenderingContext) {
         full = focus === 'Full';
       // Leave room for high hair on tall builds while preserving the apparent head size.
       const fullHeight = Math.max(6.53, (head + 1.52 * headScale) / 0.961);
-      const height = Math.max(full ? fullHeight : portrait ? 2.87 : 3.96, ((full ? 3.4 : 2.73) * h) / w);
+      const wrist = focus === 'Wrist';
+      const height = wrist
+        ? Math.max(1.35, (2.95 * h) / w)
+        : Math.max(full ? fullHeight : portrait ? 2.87 : 3.96, ((full ? 3.4 : 2.73 * headScale) * h) / w);
       const center = full
         ? height * 0.461
         : portrait
           ? head + 0.11 + Math.max(0, headScale - 1) * 1.35
-          : head - 1.23;
+          : wrist
+            ? 1.91 * bodyScale
+            : head - 1.23;
       gl.viewport(0, 0, w, h);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.uniform1f(detail, Math.min(1, Math.max(0, ((h * headScale) / height - 36) / 115)));
-      gl.uniform4f(camera, angle, 0.051, center, head);
+      gl.uniform4f(camera, angle, wrist ? -0.14 : 0.051, center, head);
       gl.uniform4f(
         view,
         (height * w) / h,
