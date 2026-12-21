@@ -154,8 +154,7 @@ export function assignRuns(g: Match, side: Team, chaser: number) {
       p.id === chaser ||
       p.id === g.selected ||
       p.id === g.owner ||
-      p.id === g.target ||
-      (g.exchange?.destination && p.id === g.exchange.runner)
+      p.id === g.target || (g.exchange?.destination && g.exchange.runner === p.id)
     )
       continue;
     available.push(p);

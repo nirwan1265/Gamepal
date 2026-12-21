@@ -67,8 +67,8 @@ const guide = [
   'Tap Skills (W) for a stepover. Swipe left for a body feint (Q) or right for a ball roll (R). Aim past the nearest defender.',
   'Swipe Skills up (E) to pass through a defender’s legs to a teammate. Without a clear lane you make a regular pass. Swipe down to cancel.',
   'Tap Pass (S) or Lob (A) to find a teammate. Follow shots in for rebounds off the keeper’s gloves.',
-  'Hold Pass or Lob and release for a through ball. Hold longer to lead the receiver farther.',
-  'Double-tap the same button for a one-two. Hold the second tap to make a longer run before the return.',
+  'Aim toward a teammate and tap to pass. Hold Pass or Lob to play a through ball.',
+  'Double-tap Pass or Lob for a one-two. Hold the second press for a longer return run.',
   'Aim toward your keeper and pass back. Move with the ball, then pass or lob. Your keeper sprints back automatically.',
   'Keep running as you hold Shoot (D). Release near red for a powerful curl. The last quarter takes just 0.1 seconds before the meter resets at one second.',
   'While holding, steer left or right to bend. Add up to loft or down to keep it low. Drag from Shoot or press 1–8 for powers.',
@@ -100,6 +100,7 @@ function hud(g: Match, ball = { left: 0.5, top: 0.5 }, x = 0, z = 0) {
     if (g.passHold) return passHint + '  ·  ' + percent + '%';
     if (g.phase === 'penalty') return attack ? 'Penalty · Aim and shoot' : 'Orange penalty';
     if (g.phase === 'corner') return attack ? 'Corner · Aim and lob or pass' : 'Orange corner';
+    if (g.phase === 'freeKick' && g.message === 'Ball out · kick-in') return attack ? 'Your kick-in' : 'Orange kick-in';
     if (g.phase === 'freeKick') return attack ? 'Your free kick · Pass, lob or shoot' : 'Orange free kick';
     if (g.owner === 0) return 'Keeper · Move, pass or lob';
     if (g.attempt) return g.attempt.kind;

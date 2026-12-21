@@ -1,6 +1,6 @@
 # Football
 
-`gamepal-football-v15` is Gamepal’s original enclosed street football preset. Open **Outdoor → Football → Play** for a solo match against the computer. Your studio character starts at centre forward. Each 7v7 team has six outfield players and a keeper who saves automatically. Clothing and appearance have no effect on play.
+`gamepal-football-v16` is Gamepal’s original enclosed street football preset. Open **Outdoor → Football → Play** for a solo match against the computer. Your studio character starts at centre forward. Each 7v7 team has six outfield players and a keeper who saves automatically. Clothing and appearance have no effect on play.
 
 ## Match
 
@@ -69,7 +69,7 @@ One nearby marker can commit to the fake. The runner exits away from pressure an
 
 ### Passing and shooting
 
-**Passing.** Release within 0.18 seconds to play a normal pass. Hold longer to play into space, then release to kick. The dotted ring moves ahead of the runner as you charge. The green-to-red gear fills to maximum at one second and stays full. The intended lead increases from 1 to 9 units on the ground or 11 for a lob. At Passing 50, the kick adds 0.8–2.5 units of excess length and can drift up to 1.85 units sideways before the pitch boundaries apply. Training reduces these errors and gives runners more time to turn. At 100 the extra error disappears.
+**Passing.** Aim with the stick or arrows. Among teammates in the closest direction, the nearest gets the pass. Release within 0.18 seconds to play a normal pass. Hold longer to play into space, then release to kick. The dotted ring moves ahead of the runner as you charge. The green-to-red gear fills to maximum at one second and stays full. The intended lead increases from 1 to 9 units on the ground or 11 for a lob. At Passing 50, the kick adds 0.8–2.5 units of excess length and can drift up to 1.85 units sideways before the pitch boundaries apply. Training reduces these errors and gives runners more time to turn. At 100 the extra error disappears.
 
 **One-twos.** After a normal pass or lob, press the same button again within 0.26 seconds. The original passer runs in the direction they faced before kicking. Hold the second press to extend the run from 3 to 11 units over one second. The dotted ring shows the return target. Once you release and the teammate controls the ball, they try to return it using the same type of kick. Defenders can intercept either leg. Keepers skip one-twos and back-passes stay at their feet.
 

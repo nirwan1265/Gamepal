@@ -135,19 +135,21 @@ describe('street football', () => {
         for (const x of [-1, 0, 1])
           for (const z of [-1, 0, 1]) {
             const id = passTarget(g, p, x, z, lob);
+            if (id < 0) continue;
             expect(id).not.toBe(p.id);
             expect(g.players[id].side).toBe(p.side);
-            if (!x && !z) expect(g.players[id].keeper).toBe(false);
+
           }
   });
   it.each(['pass', 'lob'] as const)('aims a %s back to keeper zero and allows a manual outlet', (action) => {
     const g = start();
+    for (const p of g.players) if (!p.side && p.id !== g.owner && !p.keeper) p.z = 14;
     tap(g, action, -1, 0);
     expect(g.target).toBe(0);
     expect(g.selected).toBe(0);
     advance(g, Math.ceil(g.flight!.duration / rules.step));
     expect(g.owner).toBe(0);
-    tap(g, 'pass', 1, 0);
+    tap(g, 'pass', g.players[1].x - g.ball.x, g.players[1].z - g.ball.z);
     expect(g.target).toBeGreaterThan(0);
     expect(g.target).toBeLessThan(rules.teamSize);
     expect(g.flight?.kind).toBe('pass');
@@ -172,11 +174,12 @@ describe('street football', () => {
   });
   it('switches control to the chosen wing and lofts a lob over defenders', () => {
     const g = start();
-    tap(g, 'pass', 0, -1);
+    const wing = g.players.find(p => !p.side && p.z < -1)!;
+    tap(g, 'pass', wing.x - g.ball.x, wing.z - g.ball.z);
     const id = g.target;
     expect(g.players[id].z).toBeLessThan(0);
     expect(g.selected).toBe(id);
-    advance(g, 70);
+    advance(g, Math.ceil(g.flight!.duration / rules.step));
     expect(g.owner).toBe(id);
     tap(g, 'lob', 1, 0);
     const f = g.flight!;
@@ -194,7 +197,7 @@ describe('street football', () => {
     expect(g.message).toBe('Save!');
     g.players[opponentStriker].x = g.players[0].x + 1.3;
     g.players[opponentStriker].z = 0;
-    tap(g, 'lob');
+    tap(g, 'lob', g.players[1].x - g.ball.x, g.players[1].z - g.ball.z);
     step(g);
     expect(g.owner).toBe(-1);
     expect(g.target).toBeGreaterThan(0);

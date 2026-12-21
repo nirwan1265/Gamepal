@@ -83,6 +83,11 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 ## Handoff log
 
+### 2026-12-21T12:49:13-05:00 — Codex
+
+- Football v16 assists passes and lobs toward the nearest teammate in the chosen direction. Tap to pass immediately, hold for a through ball and double-tap for a one-two. Untargeted passes can go out for kick-ins.
+- Verified TypeScript, 570 tests and the web export. Next, playtest directional assistance on a phone.
+
 ### 2026-12-21T11:02:28-05:00 — Codex
 
 - Football v15 lets you run with the keeper, dribble beyond the box and pass or lob. After distribution or a turnover the keeper sprints back around nearby players. Shoot queues a first-time finish throughout a cross, including its final drop and low passes into the attacking area.
@@ -177,8 +182,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 - Volleyball v4 adds local Quick Match, four repeatable drills, 8/16-team cups, seven venues and three AI levels. Reachable overhead spikes use free powers. Perfect hits earn double energy. Peak blocks angle away. Added Tornado, Meteor, Ghost Serve, rotation, calls and impact effects. Football keeps its own eight shots.
 - Verified TypeScript, 420 tests, web and both native exports, 480 simulated matches during tuning, and phone-sized Chrome checks for venue selection, Ghost, practice spikes and the bracket. Online remains disabled. Next, playtest energy feedback and difficulty on phones. No spending rules yet.
-
-### 2026-12-19T23:57:35-05:00 — Codex
-
-- Volleyball allows airborne practice swings and a wider normal contact window. Powers still require centered timing. Human sets scale from a quick tap to full height after a one-second hold. Bots keep full sets.
-- Verified TypeScript, 404 tests, Pages export and phone-sized Chrome checks for an off-ball swing, a Fire spike and the set meter at half and full charge. Next, playtest the timing on physical phones.

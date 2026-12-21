@@ -31,7 +31,7 @@ import {
 
 // Gamepal's enclosed street pitch. +x attacks the right goal, +z comes toward the camera.
 export const rules = {
-  id: 'gamepal-football-v15',
+  id: 'gamepal-football-v16',
   teamSize,
   striker,
   doubleTap: 0.26,
@@ -153,6 +153,7 @@ export type Match = {
   stamina: number;
   exhausted: boolean;
   passHold: { kind: PassKey; seconds: number; x: number; z: number } | null;
+  openPass?: boolean;
   exchange: Exchange | null;
   shotYaw: number;
   charging: boolean;
@@ -272,6 +273,7 @@ export function start(
     charge: 0,
     chargeTime: 0,
     passHold: null,
+    openPass: false,
     exchange: null,
     shotYaw: 0,
     charging: false,
@@ -349,6 +351,7 @@ function restart(g: Match) {
     charge: 0,
     chargeTime: 0,
     passHold: null,
+    openPass: false,
     exchange: null,
     shotYaw: 0,
     charging: false,
@@ -391,6 +394,7 @@ function nearest(g: Match, s: Team, to: Point, skip = -1) {
   return id;
 }
 function control(g: Match, id: number) {
+  g.openPass = false;
   g.corner = null;
   g.attempt = null;
   g.skill = null;
@@ -408,7 +412,6 @@ function control(g: Match, id: number) {
   const receiver = g.players[id];
   if (receiver.side && !receiver.keeper && receiver.x < rules.finishRange - half && g.difficulty !== 'Easy')
     g.decision = g.difficulty === 'Hard' ? 0.88 + random(g) * 0.12 : 0.52 + random(g) * 0.38;
-  // Receiving the opening pass is the only possession change that keeps a one-two alive.
   if (g.exchange?.receiver !== id) stopKick(g);
   g.cut = 0;
   g.pickup = 0;
@@ -419,45 +422,33 @@ function control(g: Match, id: number) {
   g.ball.y = radius;
   g.ball.vx = g.ball.vz = g.ball.vy = 0;
 }
-export function passTarget(g: Match, p: Player, x: number, z: number, lob: boolean) {
-  const size = Math.hypot(x, z),
-    d = dir(p.side);
-  let score = -Infinity,
-    best = -1,
-    keeperTarget = -1,
-    bestAlignment = 0.94;
+function aim(p: Player, x: number, z: number) {
+  const length = Math.hypot(x, z);
+  return length > 0.1 ? { x: x / length, z: z / length } : { x: Math.sin(p.yaw), z: Math.cos(p.yaw) };
+}
+function passRange(lob: boolean, weight: number) {
+  return (lob ? 17 : 12) + weight * (lob ? 58 : 52);
+}
+export function passTarget(g: Match, p: Player, x: number, z: number, _lob: boolean) {
+  const heading = aim(p, x, z);
+  let best = -1;
+  let bestSector = Infinity;
+  let nearestDistance = Infinity;
   for (const q of g.players) {
-    if (q.bench || q.challengeTime || q.side !== p.side || q.id === p.id || q.frozen || q.stun) continue;
-    const dx = q.x - p.x,
-      dz = q.z - p.z,
-      len = Math.max(0.1, dist(p, q));
-    const alignment = size > 0.1 ? (dx * x + dz * z) / size / len : (dx * d) / len;
-    // A deliberate aim back to goal overrides the normal preference for short,
-    // forward passes. A neutral tap still finds an outfield runner.
-    if (q.keeper) {
-      if (size > 0.1 && x * d < 0 && alignment >= bestAlignment) {
-        keeperTarget = q.id;
-        bestAlignment = alignment;
-      }
-      continue;
-    }
-    if (alignment > bestAlignment + 0.001) {
-      bestAlignment = alignment;
-      keeperTarget = -1;
-    }
-    const space = lane(g, p, q);
-    const value =
-      alignment * (size > 0.1 ? 10 : 3) +
-      Math.min(3, space) * (lob ? 0.18 : 1.2) -
-      Math.abs(len - (lob ? 20 : 11)) * 0.18 +
-      dx * d * 0.12 -
-      Number(len < 2) * 5;
-    if (value > score) {
-      score = value;
+    if (q === p || q.side !== p.side || q.bench || q.challengeTime || q.frozen || q.stun) continue;
+    const distance = dist(p, q);
+    const alignment = ((q.x - p.x) * heading.x + (q.z - p.z) * heading.z) / Math.max(distance, 0.01);
+    if (q.keeper && (Math.hypot(x, z) < 0.1 || alignment < 0.93)) continue;
+    // Group similar bearings so a tiny angle difference cannot skip a nearby teammate.
+    const angle = Math.acos(Math.max(-1, Math.min(1, alignment)));
+    const sector = Math.floor(angle / (Math.PI / 12));
+    if (sector < bestSector || (sector === bestSector && distance < nearestDistance)) {
+      bestSector = sector;
+      nearestDistance = distance;
       best = q.id;
     }
   }
-  return keeperTarget >= 0 ? keeperTarget : best;
+  return best;
 }
 function kick(g: Match, p: Player, flight: Flight, target = -1) {
   if (g.phase !== 'corner') g.corner = null;
@@ -469,6 +460,8 @@ function kick(g: Match, p: Player, flight: Flight, target = -1) {
   if (p.keeper && g.ball.y > radius) flight.startY = g.ball.y;
   p.gloves = 0;
   g.flight = flight;
+  g.openPass = target < 0 && flight.kind !== 'shot';
+  if (p.keeper && !p.side && target < 0) g.selected = nearest(g, 0, flight.end);
   g.rethink = 0;
   g.target = target;
   g.pickup = 0.2;
@@ -493,14 +486,17 @@ function pass(g: Match, { lob, x = 0, z = 0, id: receiver, through = false, weig
   const p = g.players[g.owner],
     id = receiver ?? passTarget(g, p, x, z, lob),
     q = g.players[id];
-  if (!q) return;
+  const direction = aim(p, x, z);
+  const range = passRange(lob, weight ?? 0);
   const corner = g.phase === 'corner';
   const cross =
-    lob && !q.keeper && !returnTo && (corner || (q.x * dir(p.side) > half - 20 && dist(q, p) > 5));
+    lob && q && !q.keeper && (corner || (q.x * dir(p.side) > half - 20 && dist(q, p) > 5));
   const speed = lob ? 21 : 28;
-  let duration = 0.13 + dist(p, q) / speed;
+  let duration = 0.13 + (q ? dist(p, q) : range) / speed;
   let end: Point;
-  if (corner) {
+  if (!q) {
+    end = { x: g.ball.x + direction.x * range, z: g.ball.z + direction.z * range };
+  } else if (corner) {
     end = { x: q.x, z: q.z };
     through = false;
     if (lob) {
@@ -514,8 +510,8 @@ function pass(g: Match, { lob, x = 0, z = 0, id: receiver, through = false, weig
   } else if (through) {
     const rating = p.side ? 50 : g.ratings.passing;
     end = returnTo ?? throughTarget(p, q, lob, rating, random(g) * 2 - 1, weight);
-    // Allow for the runner's turn and acceleration. The return is still interceptable.
-    const meet = dist(q, end) / 7.8 + (returnTo ? 0.08 : (rating - 70) * 0.003);
+    // Give the runner time to turn and reach the lead pass.
+    const meet = dist(q, end) / 7.8 + (rating - 70) * 0.003;
     duration = Math.max(0.16, 0.13 + dist(g.ball, end) / speed, meet);
     if (!p.side) notify(g, returnTo ? 'One-two!' : lob ? 'Lofted through ball' : 'Through ball');
   } else {
@@ -561,9 +557,13 @@ export function passMarker(g: Match, x: number, z: number): Point | undefined {
   if (g.phase !== 'play' && g.phase !== 'freeKick') return;
   const lob = g.passHold?.kind === 'lob';
   const p = g.players[g.owner];
-  const q = g.players[passTarget(g, p, x, z, lob)];
   const weight = passPower(g);
-  if (!q || q.keeper || !weight) return q;
+  const q = g.players[passTarget(g, p, x, z, lob)];
+  if (!q) {
+    const direction = aim(p, x, z);
+    return { x: g.ball.x + direction.x * passRange(lob, weight), z: g.ball.z + direction.z * passRange(lob, weight) };
+  }
+  if (q.keeper || !weight) return q;
   return throughTarget(p, q, lob, g.ratings.passing, nextSeed(g.seed) / 2147483648 - 1, weight);
 }
 
@@ -1271,6 +1271,22 @@ function moveBall(g: Match) {
     b.vx *= 0.989;
     b.vz *= 0.989;
   }
+  if (g.openPass && (Math.abs(b.z) >= width || (Math.abs(b.x) >= half && Math.abs(b.z) >= post))) {
+    const side = team(g.last) === 0 ? 1 : 0;
+    const taker = g.players[nearest(g, side, b)];
+    control(g, taker.id);
+    b.x = clamp(b.x, half - 0.4);
+    b.z = clamp(b.z, width - 0.4);
+    taker.x = clamp(b.x - dir(side) * 0.8, half - 0.4);
+    taker.z = b.z;
+    taker.vx = taker.vz = 0;
+    taker.yaw = Math.atan2(-b.x, -b.z);
+    g.phase = 'freeKick';
+    g.delay = rules.freeKickDelay;
+    clearSpot(g, taker);
+    notify(g, 'Ball out · kick-in');
+    return;
+  }
   if (Math.abs(b.z) >= width) {
     b.z = clamp(b.z, width - 0.01);
     b.vz *= -0.78;
@@ -1310,7 +1326,7 @@ function moveBall(g: Match) {
     }
     if (dist(p, b) > (p.id === g.target ? 1.15 : 0.77) || b.y > (f?.kind === 'shot' ? 1.55 : 1.16)) continue;
     if (f?.meg?.marker === p.id && throughLegs(g, p, f.meg)) continue;
-    if (f && f.kind !== 'shot' && p.side === team(g.last) && p.id !== g.target) continue;
+    if (f && f.kind !== 'shot' && p.side === team(g.last) && g.target >= 0 && p.id !== g.target) continue;
     if (f?.kind === 'shot' && (team(g.last) === p.side || f.shot === 'Shadow')) continue;
     const intercepted = p.side !== team(g.last);
     control(g, p.id);

@@ -102,7 +102,8 @@ describe('Football movement and footwork', () => {
     const { g } = duel();
     press(g, 'stepOver', 1);
     step(g, 1);
-    press(g, 'pass', 0, -1);
+    const q = g.players[5];
+    press(g, 'pass', q.x - g.ball.x, q.z - g.ball.z);
     release(g, 'pass');
     expect(g.skill).toBeNull();
     expect(g.selected).toBe(g.target);

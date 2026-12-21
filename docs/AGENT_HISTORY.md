@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-19T23:57:35-05:00 — Codex
+
+- Volleyball allows airborne practice swings and a wider normal contact window. Powers still require centered timing. Human sets scale from a quick tap to full height after a one-second hold. Bots keep full sets.
+- Verified TypeScript, 404 tests, Pages export and phone-sized Chrome checks for an off-ball swing, a Fire spike and the set meter at half and full charge. Next, playtest the timing on physical phones.
+
 ### 2026-12-19T23:44:49-05:00 — Codex
 
 - Volleyball Shadow zigzags to a random spot and Thunder adds a decoy bolt. Both allow 1.5 seconds above court after the special phase. Fire burns the receiving defender’s hands and locks movement for two seconds. Updated shop descriptions and rules.

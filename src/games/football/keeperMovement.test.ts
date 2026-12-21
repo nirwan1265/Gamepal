@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { press, release, rules, start, step } from './engine';
+import { press, release, setHoldTime, rules, start, step } from './engine';
 import { keeperLine } from './formations';
 import { inBox } from './restarts';
 
@@ -32,7 +32,8 @@ it.each([true, false])('lets the keeper run out, distribute and sprint back (cau
   release(g, 'sprint');
   const atKick = k.x;
   const kind = caught ? 'lob' : 'pass';
-  press(g, kind, 1);
+  press(g, kind, g.players[3].x - k.x, g.players[3].z - k.z);
+  setHoldTime(g, 1);
   release(g, kind);
   expect(g.flight?.kind).toBe(kind);
   expect(g.selected).toBeGreaterThan(0);

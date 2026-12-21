@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
 import { baseline } from '../../arcade/training';
+import { describe, expect, it } from 'vitest';
 import {
   clearInput,
+  trajectory,
   passMarker,
   press,
   release,
@@ -11,7 +12,7 @@ import {
   setTactic,
   start,
   step,
-  trajectory,
+  passTarget,
   type Match,
 } from './engine';
 import { formations } from './formations';
@@ -45,7 +46,9 @@ describe('seven-a-side shape', () => {
   });
   it('switches roles without moving a player or cancelling a live pass', () => {
     const g = start();
-    press(g, 'lob');
+    const p = g.players[g.owner], q = g.players[3];
+    press(g, 'lob', q.x - p.x, q.z - p.z);
+    setHoldTime(g, 1);
     release(g, 'lob');
     for (let i = 0; i < 12; i++) step(g);
     const before = structuredClone(g);
@@ -101,7 +104,8 @@ describe('live team tactics', () => {
   it('alternates 2-2-2 on completions, keeping runs stable between passes and resetting on a turnover', () => {
     const g = start();
     for (const next of [-1, 1, -1]) {
-      press(g, 'pass');
+      const p = g.players[g.owner], q = g.players[g.owner === 3 ? 5 : 3];
+      press(g, 'pass', q.x - p.x, q.z - p.z);
       release(g, 'pass');
       const receiver = g.target;
       expect(receiver).toBeGreaterThan(0);
@@ -171,7 +175,9 @@ describe('live team tactics', () => {
 
   it('changes the plan during a pass without moving players or losing the receiver', () => {
     const g = start();
-    press(g, 'lob');
+    const p = g.players[g.owner], q = g.players[3];
+    press(g, 'lob', q.x - p.x, q.z - p.z);
+    setHoldTime(g, 1);
     release(g, 'lob');
     step(g);
     const before = structuredClone(g);
@@ -405,4 +411,42 @@ describe.each(['pass', 'lob'] as const)('%s gestures', (action) => {
     for (let i = 0; i < 240 && elite.owner < 0; i++) step(elite);
     expect(elite.owner).toBe(5);
   });
+});
+
+it('prioritizes direction and picks the nearest teammate in that direction', () => {
+  const g = start();
+  const p = g.players[g.owner], near = g.players[1], far = g.players[2];
+  for (const other of g.players) if (other !== near && other !== far) other.frozen = 2;
+  Object.assign(p, { x: 0, z: 0, yaw: Math.PI / 2 });
+  Object.assign(near, { x: 8, z: 0 });
+  Object.assign(far, { x: 29, z: 1 });
+  expect(passTarget(g, p, 0, 0, false)).toBe(near.id);
+  // Two teammates below the carrier, a little to either side. Both are beyond tap range.
+  Object.assign(near, { x: -13, z: 14 });
+  Object.assign(far, { x: 14, z: 14 });
+  for (const lob of [false, true]) {
+    expect(passTarget(g, p, 1, 0, lob)).toBe(far.id);
+    expect(passTarget(g, p, -1, 0, lob)).toBe(near.id);
+    expect(passTarget(g, p, 0, -1, lob)).toBe(near.id);
+    far.x = 38;
+    expect(passTarget(g, p, 1, 0, lob)).toBe(far.id);
+    far.x = 14;
+  }
+});
+
+it('plays an empty lane to the kick-in when the pass crosses the sideline', () => {
+  const g = start();
+  g.phase = 'play';
+  const p = g.players[g.owner];
+  for (const q of g.players) if (q !== p && q.side === p.side) q.frozen = 3;
+  p.z = g.ball.z = rules.width - 2;
+  press(g, 'pass', 0, 1);
+  setHoldTime(g, 0.5);
+  const marker = passMarker(g, 0, 1);
+  release(g, 'pass');
+  expect(g.target).toBe(-1);
+  expect(g.flight?.end).toEqual(marker);
+  for (let tick = 0; tick < 60 && g.phase === 'play'; tick++) step(g);
+  expect(g.phase).toBe('freeKick');
+  expect(g.players[g.owner].side).toBe(1);
 });
