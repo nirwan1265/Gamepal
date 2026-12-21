@@ -29,6 +29,7 @@ function clearance(g: Match, point: Point, side: Team, skip = -1) {
 // end line and escape sideways or backwards if the defence shuts the lane.
 function driveTarget(g: Match, p: Player) {
   const d = p.side ? -1 : 1;
+  const shielding = p.role === 'attacker' && clearance(g, p, p.side ? 0 : 1) < 3.4;
   const cutInside = p.x * d > half - 5 && Math.abs(p.z) > 4;
   let best = Infinity;
   let target: Point = { x: p.x, z: p.z };
@@ -48,7 +49,11 @@ function driveTarget(g: Match, p: Player) {
       Math.max(0, 2.8 - room) +
       Math.max(0, 1.7 - lane(g, p, spot)) +
       Math.max(0, 2 - clearance(g, spot, p.side, p.id));
-    const cost = crowd * 5 + Math.abs(spot.z) * (cutInside ? 1.5 : 0.18) + (cutInside ? 0.5 : -0.85) * depth;
+    const cost =
+      crowd * 5 -
+      (shielding ? Math.min(6, room) * 1.3 : 0) +
+      Math.abs(spot.z) * (cutInside ? 1.5 : 0.18) +
+      (shielding ? -0.12 : cutInside ? 0.5 : -0.85) * depth;
     if (cost < best) {
       target = spot;
       best = cost;
@@ -295,6 +300,9 @@ export function choosePass(g: Match, p: Player) {
     const gain = (q.x - p.x) * d,
       distance = dist(p, q);
     if (distance < 3 || distance > 38) continue;
+    // Wait for support and prefer a square outlet over recycling deep.
+    const recycle = p.role === 'attacker' && gain < -3;
+    if (recycle && g.possession < 1.65) continue;
     const forward = gain > 2;
     if (!forward && !blocked) continue;
     const run = throughTarget(p, q, false, 100, 0);
@@ -316,7 +324,8 @@ export function choosePass(g: Match, p: Player) {
       (p.role === 'midfielder' && q.role === 'attacker') ||
       (blocked && !forward && q.role === 'defender');
     const score =
-      Number(preferred) * 5 +
+      Number(preferred) * 5 -
+      Number(recycle) * 24 +
       Number(through) * 2 +
       Math.min(6, room) +
       Math.min(3, path) +

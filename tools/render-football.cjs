@@ -253,9 +253,9 @@ function board(x, y, w, h, xtreme) {
 }
 for (const d of [-1, 1]) {
   const edge = Math.abs(world(pitch.firstSeat + pitch.seatSpacing * 2.5, pitch.benchZ)[0] - centre) + 174;
-  const span = (centre - edge) / 7;
-  for (let i = 0; i < 7; i++)
-    board(centre + d * (edge + span * (i + 0.5)), 263, span, 47, (i % 2 === 0) === (d === 1));
+  const span = (centre - edge) / 4;
+  for (let i = 0; i < 4; i++)
+    board(centre + d * (edge + span * (i + 0.5)), 239, span, 76, (i % 2 === 0) === (d === 1));
 }
 // Arched players' gate with receding steel ribs, strip lights and a two-lane ramp.
 c.save();
@@ -358,8 +358,7 @@ for (const d of [-1, 1]) {
   );
   rect(-174, -142, 348, 16, paint);
   rect(-174, -143, 348, 4, '#f9ffff');
-  board(-84, -141, 168, 30, d < 0);
-  board(84, -141, 168, 30, d > 0);
+  board(0, -185, 346, 74, d < 0);
   rect(-151, -111, 302, 4, '#fff2ca');
   c.restore();
 }
@@ -393,11 +392,11 @@ for (const d of [-1, 1]) {
     [d * (half - length), span],
     [d * half, span],
   ];
-  const penaltyArea = box(11.5, 13.5);
+  const penaltyArea = box(pitch.boxDepth, pitch.boxHalfWidth);
   shape(proj(penaltyArea), '#0d58261a');
   outline(penaltyArea);
   outline(box(4.2, pitch.goalHalfWidth + 3));
-  oval(...world(d * (half - 8), 0), 9, 7, '#edfaff');
+  oval(...world(d * (half - pitch.spotDistance), 0), 9, 7, '#edfaff');
   for (let i = 0; i < 3; i++) {
     const x = d * (2.53 - 0.55 * i);
     outline(
@@ -448,6 +447,15 @@ for (const d of [-1, 1]) {
     shape(rail, '#102553c0');
     stroke(rail.slice(2), '#57efff', 7);
     for (let i = depth; i > post; i -= 2) stroke([line(half, k * i, 0), line(half, k * i, 1)], '#547bab', 4);
+  }
+  // Wrap the end boards toward the camera so both brands remain visible near goal.
+  for (const k of [-1, 1]) {
+    const [x, y] = line(half, k * 11, 0);
+    c.save();
+    c.translate(x + d * 56, y);
+    c.rotate(d * 1.25);
+    board(0, -37, 270, 74, k === d);
+    c.restore();
   }
   const mesh = '#cff5ffd0';
   shape([line(half, -post, 0), line(back, -post, 0), line(back, post, 0), line(half, post, 0)], '#0b183b99');

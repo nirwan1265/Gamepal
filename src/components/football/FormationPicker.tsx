@@ -42,7 +42,7 @@ export function FormationPicker({ value, choose, level, setLevel }: Props) {
       <Text accessibilityRole="header" style={s.heading}>
         Formation
       </Text>
-      <Text style={s.help}>Defence · Midfield · Attack / Automatic keeper</Text>
+      <Text style={s.help}>Defence · Midfield · Attack / Keeper saves automatically</Text>
       <View accessibilityRole="radiogroup" accessibilityLabel="Formation" style={s.row}>
         {formations.map((name) => {
           const selected = name === value;

@@ -1,6 +1,6 @@
 # Football
 
-`gamepal-football-v13` is Gamepal’s original enclosed street football preset. Open **Outdoor → Football → Play** for a solo match against the computer. Your studio character starts at centre forward. Each 7v7 team has six outfield players and an automatic keeper. Clothing and appearance have no effect on play.
+`gamepal-football-v14` is Gamepal’s original enclosed street football preset. Open **Outdoor → Football → Play** for a solo match against the computer. Your studio character starts at centre forward. Each 7v7 team has six outfield players and a keeper who saves automatically. Clothing and appearance have no effect on play.
 
 ## Match
 
@@ -9,8 +9,8 @@
 - Both teams run out of the central tunnel before kickoff. Start playing immediately to skip the entrance. Reduce Motion also skips it.
 - Attack the goal on the right. The yellow arrow and ring follow the player you control. Move, pass or shoot to start the clock.
 - Win by reaching five goals or leading after 90 seconds of play. A tie at full time goes to golden goal. The clock stops during celebrations and restarts with the conceding team. Opening Settings or the quit dialog pauses play.
-- Shots score between the posts and below the bar. Misses and balls hitting walls bounce back into play. The enclosed court has no throw-ins, corners, offside or penalty kicks.
-- Your keeper moves, saves and distributes automatically. You can also pass or lob during a catch. Your teammates provide cover and run into space. Your team wears yellow bibs and dark shorts. Orange wears white shorts. The keepers wear cyan and purple respectively.
+- Shots score between the posts and below the bar. Side walls and misses off an attacker rebound into play. A defender touching the ball last over their own end line concedes a corner. There are no throw-ins or offside.
+- Your keeper tracks the ball and saves automatically. After a catch or back-pass, aim and use Pass or Lob to distribute. Orange still clears automatically. Your teammates provide cover and run into space. Your team wears yellow bibs and dark shorts. Orange wears white shorts. The keepers wear cyan and purple respectively.
 - Players on both teams block your path, including keepers. Steer around a challenge or pass to a teammate. A slide can win the ball without moving the other player.
 - Completed matches count toward local stats and earn 25 stars for a win or 10 for a loss. Quitting early gives no result or reward.
 
@@ -22,7 +22,7 @@ Match settings save Easy, Medium (default) or Hard on this device. Easy opponent
 
 ## Saves and rebounds
 
-Keepers push off toward the projected contact point, lead with a glove and land on their side before getting up. Their reach expands only on the side of the dive. A standing keeper can gather a ball within 0.45 units of their centre and up to 1.98 units high. A wider, higher or diving save produces a live rebound. Shot speed, height and contact side determine how far, high and wide it travels. The keeper has to recover before making another play on their own parry. Follow up for a second shot or clear the rebound. Deliberate back-passes stay at the keeper’s feet.
+Keepers push off toward the projected contact point, lead with a glove and land on their side before getting up. Their reach expands only on the side of the dive. A standing keeper can gather a ball within 0.45 units of their centre and up to 1.98 units high. A wider, higher or diving save produces a rebound. A stretching glove can tip a fast shot behind for a corner. Shot speed, height and contact side determine how far, high and wide it travels. The keeper has to recover before making another play on their own parry. Follow up for a second shot or clear the rebound. Deliberate back-passes stay at the keeper’s feet.
 
 ## Formations and tactics
 
@@ -34,7 +34,7 @@ Use the icons on the left edge to change tactics during play. The shield means D
 - **Attack** sends teammates forward quickly when you win possession. **Defend** keeps the team deep with one forward available for a counterattack.
 - Teammates look for nearby space with a clear passing lane, avoiding spots already taken by another runner. They reassess every 0.22 seconds. The computer ball carrier can cut sideways or back when the way forward closes.
 - While a teammate presses, the last available defender stays goal-side of the opponent closest to goal, including a midfielder making a run. A midfielder can take over if all backs are busy. Even in possession, the team keeps cover for an opponent in its half. Your selected player stays under your control.
-- You control your team's outfield ball carrier. Computer midfielders and attackers within 18 units shoot first when they have a clear angle to either corner, favouring the side away from the keeper. Otherwise they can look for a free teammate, lead a runner or lob over a blocked lane. When the way forward closes they can pass back to rebuild.
+- You control your team's outfield ball carrier. Computer midfielders and attackers within 18 units shoot first when they have a clear angle to either corner, favouring the side away from the keeper. Otherwise they can look for a free teammate, lead a runner or lob over a blocked lane. A pressured attacker seeks room to turn and waits at least 1.65 seconds before considering a deep back-pass. Open forward or square outlets take priority.
 
 ## Controls
 
@@ -52,7 +52,7 @@ The stick starts on the right, with the actions on the left. Main **Settings →
 | A | Tap to lob, hold for a lofted through ball, double-tap for a lofted one-two | Slide tackle toward the ball |
 | D | Tap or hold and release to shoot | Tap for a short standing tackle |
 
-The dotted ring shows the short pass target. Aim toward your own keeper and tap Pass or Lob for a back-pass. Control transfers to your receiving teammate. Pass or lob again to distribute from goal, or wait for the automatic clearance. Sprint in bursts so stamina can refill. A missed tackle leaves a short recovery window.
+The dotted ring shows the short pass target. Aim toward your own keeper and tap Pass or Lob for a back-pass. Control transfers to your receiving teammate. Pass or lob again to distribute from goal. Your keeper waits for your input. Sprint in bursts so stamina can refill. A missed tackle leaves a short recovery window.
 
 ### Skills
 
@@ -85,13 +85,30 @@ Face forward for goal assistance. Without steering, the shot favours the side yo
 
 Up or down alone changes height while retaining the default side. Drop stays a chip and Shadow stays low. The same controls work on free kicks.
 
+### Corners and first-time finishes
+
+Use the stick or arrow keys to aim up or down at a runner. The dotted ring shows the target. Pass plays along the ground. Tap Lob for a high cross or hold for a lower one. Aim right to lead the runner or left to send the cross behind them.
+
+Tap **Shoot (D)** during the last 0.85 seconds of an incoming lob, including in open play. The receiver tries to meet the ball first time. A reachable ball at head height leads to a header, a lower ball to a volley. A stretching player can dive to head a ball out in front or try a bicycle kick for a ball behind. The receiver must still reach the ball at contact. Defenders can intercept. Steer left or right to choose the side of goal, or leave the stick centred for the far post.
+
+These are Gamepal’s corner assignments for six available outfielders. The taker starts at the flag and runs toward one of the edge positions after delivery. Defenders mark individual runners and spare defenders cover space. Players serving suspensions stay off the pitch.
+
+| Formation | Attacking · box / edge / halfway | Defending · box / line / counter |
+| --- | --- | --- |
+| 2-2-2 | 3 / 1 / 2 | 4 / 1 / 1 |
+| 1-3-2 | 3 / 2 / 1 | 3 / 2 / 1 |
+| 1-2-3 | 4 / 1 / 1 | 3 / 2 / 1 |
+| 3-2-1 | 2 / 1 / 3 | 4 / 1 / 1 |
+
 ## Dribbling, tackles and training
 
 Jog for short touches. Sprint to knock the ball farther ahead. Between touches the ball rolls under its own momentum. A defender can intercept a heavy touch immediately. Cutting at sprint speed carries the ball farther along your old line. Ease off Sprint before turning for closer control. A hard reversal can leave the ball loose.
 
 Tap Tackle (D) for a short standing poke. Slide (A) commits feet first to a longer path and takes longer to recover. Both knock a low ball loose. Approach from the front or side.
 
-**Free kicks.** Under Gamepal’s house rules, hitting an opponent before the ball or tackling them from behind stops play. The fouled player restarts from the contact spot. The match clock pauses and nearby players give the taker room. Aim and pass, lob or shoot directly. Movement alone leaves the ball in place. Orange takes its kick automatically after a short pause.
+**Free kicks.** Under Gamepal’s house rules, hitting an opponent before the ball or tackling them from behind stops play. Outside the offending team’s box the fouled player restarts from the contact spot. The match clock pauses and nearby players give the taker room. Aim and pass, lob or shoot directly. Movement alone leaves the ball in place. Orange takes its kick automatically after a short pause.
+
+**Penalties.** A foul inside or on the boundary of the defending team’s box gives the fouled player a shot from eight game units out. Only the taker and defending keeper start in that box. Aim and release Shoot to take the kick. Orange takes its own penalties. Play continues on a live rebound. Clean challenges remain legal.
 
 **Dugouts.** The offender runs to the far stand, left for your side and right for Orange. The first foul costs five seconds of seated playing time and each later foul costs ten. The countdown pauses at stoppages and carries through kickoff. Players run back onto the pitch through a clear sideline lane. A new match clears fouls.
 

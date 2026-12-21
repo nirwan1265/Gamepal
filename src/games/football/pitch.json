@@ -1,6 +1,9 @@
 {
   "halfLength": 41.25,
   "halfWidth": 24,
+  "boxDepth": 11.5,
+  "boxHalfWidth": 13.5,
+  "spotDistance": 8,
   "goalHalfWidth": 3.75,
   "crossbar": 3,
   "width": 4000,

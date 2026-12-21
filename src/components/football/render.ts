@@ -1,3 +1,4 @@
+import { recovery } from '../../games/football/aerial';
 import type { ExpoWebGLRenderingContext as GL } from 'expo-gl';
 import { footwork, smooth } from '../../games/football/skills';
 import { divePose } from '../../games/football/keeping';
@@ -61,6 +62,7 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
     arms = people.loc('arms'),
     gait = people.loc('gait'),
     landing = people.loc('landing'),
+    airborneTilt = people.loc('airborneTilt'),
     savePose = people.loc('savePose'),
     boots = people.loc('footwork'),
     technique = people.loc('technique'),
@@ -137,7 +139,7 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
           disk(x, y, 0.72, 0.22, p.side ? 0.88 : 0.1, 0.11, p.side ? 0.2 : 0.88, 1);
         }
       }
-      if (g.phase === 'freeKick') {
+      if (g.phase === 'freeKick' || g.phase === 'corner' || g.phase === 'penalty') {
         const x = sx(b.x, b.z),
           y = sy(b.z);
         disk(x, y, 0.75, 0.32, 1, 0.87, 0.16, 1);
@@ -202,7 +204,22 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
           move?.kind === 'roll' ? move.side * smooth(0, 0.63, t) : 0,
           wide + 0.75 * push,
         );
-        const natural = (1 - dive) * (1 - wide) * (move ? 1 - smooth(0, 0.15, t) + smooth(0.48, 0.79, t) : 1),
+        // Wind up before contact, then lower the hips and recover on landing.
+        const finish = g.attempt?.id === p.id ? g.attempt : g.finish?.id === p.id ? g.finish : null;
+        const elapsed = finish
+          ? g.time - finish.contact + (g.phase === 'goal' ? rules.celebration - g.delay : 0)
+          : 0;
+        const progress = finish ? elapsed / recovery[finish.kind] : 0;
+        const air = finish ? smooth(-0.23, 0, elapsed) * (1 - smooth(0.15, 1, progress)) : 0;
+        const drop = finish ? smooth(0, 0.5, progress) * (1 - smooth(0.55, 1, progress)) : 0;
+        const bicycle = finish?.kind === 'Bicycle kick' ? air : 0;
+        const header = finish?.kind === 'Header' ? air : 0;
+        const flying = finish?.kind === 'Diving header' ? air : 0;
+        const volley = finish?.kind === 'Volley' ? air : 0;
+        const prone = finish?.kind === 'Diving header' || finish?.kind === 'Bicycle kick';
+        gl.uniform1f(airborneTilt, 1.32 * flying - 1.71 * bicycle);
+        const natural =
+            (1 - air) * (1 - dive) * (1 - wide) * (move ? 1 - smooth(0, 0.15, t) + smooth(0.48, 0.79, t) : 1),
           contact = tacklePose(p),
           slide = p.sliding ? contact : 0,
           poke = p.sliding ? 0 : contact,
@@ -215,9 +232,7 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
         const bounce = celebration
           ? 0.45 * Math.abs(Math.sin(8 * g.delay + p.id))
           : 0.075 * Math.abs(stride) * (1 - contact);
-        // Open the near shoulder toward the pitch so the leading glove
-        // stays beyond the face on dives toward the camera.
-        const yaw = p.yaw - lean * 0.86 + (p.diveSide > 0 ? (p.side ? -1 : 1) * 1.31 * dive : 0);
+        const yaw = p.yaw - lean * 0.86;
         const gather = p.gloves && g.owner === p.id;
         const ready =
           p.keeper && !p.dive && f?.kind === 'shot' && g.players[g.last].side !== p.side
@@ -241,31 +256,49 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
         gl.uniform4f(
           place,
           sx(p.x, p.z),
-          sy(p.z) + bounce * natural + (0.04 + 0.6 * p.diveHeight) * reach - 0.33 * land,
+          sy(p.z) +
+            bounce * natural +
+            (0.04 + 0.6 * p.diveHeight) * reach -
+            0.33 * land +
+            0.34 * header +
+            0.58 * bicycle +
+            0.27 * flying +
+            0.05 * volley -
+            (prone ? 0.45 : 0.09) * drop,
           yaw,
           (-p.z / rules.width) * 0.71,
         );
         gl.uniform4f(
           pose,
           stride * 0.75 * natural * (1 - kick) * (1 - contact),
-          0,
-          (0.025 + 0.15 * run) * (1 - contact) -
+          0.52 * header + 0.42 * flying,
+          0.29 * header -
+            0.26 * volley +
+            (0.025 + 0.15 * run) * (1 - contact) -
             1.02 * slide +
             0.26 * poke -
             0.12 * kick +
             0.17 * brace +
             0.2 * plant +
             0.38 * scoop,
-          0,
+          0.8 * flying,
         );
         const running = run * (1 - kick) * natural * (1 - contact);
         gl.uniform2f(gait, Math.cos(p.stride) * running, running);
         gl.uniform4f(
           landing,
-          sitting ? -1.48 : -0.5 * crouch - 0.34 * plant - 0.72 * scoop - 0.31 * poke - 0.34 * brace,
+          sitting
+            ? -1.48
+            : -0.3 * drop - 0.5 * crouch - 0.34 * plant - 0.72 * scoop - 0.31 * poke - 0.34 * brace,
           sitting
             ? 1.48
-            : 0.22 * dive + 0.96 * crouch + 0.57 * plant + 1.3 * scoop + 0.52 * poke + 0.68 * brace,
+            : 0.7 * drop +
+                0.22 * dive +
+                0.96 * crouch +
+                0.57 * plant +
+                1.3 * scoop +
+                0.52 * poke +
+                0.68 * brace,
           sitting
             ? 0.7
             : 1.32 * slide * slide +
@@ -275,20 +308,28 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
                 0.16 * plant +
                 0.14 * push +
                 0.58 * scoop +
-                (p.followThrough ? 0 : 0.54 * Math.min(1, p.stun * 4)),
+                (p.followThrough || finish ? 0 : 0.54 * Math.min(1, p.stun * 4)),
           0.18 + 0.44 * dive,
         );
         const instep = g.last === p.id && f?.meg ? 0.73 : 1.13;
-        gl.uniform2f(kickRoll, instep * kick + 1.16 * poke, 0);
+        gl.uniform2f(kickRoll, 1.94 * volley + 0.89 * bicycle + instep * kick + 1.16 * poke, 0);
         const spread = celebration
           ? 2.3
           : p.keeper
             ? 0.54 - 0.68 * extend
             : 0.1 + 0.65 * kick + 0.54 * contact + 0.28 * brace + 0.65 * plant + 0.32 * push;
         if (sitting) gl.uniform4f(arms, -0.34, -0.34, 1.04, 0.04);
+        else if (air)
+          gl.uniform4f(
+            arms,
+            -0.2 - 1.94 * flying + 0.48 * volley,
+            -0.2 - 1.89 * flying - 0.78 * volley,
+            0.53 - 0.38 * flying,
+            spread + 0.84 * (air - flying),
+          );
         else if (p.dive) {
-          const glove = -0.2 - (p.diveSide > 0 ? 3.08 : 2.83) * extend;
-          const support = -0.2 - 2.42 * extend;
+          const glove = -0.2 - 2.61 * extend;
+          const support = -0.2 - 2.17 * extend;
           gl.uniform4f(
             arms,
             lead > 0 ? glove : support,

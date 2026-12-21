@@ -1,3 +1,4 @@
+import pitch from './pitch.json';
 import type { Match, Player } from './engine';
 import { smooth } from './skills';
 
@@ -34,7 +35,9 @@ export function deflect(p: Player, b: Match['ball']) {
   const angle = Math.min(1, Math.abs(offset) * 0.64 + (p.dive ? 0.32 : 0));
   const rebound = Math.min(21, 5 + 0.46 * speed);
   // Wider contacts glance toward the touchline. High gloves tip the ball up.
-  b.vx = (p.side ? -1 : 1) * rebound * (0.76 - angle * 0.42);
+  const fingertip =
+    p.dive && speed > 15 && Math.abs(offset) > 1.4 && Math.abs(b.z) > pitch.goalHalfWidth - 1.05;
+  b.vx = (p.side ? -1 : 1) * rebound * (fingertip ? -0.36 : 0.76 - angle * 0.42);
   b.vz = side * rebound * (0.62 + angle * 0.32);
   b.vy = Math.min(5.6, 1.05 + b.y * 1.24 + Math.abs(b.vy) * 0.17);
 }

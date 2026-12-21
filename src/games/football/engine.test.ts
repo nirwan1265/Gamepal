@@ -152,7 +152,7 @@ describe('street football', () => {
     expect(g.target).toBeLessThan(rules.teamSize);
     expect(g.flight?.kind).toBe('pass');
   });
-  it('tracks an angled back-pass and clears it automatically', () => {
+  it('tracks an angled back-pass and waits for the player to clear it', () => {
     const g = start();
     const p = g.players[2],
       k = g.players[0];
@@ -164,7 +164,9 @@ describe('street football', () => {
     expect(g.target).toBe(0);
     advance(g, Math.ceil(g.flight!.duration / rules.step));
     expect(g.owner).toBe(0);
-    advance(g, 90);
+    advance(g, 150);
+    expect(g.owner).toBe(0);
+    tap(g, 'lob', 1);
     expect(g.flight?.kind).toBe('lob');
     expect(g.last).toBe(0);
   });
@@ -314,7 +316,8 @@ describe('street football', () => {
       const g = start(42, 'Banana');
       tap(g, 'pass');
       for (let j = 0; j < 120 * 180 && g.phase !== 'over'; j++) {
-        if (g.phase === 'freeKick' && attacking(g)) tap(g, 'pass', 1);
+        if ((g.phase === 'freeKick' && attacking(g)) || g.owner === 0) tap(g, 'pass', 1);
+        if (g.phase === 'corner' && attacking(g)) tap(g, 'lob');
         if (g.owner === g.selected && g.owner > 0 && g.ball.x > rules.half - 10) {
           press(g, 'shoot');
           release(g, 'shoot', g.ball.z > 0 ? -1 : 1);

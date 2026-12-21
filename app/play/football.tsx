@@ -67,11 +67,13 @@ const guide = [
   'Tap Pass (S) or Lob (A) to find a teammate. Follow shots in for rebounds off the keeper’s gloves.',
   'Hold Pass or Lob and release for a through ball. Hold longer to lead the receiver farther.',
   'Double-tap the same button for a one-two. Hold the second tap to make a longer run before the return.',
-  'Aim toward your keeper and pass back. Pass again to distribute or let the keeper clear.',
+  'Aim toward your keeper and pass back. Your keeper waits for Pass or Lob.',
   'Keep running as you hold Shoot (D). Release near red for a powerful curl. The last quarter takes just 0.1 seconds before the meter resets at one second.',
   'While holding, steer left or right to bend. Add up to loft or down to keep it low. Drag from Shoot or press 1–8 for powers.',
   'Switch (S), tap Tackle (D) for a short poke or Slide (A) feet first for more reach.',
-  'A tackle from behind or into a player before the ball gives the other team a free kick. Pass, lob or shoot from the spot.',
+  'Fouls in your box give away a penalty. Elsewhere the other team gets a free kick.',
+  'On corners, aim up or down for a runner. Tap Lob for a high cross or hold for a lower one. Aim right to lead or left to play behind.',
+  'Tap Shoot as the cross drops for a header, volley, diving header or bicycle kick.',
   'The offender runs to the dugout for 5 seconds of play, then 10 on repeat fouls.',
   'First to five or ahead after 90 seconds wins. Ties go to golden goal.',
 ];
@@ -90,26 +92,21 @@ function hud(g: Match, ball = { left: 0.5, top: 0.5 }, x = 0, z = 0) {
       : t
         ? Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0')
         : 'Golden goal';
-  const ready = g.phase === 'kickoff' && g.kickoff === 0;
-  const hint = ready
-    ? 'Move or pass to kick off  ›'
-    : g.phase === 'kickoff'
-      ? 'Orange kicks off'
-      : g.charging
-        ? height + direction + '  ·  ' + percent + '%'
-        : g.passHold
-          ? passHint + '  ·  ' + percent + '%'
-          : g.phase === 'freeKick'
-            ? attack
-              ? 'Your free kick · Pass, lob or shoot'
-              : 'Orange free kick'
-            : g.notice
-              ? g.message
-              : g.cooldown > 0
-                ? g.equipped + '  ·  ' + Math.ceil(g.cooldown) + 's'
-                : attack
-                  ? g.equipped + ' shot'
-                  : 'Defend';
+  function matchHint() {
+    if (g.phase === 'kickoff') return g.kickoff === 0 ? 'Move or pass to kick off  ›' : 'Orange kicks off';
+    if (g.charging) return height + direction + '  ·  ' + percent + '%';
+    if (g.passHold) return passHint + '  ·  ' + percent + '%';
+    if (g.phase === 'penalty') return attack ? 'Penalty · Aim and shoot' : 'Orange penalty';
+    if (g.phase === 'corner') return attack ? 'Corner · Aim and lob or pass' : 'Orange corner';
+    if (g.phase === 'freeKick') return attack ? 'Your free kick · Pass, lob or shoot' : 'Orange free kick';
+    if (g.owner === 0) return 'Keeper · Aim and pass or lob';
+    if (g.attempt) return g.attempt.kind;
+    if (attack && g.flight?.kind === 'lob' && g.target > 0 && g.flight.duration - g.flight.age <= 0.85)
+      return 'Shoot for a first-time finish';
+    if (g.notice) return g.message;
+    if (g.cooldown > 0) return g.equipped + '  ·  ' + Math.ceil(g.cooldown) + 's';
+    return attack ? g.equipped + ' shot' : 'Defend';
+  }
   return {
     phase: g.phase,
     attack,
@@ -117,13 +114,13 @@ function hud(g: Match, ball = { left: 0.5, top: 0.5 }, x = 0, z = 0) {
     fadeTactics: ball.left < 0.14 && ball.top > 0.28,
     canSkill: canUseSkill(g),
     skill: !!g.skill,
-    fadeLeft: ball.top > 0.55 && ball.left < 0.26,
-    fadeRight: ball.top > 0.55 && ball.left > 0.74,
+    fadeLeft: (!!g.corner && !attack) || (ball.top > 0.55 && ball.left < 0.26),
+    fadeRight: (!!g.corner && attack) || (ball.top > 0.55 && ball.left > 0.74),
     shot: power(g),
     home: score[0],
     away: score[1],
     time,
-    hint,
+    hint: matchHint(),
     charging: g.charging,
     held,
     percent,
@@ -359,7 +356,7 @@ export default function Football() {
       const held =
         game.charging || game.passHold ? (performance.now() - holdStart.current) / 1000 : undefined;
       game.sprint =
-        game.phase !== 'freeKick' &&
+        (game.phase === 'play' || game.phase === 'kickoff') &&
         (input.fast || input.keys.has('ShiftLeft') || input.keys.has('ShiftRight'));
       acc += elapsed;
       last = now;
@@ -507,6 +504,8 @@ export default function Football() {
                   press: () => down(a),
                   release: (cancel) => up(a, cancel),
                   disabled:
+                    (board.phase === 'corner' && (!board.attack || (a !== 'pass' && a !== 'lob'))) ||
+                    (board.phase === 'penalty' && (!board.attack || a !== 'shoot')) ||
                     (board.phase === 'freeKick' && (!board.attack || a === 'stepOver')) ||
                     ((a === 'lob' || a === 'shoot') && !board.attack && board.tackle),
                   highlight,
@@ -537,7 +536,7 @@ export default function Football() {
                                 pad={pad}
                                 width={w}
                                 swapped={swapped}
-                                disabled={paused || board.keeper}
+                                disabled={paused || board.keeper || board.phase === 'corner'}
                                 active={board.charging}
                                 tossing={false}
                                 equipped={board.shot}

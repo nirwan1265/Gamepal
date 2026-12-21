@@ -11,6 +11,7 @@ uniform float perspective, handHeat, feetFirst;
 uniform vec4 footwork;
 // Body roll, reach, leading hand and glove mask.
 uniform vec4 savePose;
+uniform float airborneTilt;
 uniform vec2 kickRoll, gait;
 // Hand convergence, reach, extra right elbow flexion and right-hand reach.
 uniform vec4 technique;
@@ -95,6 +96,11 @@ void main(){
     mat2 body=rot(tilt);
     p.yz=body*(p.yz-vec2(1.65,0.))+vec2(1.65,0.);
     n.yz=body*n.yz;
+  }
+  if(airborneTilt!=0.){
+    mat2 turn=rot(airborneTilt);
+    p.yz=turn*(p.yz-vec2(1.65,0.))+vec2(1.65,0.);
+    n.yz=turn*n.yz;
   }
   p.y-=landing.z;
   // Roll from the planted hip while the chest stays open toward the shot.

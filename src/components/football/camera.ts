@@ -35,7 +35,14 @@ export function follow(camera: Camera, g: Match, dt: number, wide: boolean, aimX
   const framing =
     wide || g.phase === 'kickoff' || g.phase === 'freeKick' || (g.phase === 'goal' && g.delay < 0.95);
   // Include the goal and the shooter while aiming, then track the shot to the net.
-  const goal = g.charging ? shotTarget(g, aimX) : g.flight?.kind === 'shot' ? g.flight.end : null;
+  const goal =
+    g.corner || g.phase === 'penalty'
+      ? { x: Math.sign(b.x) * rules.half, z: 0 }
+      : g.charging
+        ? shotTarget(g, aimX)
+        : g.flight?.kind === 'shot'
+          ? g.flight.end
+          : null;
   const ballX = projectX(b.x, b.z);
   const goalX = goal === null ? ballX : projectX(goal.x, goal.z);
   const span = Math.abs(goalX - ballX) * wideWidth;
