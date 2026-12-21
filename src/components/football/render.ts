@@ -1,4 +1,6 @@
 import type { ExpoWebGLRenderingContext as GL } from 'expo-gl';
+import { footwork, smooth } from '../../games/football/skills';
+import { divePose } from '../../games/football/keeping';
 import pitch from '../../games/football/pitch.json';
 import { layout, projectX, perspectiveAt } from './camera';
 import { enteringPlayers, entranceDuration } from './entrance';
@@ -59,7 +61,8 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
     arms = people.loc('arms'),
     gait = people.loc('gait'),
     landing = people.loc('landing'),
-    saveLean = people.loc('saveLean'),
+    savePose = people.loc('savePose'),
+    boots = people.loc('footwork'),
     technique = people.loc('technique'),
     feetFirst = people.loc('feetFirst'),
     kickRoll = people.loc('kickRoll');
@@ -178,11 +181,28 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
         const m = models[p.id],
           run = Math.min(1, Math.hypot(p.vx, p.vz) / 5);
         const stride = Math.sin(p.stride) * run;
-        const progress = p.dive ? 1 - p.dive / 0.46 : 0,
-          dive = Math.sin(Math.PI * progress),
-          reach = Math.sin(Math.PI * Math.min(1, progress * 1.45)),
-          recover = Math.max(0, Math.sin((Math.PI * (progress - 0.55)) / 0.45)),
-          turn = p.diveSide > 0 ? 0.48 : Math.PI - 0.48,
+        const { reach, lean: dive, land, crouch } = divePose(p.dive);
+        const lead = p.diveSide * (p.side ? 1 : -1);
+        const move = p.id === g.owner ? g.skill : null;
+        const t = move ? move.age / move.duration : 0;
+        const weight = move ? footwork(move) : null;
+        const plant = weight?.plant ?? 0;
+        const lean =
+          move && weight
+            ? move.side *
+              (plant * (move.kind === 'feint' ? 0.47 : 0.17) - 0.24 * weight.cut * (1 - weight.exit))
+            : 0;
+        const push = weight ? weight.cut * (1 - weight.exit) : 0;
+        const wide =
+          g.flight?.meg?.marker === p.id ? 1 - smooth(0.6, 2.15, Math.hypot(p.x - b.x, p.z - b.z)) : 0;
+        gl.uniform4f(
+          boots,
+          move?.kind === 'stepOver' ? move.side * smooth(0, 0.5, t) : 0,
+          lean,
+          move?.kind === 'roll' ? move.side * smooth(0, 0.63, t) : 0,
+          wide + 0.75 * push,
+        );
+        const natural = (1 - dive) * (1 - wide) * (move ? 1 - smooth(0, 0.15, t) + smooth(0.48, 0.79, t) : 1),
           contact = tacklePose(p),
           slide = p.sliding ? contact : 0,
           poke = p.sliding ? 0 : contact,
@@ -195,51 +215,91 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
         const bounce = celebration
           ? 0.45 * Math.abs(Math.sin(8 * g.delay + p.id))
           : 0.075 * Math.abs(stride) * (1 - contact);
-        const yaw = p.yaw * (1 - dive) + (p.side ? -1 : 1) * turn * dive;
-        // Clear the oversized studio head with both gloves at full extension.
-        gl.uniform4f(technique, 0, 0.62 * dive, 0, 0);
-        gl.uniform1f(saveLean, dive * (1.52 - 0.75 * p.diveHeight));
+        // Open the near shoulder toward the pitch so the leading glove
+        // stays beyond the face on dives toward the camera.
+        const yaw = p.yaw - lean * 0.86 + (p.diveSide > 0 ? (p.side ? -1 : 1) * 1.31 * dive : 0);
+        const gather = p.gloves && g.owner === p.id;
+        const ready =
+          p.keeper && !p.dive && f?.kind === 'shot' && g.players[g.last].side !== p.side
+            ? 1 - smooth(0.8, 4.7, Math.hypot(p.x - b.x, p.z - b.z))
+            : 0;
+        const hands = gather ? 1 : Math.max(ready, smooth(0, 0.23, p.gloves));
+        const contactHeight = gather || ready ? b.y : p.diveHeight * rules.bar;
+        const scoop = hands * (1 - smooth(0.3, 1.12, contactHeight));
+        const extend = Math.max(reach, dive * 0.73);
+        gl.uniform4f(technique, 0.66 * hands, 0.72 * extend, 0, 0);
+        gl.uniform4f(
+          savePose,
+          -lead * (dive * (1.52 - 0.72 * p.diveHeight) + 0.72 * p.diveHeight * land),
+          reach,
+          lead,
+          p.keeper ? 1 : 0,
+        );
         gl.uniform1f(feetFirst, slide);
         const tunnelScale = entering ? 1 - Math.max(0, -rules.width - p.z) * 0.22 : 1;
         gl.uniform1f(perspective, 1.04 * size(p.z) * tunnelScale);
         gl.uniform4f(
           place,
           sx(p.x, p.z),
-          sy(p.z) + bounce + (0.08 + 0.52 * p.diveHeight) * reach - 0.19 * recover,
+          sy(p.z) + bounce * natural + (0.04 + 0.6 * p.diveHeight) * reach - 0.33 * land,
           yaw,
           (-p.z / rules.width) * 0.71,
         );
         gl.uniform4f(
           pose,
-          stride * 0.75 * (1 - dive) * (1 - kick) * (1 - contact),
+          stride * 0.75 * natural * (1 - kick) * (1 - contact),
           0,
-          (0.025 + 0.15 * run) * (1 - contact) - 1.02 * slide + 0.26 * poke - 0.12 * kick + 0.17 * brace,
+          (0.025 + 0.15 * run) * (1 - contact) -
+            1.02 * slide +
+            0.26 * poke -
+            0.12 * kick +
+            0.17 * brace +
+            0.2 * plant +
+            0.38 * scoop,
           0,
         );
-        const running = run * (1 - kick) * (1 - dive) * (1 - contact);
+        const running = run * (1 - kick) * natural * (1 - contact);
         gl.uniform2f(gait, Math.cos(p.stride) * running, running);
         gl.uniform4f(
           landing,
-          sitting ? -1.48 : -0.5 * recover - 0.31 * poke - 0.34 * brace,
-          sitting ? 1.48 : 0.48 * dive + 0.48 * recover + 0.52 * poke + 0.68 * brace,
+          sitting ? -1.48 : -0.5 * crouch - 0.34 * plant - 0.72 * scoop - 0.31 * poke - 0.34 * brace,
+          sitting
+            ? 1.48
+            : 0.22 * dive + 0.96 * crouch + 0.57 * plant + 1.3 * scoop + 0.52 * poke + 0.68 * brace,
           sitting
             ? 0.7
             : 1.32 * slide * slide +
                 0.12 * poke +
                 0.09 * brace +
+                0.21 * crouch +
+                0.16 * plant +
+                0.14 * push +
+                0.58 * scoop +
                 (p.followThrough ? 0 : 0.54 * Math.min(1, p.stun * 4)),
           0.18 + 0.44 * dive,
         );
-        gl.uniform2f(kickRoll, 1.13 * kick + 1.16 * poke, 0);
+        const instep = g.last === p.id && f?.meg ? 0.73 : 1.13;
+        gl.uniform2f(kickRoll, instep * kick + 1.16 * poke, 0);
         const spread = celebration
           ? 2.3
           : p.keeper
-            ? 0.54 - 0.74 * dive
-            : 0.1 + 0.65 * kick + 0.54 * contact + 0.28 * brace;
+            ? 0.54 - 0.68 * extend
+            : 0.1 + 0.65 * kick + 0.54 * contact + 0.28 * brace + 0.65 * plant + 0.32 * push;
         if (sitting) gl.uniform4f(arms, -0.34, -0.34, 1.04, 0.04);
-        else if (p.dive)
-          gl.uniform4f(arms, -0.2 - 2.76 * dive, -0.2 - 2.63 * dive, 0.58 - 0.45 * dive, spread);
-        else gl.uniform4f(arms, -0.2, -0.2, 0.53 * (1 - dive), spread);
+        else if (p.dive) {
+          const glove = -0.2 - (p.diveSide > 0 ? 3.08 : 2.83) * extend;
+          const support = -0.2 - 2.42 * extend;
+          gl.uniform4f(
+            arms,
+            lead > 0 ? glove : support,
+            lead > 0 ? support : glove,
+            0.53 - 0.45 * extend,
+            spread,
+          );
+        } else if (hands) {
+          const glove = -0.2 - hands * Math.min(2.48, 0.18 + 0.78 * contactHeight);
+          gl.uniform4f(arms, glove, glove, 0.53 + (gather ? 0.29 : -0.36) * hands, 0.54 * (1 - hands));
+        } else gl.uniform4f(arms, -0.2 + lean, -0.2 - lean, 0.53, spread);
         gl.bindBuffer(gl.ARRAY_BUFFER, m.buffer);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.elements);
         for (const bind of limbs) bind();

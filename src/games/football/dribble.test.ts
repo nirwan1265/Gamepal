@@ -7,7 +7,7 @@ function run(control: number, sprint: boolean) {
   const g = start(42, 'Normal', { ...baseline, control });
   const p = g.players[g.owner];
   for (const q of g.players) if (q.side) q.frozen = 5;
-  if (sprint) press(g, bindings.KeyW);
+  if (sprint) press(g, bindings.ShiftLeft);
   const gaps: number[] = [];
   for (let i = 0; i < 120; i++) {
     step(g, 1);
@@ -164,7 +164,7 @@ it('allows a missed slide with no contact and a brief recovery', () => {
   const { g, p, q } = defending();
   q.x = 12;
   g.ball.x = 11;
-  press(g, bindings.KeyW);
+  press(g, bindings.ShiftLeft);
   expect(g.sprint).toBe(true);
   press(g, bindings.KeyA);
   for (let i = 0; i < rules.slideTime / rules.step + 4; i++) step(g);
@@ -194,7 +194,7 @@ it('carries a sprint touch down the old lane through a cut, especially at averag
     const g = start(1, 'Normal', { ...baseline, control });
     for (const p of g.players) if (p.side) p.frozen = 5;
     const runner = g.players[g.owner];
-    press(g, bindings.KeyW);
+    press(g, bindings.ShiftLeft);
     for (let i = 0; i < 50; i++) step(g, 1);
     const lead = g.ball.x - runner.x;
     for (let i = 0; i < 12; i++) step(g, 0, 1);

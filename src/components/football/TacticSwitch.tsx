@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { tactics, type Tactic } from '../../games/football/formations';
 
@@ -27,28 +27,33 @@ export function TacticSwitch({ value, choose, disabled, faded }: Props) {
             aria-checked={selected}
             disabled={disabled}
             onPress={() => choose(name)}
-            style={({ pressed }) => [s.tab, selected && s.active, pressed && s.pressed]}
+            style={({ pressed }) => [s.tab, pressed && s.pressed]}
           >
-            {selected && (
-              <View style={s.tick}>
-                <Svg width={12} height={12} viewBox="0 0 12 12">
-                  <Path d="M2 6L5 9L10 3" stroke={color} strokeWidth={2} fill="none" strokeLinecap="round" />
-                </Svg>
-              </View>
-            )}
-            <Svg width={18} height={18} viewBox="0 0 20 20">
-              <Path
-                d={icons[name]}
-                fill="none"
-                stroke={color}
-                strokeWidth={2.4}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-              />
-            </Svg>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={[s.label, { color }]}>
-              {name}
-            </Text>
+            <View style={[s.icon, selected && s.active]}>
+              {selected && (
+                <View style={s.tick}>
+                  <Svg width={10} height={10} viewBox="0 0 12 12">
+                    <Path
+                      d="M2 6L5 9L10 3"
+                      stroke={color}
+                      strokeWidth={2}
+                      fill="none"
+                      strokeLinecap="round"
+                    />
+                  </Svg>
+                </View>
+              )}
+              <Svg width={19} height={19} viewBox="0 0 20 20">
+                <Path
+                  d={icons[name]}
+                  fill="none"
+                  stroke={color}
+                  strokeWidth={2.4}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                />
+              </Svg>
+            </View>
           </Pressable>
         );
       })}
@@ -56,19 +61,20 @@ export function TacticSwitch({ value, choose, disabled, faded }: Props) {
   );
 }
 const s = StyleSheet.create({
-  strip: {
-    flexDirection: 'row',
-    padding: 3,
+  strip: { width: 44 },
+  faded: { opacity: 0.44 },
+  tick: { position: 'absolute', right: -3, top: -3, borderRadius: 7, padding: 1, backgroundColor: '#fff5bc' },
+  tab: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  icon: {
+    width: 33,
+    height: 33,
     borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#0a1738b0',
     borderWidth: 1,
-    backgroundColor: '#0b122bd9',
-    borderColor: '#baddff80',
-    width: '100%',
+    borderColor: '#ebffff99',
   },
-  faded: { opacity: 0.38 },
-  tick: { position: 'absolute', right: 5, top: 4 },
-  tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 13, gap: 2 },
-  active: { backgroundColor: '#ffdf55', borderBottomWidth: 3, borderBottomColor: '#df9135' },
-  pressed: { opacity: 0.8 },
-  label: { fontFamily: 'Lilita', fontSize: 14 },
+  active: { backgroundColor: '#ffdf55', borderColor: '#fff6cc' },
+  pressed: { transform: [{ scale: 0.92 }] },
 });

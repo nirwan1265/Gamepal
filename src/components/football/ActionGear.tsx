@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 
 const colors = {
-  Sprint: '#ffe559',
+  Skills: '#ffe559',
   Lob: '#6be3ff',
   Pass: '#5affbc',
   Shoot: '#ff545d',
@@ -48,13 +48,20 @@ function Silhouette({ label }: { label: Label }) {
           <Path d="M45 41V57M49 38V60M53 38V60M57 41V57" stroke="#fff" strokeWidth={2.3} />
         </>
       );
-    case 'Sprint':
+    case 'Skills':
       return (
         <>
-          <Path d="M22 39H36M18 47H30M22 55H34" stroke="#fff" strokeWidth={3.7} strokeLinecap="round" />
-          <Circle cx={64} cy={28} r={6.6} />
-          <Path d="M39 51L50 38L42 37L34 43L31 40L40 31L56 32L63 37L64 45L74 43L75 48L61 52L56 44L49 53L59 56L62 61L52 76L44 76L53 62L43 59L35 66L21 65L20 59L32 59Z" />
-          <Circle cx={71} cy={66} r={6.7} />
+          <Path d="M35 25L49 26L47 40L54 47L66 49Q71 50 71 56H43L30 51L31 44Z" />
+          <Path
+            d="M31 55L43 60H68M56 23Q79 29 75 44M70 39L75 45L81 39"
+            stroke="#fff"
+            strokeWidth={3.3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+          <Circle cx={47} cy={70} r={8} />
+          <Path d="M43 69L47 66L51 69L49 73H45Z" fill="#151a36" />
         </>
       );
     case 'Slide':

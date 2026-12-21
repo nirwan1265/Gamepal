@@ -1,4 +1,15 @@
 import { opponentPower, type Level } from '../opponentPowers';
+import { deflect, diveDuration, divePose, keeperContact } from './keeping';
+import {
+  beginMove,
+  footwork,
+  moveVector,
+  nutmegLane,
+  skillNames,
+  touchSkill,
+  type Footwork,
+  type Skill,
+} from './skills';
 import pitch from './pitch.json';
 import { baseline, type Ratings } from '../../arcade/training';
 import { bootContact, dribble, fromBehind, rollBall } from './dribble';
@@ -18,7 +29,7 @@ import {
 
 // Gamepal's enclosed street pitch. +x attacks the right goal, +z comes toward the camera.
 export const rules = {
-  id: 'gamepal-football-v12',
+  id: 'gamepal-football-v13',
   teamSize,
   striker,
   doubleTap: 0.26,
@@ -35,6 +46,7 @@ export const rules = {
   slideTime: 0.6,
   pokeTime: 0.29,
   jog: 4.0,
+  skillRecovery: 1.15,
   freeKickDelay: 1.55,
   clearance: 3,
   benchZ: pitch.benchZ,
@@ -50,7 +62,7 @@ export const rules = {
   finishRange: 18,
   closeDownSpeed: 8.4,
 } as const;
-export type Action = 'lob' | 'sprint' | 'shoot' | 'pass';
+export type Action = Skill | 'lob' | 'sprint' | 'shoot' | 'pass';
 export type Team = 0 | 1;
 export type Point = { x: number; z: number };
 export type Player = Point & {
@@ -77,9 +89,12 @@ export type Player = Point & {
   dive: number;
   diveSide: number;
   diveHeight: number;
+  gloves: number;
 };
 type Flight = {
+  meg?: { marker: number; cleared: boolean };
   through?: boolean;
+  startY?: number;
   rise?: number;
   bendX?: number;
   kind: 'shot' | 'pass' | 'lob';
@@ -125,6 +140,8 @@ export type Match = {
   target: number;
   selected: number;
   possession: number;
+  skill: Footwork | null;
+  skillCooldown: number;
   sprint: boolean;
   stamina: number;
   exhausted: boolean;
@@ -148,7 +165,17 @@ export type Match = {
   event: number;
   goals: number;
 };
-export const bindings: Record<string, Action> = { KeyW: 'sprint', KeyS: 'pass', KeyA: 'lob', KeyD: 'shoot' };
+export const bindings: Record<string, Action> = {
+  ShiftLeft: 'sprint',
+  ShiftRight: 'sprint',
+  KeyW: 'stepOver',
+  KeyQ: 'feint',
+  KeyE: 'nutmeg',
+  KeyR: 'roll',
+  KeyS: 'pass',
+  KeyA: 'lob',
+  KeyD: 'shoot',
+};
 const { step: dt, half, width, post, radius } = rules;
 const clamp = (x: number, limit: number) => Math.max(-limit, Math.min(limit, x));
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -195,6 +222,7 @@ function lineup(side: Team, formation: Formation) {
       dive: 0,
       diveSide: 1,
       diveHeight: 0,
+      gloves: 0,
     };
   });
 }
@@ -226,6 +254,8 @@ export function start(
     target: -1,
     selected: striker,
     possession: 0,
+    skill: null,
+    skillCooldown: 0,
     sprint: false,
     stamina: 1,
     exhausted: false,
@@ -306,6 +336,8 @@ function restart(g: Match) {
     shotYaw: 0,
     charging: false,
     cut: 0,
+    skill: null,
+    skillCooldown: 0,
     sprint: false,
     stamina: 1,
     exhausted: false,
@@ -342,6 +374,8 @@ function nearest(g: Match, s: Team, to: Point, skip = -1) {
   return id;
 }
 function control(g: Match, id: number) {
+  g.skill = null;
+  if (g.players[id].keeper && team(g.last) === team(id)) g.players[id].gloves = 0;
   g.buildUp =
     g.target === id && team(g.last) === team(id) && g.flight && g.flight.kind !== 'shot' ? g.buildUp + 1 : 0;
   g.flight = null;
@@ -408,7 +442,10 @@ export function passTarget(g: Match, p: Player, x: number, z: number, lob: boole
 function kick(g: Match, p: Player, flight: Flight, target = -1) {
   g.phase = 'play';
   g.owner = -1;
+  g.skill = null;
   g.last = p.id;
+  if (p.keeper && g.ball.y > radius) flight.startY = g.ball.y;
+  p.gloves = 0;
   g.flight = flight;
   g.rethink = 0;
   g.target = target;
@@ -428,8 +465,9 @@ type Pass = {
   through?: boolean;
   weight?: number;
   returnTo?: Point;
+  meg?: number;
 };
-function pass(g: Match, { lob, x = 0, z = 0, id: receiver, through = false, weight, returnTo }: Pass) {
+function pass(g: Match, { lob, x = 0, z = 0, id: receiver, through = false, weight, returnTo, meg }: Pass) {
   const p = g.players[g.owner],
     id = receiver ?? passTarget(g, p, x, z, lob),
     q = g.players[id];
@@ -437,7 +475,7 @@ function pass(g: Match, { lob, x = 0, z = 0, id: receiver, through = false, weig
   const speed = lob ? 21 : 28;
   let duration = 0.13 + dist(p, q) / speed;
   let end: Point;
-  if (q.keeper) {
+  if (q.keeper || meg !== undefined) {
     end = { x: q.x, z: q.z };
     through = false;
   } else if (through) {
@@ -464,7 +502,8 @@ function pass(g: Match, { lob, x = 0, z = 0, id: receiver, through = false, weig
       kind: lob ? 'lob' : 'pass',
       through,
       shot: 'Normal',
-      lift: lob ? 2.95 : 0.17,
+      lift: lob ? 2.95 : meg !== undefined ? 0 : 0.17,
+      meg: meg !== undefined ? { marker: meg, cleared: false } : undefined,
       curve: 0,
       fooled: false,
       reaction: 0,
@@ -676,7 +715,7 @@ export function trajectory(f: Flight, t: number) {
   return {
     x: f.start.x + (f.end.x - f.start.x) * u + (f.bendX ?? 0) * bend,
     z: f.start.z + (f.end.z - f.start.z) * u + f.curve * bend,
-    y: radius + 4 * f.lift * u * (1 - u) + (f.rise ?? 0) * u,
+    y: radius + ((f.startY ?? radius) - radius) * (1 - u) + 4 * f.lift * u * (1 - u) + (f.rise ?? 0) * u,
   };
 }
 function steal(g: Match, p: Player, q: Player) {
@@ -686,6 +725,47 @@ function steal(g: Match, p: Player, q: Player) {
   control(g, p.id);
   notify(g, p.side ? 'Intercepted' : 'Ball won!');
 }
+export function canUseSkill(g: Match) {
+  const p = g.players[g.owner];
+  return (
+    (g.phase === 'play' || g.phase === 'kickoff') &&
+    !!p &&
+    p.id === g.selected &&
+    !p.side &&
+    !p.keeper &&
+    !p.stun &&
+    !p.frozen &&
+    !p.bench &&
+    !p.challengeTime &&
+    !p.followThrough &&
+    !g.charging &&
+    !g.passHold &&
+    !g.exchange?.destination &&
+    !g.skillCooldown &&
+    dist(p, g.ball) <= 2.1
+  );
+}
+
+function useSkill(g: Match, kind: Skill, x: number, z: number) {
+  if (!canUseSkill(g)) return;
+  const p = g.players[g.owner];
+  if (g.phase === 'kickoff') {
+    g.phase = 'play';
+    p.yaw = Math.PI / 2;
+  }
+  g.exchange = null;
+  if (kind === 'nutmeg') {
+    const lane = nutmegLane(g, p, x, z);
+    pass(g, { lob: false, x, z, id: lane?.receiver, meg: lane?.marker });
+    if (lane) g.skillCooldown = rules.skillRecovery;
+    return;
+  }
+  g.cut = p.kick = 0;
+  g.skill = beginMove(g, p, kind, x, z);
+  g.skillCooldown = rules.skillRecovery;
+  notify(g, skillNames[kind]);
+}
+
 export function press(g: Match, a: Action, x = 0, z = 0) {
   if (g.phase === 'over' || g.phase === 'goal' || (g.phase === 'kickoff' && g.kickoff === 1)) return;
   if (g.phase === 'freeKick' && (!attacking(g) || a === 'sprint')) return;
@@ -695,6 +775,7 @@ export function press(g: Match, a: Action, x = 0, z = 0) {
   }
   if (g.charging || g.passHold) return;
   if (g.exchange?.destination) return;
+  if (a !== 'shoot' && a !== 'pass' && a !== 'lob') return useSkill(g, a, x, z);
   if ((a === 'pass' || a === 'lob') && g.exchange?.kind === a && g.time <= g.exchange.expires) {
     g.passHold = { kind: a, seconds: 0, x, z };
     updateRun(g);
@@ -817,6 +898,12 @@ function movePlayer(p: Player) {
 function keeper(g: Match, p: Player) {
   const d = dir(p.side),
     f = g.flight;
+  if (p.dive) {
+    // Commit through contact, slide on the landing and regather before shuffling.
+    const pose = divePose(p.dive);
+    planRun(p, 0, p.diveSide, (1 - pose.land) * pose.reach * 5.65);
+    return;
+  }
   if (g.target === p.id && f) {
     planRun(p, (f.end.x - p.x) * 4, (f.end.z - p.z) * 4, 4.1);
     return;
@@ -830,10 +917,13 @@ function keeper(g: Match, p: Player) {
     if (f.age > read) {
       z = clamp(f.end.z * (f.fooled && left > 0.16 ? -1 : 1), post - 0.32);
       speed = p.side ? 6.65 : 7.5;
-      if (left < 0.31 && Math.abs(z - p.z) > 0.68 && !p.dive) {
-        p.dive = 0.46;
-        p.diveSide = Math.sign(z - p.z);
-        p.diveHeight = Math.min(1, trajectory(f, Math.max(f.age, f.duration - 0.05)).y / rules.bar);
+      const contactTime = f.duration * Math.min(1, Math.abs((p.x - f.start.x) / (f.end.x - f.start.x || d)));
+      const contact = trajectory(f, contactTime);
+      const gap = (f.fooled && left > 0.16 ? -contact.z : contact.z) - p.z;
+      if (contactTime - f.age < 0.255 && Math.abs(gap) > 0.65 && f.end.x * d < p.x * d) {
+        p.dive = diveDuration;
+        p.diveSide = Math.sign(gap);
+        p.diveHeight = Math.min(1, contact.y / rules.bar);
       }
     } else z = p.z;
   }
@@ -968,6 +1058,50 @@ function goal(g: Match, side: Team) {
   g.ball.x = dir(side) * (half + 0.8);
   clearInput(g);
 }
+// A dribbler's heavy touch, an incoming pass and a shot all use the same gloves.
+function saveBall(g: Match, p: Player) {
+  const b = g.ball;
+  const result = keeperContact(p, b);
+  if (!result) return false;
+  if (!p.dive) {
+    p.gloves = 0.28;
+    p.diveHeight = b.y / rules.bar;
+  }
+  if (result === 'catch') {
+    control(g, p.id);
+    b.y = p.diveHeight * rules.bar;
+    notify(g, 'Save!');
+  } else {
+    deflect(p, b);
+    stopKick(g);
+    g.skill = null;
+    g.flight = null;
+    g.last = p.id;
+    g.owner = g.target = -1;
+    g.rethink = 0;
+    g.pickup = Math.max(0.26, p.dive);
+    notify(g, 'Parried!');
+  }
+  return true;
+}
+
+function throughLegs(g: Match, p: Player, meg: NonNullable<Flight['meg']>) {
+  if (meg.cleared) return true;
+  const b = g.ball;
+  const speed = Math.hypot(b.vx, b.vz);
+  if (!speed || b.y > radius + 0.03) return false;
+  const dx = p.x - b.x,
+    dz = p.z - b.z;
+  const gap = Math.abs(dx * b.vz - dz * b.vx) / speed;
+  const along = (dx * b.vx + dz * b.vz) / speed;
+  if (gap > 0.54 || along < -0.4) return false;
+  if (along <= 0.08) {
+    meg.cleared = true;
+    notify(g, 'Nutmeg!');
+  }
+  return true;
+}
+
 function moveBall(g: Match) {
   const b = g.ball,
     f = g.flight;
@@ -1010,19 +1144,19 @@ function moveBall(g: Match) {
   for (const p of g.players) {
     if (p.bench || p.challengeTime || p.frozen || p.stun || (p.id === g.last && g.pickup > 0)) continue;
     // Let clearances leave the keeper's hands even when a forward is crowding the goal.
-    if (f && f.kind !== 'shot' && f.age < (g.players[g.last].keeper ? 0.19 : 0.047)) continue;
-    const save = p.keeper && team(g.last) !== p.side;
-    // Reach follows the hands. Diving the wrong way leaves the far side exposed.
-    const stretch = save && p.dive && (b.z - p.z) * p.diveSide > 0 ? Math.sin((Math.PI * p.dive) / 0.46) : 0;
-    const reach = save ? 1.09 + 0.96 * stretch : p.id === g.target ? 1.15 : 0.77;
-    const height = save ? 2.35 + 0.4 * stretch * p.diveHeight : f?.kind === 'shot' ? 1.55 : 1.16;
-    if (dist(p, b) > reach || b.y > height) continue;
+    if (f && f.kind !== 'shot' && f.meg?.marker !== p.id && f.age < (g.players[g.last].keeper ? 0.19 : 0.047))
+      continue;
+    if (p.keeper && team(g.last) !== p.side) {
+      if (saveBall(g, p)) return;
+      continue;
+    }
+    if (dist(p, b) > (p.id === g.target ? 1.15 : 0.77) || b.y > (f?.kind === 'shot' ? 1.55 : 1.16)) continue;
+    if (f?.meg?.marker === p.id && throughLegs(g, p, f.meg)) continue;
     if (f && f.kind !== 'shot' && p.side === team(g.last) && p.id !== g.target) continue;
-    if (f?.kind === 'shot' && !save && (team(g.last) === p.side || f.shot === 'Shadow')) continue;
+    if (f?.kind === 'shot' && (team(g.last) === p.side || f.shot === 'Shadow')) continue;
     const intercepted = p.side !== team(g.last);
     control(g, p.id);
-    if (save) notify(g, 'Save!');
-    else if (intercepted) notify(g, 'Intercepted');
+    if (intercepted) notify(g, 'Intercepted');
     return;
   }
   if (f && f.age >= f.duration) {
@@ -1056,7 +1190,7 @@ function foul(g: Match, p: Player, victim: Player, rear: boolean) {
   p.bench = 'leaving';
   for (const q of g.players) {
     if (q !== p && q.bench) continue;
-    q.vx = q.vz = q.challengeTime = q.followThrough = q.stun = q.kick = q.dive = 0;
+    q.vx = q.vz = q.challengeTime = q.followThrough = q.stun = q.kick = q.dive = q.gloves = 0;
   }
   victim.frozen = 0;
   clearInput(g);
@@ -1122,6 +1256,7 @@ function challenge(g: Match, p: Player) {
   p.challengeTime = 0;
   p.stun = Math.max(0.17, p.followThrough);
   if (owner) owner.stun = 0.14;
+  g.skill = null;
   g.owner = g.target = -1;
   g.last = p.id;
   g.flight = null;
@@ -1189,14 +1324,21 @@ function carry(g: Match) {
   const p = g.players[g.owner],
     b = g.ball;
   if (p.keeper) {
-    b.x = p.x + dir(p.side) * 0.65;
-    b.z = p.z;
-    b.y = radius;
+    // Bring a caught shot into the chest. Back-passes stay on the turf.
+    if (p.gloves) {
+      b.x += (p.x + dir(p.side) * 0.54 - b.x) * dt * 22;
+      b.z += (p.z - b.z) * dt * 22;
+      b.y += (1.12 - b.y) * dt * 15;
+    } else {
+      b.x = p.x + dir(p.side) * 0.65;
+      b.z = p.z;
+      b.y = radius;
+    }
     if (!g.passHold && g.possession > 0.72) pass(g, { x: dir(p.side), z: random(g) * 1.6 - 0.8, lob: true });
     return;
   }
-  const touch = dribble(p, b, dt, p.side ? 50 : g.ratings.control, g.cut);
-  if (touch) p.kick = 0.055;
+  if (g.skill) touchSkill(g.skill, p, b, dt);
+  else if (dribble(p, b, dt, p.side ? 50 : g.ratings.control, g.cut)) p.kick = 0.055;
   b.x = clamp(b.x, half - 0.1);
   b.z = clamp(b.z, width - 0.1);
   b.y = radius;
@@ -1204,6 +1346,7 @@ function carry(g: Match) {
   // A sudden stop or hard cut can leave a heavy touch out of reach.
   if (lead > 2.55 || (lead > 2.1 && Math.hypot(p.vx, p.vz) < 1)) {
     g.owner = -1;
+    g.skill = null;
     stopKick(g);
     g.pickup = 0.08;
     return;
@@ -1211,14 +1354,10 @@ function carry(g: Match) {
   for (const q of g.players) {
     if (q.bench || q.challengeTime || q.side === p.side || q.stun || q.frozen) continue;
     if (q.keeper) {
-      if (dist(q, b) < 1.1) {
-        control(g, q.id);
-        notify(g, 'Save!');
-        return;
-      }
+      if (saveBall(g, q)) return;
       continue;
     }
-    if (q.id === g.selected) continue;
+    if (q.id === g.selected || (q.id === g.skill?.marker && g.skill.age < 0.34)) continue;
     // A long touch exposes the ball immediately, even on a new possession.
     const exposed = lead > 1.12;
     if (!exposed && g.possession < 0.76 + (g.charging ? 0.25 : 0)) continue;
@@ -1257,6 +1396,11 @@ export function step(g: Match, x = 0, z = 0, heldSeconds?: number) {
     return;
   }
   updateDugouts(g);
+  g.skillCooldown = tick(g.skillCooldown);
+  if (g.skill) {
+    g.skill.age += dt;
+    if (g.skill.age >= g.skill.duration || g.owner !== g.selected) g.skill = null;
+  }
   g.cut = tick(g.cut);
   g.tackle = tick(g.tackle);
   g.cooldown = tick(g.cooldown);
@@ -1303,7 +1447,16 @@ export function step(g: Match, x = 0, z = 0, heldSeconds?: number) {
     p.frozen = tick(p.frozen);
     p.kick = tick(p.kick);
     p.dive = tick(p.dive);
-    if (p === active && !p.keeper && p.id !== g.target) {
+    if (p.id !== g.owner) p.gloves = tick(p.gloves);
+    const skill = g.skill;
+    if (skill && p === active) {
+      const { drive, lateral } = footwork(skill);
+      const velocity = moveVector(skill, drive, lateral);
+      planRun(p, velocity.x, velocity.z, Math.hypot(drive, lateral));
+    } else if (skill && skill.marker === p.id && skill.age < skill.duration * 0.93) {
+      const wrongWay = moveVector(skill, -0.92, -1);
+      planRun(p, wrongWay.x, wrongWay.z, skill.age < 0.27 ? 4.5 : 1.6);
+    } else if (p === active && !p.keeper && p.id !== g.target) {
       if (dash && p.id === g.owner && !g.cut) {
         const speed = Math.hypot(p.vx, p.vz);
         const alignment = (x * p.vx + z * p.vz) / Math.max(0.001, speed * Math.hypot(x, z));
@@ -1327,7 +1480,14 @@ export function step(g: Match, x = 0, z = 0, heldSeconds?: number) {
   }
   const activePlayers = g.players.some((p) => p.bench) ? g.players.filter((p) => !p.bench) : g.players;
   blockPaths(activePlayers, 0, activePlayers.length, rules, dt, constrain);
-  for (const p of activePlayers) movePlayer(p);
+  for (const p of activePlayers) {
+    const yaw = p.yaw;
+    movePlayer(p);
+    if (p === active && g.skill) {
+      const diff = Math.atan2(g.skill.forward.x, g.skill.forward.z) - yaw;
+      p.yaw = yaw + clamp(Math.atan2(Math.sin(diff), Math.cos(diff)), dt * 14);
+    }
+  }
   for (const p of activePlayers) {
     if (p.challengeTime && !p.frozen) challenge(g, p);
     if (g.phase !== 'play') return;

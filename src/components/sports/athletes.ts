@@ -6,7 +6,11 @@ export const vertex = `
 attribute vec3 aPos, aN;
 attribute vec4 aColor;
 attribute float part;
-uniform float perspective, handHeat, feetFirst, saveLean;
+uniform float perspective, handHeat, feetFirst;
+// Football only. Signed stepover phase, shoulder roll, sole roll and stance.
+uniform vec4 footwork;
+// Body roll, reach, leading hand and glove mask.
+uniform vec4 savePose;
 uniform vec2 kickRoll, gait;
 // Hand convergence, reach, extra right elbow flexion and right-hand reach.
 uniform vec4 technique;
@@ -47,6 +51,23 @@ void main(){
       angle=mix(angle,target,feetFirst);
       bend=mix(bend,flex,feetFirst);
     }
+    float spreadAngle=side*(arm?arms.w:.14);
+    if (!arm) {
+      // Flex the hip and knee, arc the boot up and around the ball,
+      // then plant it outside. A sole drag crosses in the opposite direction.
+      float sweep=abs(footwork.x), drag=abs(footwork.z);
+      float lift=side*footwork.x<0.?sin(3.14159*sweep):0.;
+      float sole=side*footwork.z<0.?sin(3.14159*drag):0.;
+      angle-=1.53*lift+1.34*sole;
+      bend+=.77*lift+.45*sole;
+      spreadAngle+=lift*(2.5*sweep-1.32)+sole*(.65-2.*drag)+side*.34*footwork.w;
+      if(savePose.x!=0.){
+        float trail=side*savePose.z>0.?1.:0.;
+        angle+=savePose.y*(.25-.66*trail);
+        bend+=savePose.y*(.15+.85*trail);
+        spreadAngle+=side*savePose.y*.22;
+      }
+    }
     float joint=arm?2.31:.95;
     mat2 hinge=rot(bend*(1.-smoothstep(joint-.14,joint+.14,p.y)));
     p.yz=hinge*(p.yz-vec2(joint,0.))+vec2(joint,0.);
@@ -56,7 +77,7 @@ void main(){
     mat2 swing=rot(angle);
     p.yz=swing*p.yz;
     n.yz=swing*n.yz;
-    mat2 spread=rot(side*(arm?arms.w:.14));
+    mat2 spread=rot(spreadAngle);
     p.xy=spread*p.xy;n.xy=spread*n.xy;
     if(arm){
       float grip=smoothstep(0.,1.,(2.96-aPos.y)/1.43);
@@ -66,16 +87,21 @@ void main(){
     p+=pivot;
   }
   if(arm||head||part==0.){
+    if(footwork.y!=0.){
+      mat2 fake=rot(footwork.y);
+      p.xy=fake*(p.xy-vec2(0.,1.65))+vec2(0.,1.65);
+      n.xy=fake*n.xy;
+    }
     mat2 body=rot(tilt);
     p.yz=body*(p.yz-vec2(1.65,0.))+vec2(1.65,0.);
     n.yz=body*n.yz;
   }
   p.y-=landing.z;
-  // Pitch the keeper about the hips along the dive direction before projecting depth.
-  if(saveLean>0.){
-    mat2 reach=rot(saveLean);
-    p.yz=reach*(p.yz-vec2(1.65,0.))+vec2(1.65,0.);
-    n.yz=reach*n.yz;
+  // Roll from the planted hip while the chest stays open toward the shot.
+  if(savePose.x!=0.){
+    mat2 reach=rot(savePose.x);
+    p.xy=reach*(p.xy-vec2(0.,1.65))+vec2(0.,1.65);
+    n.xy=reach*n.xy;
   }
   p.xz=rot(-place.z)*p.xz;
   n.xz=rot(-place.z)*n.xz;
@@ -85,6 +111,7 @@ void main(){
   vec2 world=p.xy*.426*perspective+place.xy;
   gl_Position=vec4(world*screen.xy+screen.zw,place.w-p.z*.026,1.);
   N=n; C=aColor.rgb; shine=aColor.a;
+  if(arm && savePose.w>0.) C=mix(C,vec3(.9,1.,.98),1.-smoothstep(1.63,1.76,aPos.y));
   if(arm && handHeat>0.) C=mix(C,vec3(1.7,.34,.025),handHeat*(1.-smoothstep(1.62,1.94,aPos.y)));
 }`;
 export { characterLight as fragment } from '../../character/lighting';

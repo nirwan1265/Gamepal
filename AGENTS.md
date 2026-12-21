@@ -83,6 +83,11 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 ## Handoff log
 
+### 2026-12-20T22:44:35-05:00 — Codex
+
+- Football v13 uses a two-speed stick, Shift to sprint and left-edge tactics icons. Tap Skills for a stepover or swipe for a body feint, nutmeg pass or ball roll. W/Q/E/R trigger the moves on web. Keepers dive toward the predicted contact point, gather central shots and parry wide or high saves into live play. See docs/FOOTBALL_RULESET.md.
+- Verified TypeScript, 543 tests, web, Android and iOS exports, 80 simulated matches, 450 one-on-one attempts and Chrome keyboard and two-thumb input in both layouts. Next, check swipe reach, diving and rebound balance on physical phones.
+
 ### 2026-12-20T18:10:09-05:00 — Codex
 
 - Football v12 and Volleyball v7 use seeded opponent powers by difficulty with independent team cooldowns. Added saved Football difficulty, charged computer finishes, double sprint duration, directional keeper dives, scaled goals and alternating Xtreme and CG concept boards.
@@ -176,7 +181,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 ### 2026-12-19T23:34:34-05:00 — Codex
 
 - Raised all Volleyball sets for both teams and kept high arcs visible below the scoreboard. Verified TypeScript, 394 tests, web export and a Chrome 3v3 rally through a Fire spike. Next, check timing on physical phones.
-
-### 2026-12-19T23:26:55-05:00 — Codex
-
-- Slowed manual Volleyball running by 10%, softened partial stick movement and shortened ground braking. Verified TypeScript, 392 tests, web export and a Chrome stick approach to the yellow mark followed by a Fire spike. Next, check small thumb movements on physical phones.

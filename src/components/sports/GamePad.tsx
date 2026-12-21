@@ -5,7 +5,7 @@ export type PadProps = {
   w: number;
   h: number;
   paused: boolean;
-  onMove: (axis: number, depth: number) => void;
+  onMove: (axis: number, depth: number, sprint?: boolean) => void;
 };
 type Button = {
   label: string;
@@ -31,7 +31,8 @@ export function GamePad({
   paused,
   hint,
   actions,
-  besideActions,
+  leftRail,
+  sprinting,
   frozen,
   fadeLeft,
   fadeRight,
@@ -40,7 +41,8 @@ export function GamePad({
   fadeRight?: boolean;
   hint: string;
   actions: Button[];
-  besideActions?: import('react').ReactElement;
+  sprinting?: boolean;
+  leftRail?: import('react').ReactElement;
   frozen: boolean;
 }) {
   const size = Math.max(
@@ -52,10 +54,7 @@ export function GamePad({
   const pad = Math.max(10, Math.min(46, w * 0.028));
   const compact = w < diameter * 2 + pad * 2 + 165;
 
-  // Leave room for the shot meter and three 44pt tactics targets.
-  const space = w - 2 * (diameter + pad) - 44;
-  const stack = space < 3 * 44 + 8;
-  const inset = stack ? pad + (swapped ? 32 : 0) : pad + diameter + (swapped ? 8 : 36);
+  const leftPad = leftRail ? Math.max(56, pad) : pad;
   return (
     <>
       {hint !== '' && (
@@ -77,23 +76,15 @@ export function GamePad({
         style={[
           styles.overlay,
           {
-            paddingHorizontal: pad,
+            paddingLeft: leftPad,
+            paddingRight: pad,
             bottom: Math.max(9, Math.min(36, h * 0.028)),
             flexDirection: swapped ? 'row-reverse' : 'row',
           },
         ]}
       >
-        {besideActions && (
-          <View
-            style={{
-              position: 'absolute',
-              bottom: stack ? diameter + 8 : 0,
-              width: stack ? 200 : Math.min(200, space),
-              [swapped ? 'right' : 'left']: inset,
-            }}
-          >
-            {besideActions}
-          </View>
+        {leftRail && (
+          <View style={{ position: 'absolute', left: 4, bottom: Math.max(0, h * 0.4 - 66) }}>{leftRail}</View>
         )}
         <View
           pointerEvents="box-none"
@@ -113,7 +104,7 @@ export function GamePad({
                     height: size,
                   }}
                 >
-                  {actions[i].control(size, spacing, pad)}
+                  {actions[i].control(size, spacing, swapped ? pad : leftPad)}
                 </View>
               );
             const { label, face, value, highlight: active, press, release } = actions[i];
@@ -196,7 +187,12 @@ export function GamePad({
           })}
         </View>
         <View pointerEvents="box-none" style={{ opacity: (swapped ? fadeLeft : fadeRight) ? 0.58 : 1 }}>
-          <Stick size={Math.round(diameter * 0.87)} onMove={onMove} disabled={paused || frozen} />
+          <Stick
+            sprinting={sprinting}
+            size={Math.round(diameter * 0.87)}
+            onMove={onMove}
+            disabled={paused || frozen}
+          />
         </View>
       </View>
     </>

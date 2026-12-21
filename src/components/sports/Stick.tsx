@@ -8,15 +8,17 @@ import {
   type GestureResponderEvent,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { stickPosition } from '../../games/stick';
+import { stickPosition, twoSpeedStick } from '../../games/stick';
 
 type Props = {
   size: number;
-  onMove: (axis: number, depth: number) => void;
+  sprinting?: boolean;
+  onMove: (axis: number, depth: number, sprint?: boolean) => void;
   disabled: boolean;
 };
 
-export function Stick({ size, onMove, disabled }: Props) {
+export function Stick({ size, onMove, disabled, sprinting }: Props) {
+  const fast = useRef(false);
   const pointer = useRef<number | null>(null);
   const offset = useRef(new Animated.ValueXY()).current;
   const fade = useRef(new Animated.Value(1)).current;
@@ -26,6 +28,7 @@ export function Stick({ size, onMove, disabled }: Props) {
   const reset = useCallback(() => {
     clearTimeout(pulse.current);
     pointer.current = null;
+    fast.current = false;
     onMove(0, 0);
     Animated.parallel([
       Animated.timing(offset, { toValue: { x: 0, y: 0 }, duration: 100, useNativeDriver: false }),
@@ -50,12 +53,18 @@ export function Stick({ size, onMove, disabled }: Props) {
     if (begin && pointer.current === null) {
       clearTimeout(pulse.current);
       pointer.current = id;
+      fast.current = false;
       Animated.timing(fade, { toValue: 0.34, duration: 110, useNativeDriver: false }).start();
     }
     if (id !== pointer.current) return;
     const pos = stickPosition(x - radius, y - radius, travel);
     offset.setValue({ x: pos.x, y: pos.y });
-    onMove(pos.axis, pos.depth);
+    if (sprinting === undefined) onMove(pos.axis, pos.depth);
+    else {
+      const pace = twoSpeedStick(pos.x, pos.y, travel, fast.current);
+      fast.current = pace.sprint;
+      onMove(pace.axis, pace.depth, pace.sprint);
+    }
   }
   function webDrag(e: PointerEvent, begin = false) {
     const target = e.currentTarget as unknown as HTMLElement;
@@ -79,7 +88,12 @@ export function Stick({ size, onMove, disabled }: Props) {
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel="Movement stick"
-      accessibilityHint="Drag in any direction to aim or move"
+      aria-valuetext={sprinting === undefined ? undefined : sprinting ? 'Sprint' : 'Jog'}
+      accessibilityHint={
+        sprinting === undefined
+          ? 'Drag in any direction to aim or move'
+          : 'Drag a little to jog, or to the edge to sprint'
+      }
       accessibilityState={{ disabled }}
       accessibilityActions={[
         { name: 'increment', label: 'Move right' },
@@ -128,6 +142,19 @@ export function Stick({ size, onMove, disabled }: Props) {
           />
         </Svg>
       </Animated.View>
+      {sprinting !== undefined && (
+        <View pointerEvents="none" style={[styles.band, sprinting && styles.fast]}>
+          <Svg width="100%" height="100%" viewBox="0 0 100 100">
+            <Path
+              d="M25 50 A25 25 0 1 0 75 50 A25 25 0 1 0 25 50"
+              strokeDasharray="3 3"
+              stroke={sprinting ? '#ffe66b' : '#ffffff96'}
+              strokeWidth={1.3}
+              fill="none"
+            />
+          </Svg>
+        </View>
+      )}
       <Animated.View
         pointerEvents="none"
         style={[
@@ -141,6 +168,17 @@ export function Stick({ size, onMove, disabled }: Props) {
         ]}
       >
         <View style={styles.cap} />
+        {sprinting && (
+          <Svg width="58%" height="58%" viewBox="0 0 28 28" style={{ position: 'absolute' }}>
+            <Path
+              d="M6 6L14 14L6 22M15 6L23 14L15 22"
+              stroke="#18203a"
+              strokeWidth={4}
+              fill="none"
+              strokeLinecap="round"
+            />
+          </Svg>
+        )}
       </Animated.View>
     </View>
   );
@@ -155,6 +193,8 @@ const styles = StyleSheet.create({
     borderColor: '#ffffffaf',
     boxShadow: '0px 2px 6px #13123844',
   },
+  band: { ...StyleSheet.absoluteFill, borderRadius: 999, borderWidth: 2, borderColor: 'transparent' },
+  fast: { borderColor: '#ffe25d', boxShadow: '0px 0px 9px #ffdf4880' },
   track: {
     position: 'absolute',
     width: '76%',

@@ -1,6 +1,6 @@
 # Football
 
-`gamepal-football-v12` is Gamepal’s original enclosed street football preset. Open **Outdoor → Football → Play** for a solo match against the computer. Your studio character starts at centre forward. Each 7v7 team has six outfield players and an automatic keeper. Clothing and appearance have no effect on play.
+`gamepal-football-v13` is Gamepal’s original enclosed street football preset. Open **Outdoor → Football → Play** for a solo match against the computer. Your studio character starts at centre forward. Each 7v7 team has six outfield players and an automatic keeper. Clothing and appearance have no effect on play.
 
 ## Match
 
@@ -18,13 +18,17 @@ The playing area and goals share a scale of 1.5 game units per metre, equivalent
 
 ## Computer shots
 
-Match settings save Easy, Medium (default) or Hard on this device. Easy opponents shoot normally. Medium picks Fire, Banana or Drop. Hard picks Magic, Shadow, Thunder or Frost. A computer shooter can wind up while moving and uses the same charge curve as the human. Hard aims nearer the first peak. The opposing team has its own seven-second cooldown. Keepers reach toward the shot with both hands and adjust their dive to the shot height.
+Match settings save Easy, Medium (default) or Hard on this device. Easy opponents shoot normally. Medium picks Fire, Banana or Drop. Hard picks Magic, Shadow, Thunder or Frost. A computer shooter can wind up while moving and uses the same charge curve as the human. Hard aims nearer the first peak. The opposing team has its own seven-second cooldown. Keepers read the ball’s path as it approaches their goal line.
+
+## Saves and rebounds
+
+Keepers push off toward the projected contact point, lead with a glove and land on their side before getting up. Their reach expands only on the side of the dive. A standing keeper can gather a ball within 0.45 units of their centre and up to 1.98 units high. A wider, higher or diving save produces a live rebound. Shot speed, height and contact side determine how far, high and wide it travels. The keeper has to recover before making another play on their own parry. Follow up for a second shot or clear the rebound. Deliberate back-passes stay at the keeper’s feet.
 
 ## Formations and tactics
 
 Open the gear in Football to choose **2-2-2**, **1-3-2**, **3-2-1** or **1-2-3**. The numbers count defenders, midfielders and attackers. Both sides start in 2-2-2 on first use. Your choice stays on this device and applies on replay. Switching during play changes running assignments without moving players or interrupting a pass. Orange uses 2-2-2.
 
-Use the switch beside the action buttons to change tactics during play. Each match starts in **Balance**. The choice lasts through goals and free kicks.
+Use the icons on the left edge to change tactics during play. The shield means Defend, the sliders mean Balance and the double arrows mean Attack. The check marks the active tactic. Each match starts in **Balance**. The choice lasts through goals and free kicks.
 
 - **Balance** moves the lines gradually with the ball. In 2-2-2, teammates first seek space ahead of their position in the formation, then behind it after the first successful pass. Each completed pass reverses that preference. A change of possession resets it. In 1-2-3 and 1-3-2 they check forward first, then back. In 3-2-1 they check behind first.
 - **Attack** sends teammates forward quickly when you win possession. **Defend** keeps the team deep with one forward available for a counterattack.
@@ -34,17 +38,36 @@ Use the switch beside the action buttons to change tactics during play. Each mat
 
 ## Controls
 
-The stick starts on the right, with the actions on the left. Main **Settings → Joystick position** switches sides for all three sports.
+The stick starts on the right, with the actions on the left. Main **Settings → Joystick position** switches sides for all three sports. The tactics stay on the left. Drag a short distance to jog or push the stick to its outer band to sprint. A gold rim and double chevron mark a sprint. Ease back inside the dotted ring to jog again. Sprint engages at 83% of thumb travel and disengages below 65% to avoid rapid switching.
 
 | Web key | With the ball | Defending |
 | --- | --- | --- |
 | Arrows | Move, steer a pass or aim a shot | Move |
-| W | Hold to sprint | Hold to sprint |
+| Shift + arrows | Sprint | Sprint |
+| W | Stepover | — |
+| Q | Body feint | — |
+| E | Nutmeg pass | — |
+| R | Ball roll | — |
 | S | Tap to pass, hold for a ground through ball, double-tap for a one-two | Switch to another nearby player |
 | A | Tap to lob, hold for a lofted through ball, double-tap for a lofted one-two | Slide tackle toward the ball |
 | D | Tap or hold and release to shoot | Tap for a short standing tackle |
 
 The dotted ring shows the short pass target. Aim toward your own keeper and tap Pass or Lob for a back-pass. Control transfers to your receiving teammate. Pass or lob again to distribute from goal, or wait for the automatic clearance. Sprint in bursts so stamina can refill. A missed tackle leaves a short recovery window.
+
+### Skills
+
+With the ball close to your feet, steer toward a gap and use the gold boot at the top of the action buttons. Hold to see the options, then release. Swipe down to cancel.
+
+| Gesture | Move | Effect |
+| --- | --- | --- |
+| Tap | Stepover | Circle a boot over the ball and take it away with the other foot. |
+| Swipe left | Body feint | Drop a shoulder, plant, then burst the other way. |
+| Swipe up | Nutmeg pass | Find a teammate beyond a nearby defender and play a low pass through the gap. If there is no lane, play a regular pass. |
+| Swipe right | Ball roll | Drag the ball sideways with the sole and accelerate out. |
+
+One nearby marker can commit to the fake. The runner exits away from pressure and avoids the boards. A covering defender can intercept and a tackle already underway still counts. Skills recover in 1.15 seconds from activation. A regular fallback pass uses no skill cooldown. Goalkeepers and free kick takers cannot use skills.
+
+### Passing and shooting
 
 **Passing.** Release within 0.18 seconds to play a normal pass. Hold longer to play into space, then release to kick. The dotted ring moves ahead of the runner as you charge. The green-to-red gear fills to maximum at one second and stays full. The intended lead increases from 1 to 9 units on the ground or 11 for a lob. At Passing 50, the kick adds 0.8–2.5 units of excess length and can drift up to 1.85 units sideways before the pitch boundaries apply. Training reduces these errors and gives runners more time to turn. At 100 the extra error disappears.
 
