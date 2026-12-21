@@ -210,8 +210,14 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
           ? g.time - finish.contact + (g.phase === 'goal' ? rules.celebration - g.delay : 0)
           : 0;
         const progress = finish ? elapsed / recovery[finish.kind] : 0;
-        const air = finish ? smooth(-0.23, 0, elapsed) * (1 - smooth(0.15, 1, progress)) : 0;
-        const drop = finish ? smooth(0, 0.5, progress) * (1 - smooth(0.55, 1, progress)) : 0;
+        const air =
+          finish && finish.kind !== 'First-time shot'
+            ? smooth(-0.23, 0, elapsed) * (1 - smooth(0.15, 1, progress))
+            : 0;
+        const drop =
+          finish && finish.kind !== 'First-time shot'
+            ? smooth(0, 0.5, progress) * (1 - smooth(0.55, 1, progress))
+            : 0;
         const bicycle = finish?.kind === 'Bicycle kick' ? air : 0;
         const header = finish?.kind === 'Header' ? air : 0;
         const flying = finish?.kind === 'Diving header' ? air : 0;

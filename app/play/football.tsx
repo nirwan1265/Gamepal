@@ -56,6 +56,8 @@ import {
   type Action,
 } from '@/src/games/football/engine';
 
+import { canFinish } from '@/src/games/football/aerial';
+
 const levelKey = 'gamepal.football.difficulty.v1';
 const formationKey = 'gamepal.football.formation.v1';
 const guide = [
@@ -67,13 +69,13 @@ const guide = [
   'Tap Pass (S) or Lob (A) to find a teammate. Follow shots in for rebounds off the keeper’s gloves.',
   'Hold Pass or Lob and release for a through ball. Hold longer to lead the receiver farther.',
   'Double-tap the same button for a one-two. Hold the second tap to make a longer run before the return.',
-  'Aim toward your keeper and pass back. Your keeper waits for Pass or Lob.',
+  'Aim toward your keeper and pass back. Move with the ball, then pass or lob. Your keeper sprints back automatically.',
   'Keep running as you hold Shoot (D). Release near red for a powerful curl. The last quarter takes just 0.1 seconds before the meter resets at one second.',
   'While holding, steer left or right to bend. Add up to loft or down to keep it low. Drag from Shoot or press 1–8 for powers.',
   'Switch (S), tap Tackle (D) for a short poke or Slide (A) feet first for more reach.',
   'Fouls in your box give away a penalty. Elsewhere the other team gets a free kick.',
   'On corners, aim up or down for a runner. Tap Lob for a high cross or hold for a lower one. Aim right to lead or left to play behind.',
-  'Tap Shoot as the cross drops for a header, volley, diving header or bicycle kick.',
+  'Tap Shoot anytime during a cross to hit it first time. Ball height and position decide the finish.',
   'The offender runs to the dugout for 5 seconds of play, then 10 on repeat fouls.',
   'First to five or ahead after 90 seconds wins. Ties go to golden goal.',
 ];
@@ -99,10 +101,9 @@ function hud(g: Match, ball = { left: 0.5, top: 0.5 }, x = 0, z = 0) {
     if (g.phase === 'penalty') return attack ? 'Penalty · Aim and shoot' : 'Orange penalty';
     if (g.phase === 'corner') return attack ? 'Corner · Aim and lob or pass' : 'Orange corner';
     if (g.phase === 'freeKick') return attack ? 'Your free kick · Pass, lob or shoot' : 'Orange free kick';
-    if (g.owner === 0) return 'Keeper · Aim and pass or lob';
+    if (g.owner === 0) return 'Keeper · Move, pass or lob';
     if (g.attempt) return g.attempt.kind;
-    if (attack && g.flight?.kind === 'lob' && g.target > 0 && g.flight.duration - g.flight.age <= 0.85)
-      return 'Shoot for a first-time finish';
+    if (attack && canFinish(g)) return 'Shoot for a first-time finish';
     if (g.notice) return g.message;
     if (g.cooldown > 0) return g.equipped + '  ·  ' + Math.ceil(g.cooldown) + 's';
     return attack ? g.equipped + ' shot' : 'Defend';

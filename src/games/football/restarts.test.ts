@@ -188,3 +188,44 @@ it('allows a first-time finish from a live cross away from the corner flag', () 
   expect(g.finish?.kind).toBe('Header');
   expect(g.flight?.kind).toBe('shot');
 });
+
+it.each([0, 0.4, 1.03])('buffers Shoot at %f of a high cross, including the final drop', (fraction) => {
+  const g = corner();
+  press(g, 'lob');
+  release(g, 'lob');
+  const flight = g.flight!;
+  expect(flight.duration).toBeGreaterThan(0.85);
+  const receiver = g.target;
+  advance(g, flight.duration * fraction);
+  press(g, 'shoot');
+  release(g, 'shoot');
+  expect(g.attempt?.id).toBe(receiver);
+  while (g.flight === flight && g.time < 3) {
+    step(g);
+    expect(g.owner).toBe(-1);
+  }
+  expect(g.last).toBe(receiver);
+  expect(g.flight?.kind).toBe('shot');
+  expect(g.finish?.kind).toBe('Header');
+});
+it('hits a low pass across goal without a settling touch', () => {
+  const g = corner();
+  press(g, 'pass');
+  release(g, 'pass');
+  const pass = g.flight!;
+  press(g, 'shoot');
+  release(g, 'shoot');
+  while (g.flight === pass && g.time < 3) step(g);
+  expect(g.flight?.kind).toBe('shot');
+  expect(g.finish?.kind).toBe('First-time shot');
+  expect(g.owner).toBe(-1);
+});
+it('still controls the cross when Shoot is not pressed', () => {
+  const g = corner();
+  press(g, 'lob');
+  release(g, 'lob');
+  const target = g.target;
+  advance(g, g.flight!.duration + 0.3);
+  expect(g.owner).toBe(target);
+  expect(g.finish).toBeNull();
+});

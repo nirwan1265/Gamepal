@@ -1,6 +1,6 @@
 # Football
 
-`gamepal-football-v14` is Gamepal’s original enclosed street football preset. Open **Outdoor → Football → Play** for a solo match against the computer. Your studio character starts at centre forward. Each 7v7 team has six outfield players and a keeper who saves automatically. Clothing and appearance have no effect on play.
+`gamepal-football-v15` is Gamepal’s original enclosed street football preset. Open **Outdoor → Football → Play** for a solo match against the computer. Your studio character starts at centre forward. Each 7v7 team has six outfield players and a keeper who saves automatically. Clothing and appearance have no effect on play.
 
 ## Match
 
@@ -10,7 +10,7 @@
 - Attack the goal on the right. The yellow arrow and ring follow the player you control. Move, pass or shoot to start the clock.
 - Win by reaching five goals or leading after 90 seconds of play. A tie at full time goes to golden goal. The clock stops during celebrations and restarts with the conceding team. Opening Settings or the quit dialog pauses play.
 - Shots score between the posts and below the bar. Side walls and misses off an attacker rebound into play. A defender touching the ball last over their own end line concedes a corner. There are no throw-ins or offside.
-- Your keeper tracks the ball and saves automatically. After a catch or back-pass, aim and use Pass or Lob to distribute. Orange still clears automatically. Your teammates provide cover and run into space. Your team wears yellow bibs and dark shorts. Orange wears white shorts. The keepers wear cyan and purple respectively.
+- Your keeper tracks the ball and saves automatically. After a catch or back-pass, move with the stick or arrows, sprint as usual and use Pass or Lob to distribute. Orange still clears automatically. Your teammates provide cover and run into space. Your team wears yellow bibs and dark shorts. Orange wears white shorts. The keepers wear cyan and purple respectively.
 - Players on both teams block your path, including keepers. Steer around a challenge or pass to a teammate. A slide can win the ball without moving the other player.
 - Completed matches count toward local stats and earn 25 stars for a win or 10 for a loss. Quitting early gives no result or reward.
 
@@ -52,7 +52,7 @@ The stick starts on the right, with the actions on the left. Main **Settings →
 | A | Tap to lob, hold for a lofted through ball, double-tap for a lofted one-two | Slide tackle toward the ball |
 | D | Tap or hold and release to shoot | Tap for a short standing tackle |
 
-The dotted ring shows the short pass target. Aim toward your own keeper and tap Pass or Lob for a back-pass. Control transfers to your receiving teammate. Pass or lob again to distribute from goal. Your keeper waits for your input. Sprint in bursts so stamina can refill. A missed tackle leaves a short recovery window.
+The dotted ring shows the short pass target. Aim toward your own keeper and tap Pass or Lob for a back-pass. Control transfers to your receiving teammate. You can take the keeper beyond the box. A caught ball goes to the feet before leaving the area and stays there on re-entry. Opponents can tackle a dribbling keeper outside the box. Once you distribute or lose the ball, your keeper sprints back to cover goal. Sprint in bursts so stamina can refill. A missed tackle leaves a short recovery window.
 
 ### Skills
 
@@ -89,7 +89,7 @@ Up or down alone changes height while retaining the default side. Drop stays a c
 
 Use the stick or arrow keys to aim up or down at a runner. The dotted ring shows the target. Pass plays along the ground. Tap Lob for a high cross or hold for a lower one. Aim right to lead the runner or left to send the cross behind them.
 
-Tap **Shoot (D)** during the last 0.85 seconds of an incoming lob, including in open play. The receiver tries to meet the ball first time. A reachable ball at head height leads to a header, a lower ball to a volley. A stretching player can dive to head a ball out in front or try a bicycle kick for a ball behind. The receiver must still reach the ball at contact. Defenders can intercept. Steer left or right to choose the side of goal, or leave the stick centred for the far post.
+Tap **Shoot (D)** any time after the cross leaves the passer, including while a high delivery drops. The receiver tries to strike first time without trapping the ball. Low passes into the final 20 units also accept a first-time shot. Leave Shoot alone to control the ball instead. A reachable ball at head height leads to a header, a lower ball to a volley. A stretching player can dive to head a ball out in front or try a bicycle kick for a ball behind. The receiver must still reach the ball at contact. Defenders can intercept. Steer left or right to choose the side of goal, or leave the stick centred for the far post.
 
 These are Gamepal’s corner assignments for six available outfielders. The taker starts at the flag and runs toward one of the edge positions after delivery. Defenders mark individual runners and spare defenders cover space. Players serving suspensions stay off the pitch.
 

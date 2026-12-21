@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-19T23:44:49-05:00 — Codex
+
+- Volleyball Shadow zigzags to a random spot and Thunder adds a decoy bolt. Both allow 1.5 seconds above court after the special phase. Fire burns the receiving defender’s hands and locks movement for two seconds. Updated shop descriptions and rules.
+- Verified TypeScript, 400 tests, web export, Chrome replays of all three powers and 1,200 seeded attacks across both team sizes. Next, check bolt visibility and balance on physical phones.
+
 ### 2026-12-19T23:34:34-05:00 — Codex
 
 - Raised all Volleyball sets for both teams and kept high arcs visible below the scoreboard. Verified TypeScript, 394 tests, web export and a Chrome 3v3 rally through a Fire spike. Next, check timing on physical phones.

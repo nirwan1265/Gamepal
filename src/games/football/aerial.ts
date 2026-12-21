@@ -1,8 +1,10 @@
 import type { Match, Player, Point } from './engine';
+import pitch from './pitch.json';
 
-export type Finish = 'Header' | 'Diving header' | 'Volley' | 'Bicycle kick';
+export type Finish = 'First-time shot' | 'Header' | 'Diving header' | 'Volley' | 'Bicycle kick';
 export type Attempt = { id: number; kind: Finish; contact: number; aim: number };
 export const recovery: Record<Finish, number> = {
+  'First-time shot': 0.26,
   Header: 0.34,
   'Diving header': 0.59,
   Volley: 0.32,
@@ -19,15 +21,30 @@ export function finishType(p: Player, b: Point & { y: number }): Finish | undefi
   if (gap <= 1.29) return 'Volley';
 }
 
-// Estimate a contact window along the descending cross. The real ball and
-// receiver must still meet on that frame. No teleport or guaranteed finish.
+// Keep the request on this delivery only, including its final drop.
+// Low crosses into the attacking third can be struck straight off the turf.
+export function canFinish(g: Match) {
+  const f = g.flight,
+    p = g.players[g.target];
+  return (
+    !!p &&
+    !p.keeper &&
+    !p.bench &&
+    !p.stun &&
+    !p.frozen &&
+    (f?.kind === 'lob' || (f?.kind === 'pass' && f.end.x * (p.side ? -1 : 1) > pitch.halfLength - 20))
+  );
+}
+
 export function prepareFinish(g: Match, aim: number, radius: number) {
   const f = g.flight,
     p = g.players[g.target];
-  if (!p || p.keeper || p.bench || f?.kind !== 'lob' || p.stun || p.frozen || g.attempt) return;
-  const remaining = f.duration - f.age;
-  if (remaining < 0 || remaining > 0.85) return;
+  if (!f || g.attempt || !canFinish(g)) return;
+  const remaining = Math.max(0, f.duration - f.age);
   const kind =
-    finishType(p, { ...f.end, y: radius + (f.rise ?? 0) }) ?? ((f.rise ?? 0) > 1.42 ? 'Header' : 'Volley');
+    f.kind === 'pass'
+      ? 'First-time shot'
+      : (finishType(p, { ...f.end, y: radius + (f.rise ?? 0) }) ??
+        ((f.rise ?? 0) > 1.42 ? 'Header' : 'Volley'));
   g.attempt = { id: p.id, kind, contact: g.time + remaining, aim };
 }

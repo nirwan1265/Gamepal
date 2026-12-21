@@ -41,3 +41,26 @@ export function deflect(p: Player, b: Match['ball']) {
   b.vz = side * rebound * (0.62 + angle * 0.32);
   b.vy = Math.min(5.6, 1.05 + b.y * 1.24 + Math.abs(b.vy) * 0.17);
 }
+
+// Aim past the nearest shoulder when a player is directly on the route home.
+// The regular player collision solver still handles the final movement.
+export function recoveryRun(g: Match, p: Player, x: number, z: number, diameter: number) {
+  const dx = x - p.x,
+    dz = z - p.z;
+  const range = Math.max(0.001, Math.hypot(dx, dz));
+  const ux = dx / range,
+    uz = dz / range;
+  let nearest = Math.min(range, 3 * diameter),
+    offset = 0;
+  for (const other of g.players) {
+    if (other === p || other.bench) continue;
+    const rx = other.x - p.x,
+      rz = other.z - p.z;
+    const ahead = rx * ux + rz * uz;
+    const across = rz * ux - rx * uz;
+    if (ahead <= 0 || ahead >= nearest || Math.abs(across) >= diameter) continue;
+    nearest = ahead;
+    offset = (across > 0 ? -1 : 1) * (diameter * 1.18 - Math.abs(across));
+  }
+  return { x: ux * nearest - uz * offset, z: uz * nearest + ux * offset };
+}
