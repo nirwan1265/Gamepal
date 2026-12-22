@@ -1,3 +1,7 @@
+import { DeckStage } from '@/src/components/DeckStage';
+import { useDealer } from '@/src/components/DeckPrep';
+import { pairsPickup } from '@/src/games/deckPickup';
+import { pairDeck } from '@/src/games/drawpairs/engine';
 import { GameSetup, SetupPlayers, SetupDifficulty, setupStyles } from '@/src/components/GameSetup';
 import { useGameMenu } from '@/src/components/useGameMenu';
 import { soleLeader } from '@/src/arcade/progress';
@@ -43,6 +47,7 @@ type Playback = {
 type DrawSource = Extract<Action, { type: 'draw' }>['source'];
 
 export function DrawPairsTable({ mode }: { mode: Mode }) {
+  const dealerPrep = useDealer(pairDeck);
   const sizes = useCardSizes();
   const { wide } = useWidePlay();
   const dhumbal = mode === 'dhumbal';
@@ -199,18 +204,20 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
 
   function start(nextRound = false) {
     if (pendingDeal.current || pendingMove.current) return;
-    const next = deal(mode, count, nextRound && game ? (game.dealer + 1) % count : count - 1);
-    handOrder.resetDeal();
-    cue('card');
-    pendingDeal.current = next;
-    setDealing(next);
-    if (nextRound) setRound(value => value + 1);
-    else {
-      setScores(Array(count).fill(0));
-      setRound(1);
-    }
-    setSelected([]);
-    setError('');
+    dealerPrep.prepare(pickup(), deck => {
+      const next = deal(mode, count, nextRound && game ? (game.dealer + 1) % count : count - 1, deck);
+      handOrder.resetDeal();
+      cue('card');
+      pendingDeal.current = next;
+      setDealing(next);
+      if (nextRound) setRound(value => value + 1);
+      else {
+        setScores(Array(count).fill(0));
+        setRound(1);
+      }
+      setSelected([]);
+      setError('');
+    });
   }
 
   let showdownOverlay;
@@ -263,7 +270,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
     const matchDone = dhumbal && round === 3;
     const topScore = Math.max(...scores);
     const leaders = scores.flatMap((score, id) => score === topScore ? [id] : []);
-    return <TableResult winnerSeat={matchDone ? leaders.length === 1 ? leaders[0] : undefined : winnerId}>
+    return <TableResult pickup={() => start(!matchDone)} winnerSeat={matchDone ? leaders.length === 1 ? leaders[0] : undefined : winnerId}>
       <ResultPanel title={matchDone
         ? leaders.length > 1 ? `${leaders.map(playerName).join(' & ')} tie the match` : solo && leaders[0] === 0 ? 'You win the match!' : `${playerName(leaders[0])} wins the match!`
         : solo && winnerId === 0 ? `You win round ${round}!` : `${playerName(winnerId)} wins round ${round}`}
@@ -299,19 +306,30 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
           <View style={s.cards}>{cards.map(card => <PlayingCard compact key={card.id} card={card} />)}</View>
         </View>)}
       </ResultDetails>
-      {!matchDone && button('Next round', () => start(true))}
-      {button('Back to setup', () => { if (!pendingDeal.current) setGame(undefined); })}
+      {button(matchDone ? 'Play again' : 'Next round', () => start(!matchDone))}
+      {button('Back to setup', () => { if (!pendingDeal.current) resetTable(); })}
     </TableResult>;
   }
 
   const discarded = moving?.action.type === 'discard' ? new Set(moving.action.ids) : undefined;
+  function pickup() {
+    return game?.winner !== undefined ? pairsPickup(game, playerName) : undefined;
+  }
+
+  function resetTable() {
+    dealerPrep.keep(pickup());
+    setGame(undefined);
+  }
+
+  if (!game && dealerPrep.screen) return dealerPrep.opening;
   if (!game) return <GameSetup title={title} solo={solo} setSolo={setSolo}
     start="Deal cards" onStart={() => start()} error={error}>
     <SetupPlayers solo={solo} count={count} max={6} onChange={setCount} names={names} setNames={setNames} />
     {solo && <SetupDifficulty value={difficulty} onChange={setDifficulty} />}
     <Text style={setupStyles.hint}>{dhumbal ? 'Call before drawing at 5 points or less. Tied or beaten calls cost 25.' : 'Declare Jut when all six cards make three pairs. Wild cards pair with any card.'}</Text>
   </GameSetup>;
-  return <SafeAreaView style={s.shell} edges={['left', 'right', 'bottom']}>
+  return <DeckStage.Provider value={dealerPrep.stage}>
+    <SafeAreaView style={s.shell} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title }} />
     {menu.dialog()}
     {showBoard && <TableScenery />}
@@ -379,8 +397,8 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
       </Animated.View>}
     </View>
     {showdownOverlay}
-    {game && winner !== undefined && results(game, winner)}
-  </SafeAreaView>;
+    {dealerPrep.screen ?? (game && winner !== undefined && results(game, winner))}
+  </SafeAreaView></DeckStage.Provider>;
 }
 
 const s = StyleSheet.create({

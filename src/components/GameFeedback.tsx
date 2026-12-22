@@ -5,10 +5,12 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { Platform } from 'react-native';
 
 type Cue = 'card' | 'chip' | 'dice' | 'piece' | 'spike';
-type Preference = 'sound' | 'vibration';
+type Preference = 'sound' | 'vibration' | 'autoShuffle' | 'skipDeal';
 
-const storageKeys = { sound: 'gamepal.feedback.sound', vibration: 'gamepal.feedback.vibration' };
+const storageKeys = { autoShuffle: 'gamepal.cards.autoShuffle', skipDeal: 'gamepal.cards.skipDeal', sound: 'gamepal.feedback.sound', vibration: 'gamepal.feedback.vibration' };
 const FeedbackContext = createContext<{
+  autoShuffle: boolean;
+  skipDeal: boolean;
   sound: boolean;
   vibration: boolean;
   ready: boolean;
@@ -17,6 +19,8 @@ const FeedbackContext = createContext<{
 } | null>(null);
 
 export function GameFeedback({ children }: { children: ReactNode }) {
+  const [autoShuffle, setAutoShuffle] = useState(false);
+  const [skipDeal, setSkipDeal] = useState(false);
   const [sound, setSound] = useState(false);
   const [vibration, setVibration] = useState(false);
   const [ready, setReady] = useState(false);
@@ -28,9 +32,11 @@ export function GameFeedback({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let mounted = true;
-    AsyncStorage.multiGet([storageKeys.sound, storageKeys.vibration]).then((entries) => {
+    AsyncStorage.multiGet(Object.values(storageKeys)).then((entries) => {
       if (!mounted) return;
       const preferences = new Map(entries);
+      setAutoShuffle(preferences.get(storageKeys.autoShuffle) === 'on');
+      setSkipDeal(preferences.get(storageKeys.skipDeal) === 'on');
       setSound(preferences.get(storageKeys.sound) === 'on');
       setVibration(preferences.get(storageKeys.vibration) === 'on');
     }).catch(() => {}).finally(() => {
@@ -41,8 +47,8 @@ export function GameFeedback({ children }: { children: ReactNode }) {
 
   const setPreference = useCallback((preference: Preference, enabled: boolean) => {
     if (!ready) return;
-    if (preference === 'sound') setSound(enabled);
-    else setVibration(enabled);
+    const setters = { sound: setSound, vibration: setVibration, autoShuffle: setAutoShuffle, skipDeal: setSkipDeal };
+    setters[preference](enabled);
     void AsyncStorage.setItem(storageKeys[preference], enabled ? 'on' : 'off').catch(() => {});
   }, [ready]);
 
@@ -61,7 +67,7 @@ export function GameFeedback({ children }: { children: ReactNode }) {
     }
   }, [card, chip, dice, piece, spike, sound, vibration]);
 
-  return <FeedbackContext.Provider value={{ sound, vibration, ready, setPreference, cue }}>
+  return <FeedbackContext.Provider value={{ autoShuffle, skipDeal, sound, vibration, ready, setPreference, cue }}>
     {children}
   </FeedbackContext.Provider>;
 }

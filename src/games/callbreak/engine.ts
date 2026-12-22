@@ -1,3 +1,4 @@
+import type { Source } from '../deckPrep';
 import { createFlashDeck, shuffleFlashCards, type FlashCard } from '../flash/engine';
 import type { PlayedTrickCard } from '../cardMotion';
 
@@ -6,10 +7,10 @@ const rankOrder = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 
 
 export type PlayedCallBreakCard = PlayedTrickCard;
 
-export function dealCallBreak(random: () => number = Math.random): FlashCard[][] {
-  const deck = shuffleFlashCards(createFlashDeck(), random);
+export function dealCallBreak(random: Source<FlashCard> = Math.random, first = 0): FlashCard[][] {
+  const deck = typeof random === 'function' ? shuffleFlashCards(createFlashDeck(), random) : random;
   return Array.from({ length: 4 }, (_, player) =>
-    sortCallBreakHand(Array.from({ length: 13 }, (_, index) => deck[player + index * 4])),
+    sortCallBreakHand(Array.from({ length: 13 }, (_, index) => deck[(player - first + 4) % 4 + index * 4])),
   );
 }
 

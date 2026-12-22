@@ -3,7 +3,7 @@ import { AccessibilityInfo, Animated } from 'react-native';
 import { PlayingCard } from '@/src/components/PlayingCard';
 import type { FlashCard } from '@/src/games/flash/engine';
 
-export function FlashPeekCard({ card, position, onPeek }: { card?: FlashCard; position: number; onPeek?: () => void }) {
+export function FlashPeekCard({ card, position, onPeek, seat }: { seat: number; card?: FlashCard; position: number; onPeek?: () => void }) {
   const [faceUp, setFaceUp] = useState(!!card);
   const [turn] = useState(() => new Animated.Value(card ? 1 : 0));
 
@@ -42,7 +42,7 @@ export function FlashPeekCard({ card, position, onPeek }: { card?: FlashCard; po
     { perspective: 500 },
     { rotateY: turn.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '90deg', '0deg'] }) },
   ] }}>
-    <PlayingCard dense card={visible} faceDown={!visible}
+    <PlayingCard dense pickupSeat={seat} card={visible} faceDown={!visible}
       label={onPeek ? `Reveal card ${position}` : undefined} onPress={onPeek} />
   </Animated.View>;
 }

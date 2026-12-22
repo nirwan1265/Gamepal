@@ -1,3 +1,7 @@
+import { DeckStage } from '@/src/components/DeckStage';
+import { useDealer } from '@/src/components/DeckPrep';
+import { flashPickup } from '@/src/games/deckPickup';
+import { createFlashDeck } from '@/src/games/flash/engine';
 import { GameSetup, SetupPlayers, SetupDifficulty, SetupOptions, SetupField, setupStyles } from '@/src/components/GameSetup';
 import { useGameMenu } from '@/src/components/useGameMenu';
 import { useCompletedGame } from '@/src/arcade/ProgressProvider';
@@ -35,6 +39,7 @@ type PrivateReview = { seats: number[]; opened: boolean };
 type Playback = { before: FlashRound; after: FlashRound; wager: Wager };
 
 export default function FlashPlayScreen() {
+  const dealerPrep = useDealer(createFlashDeck);
   const { wide, short } = useWidePlay();
   const [playerCount, setPlayerCount] = useState(4);
   const [names, setNames] = useState(Array.from({ length: 17 }, (_, index) => `Player ${index + 1}`));
@@ -166,15 +171,17 @@ export default function FlashPlayScreen() {
     const seats = Array.from({ length: playerCount }, (_, i) => solo
       ? i === 0 ? 'You' : `Computer ${i}`
       : names[i].trim() || `Player ${i + 1}`);
-    const next = createFlashRound(seats, boot, balances, requestedDealer);
-    cue('card');
-    dealRef.current = next;
-    setDealing(next);
-    handOrder.resetDeal();
-    setSideReview(undefined);
-    setBotError('');
-    setBetInput(boot.toString());
-    setMessage(undefined);
+    dealerPrep.prepare(pickup(), deck => {
+      const next = createFlashRound(seats, boot, balances, requestedDealer, deck);
+      cue('card');
+      dealRef.current = next;
+      setDealing(next);
+      handOrder.resetDeal();
+      setSideReview(undefined);
+      setBotError('');
+      setBetInput(boot.toString());
+      setMessage(undefined);
+    });
   }
 
   function beginTurn() {
@@ -224,6 +231,16 @@ export default function FlashPlayScreen() {
     </TableShowdown>;
   }
 
+  function pickup() {
+    return round?.result && flashPickup(round.players, round.winnerId!, dealerPrep.stock(round.players.length * 3));
+  }
+
+  function resetTable() {
+    dealerPrep.keep(pickup());
+    setRound(undefined);
+  }
+
+  if (!round && dealerPrep.screen) return dealerPrep.opening;
   if (!round) return <GameSetup title="Flash table" solo={solo} setSolo={setSolo}
     start="Pay boot &amp; deal" onStart={() => beginRound(false)} error={message}>
     <SetupPlayers solo={solo} count={playerCount} max={17} onChange={changePlayerCount} names={names} setNames={setNames} />
@@ -239,7 +256,7 @@ export default function FlashPlayScreen() {
   if (round.result) {
     const winner = round.result.find(row => row.id === round.winnerId)!;
     const showdown = round.result.filter(row => row.status === 'blind' || row.status === 'seen').length === 2;
-    resultOverlay = <TableResult winnerSeat={winner.id}>
+    resultOverlay = <TableResult pickup={startNextDeal} winnerSeat={winner.id}>
         <ResultPanel title={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`}
           detail={showdown ? `${winner.handLabel} · ${formatChips(round.pot)} pot. ${round.endReason ?? ''}` : `${round.endReason ?? ''} Pot ${formatChips(round.pot)}.`}
           score={`${formatSigned(winner.change)} chips this deal`}>
@@ -263,7 +280,7 @@ export default function FlashPlayScreen() {
           </View>)}
         </ResultDetails>
         <Pressable accessibilityRole="button" style={styles.goldButton} onPress={startNextDeal}><Text style={styles.goldButtonText}>Rotate dealer & deal again</Text></Pressable>
-        <Pressable style={styles.linkButton} onPress={() => setRound(undefined)}><Text style={styles.linkText}>New table</Text></Pressable>
+        <Pressable style={styles.linkButton} onPress={() => resetTable()}><Text style={styles.linkText}>New table</Text></Pressable>
     </TableResult>;
   }
 
@@ -345,7 +362,8 @@ export default function FlashPlayScreen() {
     </Pressable>
   </CardDragGesture>;
 
-  return <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+  return <DeckStage.Provider value={dealerPrep.stage}>
+    <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title: 'Flash table' }} />
     {menu.dialog()}
     <TableScenery />
@@ -361,7 +379,7 @@ export default function FlashPlayScreen() {
           } : undefined}>
           {seated && handOrder.ordered.map((card, index) => {
             const visible = handVisible && revealedIds.includes(card.id);
-            return <FlashPeekCard key={card.id} card={visible ? card : undefined} position={index + 1}
+            return <FlashPeekCard seat={seat.id} key={card.id} card={visible ? card : undefined} position={index + 1}
               onPeek={turnReady && !moving && !visible ? () => seeCard(card.id) : undefined} />;
           })}
         </TableHand>
@@ -419,10 +437,10 @@ export default function FlashPlayScreen() {
         <FlashChip />
       </Animated.View>}
     </View>
-    {resultOverlay}
+    {dealerPrep.screen ?? resultOverlay}
     {showdownOverlay}
     {sideOverlay}
-  </SafeAreaView>;
+  </SafeAreaView></DeckStage.Provider>;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {

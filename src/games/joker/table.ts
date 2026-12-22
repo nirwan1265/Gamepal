@@ -1,3 +1,4 @@
+import type { Source } from '../deckPrep';
 import { dealJokerHands, nextJokerPlayer, removeRankPairs, shuffleJokerCards, type JokerCard, type JokerPair } from './engine';
 export type Player={id:number;name:string;hand:JokerCard[];pairs:number};
 export type JokerDraw = {
@@ -19,7 +20,7 @@ function openingTurn(game: Game): Game {
   return { ...game, current, pendingPair: 'opening', privateReady: false };
 }
 
-export function createJokerGame(names: string[], random = Math.random, humanSeats: readonly number[] = []): Game {
+export function createJokerGame(names: string[], random: Source<JokerCard> = Math.random, humanSeats: readonly number[] = []): Game {
   if (names.length !== 4) throw Error('Joker needs exactly four players.');
   const discardPile: JokerDiscard[] = [];
   const players = dealJokerHands(random).map((hand, id) => {

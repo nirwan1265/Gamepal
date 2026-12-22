@@ -83,6 +83,46 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 ## Handoff log
 
+### 2026-12-22T12:28:47-05:00 — Codex
+
+- Card settings save independent Auto shuffle and Skip animations switches shared across the nine games. Both default off.
+- Verified typecheck, 629 tests, web export and both switches across Marriage and In Between in Chrome. Next, check on physical phones.
+
+### 2026-12-22T12:25:15-05:00 — Codex
+
+- Added a centered Skip deal control for shared deals and In Between posts. Faro weaves end to end, Straight cuts slide across the felt and Charlier cuts pivot vertically.
+- Verified typecheck, 629 tests, web export and tapping Skip deal in Marriage and In Between in Chrome. Next, check the motion on a phone.
+
+### 2026-12-21T23:38:39-05:00 — Codex
+
+- DeckPickupMotion gathers exposed cards at their measured positions and angles, then collects seat packets and turns the stack over before showing shuffle choices. Hidden cards stay face down. See docs/DECK_PREPARATION.md.
+- Verified typecheck, 629 tests, web, iOS and Android exports, and phone-sized Chrome deals across all nine games. Checked end-of-round pickup in Joker, Flash and In Between. Next, check dense Marriage discards and pickup timing on physical phones.
+
+### 2026-12-21T21:49:45-05:00 — Codex
+
+- All nine card games offer shuffle choices on the felt. Next deal or View table → Pick up cards starts face-down pickup using seat IDs and measured card positions. DeckStage keeps CardTable in place through preparation. See docs/DECK_PREPARATION.md.
+- Verified typecheck, 626 tests and web, iOS and Android exports. Chrome checks covered setup and dealing in all nine games, plus live pickup and replay in Flash and In Between. Next, check crowded tables and cut targets on physical phones.
+
+### 2026-12-21T21:13:28-05:00 — Codex
+
+- All nine games show slower pickup, shuffle and cut playback on the selected table. DeckPack uses staged packet paths from deckMotion.ts. CardDealMotion also slows and fans the shared seat deal. The actual deck order is unchanged.
+- Verified typecheck, 626 tests, web, iOS and Android exports. Phone-sized Chrome checks covered all 14 moves in Marriage and Call Break and skipping in Flash. Next, check animation pacing on a physical phone.
+
+### 2026-12-21T20:05:23-05:00 — Codex
+
+- All nine card games share DeckPrep for face-down pickup, four to seven shuffle and cut moves, Auto and sequence reuse. See docs/DECK_PREPARATION.md for session scope and pickup choices when there is no single winner.
+- Verified typecheck, 611 tests, web export and phone-sized Chrome deals across all nine games, including In Between replay. Next, check motion on devices and confirm tie and team pickup preferences.
+
+### 2026-12-21T19:48:14-05:00 — Codex
+
+- Football v18 replaces sideline rebounds and kick-ins with overhead throws. Aim and release Pass or Lob for a short or high throw. Orange restarts automatically. End-line rules stay unchanged.
+- Verified TypeScript, 586 tests and web export. Next, check overhead hand placement and near-side control visibility on phones.
+
+### 2026-12-21T15:04:33-05:00 — Codex
+
+- Football v17 adds net recoil, directional free kicks and three-player walls within 22 units. Ground passes travel faster and receivers can play queued passes first time. D stops on front or side misses and A slides farther.
+- Verified TypeScript, 582 tests and the Expo web export. Next, playtest wall distance, net visibility and the 260 ms one-two window on phones.
+
 ### 2026-12-21T14:52:00-05:00 — Codex
 
 - Gear offers 48 hats with independent fabric and trim colors, and 39 bracelets with left, right or both wrists and a wrist close-up. The 36 new bracelets support separate metal, stone and size choices. All are unlocked. Style links to Hats.
@@ -142,43 +182,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 - Football v8 uses a repeating 2.5-second shot charge, facing-based aim with forward goal assistance, directional curl, loft and ground shots. Holding Shoot slows play and shows the meter and projected arc. Drag to choose a special shot.
 - Verified TypeScript, 489 tests, web, iOS and Android exports, 80 seeded matches and Chrome keyboard and emulated touch controls including swapped sides and a Fire shot. Next, check meter timing and keeper balance on physical phones.
-
-### 2026-12-20T10:39:52-05:00 — Codex
-
-- Football v7 uses a 66 × 40 pitch, 7v7, six seats per dugout and four device-saved formations in match settings. tactics.ts handles marking, runs and pass choices. Double-tap Pass or Lob within 260 ms to lead the runner. Passing trains with stars.
-- Verified TypeScript, 480 tests, all platform exports and 80 seeded matches across the four formations. Chrome checks covered live changes, reload, keyboard and emulated touch through balls. Next, check the tap window, pressing balance and 14-player performance on physical phones.
-
-### 2026-12-20T10:16:33-05:00 — Codex
-
-- Football v6 doubles the playable area to 55 × 32. Updated the turf, formations, entrance, passing and defensive spacing. The camera follows play, frames the goal for shots and pulls back for restarts. Reduce Motion keeps the full pitch visible.
-- Verified TypeScript, 462 tests, web/iOS/Android exports and 75 seeded matches with passing. Chrome checks at 844 × 390 and 667 × 320 covered kickoff, keeper passes, shots, a wing run and a free kick. Next, check camera comfort and rendering speed on physical phones.
-
-### 2026-12-20T09:53:15-05:00 — Codex
-
-- Lowered the Football pitch, seated both dugouts against the far touchline and added a skippable team entrance through the central arch. Controls fade near the ball and hints sit under the clock. Pitch artwork and match positions share pitch.json.
-- Verified TypeScript, 458 tests, web/iOS/Android exports and Chrome phone layouts including tunnel, kickoff, back-pass and seated penalty. Next, check near-side control visibility and entrance timing on physical phones.
-
-### 2026-12-20T09:43:58-05:00 — Codex
-
-- Football v5 adds aimed keeper back-passes, free kicks at the foul spot, green turf and two dugouts. The offender runs off, sits for 5 or 10 seconds of live play and re-enters through an open lane. The opposing keeper wears purple for contrast.
-- Verified TypeScript, 457 tests, web/iOS/Android exports, Chrome keeper and dugout play, and 75 completed scripted matches. Next, check back-pass aiming and the restart pace on physical phones.
-
-### 2026-12-20T09:32:06-05:00 — Codex
-
-- Football v4 slows jogging and carries longer touches through sprint cuts. A slides feet first and D pokes while defending. The shared athlete shader uses a Football-only slide pose.
-- Verified TypeScript, 451 tests, web and native exports, Chrome keyboard play and 75 seeded matches. Scripted attacks still favour blue. Next, test sprint cuts and tackle timing on phones.
-
-### 2026-12-20T09:22:01-05:00 — Codex
-
-- Football v3 adds rolling dribble touches, sprint exposure, directional slide tackles, per-player 5/10-second suspensions and five separate Football skills using outdoor stars. W sprints, A lobs or slides, S passes or switches and D shoots or presses.
-- Verified TypeScript, 448 tests, web and native exports, Chrome skills and keyboard play, and 75 seeded matches. Scripted attacks still heavily favoured blue. Next, test sprint turns and slide timing on phones and tune computer defending.
-
-### 2026-12-20T09:08:05-05:00 — Codex
-
-- Football v2 uses a 5v5 diamond including the keeper. All ten players use Volleyball’s shared contact solver. Updated the pitch signage, formation, catalog and rules.
-- Verified TypeScript, 438 tests, Expo web export, Chrome kickoff, passing and shooting at 844×390 and spacing across 40 seeded matches. The scripted attack outscored the computer 199–48. Next, playtest defender pressure and turning on phones.
-
-### 2026-12-20T08:28:05-05:00 — Codex
-
-- Volleyball v6 charges a special spike every 20 seconds of unpaused play. Normal hits and misses preserve charge. The meter shows percentage and seconds remaining.
-- Verified TypeScript, 434 tests, Expo web export and the countdown through full charge in Chrome at 844×390. Next, check recharge balance during phone rallies.

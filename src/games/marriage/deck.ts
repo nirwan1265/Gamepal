@@ -1,3 +1,4 @@
+import type { Source } from '../deckPrep';
 export const marriageSuits = ['clubs', 'diamonds', 'hearts', 'spades'] as const;
 export const marriageRanks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'] as const;
 
@@ -36,12 +37,12 @@ export function shuffleCards(cards: MarriageCard[], random: () => number = Math.
   return shuffled;
 }
 
-export function dealMarriage(playerCount: number, random: () => number = Math.random, firstSeat = 0): MarriageDeal {
+export function dealMarriage(playerCount: number, random: Source<MarriageCard> = Math.random, firstSeat = 0): MarriageDeal {
   if (!Number.isInteger(playerCount) || playerCount < 2 || playerCount > 5) {
     throw new Error('Marriage supports between 2 and 5 players.');
   }
 
-  const deck = shuffleCards(createMarriageDeck(), random);
+  const deck = typeof random === 'function' ? shuffleCards(createMarriageDeck(), random) : random;
   const hands = Array.from({ length: playerCount }, () => [] as MarriageCard[]);
   let cursor = 0;
 

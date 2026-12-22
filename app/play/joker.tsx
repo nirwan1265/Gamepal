@@ -1,3 +1,7 @@
+import { DeckStage } from '@/src/components/DeckStage';
+import { useDealer } from '@/src/components/DeckPrep';
+import { jokerPickup } from '@/src/games/deckPickup';
+import { createJokerDeck } from '@/src/games/joker/engine';
 import { GameSetup, SetupPlayers, setupStyles } from '@/src/components/GameSetup';
 import { useGameMenu } from '@/src/components/useGameMenu';
 import { useCompletedGame } from '@/src/arcade/ProgressProvider';
@@ -51,6 +55,7 @@ const DEAL_SIZE = 53;
 const cardCount = (count: number) => count === 1 ? '1 card' : `${count} cards`;
 
 export default function JokerScreen() {
+  const dealerPrep = useDealer(createJokerDeck);
   const sizes = useCardSizes();
   const { wide, short } = useWidePlay();
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
@@ -173,20 +178,22 @@ export default function JokerScreen() {
 
   function start() {
     if (pending.current) return;
-    const after = createJokerGame(names.map((name, id) => solo ? id === 0 ? 'You' : `Computer ${id}` : name.trim() || `Player ${id + 1}`), Math.random, solo ? [0] : [0,1,2,3]);
-    const sweep = {
-      label: 'Discarding opening pairs…',
-      flightGroupSize: 2,
-      flights: after.discardPile.flatMap(({ seat, cards }, pairIndex) => cards.map((card, index) => ({
-        from: seatSlot(seat), to: discardSlot(pairIndex*2+index), card, endScale: short ? 0.8 : 1,
-      }))),
-    };
-    play({ phase: 'deal', after, sweep });
-    handOrder.resetDeal();
-    cue('card');
-    setSelectedOwn([]);
-    setMessage(undefined);
-    setBotError('');
+    dealerPrep.prepare(pickup(), deck => {
+      const after = createJokerGame(names.map((name, id) => solo ? id === 0 ? 'You' : `Computer ${id}` : name.trim() || `Player ${id + 1}`), deck, solo ? [0] : [0,1,2,3]);
+      const sweep = {
+        label: 'Discarding opening pairs…',
+        flightGroupSize: 2,
+        flights: after.discardPile.flatMap(({ seat, cards }, pairIndex) => cards.map((card, index) => ({
+          from: seatSlot(seat), to: discardSlot(pairIndex*2+index), card, endScale: short ? 0.8 : 1,
+        }))),
+      };
+      play({ phase: 'deal', after, sweep });
+      handOrder.resetDeal();
+      cue('card');
+      setSelectedOwn([]);
+      setMessage(undefined);
+      setBotError('');
+    });
   }
 
 
@@ -272,6 +279,16 @@ export default function JokerScreen() {
     </TableShowdown>;
   }
 
+  function pickup() {
+    return game?.loserId !== undefined ? jokerPickup(game) : undefined;
+  }
+
+  function resetTable() {
+    dealerPrep.keep(pickup());
+    setGame(undefined);
+  }
+
+  if (!game && dealerPrep.screen) return dealerPrep.opening;
   if (!game && !opening && !dealing) return <GameSetup title="Joker" solo={solo} setSolo={setSolo}
     start="Random shuffle &amp; deal" onStart={start}>
     <SetupPlayers solo={solo} count={4} names={names} setNames={setNames} />
@@ -283,7 +300,7 @@ export default function JokerScreen() {
   if (game?.loserId !== undefined && !opening && !dealing) {
     const loser = game.players[game.loserId];
     const safe = game.players.filter(player => player.id !== loser.id).map(player => player.name);
-    resultOverlay = <TableResult celebrate={!solo || loser.id !== 0}>
+    resultOverlay = <TableResult pickup={start} celebrate={!solo || loser.id !== 0}>
         <ResultPanel title={solo && game.loserId !== 0 ? 'You’re safe!' : `${safe.join(' · ')} are safe`}
           detail={solo && game.loserId === 0 ? 'You have the final Joker.' : `${loser.name} has the final Joker.`}>
           <JokerFace />
@@ -296,7 +313,7 @@ export default function JokerScreen() {
           cells: [{ value: player.pairs }],
         }))} />
         <Pressable accessibilityRole="button" style={s.gold} onPress={start}><Text style={s.goldText}>Shuffle & play again</Text></Pressable>
-        <Pressable style={s.gold} onPress={() => setGame(undefined)}><Text style={s.goldText}>Back to setup</Text></Pressable>
+        <Pressable style={s.gold} onPress={() => resetTable()}><Text style={s.goldText}>Back to setup</Text></Pressable>
     </TableResult>;
   }
 
@@ -320,7 +337,8 @@ export default function JokerScreen() {
   const transfer = manual?.sweep ?? opening?.sweep ?? (drawMotion?.phase === 'draw' ? drawMotion.pull : drawMotion?.phase === 'pair' ? drawMotion.discard : undefined);
   const discards = playback?.after.discardPile ?? table.discardPile;
 
-  return <SafeAreaView style={s.safe} edges={['left', 'right', 'bottom']}>
+  return <DeckStage.Provider value={dealerPrep.stage}>
+    <SafeAreaView style={s.safe} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title: 'Joker table' }} />
     {menu.dialog()}
     <TableScenery />
@@ -436,9 +454,9 @@ export default function JokerScreen() {
       </Animated.View>}
       {transfer && <CardTransfer key={playback?.phase} transfer={transfer} anchors={anchors.current} onComplete={finishTransfer} />}
     </View>
-    {resultOverlay}
+    {dealerPrep.screen ?? resultOverlay}
     {showdownOverlay}
-  </SafeAreaView>;
+  </SafeAreaView></DeckStage.Provider>;
 }
 
 const s = StyleSheet.create({

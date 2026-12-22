@@ -9,6 +9,7 @@ import { presets, type Look } from '../../character/catalog';
 import { program, athlete, vertex, fragment, spriteBatch, spriteVertex } from '../sports/athletes';
 import {
   rules,
+  netStretch,
   shotPlan,
   tacklePose,
   trajectory,
@@ -101,6 +102,7 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
       aim: number,
       preview?: Shot,
       entrance = entranceDuration,
+      reduced = false,
     ) {
       gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -112,6 +114,30 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
       const entering = players !== g.players;
       const b = g.ball,
         f = g.flight;
+      const net = g.net;
+      if (net && !reduced) {
+        // Match the painted 20 x 8 mesh. Flush each family separately
+        // to keep within the shared 224-sprite buffer.
+        const node = (i: number, j: number) => {
+          const z = rules.post * (i / 10 - 1), y = rules.bar * j / 8;
+          const distance = Math.hypot(z - b.z, y - net.height);
+          const pin = Math.min(1, i, 20 - i, j, 8 - j);
+          const x = Math.sign(b.x) * (rules.half + 2 + pin * netStretch(net, distance));
+          return { x: sx(x, z), y: sy(z, y) };
+        };
+        const alpha = 0.86 * Math.max(0, 1 - net.age);
+        for (const vertical of [true, false]) {
+          for (let i = 0; i < (vertical ? 21 : 20); i++) {
+            for (let j = 0; j < (vertical ? 8 : 9); j++) {
+              const a = node(i, j), c = vertical ? node(i, j + 1) : node(i + 1, j);
+              const dx = c.x - a.x, dy = c.y - a.y;
+              disk(a.x + dx / 2, a.y + dy / 2, Math.hypot(dx, dy) * 0.68, 0.031,
+                0.84, 0.98, 1, alpha, Math.atan2(dy, dx));
+            }
+          }
+          flush(l);
+        }
+      }
       for (const p of players) {
         const x = sx(p.x, p.z),
           y = sy(p.z);
@@ -139,11 +165,19 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
           disk(x, y, 0.72, 0.22, p.side ? 0.88 : 0.1, 0.11, p.side ? 0.2 : 0.88, 1);
         }
       }
-      if (g.phase === 'freeKick' || g.phase === 'corner' || g.phase === 'penalty') {
+      if (g.phase === 'throwIn' || g.phase === 'freeKick' || g.phase === 'corner' || g.phase === 'penalty') {
         const x = sx(b.x, b.z),
           y = sy(b.z);
         disk(x, y, 0.75, 0.32, 1, 0.87, 0.16, 1);
         disk(x, y, 0.63, 0.24, 0.08, 0.18, 0.09, 0.9);
+      }
+      if (g.phase === 'freeKick' && g.owner === g.selected && !g.charging) {
+        const yaw = g.players[g.owner].yaw;
+        for (let i = 1; i <= 5; i++) {
+          const d = 0.7 + 0.54 * i;
+          const z = b.z + d * Math.cos(yaw);
+          disk(sx(b.x + d * Math.sin(yaw), z), sy(z), 0.15, 0.095, 1, 0.95, 0.55, 1 - i * 0.12);
+        }
       }
       const recipient = passMarker(g, axis, aim);
       if (recipient) {
@@ -248,7 +282,10 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
         const contactHeight = gather || ready ? b.y : p.diveHeight * rules.bar;
         const scoop = hands * (1 - smooth(0.3, 1.12, contactHeight));
         const extend = Math.max(reach, dive * 0.73);
-        gl.uniform4f(technique, 0.66 * hands, 0.72 * extend, 0, 0);
+        const throwing = g.phase === 'throwIn' && p.id === g.owner;
+        const throwPhase = throwing ? 1 : (p.throwTime ?? 0) / rules.throwRecovery;
+        if (throwPhase) gl.uniform4f(technique, 0.77 * throwPhase, 0.82 * throwPhase, 0, 0);
+        else gl.uniform4f(technique, 0.66 * hands, 0.72 * extend, 0, 0);
         gl.uniform4f(
           savePose,
           -lead * (dive * (1.52 - 0.72 * p.diveHeight) + 0.72 * p.diveHeight * land),
@@ -324,7 +361,10 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
           : p.keeper
             ? 0.54 - 0.68 * extend
             : 0.1 + 0.65 * kick + 0.54 * contact + 0.28 * brace + 0.65 * plant + 0.32 * push;
-        if (sitting) gl.uniform4f(arms, -0.34, -0.34, 1.04, 0.04);
+        if (throwPhase) {
+          const swing = -0.2 - 2.62 * smooth(0, 1, throwPhase);
+          gl.uniform4f(arms, swing, swing, 0.6 * throwPhase, 0.08);
+        } else if (sitting) gl.uniform4f(arms, -0.34, -0.34, 1.04, 0.04);
         else if (air)
           gl.uniform4f(
             arms,
@@ -433,9 +473,9 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
       } else {
         ball(b.x, b.z, 1);
       }
-      if (g.phase === 'goal') {
+      if (net && !reduced) {
         for (let i = 1; i <= 84; i++) {
-          const age = 1.55 - g.delay,
+          const age = net.age,
             s = i % 2 ? 1 : -1;
           const u = 0.22 + Math.abs(Math.sin(i * 74)) * 0.79;
           disk(

@@ -1,6 +1,7 @@
+import { useGameFeedback } from './GameFeedback';
 import { CardBackArt } from '@/src/components/CardBackArt';
-import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Platform, Pressable, Text, StyleSheet, View } from 'react-native';
 import { measureAnchor, type CardAnchor } from './CardTransfer';
 
 export type TableDeal = {
@@ -10,7 +11,16 @@ export type TableDeal = {
   | { totalCards: number; cardsPerSeat?: never; packetSize?: never });
 
 type Point = { x: number; y: number };
-const flight = 300;
+const flight = 410;
+
+export function SkipDeal({ onPress }: { onPress: () => void }) {
+  return <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Skip deal" onPress={onPress}
+      style={{ minHeight: 44, paddingHorizontal: 18, justifyContent: 'center', backgroundColor: '#211a54', borderRadius: 12 }}>
+      <Text style={{ color: 'white', fontWeight: '700' }}>Skip deal</Text>
+    </Pressable>
+  </View>;
+}
 
 export function CardDealMotion({ deal, seats, targets, hand }: {
   deal: TableDeal;
@@ -19,9 +29,17 @@ export function CardDealMotion({ deal, seats, targets, hand }: {
   hand: React.RefObject<CardAnchor | null>;
 }) {
   const { firstSeat = 0, packetSize = 1, onComplete } = deal;
+  const completed = useRef(false);
+  const finish = useCallback(() => {
+    if (completed.current) return;
+    completed.current = true;
+    onComplete();
+  }, [onComplete]);
+  const { skipDeal } = useGameFeedback();
+  useEffect(() => { if (skipDeal) finish(); }, [skipDeal, finish]);
   const count = deal.totalCards ?? seats * Math.ceil(deal.cardsPerSeat / packetSize);
-  const interval = Math.min(105, Math.floor(2050 / count));
-  const duration = (count - 1) * interval + flight;
+  const interval = Math.min(155, Math.floor(3180 / count));
+  const duration = (count - 1) * interval + flight + 150;
   const layer = useRef<CardAnchor>(null);
   const [clock] = useState(() => new Animated.Value(0));
   const [paths, setPaths] = useState<{ start: Point; ends: Point[] }>();
@@ -35,7 +53,7 @@ export function CardDealMotion({ deal, seats, targets, hand }: {
         ...Array.from({ length: seats }, (_, i) => measureAnchor(targets.get(i))),
       ]);
       if (cancelled) return;
-      if (reduced || !root || !source) return onComplete();
+      if (reduced || !root || !source) return finish();
       // The far row can scroll beyond the visible table at crowded tables.
       const ends = destinations.map(box => ({
         x: box ? Math.min(root.w - 12, Math.max(12, box.x + box.w / 2 - root.x)) : root.w / 2,
@@ -44,34 +62,41 @@ export function CardDealMotion({ deal, seats, targets, hand }: {
       setPaths({ start: { x: source.x - root.x, y: source.y - root.y }, ends });
     });
     return () => { cancelled = true; cancelAnimationFrame(frame); };
-  }, [seats, targets, hand, onComplete]);
+  }, [seats, targets, hand, finish]);
 
   useEffect(() => {
     if (!paths) return;
     const motion = Animated.timing(clock, { toValue: duration, duration, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' });
-    motion.start(({ finished }) => { if (finished) onComplete(); });
+    motion.start(({ finished }) => { if (finished) finish(); });
     return () => motion.stop();
-  }, [paths, duration, clock, onComplete]);
+  }, [paths, duration, clock, finish]);
 
-  return <View ref={layer} collapsable={false} pointerEvents="none" testID="table-deal"
-    accessible accessibilityLabel="Dealing cards" style={StyleSheet.absoluteFill}>
+  return <View ref={layer} collapsable={false} pointerEvents="box-none" testID="table-deal"
+    style={StyleSheet.absoluteFill}>
     {paths && Array.from({ length: count }, (_, i) => {
       const { start, ends } = paths;
       const end = ends[(firstSeat + i) % seats];
-      const offset = Math.min(3, Math.floor(i / seats)) * 2;
+      const round = Math.floor(i / seats);
+      const offset = (Math.min(4, round) - 2) * 3;
+      const direction = end.x < start.x ? -1 : 1;
+      const lift = Math.min(36, Math.hypot(end.x - start.x, end.y - start.y) * .14);
       const t = interval * i;
-      const inputRange = [t, t + flight / 2, t + flight];
+      const inputRange = [t, t + flight * .2, t + flight * .5, t + flight * .83, t + flight];
       const track = (...outputRange: number[]) => clock.interpolate({ inputRange, outputRange, extrapolate: 'clamp' });
-      return <Animated.View key={i} style={[styles.card, {
-        opacity: clock.interpolate({ inputRange: [t - 1, t], outputRange: [0, 1], extrapolate: 'clamp' }),
+      return <Animated.View pointerEvents="none" key={i} style={[styles.card, {
+        opacity: clock.interpolate({ inputRange: [t, t + 32], outputRange: [0, 1], extrapolate: 'clamp' }),
         transform: [
-          { translateX: track(start.x, (start.x + end.x) / 2, end.x + offset) },
-          { translateY: track(start.y, (start.y + end.y) / 2 - 16, end.y - offset / 2) },
-          { rotate: clock.interpolate({ inputRange, outputRange: ['-6deg', end.x < start.x ? '-22deg' : '22deg', '5deg'], extrapolate: 'clamp' }) },
-          { scale: track(.7, 1.25, .65) },
+          { translateX: track(start.x, start.x * .84 + end.x * .16, start.x * .4 + end.x * .6,
+            end.x + offset - (end.x - start.x) * .045, end.x + offset) },
+          { translateY: track(start.y, start.y * .84 + end.y * .16 - lift * .55,
+            start.y * .4 + end.y * .6 - lift, end.y - (end.y - start.y) * .045 - 4, end.y - offset / 3) },
+          { rotate: clock.interpolate({ inputRange, outputRange: ['-4deg', direction * 9 + 'deg',
+            direction * 18 + 'deg', offset * 2 + direction * 2 + 'deg', offset * 2 + 'deg'], extrapolate: 'clamp' }) },
+          { scale: track(.8, 1.2, 1.42, .92, .75) },
         ],
       }]}><CardBackArt><View style={styles.inset} /></CardBackArt></Animated.View>;
     })}
+    <SkipDeal onPress={finish} />
   </View>;
 }
 

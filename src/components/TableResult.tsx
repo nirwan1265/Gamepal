@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
+import { CardBackArt } from './CardBackArt';
 import { TableSeatAvatar } from './TableSeatAvatar';
 
 const stars = Array.from({ length: 12 }, (_, index) => {
@@ -21,8 +22,9 @@ export function TableShowdown({ children, label = 'Showdown' }: { children: Reac
   </View>;
 }
 
-export function TableResult({ children, winnerSeat, celebrate = true, surface = 'table' }: {
+export function TableResult({ children, pickup, winnerSeat, celebrate = true, surface = 'table' }: {
   children: ReactNode;
+  pickup?: () => void;
   winnerSeat?: number;
   celebrate?: boolean;
   surface?: 'table' | 'board';
@@ -56,7 +58,16 @@ export function TableResult({ children, winnerSeat, celebrate = true, surface = 
     };
   }, [celebrate, played, progress]);
 
-  if (!open) return <View pointerEvents="box-none" style={styles.reopen}>
+  if (!open) return <View pointerEvents="box-none" style={[styles.reopen, !!pickup && width >= 420 && { right: 54 }]}>
+    {pickup && <Pressable accessibilityRole="button" accessibilityLabel="Pick up cards" onPress={pickup}
+      style={[styles.button, styles.pickup]}>
+      <View style={styles.fan}>
+        {[-1, 0, 1].map(i => <View key={i} style={[styles.back, { left: 7 + 5 * i, transform: [{ rotate: i * 14 + 'deg' }] }]}>
+          <CardBackArt />
+        </View>)}
+      </View>
+      <Text style={styles.buttonText}>Pick up cards</Text>
+    </Pressable>}
     <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={styles.button}>
       <Text style={styles.buttonText}>Show results</Text>
     </Pressable>
@@ -105,7 +116,11 @@ const styles = StyleSheet.create({
   content: { gap: 8 },
   button: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 13, marginLeft: 'auto', borderRadius: 10, backgroundColor: '#F2E5C6' },
   buttonText: { color: '#203A2F', fontSize: 13, fontWeight: '900' },
-  reopen: { position: 'absolute', right: 10, top: 8, zIndex: 40, elevation: 25 },
+  pickup: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFCF52' },
+  fan: { width: 32, height: 26 },
+  back: { position: 'absolute', width: 18, height: 26, borderRadius: 3, overflow: 'hidden',
+    backgroundColor: '#922038', borderWidth: 1.5, borderColor: '#FFF7E4' },
+  reopen: { flexDirection: 'row', gap: 6, position: 'absolute', right: 10, top: 8, zIndex: 40, elevation: 25 },
   burst: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   star: { position: 'absolute', textShadowColor: '#8A6127', textShadowRadius: 5 },
 });

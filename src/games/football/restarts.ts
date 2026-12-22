@@ -126,3 +126,32 @@ export function cornerTarget(g: Match, x: number, z: number) {
   const aim = z * 6;
   return players.sort((a, b) => Math.abs(a.z - aim) - Math.abs(b.z - aim) || x * (b.x - a.x))[0];
 }
+
+// Offer a short outlet and a longer option even when the team was across
+// the pitch. Keep nearby teammates in position and avoid occupied spots.
+export function throwPositions(g: Match, taker: Player) {
+  const b = g.ball;
+  const wing = Math.sign(b.z);
+  for (const p of g.players) {
+    if (p.bench) continue;
+    p.vx = p.vz = p.challengeTime = p.followThrough = p.kick = p.dive = p.gloves = 0;
+    p.wallTime = p.throwTime = 0;
+  }
+  place(taker, b.x, b.z + wing * 0.12, b);
+  const options = g.players
+    .filter(p => p.side === taker.side && p !== taker && !p.keeper && !p.bench && !p.frozen && !p.stun)
+    .sort((a, c) => Math.hypot(a.x - b.x, a.z - b.z) - Math.hypot(c.x - b.x, c.z - b.z));
+  for (const [i, p] of options.slice(0, 2).entries()) {
+    const range = i ? 17 : 8;
+    if (Math.hypot(p.x - b.x, p.z - b.z) <= range && Math.abs(p.z) < width - 1) continue;
+    for (let j = 0; j < 12; j++) {
+      const angle = (j % 2 ? -1 : 1) * (0.85 - Math.floor(j / 2) * 0.15);
+      const x = b.x + range * Math.sin(angle) * (taker.side ? -1 : 1);
+      const z = b.z - wing * range * Math.cos(angle);
+      if (Math.abs(x) > half - 1 || g.players.some(q =>
+        q !== p && !q.bench && Math.hypot(x - q.x, z - q.z) < 1.8)) continue;
+      place(p, x, z, b);
+      break;
+    }
+  }
+}

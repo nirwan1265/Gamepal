@@ -66,7 +66,7 @@ it.each([
   expect(g.flight?.kind).toBe('shot');
   expect(g.flight?.startY).toBeCloseTo(rules.radius + flight.rise!);
 });
-it('does not finish an unreachable cross or turn a touchline rebound into a corner', () => {
+it('does not finish an unreachable cross or turn a touchline exit into a corner', () => {
   const g = corner();
   press(g, 'lob');
   release(g, 'lob');
@@ -77,8 +77,8 @@ it('does not finish an unreachable cross or turn a touchline rebound into a corn
   expect(g.finish).toBeNull();
   Object.assign(g.ball, { x: 0, z: rules.width - 0.01, vz: 20 });
   step(g);
-  expect(g.phase).toBe('play');
-  expect(g.ball.vz).toBeLessThan(0);
+  expect(g.phase).toBe('throwIn');
+  expect(g.corner).toBeNull();
 });
 it('gives a penalty for a foul inside the box and keeps the keeper on the line', () => {
   const g = start();
@@ -228,4 +228,66 @@ it('still controls the cross when Shoot is not pressed', () => {
   advance(g, g.flight!.duration + 0.3);
   expect(g.owner).toBe(target);
   expect(g.finish).toBeNull();
+});
+
+function touchline(wing: number, last: number) {
+  const g = start();
+  g.phase = 'play';
+  g.owner = -1;
+  g.last = last;
+  Object.assign(g.ball, { x: 3, z: wing * (rules.width - 0.04), vx: 6, vz: wing * 12 });
+  step(g);
+  expect(g.phase).toBe('throwIn');
+  expect(g.ball.x).toBeCloseTo(3.02);
+  expect(g.ball.z).toBe(wing * rules.width);
+  expect(g.ball.y).toBe(rules.throwHeight);
+  return g;
+}
+
+it.each([-1, 1])('waits for a manual overhead throw on wing %i', (wing) => {
+  const g = touchline(wing, 7);
+  const clock = g.remaining, taker = g.players[g.owner];
+  expect(taker.side).toBe(0);
+  expect(taker.keeper).toBe(false);
+  expect(g.selected).toBe(taker.id);
+  advance(g, 2);
+  press(g, 'shoot');
+  release(g, 'shoot');
+  expect(g.remaining).toBe(clock);
+  expect(g.phase).toBe('throwIn');
+  press(g, 'lob');
+  release(g, 'lob', 0, true);
+  expect(g.phase).toBe('throwIn');
+  press(g, 'pass');
+  release(g, 'pass');
+  expect(g.flight).toMatchObject({ kind: 'pass', startY: rules.throwHeight });
+  expect(taker.throwTime).toBeGreaterThan(0);
+  expect(taker.kick).toBe(0);
+  const receiver = g.target;
+  expect(receiver).toBeGreaterThan(0);
+  for (let i = 0; i < 180 && g.owner < 0; i++) step(g);
+  expect(g.owner).toBe(receiver);
+  expect(g.phase).toBe('play');
+});
+
+it('lets the computer throw back in after the last touch by a yellow player', () => {
+  const g = touchline(-1, 2);
+  expect(g.players[g.owner].side).toBe(1);
+  press(g, 'pass');
+  release(g, 'pass');
+  expect(g.phase).toBe('throwIn');
+  advance(g, rules.throwDelay + 0.05);
+  expect(g.phase).toBe('play');
+  expect(g.flight?.startY).toBe(rules.throwHeight);
+  expect(Math.abs(g.ball.z)).toBeLessThan(rules.width);
+});
+
+it('offers a longer, higher option with Lob', () => {
+  const g = touchline(1, 12);
+  press(g, 'lob');
+  setHoldTime(g, 1);
+  release(g, 'lob');
+  expect(g.flight?.kind).toBe('lob');
+  expect(g.flight!.end.z).toBeLessThan(rules.width);
+  expect(g.flight!.lift).toBeGreaterThan(1);
 });

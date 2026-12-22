@@ -1,6 +1,8 @@
 # Game rules research
 
-Football uses [Gamepal’s enclosed 7v7 street preset](./FOOTBALL_RULESET.md) with automatic saves, keeper runs and manual distribution, four formations, through balls, first-time finishes, corners, free kicks, penalties, timed suspensions, wall rebounds, shot powers and golden goal. The goal proportions use the [FA small-sided playing area guide](https://www.thefa.com/football-rules-governance/lawsandrules/laws/football-5-5/law-1---the-playing-area) as a reference.
+All nine card games share [Gamepal’s deck preparation and pickup procedure](./DECK_PREPARATION.md).
+
+Football uses [Gamepal’s 7v7 street preset](./FOOTBALL_RULESET.md) with automatic saves, keeper runs and manual distribution, four formations, through balls, first-time finishes, corners, free kicks, penalties, timed suspensions, throw-ins, end-board rebounds, shot powers and golden goal. The goal proportions use the [FA small-sided playing area guide](https://www.thefa.com/football-rules-governance/lawsandrules/laws/football-5-5/law-1---the-playing-area) as a reference.
 
 The footwork draws on [ActiveSG’s dribbling guide](https://www.activesgcircle.gov.sg/learn/football/how-to-dribble-in-football?tab=training_method) and [Howcast’s stepover demonstration](https://www.youtube.com/watch?v=cME8ZKE983U). Glove contact and deflections draw on [England Football’s saving techniques](https://learn.englandfootball.com/articles-and-resources/coaching/resources/2023/Different-saving-actions-for-goalkeepers?q=Goalkeeping). The control gestures, timing, passing assist and catch distances are Gamepal design choices.
 

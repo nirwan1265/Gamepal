@@ -241,3 +241,40 @@ it('knocks the ball free with a tap on D without starting a slide', () => {
   expect(g.ball.vx).toBeGreaterThan(0);
   expect(p.out).toBe(0);
 });
+
+it('plants the standing foot on a front-on miss without fouling', () => {
+  const { g, p, q } = defending();
+  q.yaw = -Math.PI / 2;
+  g.ball.z = 1.8;
+  press(g, bindings.KeyD);
+  expect(p.challengeTime).toBeGreaterThan(0);
+  step(g);
+  expect(p.fouls).toBe(0);
+  expect(p.challengeTime).toBe(0);
+  expect(g.owner).toBe(q.id);
+});
+
+it('forms a midfield-first wall and allows turning around a stationary free kick', () => {
+  const g = start();
+  g.phase = 'play';
+  const red = g.players[rules.teamSize + rules.striker];
+  const taker = g.players[g.owner];
+  Object.assign(taker, { x: 25, z: 2, yaw: Math.PI / 2 });
+  Object.assign(red, { x: 23.77, z: 2, yaw: Math.PI / 2, challengeTime: 0.2, sliding: true });
+  Object.assign(g.ball, { x: 25.65, z: 2 });
+  step(g);
+  expect(g.wall?.map(w => g.players[w.id].role).sort()).toEqual(['attacker', 'midfielder', 'midfielder']);
+  press(g, 'shoot');
+  expect(g.charging).toBe(false);
+  const spot = { x: g.ball.x, z: g.ball.z };
+  for (let i = 0; i < 200; i++) step(g, -1, 0);
+  expect(taker.x).toBeGreaterThan(spot.x);
+  for (const w of g.wall!) expect(g.players[w.id]).toMatchObject(w.to);
+  step(g, 0, 1);
+  expect(taker.z).toBeLessThan(spot.z);
+  expect(g.ball).toMatchObject(spot);
+  press(g, 'shoot', 1);
+  release(g, 'shoot');
+  expect(g.flight?.end.x).toBe(rules.half);
+  expect(g.wall).toBeUndefined();
+});

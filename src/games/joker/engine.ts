@@ -1,3 +1,4 @@
+import type { Source } from '../deckPrep';
 import { createFlashDeck, shuffleFlashCards, type FlashCard } from '../flash/engine';
 
 export type JokerCard = FlashCard | { id: 'joker'; rank: 'JOKER'; suit: 'joker'; deck: 1 };
@@ -8,8 +9,8 @@ export function createJokerDeck(): JokerCard[] {
   return [...createFlashDeck(), { id: 'joker', rank: 'JOKER', suit: 'joker', deck: 1 }];
 }
 
-export function dealJokerHands(random: () => number = Math.random): JokerCard[][] {
-  const deck = shuffleJokerCards(createJokerDeck(), random);
+export function dealJokerHands(random: Source<JokerCard> = Math.random): JokerCard[][] {
+  const deck = typeof random === 'function' ? shuffleJokerCards(createJokerDeck(), random) : random;
   const hands = Array.from({ length: 4 }, () => [] as JokerCard[]);
   deck.forEach((card, index) => hands[index % 4].push(card));
   return hands;

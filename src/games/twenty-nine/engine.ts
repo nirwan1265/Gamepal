@@ -1,3 +1,4 @@
+import type { Source } from '../deckPrep';
 import { createFlashDeck, shuffleFlashCards, type FlashCard } from '../flash/engine';
 import type { PlayedTrickCard } from '../cardMotion';
 
@@ -45,10 +46,12 @@ export type Action29 =
 
 const nextSeat = (seat: number) => (seat + 1) % 4;
 
-export function createRound29(names: string[], dealer: number, scores: [number, number] = [0, 0], random = Math.random): Round29 {
+export const deck29 = () => createFlashDeck().filter(card => cardStrength(card) >= 0);
+
+export function createRound29(names: string[], dealer: number, scores: [number, number] = [0, 0], random: Source<FlashCard> = Math.random): Round29 {
   if (names.length !== 4 || ![0, 1, 2, 3].includes(dealer)) throw new Error('29 needs four seats and a valid dealer.');
   const first = nextSeat(dealer);
-  const deck = shuffleFlashCards(createFlashDeck().filter(card => cardStrength(card) >= 0), random);
+  const deck = typeof random === 'function' ? shuffleFlashCards(deck29(), random) : random;
   const packets = Array.from({ length: 4 }, (_, seat) =>
     deck.filter((_, index) => (first + index) % 4 === seat));
   return {

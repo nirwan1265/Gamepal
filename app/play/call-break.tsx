@@ -1,3 +1,7 @@
+import { DeckStage } from '@/src/components/DeckStage';
+import { useDealer } from '@/src/components/DeckPrep';
+import { callBreakPickup } from '@/src/games/deckPickup';
+import { createFlashDeck } from '@/src/games/flash/engine';
 import { GameSetup, SetupPlayers, SetupDifficulty, SetupField, setupStyles } from '@/src/components/GameSetup';
 import { useGameMenu } from '@/src/components/useGameMenu';
 import { soleLeader } from '@/src/arcade/progress';
@@ -43,6 +47,7 @@ function dealPointsCell(points: number) {
 }
 
 export default function CallBreakScreen() {
+  const dealerPrep = useDealer(createFlashDeck);
   const { wide } = useWidePlay();
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
   const [rateInput, setRateInput] = useState('0');
@@ -143,21 +148,25 @@ export default function CallBreakScreen() {
   }, [menu.paused, dealing, round, botTurn, playback, botError, difficulty, retry, accept]));
 
   function startDeal(dealer = Math.floor(Math.random() * 4), reset = true) {
+    const rate = rateInput.trim().replace(',', '.') || '0';
     if (reset) {
-      const rate = rateInput.trim().replace(',', '.') || '0';
       if (!/^(?:\d{1,6}(?:\.\d{0,2})?|\.\d{1,2})$/.test(rate)) {
         setMessage('Enter 0 to 999,999.99 chips per point, with up to two decimal places.');
         return;
       }
-      setChipsPerPoint(Number(rate));
-      setPreviousDeals([]);
     }
-    setBotError('');
-    cue('card');
-    setDealing(true);
-    setRound(createCallBreakRound(names.map((name,id)=>solo?(id===0?'You':`Computer ${id}`):(name.trim()||`Player ${id+1}`)),dealer));
-    handOrder.resetDeal();
-    setMessage(undefined);
+    dealerPrep.prepare(pickup(), deck => {
+      if (reset) {
+        setChipsPerPoint(Number(rate));
+        setPreviousDeals([]);
+      } else if (round?.result) setPreviousDeals([...previousDeals, round.result]);
+      setBotError('');
+      cue('card');
+      setDealing(true);
+      setRound(createCallBreakRound(names.map((name,id)=>solo?(id===0?'You':`Computer ${id}`):(name.trim()||`Player ${id+1}`)),dealer,deck));
+      handOrder.resetDeal();
+      setMessage(undefined);
+    });
   }
 
 
@@ -169,11 +178,20 @@ export default function CallBreakScreen() {
 
   function nextDeal() {
     if (!round?.result) return;
-    if (dealNumber === DEALS_PER_MATCH) { setRound(undefined); return; }
-    setPreviousDeals([...previousDeals, round.result]);
+    if (dealNumber === DEALS_PER_MATCH) { startDeal(); return; }
     startDeal((round.dealer + 1) % 4, false);
   }
 
+  function pickup() {
+    return round?.result && callBreakPickup(round);
+  }
+
+  function resetTable() {
+    dealerPrep.keep(pickup());
+    setRound(undefined);
+  }
+
+  if (!round && dealerPrep.screen) return dealerPrep.opening;
   if (!round) return <GameSetup title="Call Break" solo={solo} setSolo={setSolo}
     start="Random dealer, shuffle &amp; deal" onStart={() => startDeal()} error={message}>
     <SetupPlayers solo={solo} count={4} names={names} setNames={setNames} />
@@ -199,7 +217,7 @@ export default function CallBreakScreen() {
       : solo && leaders[0].id === 0 ? `You win ${contest}!` : `${leaderNames} wins ${contest}!`;
     const lastTrick = round.history.at(-1);
     const lastWinner = lastTrick && callBreakTrickWinner(lastTrick);
-    resultOverlay = <TableResult winnerSeat={leaders.length === 1 ? leaders[0].id : undefined}>
+    resultOverlay = <TableResult pickup={nextDeal} winnerSeat={leaders.length === 1 ? leaders[0].id : undefined}>
       <ResultPanel title={winnerTitle}
         detail={lastWinner === undefined ? '' : `${round.players[lastWinner].name} took the final trick.`}
         score={`${highest.toFixed(1)} ${matchDone ? 'total points' : 'points this deal'}`}>
@@ -238,6 +256,7 @@ export default function CallBreakScreen() {
           ],
         }))} />}
       <Pressable accessibilityRole="button" style={s.gold} onPress={nextDeal}><Text style={s.goldText}>{matchDone ? 'New match' : 'Rotate dealer & deal again'}</Text></Pressable>
+      {matchDone && <Pressable accessibilityRole="button" style={s.gold} onPress={resetTable}><Text style={s.goldText}>Back to setup</Text></Pressable>}
     </TableResult>;
   }
 
@@ -254,7 +273,7 @@ export default function CallBreakScreen() {
   const instruction = receiver !== undefined ? `${round.players[receiver].name === 'You' ? 'You win' : `${round.players[receiver].name} wins`} the trick.`
     : turnReady ? bidding ? 'Call 1 to 8 tricks.' : 'Tap a legal card or drag it onto the felt.'
     : undefined;
-  const ownTricks = <TrickPile compact={wide} count={viewer!.tricks} anchor={anchor(trickPileAnchor(viewer!.id))} receiving={receiver === viewer!.id} />;
+  const ownTricks = <TrickPile seat={viewer!.id} compact={wide} count={viewer!.tricks} anchor={anchor(trickPileAnchor(viewer!.id))} receiving={receiver === viewer!.id} />;
 
   function canPlayCard(id: string) {
     return turnReady && !bidding && legalIds.has(id);
@@ -272,7 +291,8 @@ export default function CallBreakScreen() {
     return contains(felt, point) && contains(scene, point);
   }
 
-  return <SafeAreaView style={s.safe} edges={['left', 'right', 'bottom']}>
+  return <DeckStage.Provider value={dealerPrep.stage}>
+    <SafeAreaView style={s.safe} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title: 'Call Break table' }} />
     {menu.dialog()}
     <TableScenery />
@@ -310,7 +330,7 @@ export default function CallBreakScreen() {
             status: player.bid === undefined ? 'No call yet' : `Call ${player.bid}`,
           }))}
           currentCardsRef={botTurn ? anchor('hand') : undefined}
-          renderSeatExtra={seat => <TrickPile compact count={round.players[seat.id].tricks} anchor={anchor(trickPileAnchor(seat.id))}
+          renderSeatExtra={seat => <TrickPile seat={seat.id} compact count={round.players[seat.id].tricks} anchor={anchor(trickPileAnchor(seat.id))}
             receiving={receiver === seat.id} />}>
           {bidding ? <FeltChoices title={`Deal ${dealNumber}/${DEALS_PER_MATCH} · ${turnReady ? 'Call 1 to 8 tricks' : turnName} · ♠ Trump`}>
             {turnReady ? Array.from({ length: 8 }, (_, index) => index + 1).map(value => (
@@ -338,8 +358,8 @@ export default function CallBreakScreen() {
       </PlayColumns>
       {transfer && <CardTransfer key={stage} transfer={transfer} anchors={anchors.current} onComplete={onTransferComplete} />}
     </View>
-    {resultOverlay}
-  </SafeAreaView>;
+    {dealerPrep.screen ?? resultOverlay}
+  </SafeAreaView></DeckStage.Provider>;
 }
 
 const s = StyleSheet.create({

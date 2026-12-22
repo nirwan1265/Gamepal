@@ -67,13 +67,15 @@ const guide = [
   'Tap Skills (W) for a stepover. Swipe left for a body feint (Q) or right for a ball roll (R). Aim past the nearest defender.',
   'Swipe Skills up (E) to pass through a defender’s legs to a teammate. Without a clear lane you make a regular pass. Swipe down to cancel.',
   'Tap Pass (S) or Lob (A) to find a teammate. Follow shots in for rebounds off the keeper’s gloves.',
-  'Aim toward a teammate and tap to pass. Hold Pass or Lob to play a through ball.',
+  'Hold Pass or Lob for a through ball. Tap during a pass to play the next ball first time, after the double-tap window.',
   'Double-tap Pass or Lob for a one-two. Hold the second press for a longer return run.',
   'Aim toward your keeper and pass back. Move with the ball, then pass or lob. Your keeper sprints back automatically.',
   'Keep running as you hold Shoot (D). Release near red for a powerful curl. The last quarter takes just 0.1 seconds before the meter resets at one second.',
   'While holding, steer left or right to bend. Add up to loft or down to keep it low. Drag from Shoot or press 1–8 for powers.',
   'Switch (S), tap Tackle (D) for a short poke or Slide (A) feet first for more reach.',
   'Fouls in your box give away a penalty. Elsewhere the other team gets a free kick.',
+  'Turn around the ball with the stick or arrows. Near goal, wait for the wall before passing, lobbing or shooting.',
+  'For a throw-in, aim with the stick or arrows. Pass (S) throws short, Lob (A) throws high. Hold to reach farther.',
   'On corners, aim up or down for a runner. Tap Lob for a high cross or hold for a lower one. Aim right to lead or left to play behind.',
   'Tap Shoot anytime during a cross to hit it first time. Ball height and position decide the finish.',
   'The offender runs to the dugout for 5 seconds of play, then 10 on repeat fouls.',
@@ -83,7 +85,7 @@ function hud(g: Match, ball = { left: 0.5, top: 0.5 }, x = 0, z = 0) {
   const { side, height } = shotDirection(x, z);
   const percent = Math.round((g.charging ? g.charge : passPower(g)) * 100);
   const held = g.charging ? 'shoot' : g.passHold?.kind;
-  const passHint = g.exchange?.destination ? 'One-two' : held === 'lob' ? 'Lob' : 'Pass';
+  const passHint = g.phase === 'throwIn' ? (held === 'lob' ? 'High throw' : 'Short throw') : g.exchange?.destination ? 'One-two' : held === 'lob' ? 'Lob' : 'Pass';
   const direction = side < 0 ? ' left' : side > 0 ? ' right' : '';
   const t = Math.ceil(g.remaining),
     attack = attacking(g),
@@ -99,9 +101,11 @@ function hud(g: Match, ball = { left: 0.5, top: 0.5 }, x = 0, z = 0) {
     if (g.charging) return height + direction + '  ·  ' + percent + '%';
     if (g.passHold) return passHint + '  ·  ' + percent + '%';
     if (g.phase === 'penalty') return attack ? 'Penalty · Aim and shoot' : 'Orange penalty';
+    if (g.phase === 'throwIn') return attack ? 'Throw-in · Aim and pass or lob' : 'Orange throw-in';
     if (g.phase === 'corner') return attack ? 'Corner · Aim and lob or pass' : 'Orange corner';
     if (g.phase === 'freeKick' && g.message === 'Ball out · kick-in') return attack ? 'Your kick-in' : 'Orange kick-in';
-    if (g.phase === 'freeKick') return attack ? 'Your free kick · Pass, lob or shoot' : 'Orange free kick';
+    if (g.wall && g.delay) return 'Wall forming…';
+    if (g.phase === 'freeKick') return attack ? 'Turn with stick · Pass, lob or shoot' : 'Orange free kick';
     if (g.owner === 0) return 'Keeper · Move, pass or lob';
     if (g.attempt) return g.attempt.kind;
     if (attack && canFinish(g)) return 'Shoot for a first-time finish';
@@ -110,7 +114,8 @@ function hud(g: Match, ball = { left: 0.5, top: 0.5 }, x = 0, z = 0) {
     return attack ? g.equipped + ' shot' : 'Defend';
   }
   return {
-    phase: g.phase,
+    phase: g.net ? 'goal' as const : g.phase,
+    forming: !!g.wall && g.delay > 0,
     attack,
     tactic: g.tactic,
     fadeTactics: ball.left < 0.14 && ball.top > 0.28,
@@ -396,7 +401,7 @@ export default function Football() {
             : Math.min(entranceDuration, entrance.current + elapsed);
       }
       if (entering || !drawn || game.phase !== 'kickoff' || game.goals || game.sprint !== lastSprint) {
-        draw.draw(game, field, axis(), depth(), preview.current, entrance.current);
+        draw.draw(game, field, axis(), depth(), preview.current, entrance.current, reducedMotion.current);
         drawn = true;
         lastSprint = game.sprint;
       }
@@ -506,9 +511,9 @@ export default function Football() {
                   press: () => down(a),
                   release: (cancel) => up(a, cancel),
                   disabled:
-                    (board.phase === 'corner' && (!board.attack || (a !== 'pass' && a !== 'lob'))) ||
+                    ((board.phase === 'corner' || board.phase === 'throwIn') && (!board.attack || (a !== 'pass' && a !== 'lob'))) ||
                     (board.phase === 'penalty' && (!board.attack || a !== 'shoot')) ||
-                    (board.phase === 'freeKick' && (!board.attack || a === 'stepOver')) ||
+                    (board.phase === 'freeKick' && (board.forming || !board.attack || a === 'stepOver')) ||
                     ((a === 'lob' || a === 'shoot') && !board.attack && board.tackle),
                   highlight,
                   control:
@@ -538,7 +543,7 @@ export default function Football() {
                                 pad={pad}
                                 width={w}
                                 swapped={swapped}
-                                disabled={paused || board.keeper || board.phase === 'corner'}
+                                disabled={paused || board.forming || board.keeper || board.phase === 'throwIn' || board.phase === 'corner'}
                                 active={board.charging}
                                 tossing={false}
                                 equipped={board.shot}

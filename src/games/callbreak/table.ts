@@ -1,11 +1,12 @@
+import type { Source } from '../deckPrep';
 import {callBreakTrickWinner,dealCallBreak,legalCallBreakCards,scoreCallBreakDeal,type PlayedCallBreakCard} from './engine';
 import type {FlashCard} from '../flash/engine';
 export type Player={id:number;name:string;hand:FlashCard[];bid?:number;tricks:number};
 export type Round={players:Player[];dealer:number;current:number;phase:'bidding'|'playing';trick:PlayedCallBreakCard[];history:PlayedCallBreakCard[][];trickNumber:number;privateReady:boolean;result?:{points:number[];totals:number[]}};
 export type Action={type:'bid';value:number}|{type:'play';id:string};
-export function createCallBreakRound(names:string[],dealer:number,random=Math.random):Round{
+export function createCallBreakRound(names:string[],dealer:number,random: Source<FlashCard>=Math.random):Round{
   if(names.length!==4||!Number.isInteger(dealer)||dealer<0||dealer>3)throw Error('Call Break needs four seats and a valid dealer.');
-  return {players:dealCallBreak(random).map((hand,id)=>({id,name:names[id],hand,tricks:0})),dealer,current:(dealer+1)%4,phase:'bidding',trick:[],history:[],trickNumber:1,privateReady:false};
+  return {players:dealCallBreak(random, (dealer + 1) % 4).map((hand,id)=>({id,name:names[id],hand,tricks:0})),dealer,current:(dealer+1)%4,phase:'bidding',trick:[],history:[],trickNumber:1,privateReady:false};
 }
 export function playCallBreak(g:Round,a:Action,totals=[0,0,0,0]):Round{
   if(g.result)throw Error('Deal finished.');const p=g.players[g.current];

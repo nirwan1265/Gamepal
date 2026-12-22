@@ -1,3 +1,7 @@
+import { DeckStage, usePickupRefs } from '@/src/components/DeckStage';
+import { useDealer } from '@/src/components/DeckPrep';
+import { kittiPickup } from '@/src/games/deckPickup';
+import { createFlashDeck } from '@/src/games/flash/engine';
 import { GameSetup, SetupPlayers, SetupDifficulty, SetupOptions, SetupField, setupStyles } from '@/src/components/GameSetup';
 import { useGameMenu } from '@/src/components/useGameMenu';
 import { useCompletedGame } from '@/src/arcade/ProgressProvider';
@@ -44,6 +48,7 @@ type FinalSummary = { names: string[]; ledgers: number[]; sharedPot: number };
 const GROUP_PREVIEW = { width: 82, height: 76 };
 
 export default function KittiPlayScreen() {
+  const dealerPrep = useDealer(createFlashDeck);
   const { wide, short } = useWidePlay();
   const [playerCount, setPlayerCount] = useState(4);
   const [names, setNames] = useState(Array.from({ length: 5 }, (_, index) => `Player ${index + 1}`));
@@ -179,26 +184,28 @@ export default function KittiPlayScreen() {
     const baseLedgers = preserve ? ledgers.slice(0, playerCount) : Array.from({ length: playerCount }, () => 0);
     const dealer = normalizeSeat(requestedDealer, playerCount);
     const firstSeat = normalizeSeat(dealer + 1, playerCount);
-    const hands = dealKitti(playerCount, Math.random, firstSeat);
-    cue('card');
-    const nextLedgers = baseLedgers.map((value) => value - boot);
-    handOrder.resetDeal();
-    setLedgers(nextLedgers);
-    setFinalSummary(undefined);
-    setBotError('');
-    const nextRound: KittiRound = {
-      players: hands.map((hand, id) => ({ id, name: solo?(id===0?'You':`Computer ${id}`):(names[id].trim() || `Player ${id + 1}`), hand, draft: [], groups: [], status: 'arranging' })),
-      dealer,
-      currentPlayer: firstSeat,
-      boot,
-      pot: carriedPot + boot * playerCount,
-      carriedIn: carriedPot,
-    };
-    dealRef.current = nextRound;
-    setDealing(nextRound);
-    setSplitEdit(undefined);
-    setSelectedIds([]);
-    setMessage(undefined);
+    dealerPrep.prepare(pickup(), deck => {
+      const hands = dealKitti(playerCount, deck, firstSeat);
+      cue('card');
+      const nextLedgers = baseLedgers.map((value) => value - boot);
+      handOrder.resetDeal();
+      setLedgers(nextLedgers);
+      setFinalSummary(undefined);
+      setBotError('');
+      const nextRound: KittiRound = {
+        players: hands.map((hand, id) => ({ id, name: solo?(id===0?'You':`Computer ${id}`):(names[id].trim() || `Player ${id + 1}`), hand, draft: [], groups: [], status: 'arranging' })),
+        dealer,
+        currentPlayer: firstSeat,
+        boot,
+        pot: carriedPot + boot * playerCount,
+        carriedIn: carriedPot,
+      };
+      dealRef.current = nextRound;
+      setDealing(nextRound);
+      setSplitEdit(undefined);
+      setSelectedIds([]);
+      setMessage(undefined);
+    });
   }
 
   function toggleCard(cardId: string) {
@@ -356,7 +363,7 @@ export default function KittiPlayScreen() {
   if (finalSummary) {
     const highest = Math.max(...finalSummary.ledgers);
     const leaders = finalSummary.names.filter((_, id) => finalSummary.ledgers[id] === highest);
-    resultOverlay = <TableResult key="final" winnerSeat={leaders.length === 1 ? finalSummary.names.indexOf(leaders[0]) : undefined}>
+    resultOverlay = <TableResult pickup={() => startDeal()} key="final" winnerSeat={leaders.length === 1 ? finalSummary.names.indexOf(leaders[0]) : undefined}>
         <ResultPanel title={leaders.length > 1 ? `${leaders.join(' & ')} tie for first` : solo && leaders[0] === 'You' ? 'You finish first' : `${leaders[0]} finishes first`}
           detail={finalSummary.sharedPot ? `${formatChips(finalSummary.sharedPot)} from the carry pot was divided equally.` : 'Table settled'}
           score={`${formatSigned(highest)} chips total`} />
@@ -364,12 +371,22 @@ export default function KittiPlayScreen() {
           id, name, highlighted: finalSummary.ledgers[id] === highest,
           cells: [{ value: formatSigned(finalSummary.ledgers[id]), change: finalSummary.ledgers[id] }],
         }))} />
-        <Pressable style={styles.goldButton} accessibilityRole="button" onPress={() => { setFinalSummary(undefined); setRound(undefined); setLedgers([]); }}>
+        <Pressable style={styles.goldButton} accessibilityRole="button" onPress={() => { setFinalSummary(undefined); resetTable(); setLedgers([]); }}>
           <Text style={styles.goldText}>Start a new table</Text>
         </Pressable>
     </TableResult>;
   }
 
+  function pickup() {
+    return round?.result && kittiPickup(round.players, round.result.resolution.winnerId ?? (round.dealer + 1) % round.players.length, dealerPrep.stock(round.players.length * 9));
+  }
+
+  function resetTable() {
+    dealerPrep.keep(pickup());
+    setRound(undefined);
+  }
+
+  if (!round && dealerPrep.screen) return dealerPrep.opening;
   if (!round) return <GameSetup title="Kitti table" solo={solo} setSolo={setSolo}
     start="Pay boot &amp; deal nine cards" onStart={() => startDeal()} error={message}>
     <SetupPlayers solo={solo} count={playerCount} max={5} onChange={setPlayerCount} names={names} setNames={setNames} />
@@ -389,7 +406,7 @@ export default function KittiPlayScreen() {
     const detail = winner
       ? wonByPacking ? 'Everyone else packed.' : resolution.isSalami ? 'Salami · won all three comparisons' : `Won Groups ${roundWinners.map(index => kittiGroupNames[index - 1]).join(' and ')}`
       : `No consecutive winner. ${formatChips(round.pot)} carry into the next deal.`;
-    resultOverlay = <TableResult winnerSeat={winner?.id} celebrate={!!winner}>
+    resultOverlay = <TableResult pickup={nextDeal} winnerSeat={winner?.id} celebrate={!!winner}>
         <ResultPanel title={winner ? solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!` : 'The pot carries!'} detail={detail}
           score={winner ? `${formatSigned(round.pot - round.boot)} chips this deal` : undefined}>
           {resolution.isKitti && <KittiPotStack label={`Carry pot · ${formatChips(round.pot)}`} />}
@@ -460,7 +477,7 @@ export default function KittiPlayScreen() {
       .flatMap((winner, index) => winner === id ? [kittiGroupNames[index]] : []);
     const receiving = collecting && id === comparisonWinner;
     if (!won.length && !receiving) return null;
-    return <TrickPile compact count={won.length} caption={won.join(' · ')}
+    return <TrickPile seat={id} compact count={won.length} caption={won.join(' · ')}
       receiving={receiving} anchor={anchor(`pile:${id}`)} />;
   }
   const tight = short || !wide;
@@ -502,7 +519,8 @@ export default function KittiPlayScreen() {
   const draggedGroup = canArrange ? draft.find(group => group.slot === draggedSlot)?.cards
     : draggedSlot === undefined ? undefined : activePlayer?.groups[draggedSlot];
 
-  return <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+  return <DeckStage.Provider value={dealerPrep.stage}>
+    <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title: 'Kitti table' }} />
     {menu.dialog(round.result && !finalSummary && <Pressable style={styles.quitButton} accessibilityRole="button" onPress={() => { menu.close(); endTable(); }}><Text style={styles.quitText}>Divide pot & view final ledger</Text></Pressable>)}
     <TableScenery />
@@ -554,7 +572,7 @@ export default function KittiPlayScreen() {
                 marginTop:y-22, transform:[{rotate: x<0 ? '-7deg' : x>0 ? '7deg' : '3deg'}]},
                 won && styles.groupDropReady]} accessible={visible}
                 accessibilityLabel={visible ? `${round.players[id].name}, Group ${groupName}` : undefined}>
-                <KittiCardFaces cards={visible ? round.players[id].groups[showing.group] : undefined}
+                <KittiCardFaces angle={x < 0 ? -7 : x > 0 ? 7 : 3} cards={visible ? round.players[id].groups[showing.group] : undefined}
                   cardRef={i => anchor(`show:${id}:${i}`)} />
               </View>;
             })}
@@ -603,20 +621,22 @@ export default function KittiPlayScreen() {
         </View>)}
       </Animated.View>}
     </View>
-    {resultOverlay}
+    {dealerPrep.screen ?? resultOverlay}
     {showdownOverlay}
-  </SafeAreaView>;
+  </SafeAreaView></DeckStage.Provider>;
 }
 
-function KittiCardFaces({ cards, compact, cardRef }: {
+function KittiCardFaces({ cards, compact, cardRef, angle }: {
+  angle?: number;
   cards?: FlashCard[];
   compact?: boolean;
   cardRef?: (index: number) => (node: CardAnchor | null) => void;
 }) {
+  const pickup = usePickupRefs();
   return <View style={styles.groupCards}>{kittiGroupNames.map((_, index) => {
     const card = cards?.[index];
     const red = card?.suit === 'diamonds' || card?.suit === 'hearts';
-    return <View key={index} ref={cardRef?.(index)} collapsable={false} style={[styles.groupCard, !card && styles.emptyCard]}>
+    return <View key={index} ref={card && pickup ? pickup({ card, angle }) : cardRef?.(index)} collapsable={false} style={[styles.groupCard, !card && styles.emptyCard]}>
       {card && <Text style={[styles.cardFace, compact && styles.smallCardFace, red && styles.redInk]}>{card.rank}{'\n'}{suitSymbols[card.suit]}</Text>}
     </View>;
   })}</View>;

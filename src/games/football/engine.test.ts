@@ -60,15 +60,15 @@ describe('street football', () => {
       expect(g.goals).toBe(score);
     }
   });
-  it('lets the ball travel through the expanded wings before bouncing off the new walls', () => {
+  it('awards a throw when the diagonal crosses the touchline just before the end line', () => {
     const g = loose();
     Object.assign(g.ball, { x: rules.half - 7.5, z: rules.width - 4, vx: 16, vz: 9 });
     advance(g, 24);
     expect(g.ball.x).toBeGreaterThan(33);
     expect(g.ball.z).toBeGreaterThan(20);
     advance(g, 75);
-    expect(g.ball.vx).toBeLessThan(0);
-    expect(g.ball.vz).toBeLessThan(0);
+    expect(g.phase).toBe('throwIn');
+    expect(g.ball.x).toBeCloseTo(rules.half - 7.5 + 4 * 16 / 9);
     expect(g.score).toEqual([0, 0]);
   });
   it('starts with six runners and a keeper apiece, waiting for the opening touch', () => {
@@ -268,7 +268,7 @@ describe('street football', () => {
       }
     }
   });
-  it('keeps wide and high shots in play and rebounds off the side boards', () => {
+  it('keeps wide and high misses in play but awards throws at the sideline', () => {
     for (const change of [{ z: 7 }, { y: rules.bar + 1 }]) {
       const g = loose();
       Object.assign(g.ball, change);
@@ -279,7 +279,7 @@ describe('street football', () => {
     const g = loose();
     Object.assign(g.ball, { x: 0, z: rules.width - 0.04, vz: 12 });
     step(g);
-    expect(g.ball.vz).toBeLessThan(0);
+    expect(g.phase).toBe('throwIn');
   });
   it('hands kickoff to the conceding side, pauses the clock and restarts automatically', () => {
     const g = loose();
@@ -333,4 +333,20 @@ describe('street football', () => {
     }
     expect(play()).toEqual(play());
   });
+});
+
+it.each([-1, 1])('stretches the net and rebounds into the goal at end %i', (side) => {
+  const g = loose();
+  g.ball.x *= side;
+  g.ball.vx *= side;
+  g.ball.y = 2;
+  step(g);
+  expect(g.net?.age).toBe(0);
+  advance(g, 22);
+  expect(side * g.ball.x).toBeGreaterThan(rules.half + 2);
+  advance(g, 100);
+  expect(side * g.ball.x).toBeLessThan(rules.half + 2);
+  expect(g.ball.y).toBe(rules.radius);
+  advance(g, 80);
+  expect(g.net).toBeUndefined();
 });

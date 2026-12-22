@@ -2,6 +2,46 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-20T10:39:52-05:00 — Codex
+
+- Football v7 uses a 66 × 40 pitch, 7v7, six seats per dugout and four device-saved formations in match settings. tactics.ts handles marking, runs and pass choices. Double-tap Pass or Lob within 260 ms to lead the runner. Passing trains with stars.
+- Verified TypeScript, 480 tests, all platform exports and 80 seeded matches across the four formations. Chrome checks covered live changes, reload, keyboard and emulated touch through balls. Next, check the tap window, pressing balance and 14-player performance on physical phones.
+
+### 2026-12-20T10:16:33-05:00 — Codex
+
+- Football v6 doubles the playable area to 55 × 32. Updated the turf, formations, entrance, passing and defensive spacing. The camera follows play, frames the goal for shots and pulls back for restarts. Reduce Motion keeps the full pitch visible.
+- Verified TypeScript, 462 tests, web/iOS/Android exports and 75 seeded matches with passing. Chrome checks at 844 × 390 and 667 × 320 covered kickoff, keeper passes, shots, a wing run and a free kick. Next, check camera comfort and rendering speed on physical phones.
+
+### 2026-12-20T09:53:15-05:00 — Codex
+
+- Lowered the Football pitch, seated both dugouts against the far touchline and added a skippable team entrance through the central arch. Controls fade near the ball and hints sit under the clock. Pitch artwork and match positions share pitch.json.
+- Verified TypeScript, 458 tests, web/iOS/Android exports and Chrome phone layouts including tunnel, kickoff, back-pass and seated penalty. Next, check near-side control visibility and entrance timing on physical phones.
+
+### 2026-12-20T09:43:58-05:00 — Codex
+
+- Football v5 adds aimed keeper back-passes, free kicks at the foul spot, green turf and two dugouts. The offender runs off, sits for 5 or 10 seconds of live play and re-enters through an open lane. The opposing keeper wears purple for contrast.
+- Verified TypeScript, 457 tests, web/iOS/Android exports, Chrome keeper and dugout play, and 75 completed scripted matches. Next, check back-pass aiming and the restart pace on physical phones.
+
+### 2026-12-20T09:32:06-05:00 — Codex
+
+- Football v4 slows jogging and carries longer touches through sprint cuts. A slides feet first and D pokes while defending. The shared athlete shader uses a Football-only slide pose.
+- Verified TypeScript, 451 tests, web and native exports, Chrome keyboard play and 75 seeded matches. Scripted attacks still favour blue. Next, test sprint cuts and tackle timing on phones.
+
+### 2026-12-20T09:22:01-05:00 — Codex
+
+- Football v3 adds rolling dribble touches, sprint exposure, directional slide tackles, per-player 5/10-second suspensions and five separate Football skills using outdoor stars. W sprints, A lobs or slides, S passes or switches and D shoots or presses.
+- Verified TypeScript, 448 tests, web and native exports, Chrome skills and keyboard play, and 75 seeded matches. Scripted attacks still heavily favoured blue. Next, test sprint turns and slide timing on phones and tune computer defending.
+
+### 2026-12-20T09:08:05-05:00 — Codex
+
+- Football v2 uses a 5v5 diamond including the keeper. All ten players use Volleyball’s shared contact solver. Updated the pitch signage, formation, catalog and rules.
+- Verified TypeScript, 438 tests, Expo web export, Chrome kickoff, passing and shooting at 844×390 and spacing across 40 seeded matches. The scripted attack outscored the computer 199–48. Next, playtest defender pressure and turning on phones.
+
+### 2026-12-20T08:28:05-05:00 — Codex
+
+- Volleyball v6 charges a special spike every 20 seconds of unpaused play. Normal hits and misses preserve charge. The meter shows percentage and seconds remaining.
+- Verified TypeScript, 434 tests, Expo web export and the countdown through full charge in Chrome at 844×390. Next, check recharge balance during phone rallies.
+
 ### 2026-12-20T03:08:27-05:00 — Codex
 
 - Volleyball v5 resolves player movement through `src/games/playerContact.ts` before ball contact. Teammates brake head-on and slide at an angle. Doubles setters clear the attack lane. Football does not use this yet.

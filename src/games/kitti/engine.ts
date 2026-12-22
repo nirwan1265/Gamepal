@@ -1,3 +1,4 @@
+import type { Source } from '../deckPrep';
 import { compareFlashHands, createFlashDeck, rankFlashHand, shuffleFlashCards, type FlashCard, type FlashSequenceRule } from '../flash/engine';
 
 export type KittiGroups = [FlashCard[], FlashCard[], FlashCard[]];
@@ -10,11 +11,11 @@ export type KittiResolution = {
 
 export const kittiGroupNames = ['A', 'B', 'C'] as const;
 
-export function dealKitti(playerCount: number, random: () => number = Math.random, firstSeat = 0): FlashCard[][] {
+export function dealKitti(playerCount: number, random: Source<FlashCard> = Math.random, firstSeat = 0): FlashCard[][] {
   if (!Number.isInteger(playerCount) || playerCount < 2 || playerCount > 5) {
     throw new Error('Kitti supports between 2 and 5 players.');
   }
-  const deck = shuffleFlashCards(createFlashDeck(), random);
+  const deck = typeof random === 'function' ? shuffleFlashCards(createFlashDeck(), random) : random;
   return Array.from({ length: playerCount }, (_, playerIndex) =>
     Array.from({ length: 9 }, (_, cardIndex) =>
       deck[(playerIndex - firstSeat + playerCount) % playerCount + cardIndex * playerCount]),

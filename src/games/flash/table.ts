@@ -1,3 +1,4 @@
+import type { Source } from '../deckPrep';
 import {compareFlashHands,dealFlash,flashHandLabels,legalBetRange,rankFlashHand,type FlashCard,type FlashSequenceRule} from './engine';
 export type PlayerStatus='blind'|'seen'|'folded'|'out';
 export type FlashPlayer={id:number;name:string;hand:FlashCard[];status:PlayerStatus;balance:number;roundStartBalance:number;contribution:number;revealed?:string[]};
@@ -8,9 +9,9 @@ export type FlashRound={players:FlashPlayer[];dealer:number;currentPlayer:number
 export type FlashAction={type:'see'; id?:string}|{type:'bet';amount:number}|{type:'fold'}|{type:'show'}|
   {type:'side-show'}|{type:'answer-side-show'; accept:boolean};
 export function findSeat(ids:number[],from:number,include=false){const sorted=[...ids].sort((a,b)=>a-b);return include&&sorted.includes(from)?from:sorted.find(id=>id>from)??sorted[0];}
-export function createFlashRound(names:string[],boot:number,balances=names.map(()=>0),dealer=names.length-1,random=Math.random):FlashRound{
+export function createFlashRound(names:string[],boot:number,balances=names.map(()=>0),dealer=names.length-1,random: Source<FlashCard>=Math.random):FlashRound{
   if(!Number.isSafeInteger(boot)||boot<1)throw Error('Choose a positive whole-number boot.');
-  const hands=dealFlash(names.length,random);
+  const hands=dealFlash(names.length,random,(dealer+1)%names.length);
   return {players:names.map((name,id)=>({id,name,hand:hands[id],status:'blind',balance:(balances[id]??0)-boot,roundStartBalance:balances[id]??0,contribution:boot})),dealer,currentPlayer:(dealer+1)%names.length,pot:boot*names.length,currentStake:boot,turnReady:false,turns:0};
 }
 

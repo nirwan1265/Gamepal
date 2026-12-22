@@ -380,7 +380,34 @@ describe.each(['pass', 'lob'] as const)('%s gestures', (action) => {
     expect(g.exchange).toBeNull();
     expect(g.flight).toBeNull();
   });
-  it('ignores late, mixed and cancelled taps and protects back-passes', () => {
+  it('plays a new pass on the first tick of receipt outside the double-tap window', () => {
+    const g = setup();
+    for (let i = 0; i < 33; i++) step(g);
+    expect(g.owner).toBe(-1);
+    press(g, action, -1, 0);
+    release(g, action);
+    expect(g.queuedPass?.receiver).toBe(5);
+    for (let i = 0; i < 200 && g.last === 3; i++) step(g);
+    expect(g.last).toBe(5);
+    expect(g.flight?.kind).toBe(action);
+    expect(g.owner).toBe(-1);
+    expect(g.queuedPass).toBeUndefined();
+  });
+  it('drops a queued first-touch pass on interception', () => {
+    const g = setup();
+    press(g, action === 'pass' ? 'lob' : 'pass');
+    release(g, action === 'pass' ? 'lob' : 'pass');
+    const defender = g.players[9];
+    defender.frozen = 0;
+    for (let i = 0; i < 200 && g.owner < 0; i++) {
+      Object.assign(defender, { x: g.ball.x, z: g.ball.z });
+      step(g);
+    }
+    expect(g.owner).toBe(9);
+    expect(g.queuedPass).toBeUndefined();
+    expect(g.flight).toBeNull();
+  });
+  it('skips one-twos for late, mixed and cancelled taps and protects back-passes', () => {
     const g = setup();
     press(g, action === 'lob' ? 'pass' : 'lob');
     expect(g.exchange).toBeNull();
@@ -434,7 +461,7 @@ it('prioritizes direction and picks the nearest teammate in that direction', () 
   }
 });
 
-it('plays an empty lane to the kick-in when the pass crosses the sideline', () => {
+it('concedes a throw-in in an empty lane when the pass crosses the sideline', () => {
   const g = start();
   g.phase = 'play';
   const p = g.players[g.owner];
@@ -447,6 +474,6 @@ it('plays an empty lane to the kick-in when the pass crosses the sideline', () =
   expect(g.target).toBe(-1);
   expect(g.flight?.end).toEqual(marker);
   for (let tick = 0; tick < 60 && g.phase === 'play'; tick++) step(g);
-  expect(g.phase).toBe('freeKick');
+  expect(g.phase).toBe('throwIn');
   expect(g.players[g.owner].side).toBe(1);
 });

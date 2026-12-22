@@ -1,3 +1,7 @@
+import { DeckStage } from '@/src/components/DeckStage';
+import { useDealer } from '@/src/components/DeckPrep';
+import { betweenPickup } from '@/src/games/deckPickup';
+import { createFlashDeck } from '@/src/games/flash/engine';
 import { GameSetup, SetupPlayers, SetupDifficulty, SetupOptions, SetupField, setupStyles } from '@/src/components/GameSetup';
 import { useGameMenu } from '@/src/components/useGameMenu';
 import { soleLeader } from '@/src/arcade/progress';
@@ -22,6 +26,7 @@ import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 type WagerPlayback = { before: Table; after: Table; result: WagerResult };
 
 export default function InBetween() {
+  const dealerPrep = useDealer(createFlashDeck);
   const [count, setCount] = useState(4);
   const [boot, setBoot] = useState('5');
   const [doublePost, setDoublePost] = useState(false);
@@ -36,6 +41,7 @@ export default function InBetween() {
   const [playback, setPlayback] = useState<WagerPlayback>();
   const pending = useRef<WagerPlayback | undefined>(undefined);
   const lastAccepted = useRef<Table | undefined>(undefined);
+  const awaitingShuffle = !!table?.result && table.turn === table.names.length - 1 && table.round < preset.rounds;
   const botTurn = !!table && !table.ended && solo && actor(table) !== 0;
 
   useCompletedGame('in-between', solo, table?.ended && table.round === preset.rounds && table.turn === table.names.length - 1 && table.result
@@ -67,17 +73,26 @@ export default function InBetween() {
   }, []);
 
   const nextTurn = useCallback((before: Table) => {
+    if (before.turn === before.names.length - 1 && before.round < preset.rounds) {
+      dealerPrep.prepare(betweenPickup(before), deck => {
+        setTable(advance(before, deck));
+        setDealt(false);
+        setWager(String(before.boot));
+        setError('');
+      });
+      return;
+    }
     const next = advance(before);
     setTable(current => current === before ? next : current);
     setDealt(false);
     setWager(String(next.boot));
     setError('');
-  }, []);
+  }, [dealerPrep.prepare]);
 
   useFocusEffect(useCallback(() => () => completeWager(), [completeWager]));
 
   useFocusEffect(useCallback(() => {
-    if (menu.paused || !table || !botTurn || !dealt || playback || error) return;
+    if (awaitingShuffle || dealerPrep.screen || menu.paused || !table || !botTurn || !dealt || playback || error) return;
     const timer = setTimeout(() => {
       try {
         if (table.result) nextTurn(table);
@@ -87,7 +102,7 @@ export default function InBetween() {
       }
     }, table.result ? 1400 : 700);
     return () => clearTimeout(timer);
-  }, [menu.paused, acceptWager, botTurn, dealt, difficulty, error, nextTurn, playback, table]));
+  }, [awaitingShuffle, dealerPrep.screen, menu.paused, acceptWager, botTurn, dealt, difficulty, error, nextTurn, playback, table]));
 
   function action(fn: () => void) {
     try {
@@ -110,17 +125,31 @@ export default function InBetween() {
     const names = Array.from({ length: n }, (_, index) => solo
       ? index === 0 ? 'You' : `Computer ${index}`
       : `Player ${index + 1}`);
-    const next = start(names, Number(boot), doublePost);
-    setWagered(0);
-    setTable(next);
-    setWager(String(next.boot));
-    setDealt(false);
+    const amount = Number(boot);
+    if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000) throw new Error('Choose a whole boot from 1–1000.');
+    dealerPrep.prepare(pickup(), deck => {
+      const next = start(names, amount, doublePost, deck);
+      setWagered(0);
+      setTable(next);
+      setWager(String(next.boot));
+      setDealt(false);
+    });
   }
 
   function endTable(current: Table) {
     if (!pending.current) setTable(value => value === current ? finish(current) : value);
   }
 
+  function pickup() {
+    return table && betweenPickup(table);
+  }
+
+  function resetTable() {
+    dealerPrep.keep(pickup());
+    setTable(undefined);
+  }
+
+  if (!table && dealerPrep.screen) return dealerPrep.opening;
   if (!table) return <GameSetup title="In Between" solo={solo} setSolo={setSolo}
     start="Shuffle &amp; start table" onStart={() => action(startTable)} error={error}>
     <SetupPlayers solo={solo} count={count} max={preset.maxPlayers} onChange={setCount} />
@@ -136,7 +165,7 @@ export default function InBetween() {
   if (table.ended) {
     const topScore = Math.max(...table.ledger);
     const leaders = table.names.filter((_, id) => table.ledger[id] === topScore);
-    resultOverlay = <TableResult winnerSeat={leaders.length === 1 ? table.ledger.indexOf(topScore) : undefined} celebrate={leaders.length === 1}>
+    resultOverlay = <TableResult pickup={startTable} winnerSeat={leaders.length === 1 ? table.ledger.indexOf(topScore) : undefined} celebrate={leaders.length === 1}>
         <ResultPanel title={solo && leaders.length === 1 && table.ledger[0] === topScore ? 'You win!' : `${leaders.join(' & ')} ${leaders.length > 1 ? 'tie' : 'wins'}!`}
           detail="Final standings after the remaining pot was shared."
           score={`${topScore >= 0 ? '+' : ''}${topScore.toFixed(2)} chips`} />
@@ -147,7 +176,8 @@ export default function InBetween() {
           highlighted: table.ledger[id] === topScore,
           cells: [{ value: `${table.ledger[id] > 0 ? '+' : ''}${table.ledger[id].toFixed(2)}`, change: table.ledger[id] }],
         }))} />
-        {button('New table', () => setTable(undefined))}
+        {button('Play again', startTable)}
+        {button('New table', () => resetTable())}
     </TableResult>;
   }
 
@@ -165,7 +195,8 @@ export default function InBetween() {
   const amount = Number(wager);
   const validWager = Number.isSafeInteger(amount) && amount >= table.boot && amount <= table.pot;
 
-  return <SafeAreaView style={s.page} edges={['left', 'right', 'bottom']}>
+  return <DeckStage.Provider value={dealerPrep.stage}>
+    <SafeAreaView style={s.page} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title: 'In Between' }} />
     {menu.dialog(!table.ended && ((!botTurn && !playback && !table.result && table.turn === 0) || (botTurn && !playback)) && button('Split pot & view results', () => { menu.close(); endTable(table); }))}
     <TableScenery />
@@ -182,7 +213,7 @@ export default function InBetween() {
       </WagerDock>}
       feltActions={canBet && !canWager ? <FeltChoices title={spreadOpen ? 'Pot below the minimum wager' : 'No rank between the posts'}>
         <TableAction rail label="Pass" hint="Pass this turn" onPress={() => acceptWager(table, 0)} />
-      </FeltChoices> : table.result && !botTurn && !table.ended
+      </FeltChoices> : table.result && (!botTurn || awaitingShuffle) && !table.ended
         ? <FeltChoices><TableAction rail label="Continue" emphasized onPress={() => nextTurn(table)} /></FeltChoices> : undefined}
       onDealt={postsDealt} onSettled={completeWager}>
       {!table.ended && <TurnPanel player={turnName} instruction={`${roundStatus} · Post costs ${table.doublePost ? '2×' : '1×'}`}>
@@ -197,8 +228,8 @@ export default function InBetween() {
         <Text>{player}</Text><Text>{table.ledger[id].toFixed(2)} chips</Text>
       </View>)}
     </InBetweenFelt>
-    {resultOverlay}
-  </SafeAreaView>;
+    {dealerPrep.screen ?? resultOverlay}
+  </SafeAreaView></DeckStage.Provider>;
 }
 
 const s = StyleSheet.create({

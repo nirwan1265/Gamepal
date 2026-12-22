@@ -47,7 +47,7 @@ export function JokerDiscards({ pairs, visible, anchor, mini }: {
           marginTop:-height/2,flexDirection:'row',transform:[{rotate:`${angle}deg`}]}}>
           {cards.map((card,j) => <View key={j} ref={anchor(i*2+j)} collapsable={false}
             style={{width,height,transform:[{rotate:j?'4deg':'-3deg'}]}}>
-            {i < visible && <PlayingCard compact mini={mini} card={card}/>}
+            {i < visible && <PlayingCard pickupAngle={angle + (j ? 4 : -3)} compact mini={mini} card={card}/>}
           </View>)}
         </View>;
       })}

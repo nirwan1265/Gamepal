@@ -1,3 +1,4 @@
+import type { Source } from '../deckPrep';
 import {dealMarriage,shuffleCards,type MarriageCard as Card} from './deck';
 import {DUBLI_TO_SEE,DUBLI_TO_WIN,splitDubliPairs,replaceFinalGroupCard,validateOpeningGroup,validateFinalGroup,type OpeningGroupKind,type FinalGroupKind} from './rules';
 import {DUBLI_WIN_BONUS,scorePlayerMaal,settleRound,type SettlementRow} from './scoring';
@@ -21,7 +22,7 @@ export type MarriageAction = MarriageGroupAction
   | { type: 'draw'; source: 'stock' | 'discard' }
   | { type: 'discard'; id: string }
   | { type: 'win'; id?: string };
-export function createRound(names:string[],random=Math.random, firstPlayer=0):Round{
+export function createRound(names:string[],random: Source<Card>=Math.random, firstPlayer=0):Round{
   const deal=dealMarriage(names.length,random,firstPlayer);
   return {players:deal.hands.map((hand,id)=>({id,name:names[id],hand,dealtCardIds:hand.map(c=>c.id),openingGroups:[],finalGroups:[],hasSeenMaal:false,hasDrawnOnce:false})),stock:deal.stock,discardPile:[deal.firstDiscard],currentPlayer:firstPlayer,firstPlayer,handVisible:false,hasDrawn:false};
 }

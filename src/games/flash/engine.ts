@@ -1,3 +1,4 @@
+import type { Source } from '../deckPrep';
 import type { MarriageRank, MarriageSuit } from '@/src/games/marriage/deck';
 
 export type FlashCard = {
@@ -50,16 +51,15 @@ export function shuffleFlashCards(cards: FlashCard[], random: () => number = Mat
   return shuffled;
 }
 
-export function dealFlash(playerCount: number, random: () => number = Math.random): FlashCard[][] {
+export function dealFlash(playerCount: number, random: Source<FlashCard> = Math.random, first = 0): FlashCard[][] {
   if (!Number.isInteger(playerCount) || playerCount < 2 || playerCount > 17) {
     throw new Error('Flash supports between 2 and 17 players with one 52-card deck.');
   }
-  const deck = shuffleFlashCards(createFlashDeck(), random);
-  return Array.from({ length: playerCount }, (_, playerIndex) => [
-    deck[playerIndex],
-    deck[playerIndex + playerCount],
-    deck[playerIndex + playerCount * 2],
-  ]);
+  const deck = typeof random === 'function' ? shuffleFlashCards(createFlashDeck(), random) : random;
+  return Array.from({ length: playerCount }, (_, seat) => {
+    const i = (seat - first + playerCount) % playerCount;
+    return [deck[i], deck[i + playerCount], deck[i + playerCount * 2]];
+  });
 }
 
 export function rankFlashHand(cards: FlashCard[], sequenceRule: FlashSequenceRule = 'a23-high'): RankedFlashHand {

@@ -1,3 +1,7 @@
+import { DeckStage } from '@/src/components/DeckStage';
+import { useDealer } from '@/src/components/DeckPrep';
+import { pickup29 } from '@/src/games/deckPickup';
+import { deck29 } from '@/src/games/twenty-nine/engine';
 import { GameSetup, SetupPlayers, SetupOptions, setupStyles } from '@/src/components/GameSetup';
 import { useGameMenu } from '@/src/components/useGameMenu';
 import { useCompletedGame } from '@/src/arcade/ProgressProvider';
@@ -43,6 +47,7 @@ function Button({ label, press, selected, primary }: {
 }
 
 export default function TwentyNineScreen() {
+  const dealerPrep = useDealer(deck29);
   const { wide } = useWidePlay();
   const initialSolo = useInitialSolo();
   const [solo, setSolo] = useState(initialSolo);
@@ -134,15 +139,27 @@ export default function TwentyNineScreen() {
 
   function start(next?: Round29) {
     const names = solo ? ['You', 'Computer 1', 'Your partner', 'Computer 2'] : ['Player 1', 'Player 2', 'Player 3', 'Player 4'];
-    setDealing(true);
-    setRound(createRound29(names, next ? (next.dealer + 1) % 4 : Math.floor(Math.random() * 4), next?.scores));
-    setDeal(current => next ? current + 1 : 1);
-    setSelectedBid(undefined);
-    setProblem(undefined);
-    handOrder.resetDeal();
-    cue('card');
+    dealerPrep.prepare(pickup(), deck => {
+      setDealing(true);
+      setRound(createRound29(names, next ? (next.dealer + 1) % 4 : Math.floor(Math.random() * 4), next?.scores, deck));
+      setDeal(current => next ? current + 1 : 1);
+      setSelectedBid(undefined);
+      setProblem(undefined);
+      handOrder.resetDeal();
+      cue('card');
+    });
   }
 
+  function pickup() {
+    return round?.result && pickup29(round);
+  }
+
+  function resetTable() {
+    dealerPrep.keep(pickup());
+    setRound(undefined);
+  }
+
+  if (!round && dealerPrep.screen) return dealerPrep.opening;
   if (!round || !viewer) return <GameSetup title="29" solo={solo} setSolo={setSolo}
     start="Shuffle and deal" onStart={() => start()}>
     <SetupPlayers solo={solo} count={4} />
@@ -157,7 +174,7 @@ export default function TwentyNineScreen() {
   const matchTeam = result?.matchWinner;
   const winningTeam = matchTeam ?? (result && round.revealed && biddingTeam !== undefined
     ? result.change > 0 ? biddingTeam : 1 - biddingTeam : undefined);
-  const resultOverlay = result && contract && biddingTeam !== undefined && <TableResult
+  const resultOverlay = result && contract && biddingTeam !== undefined && <TableResult pickup={() => start(matchTeam === undefined ? round : undefined)}
     winnerSeat={round.players.find(player => teamOf(player.id) === winningTeam)?.id} celebrate={winningTeam !== undefined}>
       <ResultPanel title={matchTeam !== undefined ? `${teamName(matchTeam)} wins the match!`
         : !round.revealed ? 'Deal void' : result.change > 0 ? `${teamName(biddingTeam)} made the bid` : `${teamName(biddingTeam)} missed the bid`}
@@ -170,7 +187,8 @@ export default function TwentyNineScreen() {
             { value: signed(round.scores[team]) }],
         }))} />
       <Button primary label={matchTeam === undefined ? 'Rotate dealer and deal' : 'New match'}
-        press={() => matchTeam === undefined ? start(round) : setRound(undefined)} />
+        press={() => start(matchTeam === undefined ? round : undefined)} />
+      {matchTeam !== undefined && <Button label="Back to setup" press={resetTable} />}
   </TableResult>;
 
   const active = round.players[round.current];
@@ -189,7 +207,7 @@ export default function TwentyNineScreen() {
   const call = round.lastCall;
   const description = bot ? 'Thinking…' : round.phase === 'bid' ? 'Raise the bid or pass.' : round.phase === 'trump' ? 'Choose your hidden trump.'
     : round.askedBy === round.current ? 'Play a trump if you have one.' : 'Tap a legal card or drag it onto the felt.';
-  const ownTricks = <TrickPile compact={wide} count={viewer.tricks} anchor={anchor(trickPileAnchor(viewer.id))} receiving={winner === viewer.id} />;
+  const ownTricks = <TrickPile seat={viewer!.id} compact={wide} count={viewer.tricks} anchor={anchor(trickPileAnchor(viewer.id))} receiving={winner === viewer.id} />;
 
   function act(action: Action29, point?: CardDragPoint) {
     if (!turnReady || !round) return;
@@ -208,7 +226,8 @@ export default function TwentyNineScreen() {
     return contains(felt, point) && contains(scene, point);
   }
 
-  return <SafeAreaView style={styles.page} edges={['left', 'right', 'bottom']}>
+  return <DeckStage.Provider value={dealerPrep.stage}>
+    <SafeAreaView style={styles.page} edges={['left', 'right', 'bottom']}>
     <Stack.Screen options={{ title: `29 · Deal ${deal}` }} />
     {menu.dialog()}
     <TableScenery />
@@ -239,7 +258,7 @@ export default function TwentyNineScreen() {
           seats={round.players.map(player => ({ id: player.id, name: player.name, cards: player.hand.length,
             status: player.id === contract?.bidder ? `Bidder · ${teamName(teamOf(player.id))}` : teamName(teamOf(player.id)) }))}
           currentCardsRef={bot ? anchor('hand') : undefined}
-          renderSeatExtra={seat => <TrickPile compact count={round.players[seat.id].tricks}
+          renderSeatExtra={seat => <TrickPile seat={seat.id} compact count={round.players[seat.id].tricks}
             anchor={anchor(trickPileAnchor(seat.id))} receiving={winner === seat.id} />}>
           {inPlay || result ? <TrickFelt viewer={viewer.id} incoming={stage === 'play' ? playback?.motion.played.playerId : undefined} trickNumber={Math.min(trickNo, 8)} heading={result ? 'Deal complete' : `Trick ${trickNo}/8 · ${trumpLabel}`}
             testID="twenty-nine-trick-felt" cards={result ? [] : playback && stage !== 'play' ? playback.motion.cards : round.trick}
@@ -280,8 +299,8 @@ export default function TwentyNineScreen() {
       </PlayColumns>
       {transfer && <CardTransfer key={stage} transfer={transfer} anchors={anchors.current} onComplete={transferred} />}
     </View>
-    {resultOverlay}
-  </SafeAreaView>;
+    {dealerPrep.screen ?? resultOverlay}
+  </SafeAreaView></DeckStage.Provider>;
 }
 
 const styles = StyleSheet.create({

@@ -1,3 +1,4 @@
+import { DeckStage } from './DeckStage';
 import { CardBackArt } from '@/src/components/CardBackArt';
 import { CardDealMotion, type TableDeal } from './CardDealMotion';
 import { dealers, tableDesigns, useCardSizes, useTableScenery } from './TableScenery';
@@ -45,13 +46,16 @@ const RAIL_SEAT_WIDTH = 150;
 const PORTRAIT_SEAT_WIDTH = 101;
 
 export function CardTable({ seats, viewer, current, renderSeatExtra, currentCardsRef, feltRef, feltOverlay, marriage, deal, dealContent, dealingPosts, dealerHandRef, fill, children }: Props) {
-  const { wide, short, availableWidth, availableHeight } = useWidePlay();
+  const { wide: landscape, short, availableWidth, availableHeight } = useWidePlay();
+  const prep = useContext(DeckStage);
+  const cleared = !!prep && !prep.measuring;
+  const wide = landscape || cleared;
   const cardHeight = useCardSizes().dense.height;
   const handRailHeight = useContext(CardHandRailHeight);
   const rail = useRef<ComponentRef<typeof ScrollView>>(null);
   const ownIndex = seats.findIndex(seat => seat.id === viewer);
-  const opponents = [...seats.slice(ownIndex + 1), ...seats.slice(0, ownIndex)];
-  const fullTable = wide && marriage;
+  const opponents = ownIndex < 0 ? seats : [...seats.slice(ownIndex + 1), ...seats.slice(0, ownIndex)];
+  const fullTable = wide && (marriage || (prep && !landscape));
   const { dealer, design } = useTableScenery();
   const surface = tableDesigns[design];
   const seatColor = { backgroundColor: surface.seat };
@@ -78,16 +82,17 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
     fullTable ? cardHeight + 94 : handRailHeight + 10);
 
   function renderSeat(seat: TableSeat, position?: PerimeterSeat) {
-    const active = !deal && seat.id === current;
+    const active = !prep && !deal && seat.id === current;
     const status = deal ? 'Dealing…' : seat.status;
-    const extra = !deal && renderSeatExtra?.(seat);
+    const extra = !cleared && !deal && renderSeatExtra?.(seat);
     const label = `${seat.name}, ${status}${seat.balance !== undefined ? `, ${seat.balance} play money` : ''}${seat.seenMaal ? ', maal seen' : ''}${active ? ', current turn' : ''}`;
     const limit = wide && !fullTable ? 1 : 3;
-    const backs = <View ref={deal ? node => {
-      if (node) targets.current.set(seat.id, node);
-      else targets.current.delete(seat.id);
+    const anchors = prep?.targets ?? targets.current;
+    const backs = <View ref={deal || prep ? node => {
+      if (node) anchors.set(seat.id, node);
+      else anchors.delete(seat.id);
     } : active ? currentCardsRef : undefined} collapsable={false} style={[styles.backs, wide && styles.wideBacks, limit === 1 && styles.singleBack]}>
-      {Array.from({ length: deal ? 0 : Math.min(seat.cards, limit) }, (_, card) => (
+      {Array.from({ length: deal || cleared ? 0 : Math.min(seat.cards, limit) }, (_, card) => (
         <View key={card} style={[styles.back, wide && styles.wideBack,
           { left: wide ? card * 4 : 4 + card * 8, transform: [{ rotate: `${(card - 1) * 9}deg` }] }]}><CardBackArt /></View>
       ))}
@@ -136,7 +141,7 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
 
   const artwork = <Image testID={`card-table-design-${design}`} source={surface.image} resizeMode="stretch" style={styles.railTexture} />;
   const host = dealers[dealer];
-  const serving = !!deal || dealingPosts;
+  const serving = !!prep || !!deal || dealingPosts;
   const station = <View pointerEvents="none" testID="card-table-dealer-recess"
     style={wide ? [styles.dealer, short && styles.shortDealer, overflow && styles.crowdedDealer] : styles.portraitDealer}>
     <View style={styles.portrait}>
@@ -145,38 +150,39 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
       <View ref={node => { hand.current = node; dealerHandRef?.(node); }} collapsable={false} style={[styles.fingers, dealer === 'violet' && styles.violetFingers]} />
     </View>
   </View>;
-  const distribution = deal && <>
+  const distribution = (deal || (prep?.gathering && cleared)) && seats[ownIndex] && <>
     <View pointerEvents="none" style={styles.recipient}>
       <TableSeatAvatar seat={viewer} compact />
       <Text style={styles.name}>{seats[ownIndex].name}</Text>
       <View collapsable={false} style={styles.backs} ref={node => {
-        if (node) targets.current.set(viewer, node);
-        else targets.current.delete(viewer);
+        const anchors = prep?.targets ?? targets.current;
+        if (node) anchors.set(viewer, node);
+        else anchors.delete(viewer);
       }} />
     </View>
-    <CardDealMotion deal={deal} seats={seats.length} targets={targets.current} hand={hand} />
+    {deal && <CardDealMotion deal={deal} seats={seats.length} targets={targets.current} hand={hand} />}
   </>;
 
   if (wide) {
-    return <View style={[styles.landscape, fullTable && styles.fullLandscape, fill && styles.fill, railTable && styles.railLandscape]} testID="card-table">
+    return <View style={[styles.landscape, fullTable && styles.fullLandscape, fill && styles.fill, railTable && styles.railLandscape, cleared && styles.preparing]} testID="card-table">
       <View pointerEvents="none" style={[styles.railArt, (fullTable || railTable) && styles.fullRailArt, overflow && styles.crowdedArt]} testID="card-table-rail">
         {artwork}
       </View>
-      <View ref={feltRef} collapsable={false} testID="card-table-felt"
+      {!cleared && <View ref={feltRef} collapsable={false} testID="card-table-felt"
         style={[styles.playArea, short && styles.shortPlayArea, fullTable && styles.fullPlayArea, overflow && styles.crowdedPlayArea,
           fill && styles.fill, railTable && [styles.fullRailPlayArea, { marginTop: overflow ? 102 : 52, marginBottom: handRailHeight + 12 }]]}>
         <View style={[styles.center, short && styles.shortCenter, fill && styles.fillCenter]}>{deal ? dealContent : children}</View>
         {!deal && feltOverlay}
-      </View>
+      </View>}
       {station}
-      {overflow ? <>
+      {(!prep || prep.gathering) && (overflow ? <>
         <ScrollView ref={rail} horizontal style={styles.landscapeRail} contentContainerStyle={styles.railContent}
           accessibilityLabel="Opponent seats" showsHorizontalScrollIndicator>
           {across.map(seat => renderSeat(seat))}
         </ScrollView>
         {renderSeat(opponents[0], 'left')}
         {renderSeat(opponents[opponents.length - 1], 'right')}
-      </> : opponents.map((seat, index) => renderSeat(seat, seat.corner ?? perimeter[opponents.length]?.[index]))}
+      </> : opponents.map((seat, index) => renderSeat(seat, seat.corner ?? perimeter[opponents.length]?.[index])))}
       {distribution}
     </View>;
   }
@@ -213,6 +219,7 @@ const styles = StyleSheet.create({
   status: { color: '#D9E9DF', fontSize: 13, fontWeight: '600', maxWidth: '100%' },
   activeStatus: { color: '#FFE4AA', fontWeight: '800' },
   balance: { color: '#F7D99A', fontWeight: '800', fontSize: 13, fontVariant: ['tabular-nums'] },
+  preparing: { flex: 1, minHeight: 0 },
   landscape: { minHeight: 139, width: '100%' },
   fullLandscape: { minHeight: 206 },
   railLandscape: { flex: 1, minHeight: 0 },

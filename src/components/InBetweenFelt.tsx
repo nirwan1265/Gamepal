@@ -1,3 +1,5 @@
+import { SkipDeal } from './CardDealMotion';
+import { usePickupRefs } from './DeckStage';
 import { CardBackArt } from '@/src/components/CardBackArt';
 import { useCardSizes } from '@/src/components/TableScenery';
 import { useFocusEffect } from 'expo-router';
@@ -61,7 +63,7 @@ export function InBetweenFelt({ navigationTools, posts, seats, viewer, seatId, b
   const amount = betChip?.amount;
   const { source: draggingAmount, position, move, drop, cancel } =
     useTableDrag<number>(posts, () => anchors.current.get('table'), potDrop, CHIP_FRAME);
-  const { cue } = useGameFeedback();
+  const { cue, skipDeal } = useGameFeedback();
   const deal = settled ? undefined : POST_DEALS[landed];
 
   useEffect(() => cancel(), [amount, cancel]);
@@ -74,12 +76,22 @@ export function InBetweenFelt({ navigationTools, posts, seats, viewer, seatId, b
     };
   }
 
+  const finishedDeal = useRef(false);
+  const finishDeal = useCallback(() => {
+    if (finishedDeal.current) return;
+    finishedDeal.current = true;
+    setLanded(POST_DEALS.length);
+    onDealt();
+  }, [onDealt]);
+
+  useEffect(() => { if (skipDeal && deal) finishDeal(); }, [skipDeal, deal, finishDeal]);
+
   const landPost = useCallback((transfer: CardMotion) => {
-    if (transfer !== deal) return;
+    if (finishedDeal.current || transfer !== deal) return;
     cue('card');
     setLanded(landed + 1);
-    if (landed + 1 === POST_DEALS.length) onDealt();
-  }, [cue, deal, landed, onDealt]);
+    if (landed + 1 === POST_DEALS.length) finishDeal();
+  }, [cue, deal, landed, finishDeal]);
 
   useEffect(() => {
     if (!wager) return;
@@ -122,11 +134,12 @@ export function InBetweenFelt({ navigationTools, posts, seats, viewer, seatId, b
     if (amount !== undefined && await drop(amount, point)) placeBet();
   }
 
+  const pickup = usePickupRefs();
   const postOrder = reversedPosts ? [1, 0] : [0, 1];
   const postCards = postOrder.map((index, position) => (
     <View key={POST_SIDES[index]} style={s.column}>
       <View ref={anchor(POST_SIDES[index])} collapsable={false} style={[s.slot, sizes.dense]}>
-        {landed > index && <PlayingCard card={posts[index]} dense />}
+        {landed > index && <PlayingCard pickupSeat={seatId} card={posts[index]} dense />}
       </View>
       <Text numberOfLines={1} style={[s.caption, ownTurn && s.postCaption]} accessibilityLabel={position === 0 ? 'Left post' : 'Right post'}>
         {position === 0 ? 'Left' : 'Right'}
@@ -135,7 +148,7 @@ export function InBetweenFelt({ navigationTools, posts, seats, viewer, seatId, b
   ));
 
   const deckStack = <View style={[s.column, compactStacks && s.inlineStack]}>
-    <View style={s.deck}><CardBackArt><View style={s.deckInset} /></CardBackArt></View>
+    <View ref={pickup?.({ covers: Infinity })} collapsable={false} style={s.deck}><CardBackArt><View style={s.deckInset} /></CardBackArt></View>
     <Text style={s.caption}>Deck</Text>
   </View>;
   const potStack = <View ref={potDrop} collapsable={false}
@@ -201,6 +214,7 @@ export function InBetweenFelt({ navigationTools, posts, seats, viewer, seatId, b
     {draggingAmount !== undefined && amount !== undefined && <Animated.Image source={CHIP_IMAGE} pointerEvents="none" accessible={false}
       testID="in-between-chip-preview" style={[s.chip, s.chipPreview, { transform: position.getTranslateTransform() }]} />}
     {deal && <CardTransfer key={landed} transfer={deal} anchors={anchors.current} onComplete={landPost} />}
+    {deal && <SkipDeal onPress={finishDeal} />}
     {moving && <WagerChips root={anchors.current} from={winning ? potAnchor : seatAnchor}
       to={winning ? seatAnchor : potAnchor} onComplete={onSettled} />}
   </View>;

@@ -1,6 +1,6 @@
 # Football
 
-`gamepal-football-v16` is Gamepal’s original enclosed street football preset. Open **Outdoor → Football → Play** for a solo match against the computer. Your studio character starts at centre forward. Each 7v7 team has six outfield players and a keeper who saves automatically. Clothing and appearance have no effect on play.
+`gamepal-football-v18` is Gamepal’s original street football preset. Open **Outdoor → Football → Play** for a solo match against the computer. Your studio character starts at centre forward. Each 7v7 team has six outfield players and a keeper who saves automatically. Clothing and appearance have no effect on play.
 
 ## Match
 
@@ -9,7 +9,7 @@
 - Both teams run out of the central tunnel before kickoff. Start playing immediately to skip the entrance. Reduce Motion also skips it.
 - Attack the goal on the right. The yellow arrow and ring follow the player you control. Move, pass or shoot to start the clock.
 - Win by reaching five goals or leading after 90 seconds of play. A tie at full time goes to golden goal. The clock stops during celebrations and restarts with the conceding team. Opening Settings or the quit dialog pauses play.
-- Shots score between the posts and below the bar. Side walls and misses off an attacker rebound into play. A defender touching the ball last over their own end line concedes a corner. There are no throw-ins or offside.
+- Shots score between the posts and below the bar. Missed shots off an attacker rebound from the end boards. A defender touching the ball last over their own end line concedes a corner. Crossing a sideline gives the other team a throw-in. There is no offside.
 - Your keeper tracks the ball and saves automatically. After a catch or back-pass, move with the stick or arrows, sprint as usual and use Pass or Lob to distribute. Orange still clears automatically. Your teammates provide cover and run into space. Your team wears yellow bibs and dark shorts. Orange wears white shorts. The keepers wear cyan and purple respectively.
 - Players on both teams block your path, including keepers. Steer around a challenge or pass to a teammate. A slide can win the ball without moving the other player.
 - Completed matches count toward local stats and earn 25 stars for a win or 10 for a loss. Quitting early gives no result or reward.
@@ -71,7 +71,9 @@ One nearby marker can commit to the fake. The runner exits away from pressure an
 
 **Passing.** Aim with the stick or arrows. Among teammates in the closest direction, the nearest gets the pass. Release within 0.18 seconds to play a normal pass. Hold longer to play into space, then release to kick. The dotted ring moves ahead of the runner as you charge. The green-to-red gear fills to maximum at one second and stays full. The intended lead increases from 1 to 9 units on the ground or 11 for a lob. At Passing 50, the kick adds 0.8–2.5 units of excess length and can drift up to 1.85 units sideways before the pitch boundaries apply. Training reduces these errors and gives runners more time to turn. At 100 the extra error disappears.
 
-**One-twos.** After a normal pass or lob, press the same button again within 0.26 seconds. The original passer runs in the direction they faced before kicking. Hold the second press to extend the run from 3 to 11 units over one second. The dotted ring shows the return target. Once you release and the teammate controls the ball, they try to return it using the same type of kick. Defenders can intercept either leg. Keepers skip one-twos and back-passes stay at their feet.
+**First-touch passing.** During a pass to your teammate, aim and release Pass or Lob to queue the next kick. The receiver plays it immediately on contact. An interception cancels it. Hold through reception to choose when to release.
+
+**One-twos.** While a normal pass or lob is in flight, pressing the same button again within 0.26 seconds takes priority over a queued pass. The original passer runs in the direction they faced before kicking. Hold the second press to extend the run from 3 to 11 units over one second. The dotted ring shows the return target. Once you release and the teammate controls the ball, they try to return it using the same type of kick. Defenders can intercept either leg. Keepers skip one-twos and back-passes stay at their feet.
 
 **Shooting.** Tap Shoot (D) for a quick strike or hold while jogging or sprinting. The shot uses your heading when you start charging and the ball's position when you release. The gear and bar reach 75% in 0.9 seconds, then climb the last 25% in 0.1 seconds and immediately restart at the bottom. Release near red for more speed, curl and accuracy. The dotted path previews the intended arc. Longer strikes below full power have more error. During live play, the closest available opponent sprints into the shooting lane while the others keep covering. Curl around the exposed shoulder, loft over the block or release early. Holding beyond the first peak gives the opponent time to tackle. The defence keeps its distance on free kicks.
 
@@ -104,9 +106,13 @@ These are Gamepal’s corner assignments for six available outfielders. The take
 
 Jog for short touches. Sprint to knock the ball farther ahead. Between touches the ball rolls under its own momentum. A defender can intercept a heavy touch immediately. Cutting at sprint speed carries the ball farther along your old line. Ease off Sprint before turning for closer control. A hard reversal can leave the ball loose.
 
-Tap Tackle (D) for a short standing poke. Slide (A) commits feet first to a longer path and takes longer to recover. Both knock a low ball loose. Approach from the front or side.
+The Shoot button becomes Tackle (D) on defence. Within 2.5 units of the ball it performs a standing poke. A front or side miss plants the foot and stops the challenge. Slide (A) commits feet first to a longer path and takes longer to recover. Both knock a low ball loose. Approach from the front or side.
 
-**Free kicks.** Under Gamepal’s house rules, hitting an opponent before the ball or tackling them from behind stops play. Outside the offending team’s box the fouled player restarts from the contact spot. The match clock pauses and nearby players give the taker room. Aim and pass, lob or shoot directly. Movement alone leaves the ball in place. Orange takes its kick automatically after a short pause.
+**Throw-ins.** Gamepal awards a throw to the opponents of the last player to touch the ball. Near a corner the first boundary crossed determines the restart. The clock pauses and a nearby outfielder takes the throw from the crossing point. Aim with the stick or arrows and check the dotted target. Use Pass (S) for a short throw or Lob (A) for a higher throw. Holding either button favours a more distant receiver. Release to throw overhead. Orange throws automatically after 1.1 seconds.
+
+**Free kicks.** Under Gamepal’s house rules, sliding into an opponent before the ball or tackling them from behind stops play. Outside the offending team’s box the fouled player restarts from the contact spot. The match clock pauses and nearby players give the taker room. Turn with the stick or arrows to face sideways, backwards or towards goal. Release the stick to keep that direction. Pass, lob or shoot directly. Within 22 units of goal, both teams wait 1.55 seconds for a wall six units from the ball. Three available outfielders form the wall, taking midfielders first, then attackers and finally defenders if needed. If suspensions leave fewer than three, all remaining outfielders form the wall. Movement alone leaves the ball in place. Orange takes its kick automatically after a short pause.
+
+**Goals.** The ball pushes into the back net, ripples the mesh near impact and rebounds inside the goal. Reduce Motion hides the ripple and confetti.
 
 **Penalties.** A foul inside or on the boundary of the defending team’s box gives the fouled player a shot from eight game units out. Only the taker and defending keeper start in that box. Aim and release Shoot to take the kick. Orange takes its own penalties. Play continues on a live rebound. Clean challenges remain legal.
 

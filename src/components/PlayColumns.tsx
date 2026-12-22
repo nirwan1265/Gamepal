@@ -1,4 +1,5 @@
-import { createContext, useLayoutEffect, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { DeckStage } from './DeckStage';
+import { createContext, useContext, useLayoutEffect, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { useNavigation } from 'expo-router';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -41,7 +42,10 @@ export function PlayColumns({ board, hand, children, contentStyle, locked, squar
   const { wide, availableWidth, availableHeight } = useWidePlay();
   const { top } = useSafeAreaInsets();
   const navigation = useNavigation();
-  const floatingControls = !!navigationTools && wide && !!board && !!hand;
+  const stage = useContext(DeckStage);
+  const preparing = !!stage && !stage.measuring;
+  const floatingControls = preparing || (!!navigationTools && wide && !!board && !!hand);
+  dealing = dealing || preparing;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [railHeight, setRailHeight] = useState(65);
   useLayoutEffect(() => setDrawerOpen(false), [controlsKey, floatingControls, dealing]);
@@ -86,7 +90,7 @@ export function PlayColumns({ board, hand, children, contentStyle, locked, squar
         </ScrollView>
       </View>}
       <View pointerEvents="box-none" style={[styles.tableControls, { top: top + 2 }]}>
-        {navigationTools}
+        {!preparing && navigationTools}
       </View>
     </View>;
   }

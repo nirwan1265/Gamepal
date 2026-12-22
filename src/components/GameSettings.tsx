@@ -66,7 +66,7 @@ function Section({ label, value, children }: { label: string; value?: string; ch
 
 export default function GameSettings({ children, kind }: { children?: ReactNode; kind?: Game['kind'] }) {
   const { left, right, bottom } = useSafeAreaInsets();
-  const { sound, vibration, ready, setPreference, cue } = useGameFeedback();
+  const { autoShuffle, skipDeal, sound, vibration, ready, setPreference, cue } = useGameFeedback();
   const { avatarForSeat, equip, ready: avatarsReady } = useAvatars();
   const [seat, setSeat] = useState(1);
 
@@ -87,6 +87,16 @@ export default function GameSettings({ children, kind }: { children?: ReactNode;
       {children}
       {kind === 'Card' && (
         <>
+          <Section label="Shuffle and deal" value={[autoShuffle && 'Auto shuffle', skipDeal && 'Skip animations'].filter(Boolean).join(' · ') || 'Manual'}>
+            {(['autoShuffle', 'skipDeal'] as const).map(key => {
+              const label = key === 'autoShuffle' ? 'Auto shuffle' : 'Skip card preparation and deal animations';
+              return <View key={key} style={styles.control}>
+                <Text style={[styles.label, { flex: 1 }]}>{label}</Text>
+                <Switch accessibilityLabel={label} disabled={!ready} value={key === 'autoShuffle' ? autoShuffle : skipDeal}
+                  onValueChange={enabled => setPreference(key, enabled)} />
+              </View>;
+            })}
+          </Section>
           <Section label="Card size" value={cardSize}>
             <View accessibilityRole="radiogroup" accessibilityLabel="Card size" style={styles.choices}>
               {cardSizeOptions.map((size) => {

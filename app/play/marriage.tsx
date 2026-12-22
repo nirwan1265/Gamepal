@@ -1,3 +1,7 @@
+import { DeckStage } from '@/src/components/DeckStage';
+import { useDealer } from '@/src/components/DeckPrep';
+import { marriagePickup } from '@/src/games/deckPickup';
+import { createMarriageDeck } from '@/src/games/marriage/deck';
 import { GameSetup, SetupPlayers, SetupDifficulty, SetupField, setupStyles } from '@/src/components/GameSetup';
 import { useGameMenu } from '@/src/components/useGameMenu';
 import { MaalCutDialog } from '@/src/components/marriage/MaalCutDialog';
@@ -40,6 +44,7 @@ type Playback = { before: Round; after: Round; transfer: MarriageTransfer; landi
 const handFaceAnchor = (id: string) => `hand-face:${id}`;
 
 export default function MarriagePlayScreen() {
+  const dealerPrep = useDealer(createMarriageDeck);
   const [playerCount, setPlayerCount] = useState(2);
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4', 'Player 5']);
   const [startingBalanceInput, setStartingBalanceInput] = useState('1000');
@@ -216,22 +221,24 @@ export default function MarriagePlayScreen() {
       ? i === 0 ? 'You' : `Computer ${i}`
       : names[i].trim() || `Player ${i + 1}`);
     const firstSeat = preserveWallets && round ? nextMarriageSeat(round.firstPlayer ?? 0, seats.length) : 0;
-    const next = createRound(seats, Math.random, firstSeat);
-    cue('card');
-    dealRef.current = next;
-    setDealing(next);
-    setLastDiscard(undefined);
-    setMaalPeekSeat(undefined);
-    setDiscardPositions({});
-    setChoosingDiscard(false);
-    drag.scroll.current = { x: 0, y: 0, contentWidth: 0, contentHeight: 0 };
-    handOrder.resetDeal();
-    setBotError('');
-    setSelectedCardIds([]);
-    setGroupMessage(undefined);
-    setGroupsOpen(false);
-    setHandSpread(false);
-    setShowOpeningGroups(false);
+    dealerPrep.prepare(pickup(), deck => {
+      const next = createRound(seats, deck, firstSeat);
+      cue('card');
+      dealRef.current = next;
+      setDealing(next);
+      setLastDiscard(undefined);
+      setMaalPeekSeat(undefined);
+      setDiscardPositions({});
+      setChoosingDiscard(false);
+      drag.scroll.current = { x: 0, y: 0, contentWidth: 0, contentHeight: 0 };
+      handOrder.resetDeal();
+      setBotError('');
+      setSelectedCardIds([]);
+      setGroupMessage(undefined);
+      setGroupsOpen(false);
+      setHandSpread(false);
+      setShowOpeningGroups(false);
+    });
   }
 
   function commitPrivateEdit(before: Round, after: Round) {
@@ -409,6 +416,16 @@ export default function MarriagePlayScreen() {
   const transferLayer = playback && <CardTransfer transfer={playback.transfer} anchors={anchors.current} onComplete={finishMove} dense={wide} />;
   const discardLifted = playback?.transfer.liftDiscard;
 
+  function pickup() {
+    return round?.result && marriagePickup(round);
+  }
+
+  function resetTable() {
+    dealerPrep.keep(pickup());
+    setRound(undefined);
+  }
+
+  if (!round && dealerPrep.screen) return dealerPrep.opening;
   if (!round) return <GameSetup title="Marriage table" solo={solo} setSolo={setSolo}
     start="Shuffle &amp; deal" onStart={() => startRound(false)}>
     <SetupPlayers solo={solo} count={playerCount} max={5} onChange={setPlayerCount} names={names} setNames={setNames} maxLength={18} />
@@ -425,7 +442,7 @@ export default function MarriagePlayScreen() {
     const score = round.result?.find(row => row.id === winner.id);
     const winningGroups = winner.dubli ? (winner.dublis ?? []).map(cards => ({ cards })) : [...winner.openingGroups, ...winner.finalGroups];
     const stake = Math.max(0.01, Number(stakeInput) || 1);
-    resultOverlay = <TableResult winnerSeat={winner.id}>
+    resultOverlay = <TableResult pickup={() => startRound(true)} winnerSeat={winner.id}>
         <ResultPanel title={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`} detail={winner.dubli ? `Dubli · ${winningGroups.length} pairs` : `Valid declaration · ${winningGroups.length} groups`}
           score={score && `${formatMoney(score.change, true)} this round · ${score.maalPoints} maal`}>
           {!!score?.dubliPoints && <Text style={styles.dubliResultBonus}>
@@ -479,7 +496,7 @@ export default function MarriagePlayScreen() {
           </Text>
         </View>
         <Pressable accessibilityRole="button" style={styles.goldButton} onPress={() => startRound(true)}><Text style={styles.goldButtonText}>Next round · keep balances</Text></Pressable>
-        <Pressable accessibilityRole="button" style={styles.newTableButton} onPress={() => setRound(undefined)}><Text style={styles.newTableText}>New table · reset balances</Text></Pressable>
+        <Pressable accessibilityRole="button" style={styles.newTableButton} onPress={() => resetTable()}><Text style={styles.newTableText}>New table · reset balances</Text></Pressable>
     </TableResult>;
   }
 
@@ -574,6 +591,7 @@ export default function MarriagePlayScreen() {
     : finalGroupsReady ? 'Tap or drag from a pile to draw. You can build final groups now.'
       : 'Tap or drag from a pile to draw. Show three groups to see maal.';
 
+  const cleared = dealerPrep.stage && !dealerPrep.stage.measuring;
   const tableCue = groupMessage ?? playback?.transfer.label ?? (settled ? undefined
     : !handShown || botTurn ? turnName
     : choosingDiscard ? 'Tap a landing spot'
@@ -598,14 +616,15 @@ export default function MarriagePlayScreen() {
     onPress={() => { if (act({ type: 'toggle-dubli' })) { setGroupsOpen(false); setShowOpeningGroups(false); } }} />;
 
   return (
+    <DeckStage.Provider value={dealerPrep.stage}>
     <SafeAreaView style={styles.table} edges={wide ? ['top', 'left', 'right', 'bottom'] : ['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title: 'Marriage table', headerShown: !wide }} />
     {menu.dialog()}
       <TableScenery />
       <View ref={anchor('table')} collapsable={false} style={[styles.motionRoot, wide && styles.wideMotionRoot]}>
-        <View ref={anchor('table-viewport')} collapsable={false} style={[styles.tabletop, wide && styles.wideTabletop, spread && styles.hidden]}>
-          <ScrollView scrollEnabled={wide && !moving && !drag.source} style={wide && styles.feltScroll}
-            contentContainerStyle={wide && styles.feltContent}>
+        <View ref={anchor('table-viewport')} collapsable={false} style={[styles.tabletop, (wide || !!cleared) && styles.wideTabletop, spread && !cleared && styles.hidden]}>
+          <ScrollView scrollEnabled={wide && !moving && !drag.source} style={(wide || !!cleared) && styles.feltScroll}
+            contentContainerStyle={(wide || !!cleared) && styles.feltContent}>
             <CardTable deal={dealing && { cardsPerSeat: 21, packetSize: 3, firstSeat: dealing.firstPlayer, onComplete: finishDeal }}
               fill={wide} feltRef={anchor('table-felt')}
               seats={round.players.map(player => ({ id: player.id, name: player.name, cards: player.hand.length, status: `${player.hand.length} cards`, seenMaal: player.hasSeenMaal,
@@ -635,11 +654,11 @@ export default function MarriagePlayScreen() {
               </>}>
               {!wide && <View style={styles.portraitFeltSpace} />}
             </CardTable>
-            {!dealing && !wide && <View style={styles.discardNote} accessibilityLiveRegion="polite">
+            {!cleared && !dealing && !wide && <View style={styles.discardNote} accessibilityLiveRegion="polite">
               <Text numberOfLines={1} style={styles.discardNoteText}>Discard · {round.discardPile.length}{discardCaption ? ` · ${discardCaption}` : ''}</Text>
             </View>}
           </ScrollView>
-          {!dealing && !wide && <View style={styles.turn}>
+          {!cleared && !dealing && !wide && <View style={styles.turn}>
             <Text accessibilityRole="header" style={styles.turnName}>{turnName}</Text>
             <Text accessibilityLiveRegion="polite" style={styles.turnHelp}>{instruction}</Text>
           </View>}
@@ -758,7 +777,7 @@ export default function MarriagePlayScreen() {
             </View>
           </View>}
         </View>
-        {!dealing && <View ref={anchor('scroll-area')} collapsable={false} pointerEvents={wide && !handShown ? 'none' : 'auto'}
+        {!cleared && !dealing && <View ref={anchor('scroll-area')} collapsable={false} pointerEvents={wide && !handShown ? 'none' : 'auto'}
           style={[styles.scrollArea, wide && !spread && [styles.wideHandArea, { bottom: toolsHeight, height: tableCard.height + 20 }], spread && [styles.spreadArea, { marginBottom: toolsHeight }]]}>
         <ScrollView ref={drag.vertical} testID={spread ? 'marriage-hand-spread' : undefined} scrollEnabled={(!wide || spread) && !privateHandMoving && !drag.source}
           contentContainerStyle={[styles.tableContent, wide && styles.wideHandContent, spread && styles.spreadContent]}
@@ -812,7 +831,7 @@ export default function MarriagePlayScreen() {
                         }, point);
                       }} onEnd={dropCard} onNudge={direction => nudgeCard(card.id, direction)}>
                       <CardFanContext.Provider value={wide && !spread && index < activeHand.length - 1 && handSpacing < 0 ? { advance: handAdvance } : undefined}>
-                        <PlayingCard card={card} cardRef={anchor(handFaceAnchor(card.id))} compact dense={wide} short={spread} disabled={privateHandMoving}
+                        <PlayingCard pickupSeat={viewer?.id} card={card} cardRef={anchor(handFaceAnchor(card.id))} compact dense={wide} short={spread} disabled={privateHandMoving}
                           dropTarget={Boolean(canSwap)}
                           selected={selectedCardIds.includes(card.id)}
                           highlighted={isNew} onPress={handShown ? () => toggleCard(card.id) : undefined}
@@ -836,10 +855,10 @@ export default function MarriagePlayScreen() {
         </>}
       </ScrollView>
       </View>}
-      {wide && <View pointerEvents="box-none" style={styles.navigationTools}>
+      {wide && !cleared && <View pointerEvents="box-none" style={styles.navigationTools}>
         {menu.tools}
       </View>}
-      {!dealing && (handShown || wide) && <View ref={wide ? anchor('table-tools') : undefined} collapsable={wide ? false : undefined} pointerEvents={wide ? 'box-none' : 'auto'}
+      {!cleared && !dealing && (handShown || wide) && <View ref={wide ? anchor('table-tools') : undefined} collapsable={wide ? false : undefined} pointerEvents={wide ? 'box-none' : 'auto'}
         style={[wide ? styles.tableTools : styles.actionDock, !wide && viewer?.hasSeenMaal && styles.portraitEditDock]}>
         {wide && handShown && <TableAction rail iconOnly={compactTools} icon={spread ? '▥' : '▦'} label={spread ? 'Fold' : 'Spread'}
           hint={spread ? 'Fold hand' : 'Spread hand'} expanded={spread} active={spread}
@@ -907,12 +926,12 @@ export default function MarriagePlayScreen() {
         {bundle && <Text style={styles.dragCount}>{bundle.length}</Text>}
       </Animated.View>}
       </View>
-    {resultOverlay}
+    {dealerPrep.screen ?? resultOverlay}
     {cut && <MaalCutDialog deck={cut.deck} onFinish={result => {
       setCut(undefined);
       cut.finish(result);
     }} />}
-    </SafeAreaView>
+    </SafeAreaView></DeckStage.Provider>
   );
 }
 

@@ -1,3 +1,4 @@
+import { usePickupRefs } from './DeckStage';
 import { CardBackArt } from '@/src/components/CardBackArt';
 import { createContext, useContext, type ComponentRef, type Ref } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -13,6 +14,8 @@ export const CardFanContext = createContext<{ advance?: number; nudge?: Nudge } 
 
 type Props = {
   card?: MarriageCard;
+  pickupAngle?: number;
+  pickupSeat?: number;
   cardRef?: Ref<ComponentRef<typeof View>>;
   faceDown?: boolean;
   compact?: boolean;
@@ -31,7 +34,8 @@ type Props = {
 
 export const cardReorderActions = [{ name: 'earlier', label: 'Move earlier' }, { name: 'later', label: 'Move later' }];
 
-export function PlayingCard({ card, cardRef, faceDown, compact, dense, short, mini, previewSize, selected, highlighted, dropTarget, disabled, onPress, onReorder, label }: Props) {
+export function PlayingCard({ card, pickupAngle, pickupSeat, cardRef, faceDown, compact, dense, short, mini, previewSize, selected, highlighted, dropTarget, disabled, onPress, onReorder, label }: Props) {
+  const pickup = usePickupRefs();
   const fan = useContext(CardFanContext);
   const advance = fan?.advance;
   const nudge = onReorder ?? fan?.nudge;
@@ -64,7 +68,9 @@ export function PlayingCard({ card, cardRef, faceDown, compact, dense, short, mi
       onPress={disabled ? undefined : onPress}
       style={({ pressed }) => [size, styles.target, selected && !short && styles.raised, pressed && styles.pressed]}
     >
-      <View pointerEvents="none" style={[
+      <View pointerEvents="none" collapsable={pickup ? false : undefined}
+        ref={pickup?.({ card: faceDown ? undefined : card, angle: pickupAngle, seat: pickupSeat,
+          width: faceWidth, height: size.height, covers: faceDown && pickupSeat === undefined ? Infinity : 1 })} style={[
         styles.card, { width: faceWidth, height: size.height },
         faceDown && styles.cardBack,
         highlighted && styles.highlighted,

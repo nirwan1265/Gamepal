@@ -1,3 +1,4 @@
+import { usePickupRefs } from './DeckStage';
 import { CardBackArt } from './CardBackArt';
 import { useCardSizes } from '@/src/components/TableScenery';
 import { StyleSheet, Text, View } from 'react-native';
@@ -7,7 +8,8 @@ import type { CardAnchor } from './CardTransfer';
 import type { PlayedCallBreakCard } from '@/src/games/callbreak/engine';
 import { trickCardAnchor } from '@/src/games/callbreak/presentation';
 
-export function TrickPile({ count, anchor, receiving, compact, caption }: {
+export function TrickPile({ seat, count, anchor, receiving, compact, caption }: {
+  seat: number;
   count: number;
   caption?: string;
   anchor: (node: CardAnchor | null) => void;
@@ -16,13 +18,14 @@ export function TrickPile({ count, anchor, receiving, compact, caption }: {
 }) {
   // Reserve the next landing point before the four cards leave the felt.
   const { availableWidth } = useWidePlay();
+  const pickup = usePickupRefs();
   const total = count + Number(receiving);
   const step = Math.min(8, 44 / Math.max(1, total - 1));
   const end = Math.max(0, total - 1) * step;
   return <View style={[styles.pile, compact && availableWidth >= 900 && styles.compactPile, receiving && styles.receiving]}>
     <View style={{ width: end + 17, height: total ? 22 : 0 }}>
       {Array.from({ length: count }, (_, index) => (
-        <View key={index} style={[styles.back, { left: step * index }]}><CardBackArt /></View>
+        <View key={index} ref={pickup?.({ seat, covers: caption ? 3 : 4 })} collapsable={false} style={[styles.back, { left: step * index }]}><CardBackArt /></View>
       ))}
       <View ref={anchor} collapsable={false} style={[styles.landing, { left: end }]} />
     </View>
@@ -69,7 +72,7 @@ export function TrickFelt({ viewer, incoming, trickNumber, cards, names, collect
           style={[styles.card, card, { marginLeft: x - card.width / 2, marginTop: y - card.height / 2 }]}>
           {entry && !collecting && <View accessible accessibilityLabel={`${names[entry.playerId]}, ${entry.card.rank} of ${entry.card.suit}`}
             style={{ transform: [{ rotate: ['4deg', '-9deg', '-4deg', '9deg'][side] }] }}>
-            <PlayingCard card={entry.card} compact />
+            <PlayingCard pickupAngle={[4, -9, -4, 9][side]} card={entry.card} compact />
           </View>}
         </View>;
       })}

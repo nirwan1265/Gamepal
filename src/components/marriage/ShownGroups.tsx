@@ -1,3 +1,4 @@
+import { usePickupRefs } from '../DeckStage';
 import { CardBackArt } from '@/src/components/CardBackArt';
 import { StyleSheet, Text, View } from 'react-native';
 import { suitSymbols } from '@/src/components/PlayingCard';
@@ -16,6 +17,7 @@ export function ShownGroups({ player, pending, anchor, besideHand }: {
   pending?: Player;
   anchor: (key: string) => (node: CardAnchor | null) => void;
 }) {
+  const pickup = usePickupRefs();
   const groups = stacks(player);
   const publicCount = player.dubli ? (groups.length >= DUBLI_TO_SEE ? groups.length : 0)
     : usesFinalGroups(player) ? player.openingGroups.length : 0;
@@ -30,10 +32,10 @@ export function ShownGroups({ player, pending, anchor, besideHand }: {
       const id = groupStackAnchor(player.id, i);
       const cards = groups[i];
       return <View key={id} ref={anchor(id)} collapsable={false} testID={id} style={[styles.group, !cards && styles.empty]}>
-        {i < publicCount ? cards.map(card => <Text key={card.id} style={[styles.card,
+        {i < publicCount ? cards.map(card => <View key={card.id} ref={pickup?.({ seat: player.id, card })} collapsable={false}><Text style={[styles.card,
           (card.suit === 'diamonds' || card.suit === 'hearts') && styles.red]}>
           {card.rank}{suitSymbols[card.suit]}
-        </Text>) : cards?.map((card, j) => <View key={card.id} style={[styles.back, j > 0 && styles.overlap]}><CardBackArt /></View>)}
+        </Text></View>) : cards?.map((card, j) => <View key={card.id} ref={pickup?.({ seat: player.id })} collapsable={false} style={[styles.back, j > 0 && styles.overlap]}><CardBackArt /></View>)}
       </View>;
     })}
   </View>;

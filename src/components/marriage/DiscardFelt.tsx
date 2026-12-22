@@ -57,11 +57,11 @@ export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, ch
         <CardDragGesture enabled={drawEnabled && !choosing} onTap={onDraw} onDrag={point => onDrag(card, point)} onEnd={onDrop}>
           <Pressable accessibilityRole="button" accessibilityLabel={`Draw from discard, ${cards.length} cards, ${card.rank} of ${card.suit} on top`}
             disabled={!drawEnabled || choosing} onPress={onDraw} style={cardSize}>
-            <PlayingCard card={card} compact dense={wide} highlighted />
+            <PlayingCard card={card} pickupAngle={landing.angle} compact dense={wide} highlighted />
           </Pressable>
         </CardDragGesture>
       </View> : <View key={card.id} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={style}>
-        <PlayingCard card={card} compact dense={wide} />
+        <PlayingCard card={card} pickupAngle={landing.angle} compact dense={wide} />
       </View>;
     })}
     {pending && <View ref={cardRef} collapsable={false} pointerEvents="none"

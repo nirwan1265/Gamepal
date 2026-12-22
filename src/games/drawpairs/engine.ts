@@ -1,3 +1,4 @@
+import type { Source } from '../deckPrep';
 import { createMarriageDeck, shuffleCards, marriageRanks, type MarriageCard as Card } from '../marriage/deck';
 import {discardInstruction} from './instructions';
 export type Mode = 'dhumbal' | 'jutpatti';
@@ -32,9 +33,10 @@ export function jutPairs(hand: Card[], wild?: string): JutPair[] | undefined {
 export function paired(hand: Card[], wild?: string) {
   return jutPairs(hand, wild) !== undefined;
 }
-export function deal(mode:Mode,count:number,dealer=count-1,random= Math.random):Table {
+export const pairDeck = () => createMarriageDeck().filter(c => c.deck === 1);
+export function deal(mode:Mode,count:number,dealer=count-1,random: Source<Card>= Math.random):Table {
   if(!Number.isInteger(count)||count<2||count>6||dealer<0||dealer>=count)throw Error('Choose 2–6 players.');
-  const deck=shuffleCards(createMarriageDeck().filter(c=>c.deck===1),random);
+  const deck=typeof random === 'function' ? shuffleCards(pairDeck(),random) : [...random].reverse();
   const hands=Array.from({length:count},()=>[] as Card[]);
   for(let i=0;i<5;i++)for(let j=1;j<=count;j++)hands[(dealer+j)%count].push(deck.pop()!);
   const indicator=mode==='jutpatti'?deck.pop():undefined;
