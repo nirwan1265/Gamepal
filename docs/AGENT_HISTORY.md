@@ -2,6 +2,21 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-20T16:50:32-05:00 — Codex
+
+- Football v10 uses hold and release for weighted ground and lofted through balls. Double-tap either button for a one-two and hold the second press to extend the run. Dotted targets preview the kick. Players can sprint while charging shots. The gear and bar reach 75% at 0.9 seconds and reset after one second.
+- Verified TypeScript, 506 tests and web, iOS and Android exports. Chrome checks covered keyboard, simulated touch, swapped controls, passes, one-twos, moving shots and the power picker. Next, playtest the 180 ms tap threshold, 260 ms double tap and shot timing on phones.
+
+### 2026-12-20T15:58:45-05:00 — Codex
+
+- Football v9 prioritizes open finishes for computer midfielders and attackers. During live shot charging, the closest available opponent closes the lane and braces while teammates cover. Yellow and orange bibs, contrasting shorts, scoring labels and dugouts identify the teams.
+- Verified TypeScript, 495 tests, 80 seeded matches, web and native exports, Chrome keyboard and simulated touch at 844×390 and 667×320. Next, playtest block timing and bib visibility on physical phones.
+
+### 2026-12-20T15:36:16-05:00 — Codex
+
+- Football v8 uses a repeating 2.5-second shot charge, facing-based aim with forward goal assistance, directional curl, loft and ground shots. Holding Shoot slows play and shows the meter and projected arc. Drag to choose a special shot.
+- Verified TypeScript, 489 tests, web, iOS and Android exports, 80 seeded matches and Chrome keyboard and emulated touch controls including swapped sides and a Fire shot. Next, check meter timing and keeper balance on physical phones.
+
 ### 2026-12-20T10:39:52-05:00 — Codex
 
 - Football v7 uses a 66 × 40 pitch, 7v7, six seats per dugout and four device-saved formations in match settings. tactics.ts handles marking, runs and pass choices. Double-tap Pass or Lob within 260 ms to lead the runner. Passing trains with stars.

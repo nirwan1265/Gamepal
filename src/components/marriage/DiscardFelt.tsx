@@ -9,11 +9,12 @@ import { CardDragGesture, type CardDragPoint } from '../CardDragGesture';
 
 export const handOverlap = (cardHeight: number) => cardHeight + 8;
 
-export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, choosing, highlighting, onDraw, onDrag, onDrop, onPlace, cardRef, viewer, seats, wide }: {
+export function DiscardFelt({ cards, positions, pending, lifted, hintDraw, drawEnabled, choosing, highlighting, onDraw, onDrag, onDrop, onPlace, cardRef, viewer, seats, wide }: {
   cards: MarriageCard[];
   positions: Record<string, DiscardLanding>;
   pending?: DiscardLanding;
   lifted?: boolean;
+  hintDraw?: boolean;
   drawEnabled: boolean;
   choosing: boolean;
   highlighting: boolean;
@@ -57,7 +58,7 @@ export function DiscardFelt({ cards, positions, pending, lifted, drawEnabled, ch
         <CardDragGesture enabled={drawEnabled && !choosing} onTap={onDraw} onDrag={point => onDrag(card, point)} onEnd={onDrop}>
           <Pressable accessibilityRole="button" accessibilityLabel={`Draw from discard, ${cards.length} cards, ${card.rank} of ${card.suit} on top`}
             disabled={!drawEnabled || choosing} onPress={onDraw} style={cardSize}>
-            <PlayingCard card={card} pickupAngle={landing.angle} compact dense={wide} highlighted />
+            <PlayingCard card={card} pickupAngle={landing.angle} compact dense={wide} drawHint={hintDraw} />
           </Pressable>
         </CardDragGesture>
       </View> : <View key={card.id} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={style}>

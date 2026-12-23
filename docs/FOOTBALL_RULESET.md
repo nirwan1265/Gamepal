@@ -1,6 +1,6 @@
 # Football
 
-`gamepal-football-v18` is Gamepal’s original street football preset. Open **Outdoor → Football → Play** for a solo match against the computer. Your studio character starts at centre forward. Each 7v7 team has six outfield players and a keeper who saves automatically. Clothing and appearance have no effect on play.
+`gamepal-football-v19` is Gamepal’s original street football preset. Open **Outdoor → Football → Play** for a solo match against the computer. Your studio character starts at centre forward. Each 7v7 team has six outfield players and a keeper who saves automatically. Clothing and appearance have no effect on play.
 
 ## Match
 
@@ -116,7 +116,7 @@ The Shoot button becomes Tackle (D) on defence. Within 2.5 units of the ball it 
 
 **Penalties.** A foul inside or on the boundary of the defending team’s box gives the fouled player a shot from eight game units out. Only the taker and defending keeper start in that box. Aim and release Shoot to take the kick. Orange takes its own penalties. Play continues on a live rebound. Clean challenges remain legal.
 
-**Dugouts.** The offender runs to the far stand, left for your side and right for Orange. The first foul costs five seconds of seated playing time and each later foul costs ten. The countdown pauses at stoppages and carries through kickoff. Players run back onto the pitch through a clear sideline lane. A new match clears fouls.
+**Dugouts.** Each player gets a yellow warning on their first foul and stays on the pitch. A second foul sends them to timeout. The warning clears when the timeout ends, and the cycle repeats. The suspended player runs to the far stand, left for your side and right for Orange. The first timeout lasts five seconds of seated playing time and each later timeout lasts ten. The countdown pauses at stoppages and carries through kickoff. Players run back onto the pitch through a clear sideline lane. A new match clears fouls.
 
 **Football → Skills** uses the same stars as Volleyball with separate upgrades. Everyone starts at 50. Ball control shortens sprint touches, Passing improves through balls, Tackling extends boot reach, Pace raises sprint speed, Finishing reduces shot error and Stamina slows sprint drain. A continuous baseline sprint lasts about 6.45 seconds. Upgrades apply to the player you control. Computer players keep baseline ratings.
 

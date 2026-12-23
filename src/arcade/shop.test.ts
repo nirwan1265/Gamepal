@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { equip, withRewards, initialWallet, packs, readWallet } from './shop';
+import { dealerTip, equip, withRewards, initialWallet, packs, readWallet } from './shop';
 
 it('starts a fresh device once and preserves spent balances and equipped skins through reload', () => {
   const first = readWallet(null);
@@ -83,4 +83,15 @@ it('records football results and credits the shared outdoor stars', () => {
   expect(win.training.stars).toBe(25);
   expect(loss.training.stars).toBe(35);
   expect(loss.stats.football).toMatchObject({ played: 2, solo: 2, wins: 1 });
+});
+
+it('collects tips across reloads and pays the crossing tip once', () => {
+  const start = dealerTip(initialWallet, () => 0);
+  expect(start).toMatchObject({ coins: 9990, tipRemaining: 9990 });
+  const almost = readWallet(JSON.stringify({ ...start, tipRemaining: 10 }));
+  const winner = dealerTip(almost, () => 0.99999);
+  expect(winner).toMatchObject({ coins: 10980, tipRemaining: 100000 });
+  expect(dealerTip(winner)).toMatchObject({ coins: 10970, tipRemaining: 99990 });
+  const short = { ...almost, coins: 9 };
+  expect(dealerTip(short)).toBe(short);
 });

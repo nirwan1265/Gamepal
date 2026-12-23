@@ -48,7 +48,6 @@ type FinalSummary = { names: string[]; ledgers: number[]; sharedPot: number };
 const GROUP_PREVIEW = { width: 82, height: 76 };
 
 export default function KittiPlayScreen() {
-  const dealerPrep = useDealer(createFlashDeck);
   const { wide, short } = useWidePlay();
   const [playerCount, setPlayerCount] = useState(4);
   const [names, setNames] = useState(Array.from({ length: 5 }, (_, index) => `Player ${index + 1}`));
@@ -60,6 +59,7 @@ export default function KittiPlayScreen() {
   const [dealing, setDealing] = useState<KittiRound>();
   const round = dealing ?? playedRound;
   const menu = useGameMenu(!!round);
+  const dealerPrep = useDealer(createFlashDeck, menu.requestHome);
   const [settling, setSettling] = useState<PendingSettlement>();
   const dealRef = useRef<KittiRound | null>(null);
   const settlementRef = useRef<PendingSettlement | null>(null);
@@ -363,7 +363,7 @@ export default function KittiPlayScreen() {
   if (finalSummary) {
     const highest = Math.max(...finalSummary.ledgers);
     const leaders = finalSummary.names.filter((_, id) => finalSummary.ledgers[id] === highest);
-    resultOverlay = <TableResult pickup={() => startDeal()} key="final" winnerSeat={leaders.length === 1 ? finalSummary.names.indexOf(leaders[0]) : undefined}>
+    resultOverlay = <TableResult summary={leaders.length > 1 ? `${leaders.join(' & ')} tie for first` : solo && leaders[0] === 'You' ? 'You finish first' : `${leaders[0]} finishes first`} pickup={() => startDeal()} key="final" winnerSeat={leaders.length === 1 ? finalSummary.names.indexOf(leaders[0]) : undefined}>
         <ResultPanel title={leaders.length > 1 ? `${leaders.join(' & ')} tie for first` : solo && leaders[0] === 'You' ? 'You finish first' : `${leaders[0]} finishes first`}
           detail={finalSummary.sharedPot ? `${formatChips(finalSummary.sharedPot)} from the carry pot was divided equally.` : 'Table settled'}
           score={`${formatSigned(highest)} chips total`} />
@@ -406,7 +406,7 @@ export default function KittiPlayScreen() {
     const detail = winner
       ? wonByPacking ? 'Everyone else packed.' : resolution.isSalami ? 'Salami · won all three comparisons' : `Won Groups ${roundWinners.map(index => kittiGroupNames[index - 1]).join(' and ')}`
       : `No consecutive winner. ${formatChips(round.pot)} carry into the next deal.`;
-    resultOverlay = <TableResult pickup={nextDeal} winnerSeat={winner?.id} celebrate={!!winner}>
+    resultOverlay = <TableResult summary={winner ? solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!` : 'The pot carries!'} pickup={nextDeal} winnerSeat={winner?.id} celebrate={!!winner}>
         <ResultPanel title={winner ? solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!` : 'The pot carries!'} detail={detail}
           score={winner ? `${formatSigned(round.pot - round.boot)} chips this deal` : undefined}>
           {resolution.isKitti && <KittiPotStack label={`Carry pot · ${formatChips(round.pot)}`} />}

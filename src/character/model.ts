@@ -6,7 +6,8 @@ import { head } from './head';
 
 export type Bib = { color: string; shorts: string };
 
-export function buildModel(l: Look, compact = false, bib?: Bib) {
+export type CastLook = Look & { signature?: 'sari' | 'shawl' | 'guide' | 'waistcoat' };
+export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?: 'idle' | 'drink' | 'card', teamBand?: string) {
   const m = new Model();
   m.compact = compact;
   const { skin, fabric: c, trim: t, outfit: o, build } = l;
@@ -18,7 +19,7 @@ export function buildModel(l: Look, compact = false, bib?: Bib) {
     patasi = o === 'Haku Patasi',
     robe = o === 'Chuba',
     armor = o === 'Knight' || o === 'Sun knight',
-    gala = o === 'Gala';
+    gala = !dealerProp && o === 'Gala';
   const gown = o === 'Crystal gown' || o === 'Rose gown';
   const coat = o === 'Lab coat';
   const cloth = coat ? '#fff7ed' : o === 'Vampire' ? '#38172e' : o === 'Ripped denim' ? '#285799' : c;
@@ -76,7 +77,28 @@ export function buildModel(l: Look, compact = false, bib?: Bib) {
       row[2] += 0.055;
     }
   }
-  m.rings(bib?.color ?? (armor ? metal : cloth), suit, 36, armor ? 0.4 : 0.09);
+  if (dealerProp) {
+    // Tailor horizontal bands to a continuous neckline around the shoulders.
+    const front = (a: number) => Math.max(0, Math.cos(a));
+    const neckline = (a: number) => 3.245 - (male ? .60 : .66) * front(a) ** (male ? 10 : 3.5);
+    const inner = (a: number) => male ? 3.265 : neckline(a) + .055 + .025 * front(a);
+    const band = (color: string, low: (a: number) => number, high: (a: number) => number, gloss: number) => {
+      m.surface(color, 16, (a, row) => {
+        const y = low(a) + (high(a) - low(a)) * row / 16;
+        const upper = suit.findIndex((r, index) => index > 1 && r[0] >= y);
+        const hi = suit[upper < 0 ? suit.length - 2 : upper];
+        const lo = suit[upper < 0 ? suit.length - 3 : upper - 1];
+        const t = Math.min(1, Math.max(0, (y - lo[0]) / (hi[0] - lo[0])));
+        const radius = (k: 1 | 2) => lo[k] + (hi[k] - lo[k]) * t;
+        return [radius(1) * Math.sin(a), y, radius(2) * Math.cos(a) + (lo[3] ?? 0) * (1-t) + (hi[3] ?? 0) * t];
+      }, 64, gloss);
+    };
+    const edge = (a: number) => neckline(a) - .035;
+    band(c, () => bottom, edge, .24);
+    band(t, edge, neckline, .46);
+    band(white, neckline, inner, .12);
+    if (!male) band(skin, inner, () => 3.38, .10);
+  } else m.rings(bib?.color ?? (armor ? metal : cloth), suit, 36, armor ? 0.4 : 0.09);
   const bibEnd = bib ? m.vertices.length : 0;
   if (bib) {
     m.rings(c, [
@@ -92,7 +114,7 @@ export function buildModel(l: Look, compact = false, bib?: Bib) {
     [3.5, 0.241, 0.22],
     [3.794, 0.256, 0.253],
   ]);
-  m.rings(t, [
+  if (!dealerProp) m.rings(t, [
     [3.191, 0.343, 0.312],
     [3.263, 0.256, 0.244],
     [3.274, 0.18, 0.18],
@@ -133,6 +155,31 @@ export function buildModel(l: Look, compact = false, bib?: Bib) {
         [y + 0.033, 0.747 * bulk - 0.131 * bulk * (y - 0.33), 0.557 * bulk - 0.086 * bulk * (y - 0.33)],
       ]);
     }
+  }
+  if (l.signature === 'sari' || l.signature === 'shawl') {
+    // A continuous wrap extends over the shoulder and diagonally across the back.
+    const shawl = l.signature === 'shawl';
+    const edge = (a: number) => 2.68 + .43 * Math.sin(a);
+    const layer = (color: string, from: number, to: number, offset: number) =>
+      m.surface(color, 5, (a, row) => {
+        const across = from + (to - from) * row / 5;
+        return [(chest + .035 + offset) * Math.sin(a),
+          edge(a) + across, (depth + .125 + offset) * Math.cos(a)];
+      }, 44, .13);
+    layer(c, -.29, .12, 0);
+    layer(t, -.29, -.24, .009);
+    layer(shawl ? '#c9a36c' : t, .074, .12, .009);
+    if (shawl) layer('#ad635b', -.09, -.055, .009);
+  }
+  if (l.signature === 'guide') {
+    m.ball('#343e49', 0, 2.47, -.42, .43, .57, .21);
+    for (const side of [-1, 1]) m.stroke('#45414b', [
+      [side*.31,2.04,.28,.048],[side*.39,2.79,.32,.056],[side*.34,3.15,.08,.06],
+      [side*.33,3.06,-.25,.056],[side*.30,2.57,-.44,.052],
+    ]);
+    for (const y of [2.15,2.38,2.61,2.84]) m.rings(tone(c,.82), [
+      [y,mid+.06,depth+.055],[y+.025,mid+.064,depth+.055],
+    ]);
   }
   if (hood) m.ball(tone(c, 0.77), 0, 3.083, -0.241, chest * 0.923, 0.34, 0.372);
   if (patasi || robe || daura) {
@@ -272,14 +319,14 @@ export function buildModel(l: Look, compact = false, bib?: Bib) {
       [2.932, r, r, 0, sx],
       [3.047, 0.08, 0.096, 0, sx],
     ]);
-    const sleeve = coat
+    const sleeve = dealerProp ? 2.23 : coat
       ? 1.93
       : gown || o === 'Ogre' || o === 'Ripped denim' || jersey || patasi || (gala && !male) || armor
         ? 2.67
         : 2.219;
     const cuff = sleeve > 2.6 ? ax - s * 0.058 : ax;
     m.rings(
-      armor ? metal : cloth,
+      dealerProp || l.signature === 'waistcoat' ? white : armor ? metal : cloth,
       [
         [sleeve, 0.06, 0.06, 0, cuff],
         [sleeve, r * 1.19, r * 1.17, 0, cuff],
@@ -343,6 +390,18 @@ export function buildModel(l: Look, compact = false, bib?: Bib) {
       ],
       16,
     );
+    if (s === 1 && dealerProp === 'drink') {
+      m.rings('#edb659', [[1.35,.115,.115,.30,hand],[1.66,.16,.16,.30,hand]], 20, .36);
+      m.ball('#fff1bb',hand,1.66,.30,.16,.025,.16);
+      m.stroke('#df5268', [[hand,1.67,.30,.019],[hand+.06,1.87,.30,.019]]);
+    } else if (s === 1 && dealerProp === 'card') {
+      m.rings('#fff4db', [[1.39,.24,.028,.32,hand],[1.87,.24,.028,.32,hand]], 4);
+      m.ball('#b52546', hand,1.64,.35,.065,.099,.014,0,4);
+    }
+    if (teamBand) m.rings(teamBand, [
+      [sleeve + .06, r * 1.27, r * 1.26, 0, cuff],
+      [sleeve + .18, r * 1.31, r * 1.30, 0, cuff],
+    ]);
     wrist(m, l, hand - s * 0.016, r, s);
     if (s === 1) tattoo(m, l, arm, r);
     m.limbs.push({ first: armStart, end: m.vertices.length / 11, side: s, arm: true, pivot: sx });
@@ -419,10 +478,25 @@ export function buildModel(l: Look, compact = false, bib?: Bib) {
     ]);
   if (!bib && (jersey || armor) && l.necklace === 'None')
     m.ball(gold, 0, 2.406, depth + 0.047, 0.083, 0.106, 0.043, 0, 10, 0.4);
-  details(m, l, { bulk, hip, mid, depth, chest });
+  if (dealerProp) {
+    const doubleBreasted = male && build === 'Full';
+    if (male) {
+      for (const side of [-1, 1]) {
+        m.ball(doubleBreasted ? '#381c32' : '#182335', side*.083,3.12,depth+.045,.10,.064,.045,side*.20);
+      }
+    }
+    for (const y of [2.57, 2.40, 2.23]) {
+      for (const x of doubleBreasted ? [-.15,.15] : [0])
+        m.ball(t,x,y,depth + .018 + (y-2.23)*.16,.034,.035,.023,0,12,.55);
+    }
+    if (!doubleBreasted && male)
+      m.stroke(white, [[.24,2.81,depth+.034,.024],[.30,2.86,depth+.014,.034],[.34,2.83,depth-.006,.021]]);
+  } else details(m, l, { bulk, hip, mid, depth, chest });
   // Keep the original trim fitted while bending the chest. Transform the
   // normals with the same deformation so the contours catch light in profile.
-  const fullness = armor ? 0 : male ? (muscular ? 0.061 : 0) : build === 'Hourglass' ? 0.154 : 0.092;
+  const violetBodice = !!dealerProp && !male;
+
+  const fullness = violetBodice ? .32 : armor ? 0 : male ? (muscular ? 0.061 : 0) : build === 'Hourglass' ? 0.154 : 0.092;
   const v = m.vertices;
   for (let i = 0; i < v.length; i += 11) {
     const x = Math.abs(v[i]) / chest;
@@ -432,12 +506,20 @@ export function buildModel(l: Look, compact = false, bib?: Bib) {
       const a = (Math.PI * (y - 2.32)) / 0.88,
         b = Math.PI * x;
       const rise = Math.sin(a) ** 2;
-      const width = 0.78 + 0.39 * Math.sin(b) ** 2;
+      // Each fitted cup has its own rounded peak and a soft outer silhouette.
+      const cupX = (x - .49) / .43;
+      const width = violetBodice ? .18 + Math.exp(-cupX * cupX) : .78 + .39 * Math.sin(b) ** 2;
+      const slope = violetBodice ? -2 * cupX * Math.exp(-cupX * cupX) / .43 : .39 * Math.PI * Math.sin(2 * b);
       const contour = (1 - x * x) * width;
       const d = Math.min(1, z / depth);
-      const dx = (((1 - x * x) * 0.39 * Math.PI * Math.sin(2 * b) - 2 * x * width) * Math.sign(v[i])) / chest;
+      const dx = (((1 - x * x) * slope - 2 * x * width) * Math.sign(v[i])) / chest;
       const dy = (Math.PI * Math.sin(2 * a)) / (0.88 * m.height);
       const nz = v[i + 5] / (1 + (z < depth ? (fullness * rise * contour) / depth : 0));
+      if (violetBodice) {
+        v[i] += Math.sign(v[i]) * .11 * rise * x * d;
+        const crease = .16 * rise * Math.exp(-40 * x * x) * d;
+        for (let channel = 6; channel <= 8; channel++) v[i + channel] *= 1 - crease;
+      }
       v[i + 2] += fullness * rise * contour * d;
       v[i + 3] -= nz * fullness * rise * dx * d;
       v[i + 4] -= nz * fullness * dy * contour * d;

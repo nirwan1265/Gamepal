@@ -32,7 +32,7 @@ After changing presets or geometry, run `node tools/render-character.cjs` from t
 
 `assets/arcade/` contains 14 transparent game icons named by slug, a quest chest, a trophy and the football stadium. The built-in ImageGen tool produced the atlas, stadium and Violet poses. Jimp split the atlas at x = 314, 621, 936 and y = 314, 628, 943 and packaged the stadium as JPEG. The gloss and rays are reusable translucent shading textures. The app loads Lilita One through Expo Font. See `assets/licenses/Lilita-One.txt` for the font license.
 
-`assets/dealers/violet-idle.png` and `violet-deal.png` are 459×480 poses. The dealing card is at about 35% across and 90% down. Saved dealer choices take precedence over Violet.
+`assets/dealers/violet-idle.png` and `violet-deal.png` are 459×480 poses. The dealing card is at about 35% across and 90% down. These original poses are retained as art references. Live tables and the dealer picker now use the articulated studio character models in `src/components/DealerCharacter.tsx`.
 
 **Game icon atlas prompt**
 

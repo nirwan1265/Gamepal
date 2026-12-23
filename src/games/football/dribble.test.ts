@@ -57,13 +57,13 @@ function defending() {
   g.ball.x = 0.8;
   return { g, p, q };
 }
-it.each([0, 1, 2])('penalizes rear contact even on the ball after %i previous fouls', (previous) => {
+it.each([1, 3, 5])('penalizes rear contact even on the ball after %i previous fouls', (previous) => {
   const { g, p, q } = defending();
   p.fouls = previous;
   press(g, bindings.KeyA);
   step(g);
   expect(g.owner).toBe(q.id);
-  expect(p.out).toBe(previous ? 10 : 5);
+  expect(p.out).toBe(previous > 1 ? 10 : 5);
   expect(p.fouls).toBe(previous + 1);
   expect(g.selected).not.toBe(p.id);
   expect(passTarget(g, g.players[0], 1, 0, false)).not.toBe(p.id);
@@ -86,7 +86,7 @@ it.each([0, 1, 2])('penalizes rear contact even on the ball after %i previous fo
   expect(p.bench).toBe('seated');
   expect(p.x).toBeCloseTo(seatX(p.id));
   expect(p.z).toBeCloseTo(rules.benchZ);
-  expect(p.out).toBe(previous ? 10 : 5);
+  expect(p.out).toBe(previous > 1 ? 10 : 5);
   // Hold play away from the entry lane for the full suspension.
   q.frozen = 15;
   g.flight = null;
@@ -111,7 +111,7 @@ it.each(['pass', 'lob', 'shoot'] as const)('waits for a manual %s on a blue free
   const red = g.players[rules.teamSize + rules.striker];
   const taker = g.players[g.owner];
   Object.assign(taker, { x: 5, z: 2, yaw: Math.PI / 2 });
-  Object.assign(red, { x: 3.77, z: 2, yaw: Math.PI / 2, challengeTime: 0.2 });
+  Object.assign(red, { fouls: 1, x: 3.77, z: 2, yaw: Math.PI / 2, challengeTime: 0.2 });
   Object.assign(g.ball, { x: 5.65, z: 2 });
   press(g, 'shoot');
   step(g);
@@ -147,6 +147,7 @@ it('penalizes body-first contact and preserves the timeout across a goal', () =>
   const { g, p, q } = defending();
   q.yaw = -Math.PI / 2;
   g.ball.z = 1.8;
+  p.fouls = 1;
   press(g, bindings.KeyA);
   step(g);
   expect(g.message).toContain('Player first');
@@ -156,7 +157,7 @@ it('penalizes body-first contact and preserves the timeout across a goal', () =>
   g.phase = 'goal';
   g.delay = rules.step;
   step(g);
-  expect(g.players[p.id]).toMatchObject({ ...before, out: 5, fouls: 1 });
+  expect(g.players[p.id]).toMatchObject({ ...before, out: 5, fouls: 2 });
   expect(g.owner).not.toBe(p.id);
   expect(g.selected).not.toBe(p.id);
 });

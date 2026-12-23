@@ -1,6 +1,7 @@
+import { DealerCharacter } from './DealerCharacter';
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { dealers, tableBackgrounds, tableDesigns, useTableScenery, type TableDesign } from './TableScenery';
+import { tableBackgrounds, tableDesigns, useTableScenery, type TableDesign } from './TableScenery';
 
 const choices = Object.keys(tableDesigns) as TableDesign[];
 const gap = 10;
@@ -26,7 +27,7 @@ export function TableDesignPicker({ shop = false }: { shop?: boolean }) {
           <View pointerEvents="none" aria-hidden style={styles.scene}>
             <Image source={tableBackgrounds[theme].image} resizeMode="cover" style={styles.backdrop} />
             <Image source={preview} resizeMode="stretch" style={styles.preview} />
-            <Image source={dealers[dealer].idle} resizeMode="contain" style={styles.dealer} />
+            <View style={styles.dealer}><DealerCharacter host={dealer}/></View>
             {selected && <Text style={styles.check}>✓</Text>}
           </View>
           <Text style={[styles.name, selected && styles.selectedName]}>{label}</Text>

@@ -26,12 +26,12 @@ import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 type WagerPlayback = { before: Table; after: Table; result: WagerResult };
 
 export default function InBetween() {
-  const dealerPrep = useDealer(createFlashDeck);
   const [count, setCount] = useState(4);
   const [boot, setBoot] = useState('5');
   const [doublePost, setDoublePost] = useState(false);
   const [table, setTable] = useState<Table>();
   const menu = useGameMenu(!!table);
+  const dealerPrep = useDealer(createFlashDeck, menu.requestHome);
   const [dealt, setDealt] = useState(false);
   const [wagered, setWagered] = useState(0);
   const [wager, setWager] = useState('5');
@@ -165,7 +165,7 @@ export default function InBetween() {
   if (table.ended) {
     const topScore = Math.max(...table.ledger);
     const leaders = table.names.filter((_, id) => table.ledger[id] === topScore);
-    resultOverlay = <TableResult pickup={startTable} winnerSeat={leaders.length === 1 ? table.ledger.indexOf(topScore) : undefined} celebrate={leaders.length === 1}>
+    resultOverlay = <TableResult summary={solo && leaders.length === 1 && table.ledger[0] === topScore ? 'You win!' : `${leaders.join(' & ')} ${leaders.length > 1 ? 'tie' : 'wins'}!`} pickup={startTable} winnerSeat={leaders.length === 1 ? table.ledger.indexOf(topScore) : undefined} celebrate={leaders.length === 1}>
         <ResultPanel title={solo && leaders.length === 1 && table.ledger[0] === topScore ? 'You win!' : `${leaders.join(' & ')} ${leaders.length > 1 ? 'tie' : 'wins'}!`}
           detail="Final standings after the remaining pot was shared."
           score={`${topScore >= 0 ? '+' : ''}${topScore.toFixed(2)} chips`} />

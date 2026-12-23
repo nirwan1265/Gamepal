@@ -47,7 +47,6 @@ function Button({ label, press, selected, primary }: {
 }
 
 export default function TwentyNineScreen() {
-  const dealerPrep = useDealer(deck29);
   const { wide } = useWidePlay();
   const initialSolo = useInitialSolo();
   const [solo, setSolo] = useState(initialSolo);
@@ -56,6 +55,7 @@ export default function TwentyNineScreen() {
   const finishDeal = useCallback(() => setDealing(false), []);
   const [round, setRound] = useState<Round29>();
   const menu = useGameMenu(!!round);
+  const dealerPrep = useDealer(deck29, menu.requestHome);
   const [deal, setDeal] = useState(1);
   const [selectedBid, setSelectedBid] = useState<number>();
   const [dragging, setDragging] = useState(false);
@@ -174,7 +174,8 @@ export default function TwentyNineScreen() {
   const matchTeam = result?.matchWinner;
   const winningTeam = matchTeam ?? (result && round.revealed && biddingTeam !== undefined
     ? result.change > 0 ? biddingTeam : 1 - biddingTeam : undefined);
-  const resultOverlay = result && contract && biddingTeam !== undefined && <TableResult pickup={() => start(matchTeam === undefined ? round : undefined)}
+  const resultOverlay = result && contract && biddingTeam !== undefined && <TableResult summary={matchTeam !== undefined ? `${teamName(matchTeam)} wins the match!`
+        : !round.revealed ? 'Deal void' : result.change > 0 ? `${teamName(biddingTeam)} made the bid` : `${teamName(biddingTeam)} missed the bid`} pickup={() => start(matchTeam === undefined ? round : undefined)}
     winnerSeat={round.players.find(player => teamOf(player.id) === winningTeam)?.id} celebrate={winningTeam !== undefined}>
       <ResultPanel title={matchTeam !== undefined ? `${teamName(matchTeam)} wins the match!`
         : !round.revealed ? 'Deal void' : result.change > 0 ? `${teamName(biddingTeam)} made the bid` : `${teamName(biddingTeam)} missed the bid`}

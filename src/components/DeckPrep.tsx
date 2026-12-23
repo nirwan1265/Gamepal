@@ -1,5 +1,7 @@
+import Svg, { Circle } from 'react-native-svg';
+import { HomeButton } from './useGameMenu';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useIsFocused } from 'expo-router';
 import { automatic, cuts, prepareDeck, procedure, shuffles, stack, validPlan, type Move, type Packet } from '../games/deckPrep';
@@ -17,7 +19,7 @@ type Card = { id: string };
 type Request<T> = { cards: T[]; packets: Pickup[]; deal: (cards: T[]) => void };
 
 // A screen owns its physical pack. The next round isn't committed until Deal.
-export function useDealer<T extends Card>(fresh: () => T[]) {
+export function useDealer<T extends Card>(fresh: () => T[], requestHome?: () => void) {
   const saved = useRef<Packet<T>[] | undefined>(undefined);
   const previous = useRef<T[]>([]);
   const [request, setRequest] = useState<Request<T>>();
@@ -34,7 +36,7 @@ export function useDealer<T extends Card>(fresh: () => T[]) {
     setGathering(!!packets?.length);
     setRequest({ cards, packets: packets?.map(p => ({ seat: p.seat, label: p.label, ids: p.cards.map(card => card.id) })) ?? [], deal });
   }, [fresh]);
-  const screen = request && <Dealer scene={scene} ready={setScene} count={request.cards.length} packets={request.packets} gathered={gathered} last={last}
+  const screen = request && <Dealer requestHome={requestHome} scene={scene} ready={setScene} count={request.cards.length} packets={request.packets} gathered={gathered} last={last}
     back={() => setRequest(undefined)} finish={plan => {
       const cards = prepareDeck(request.cards, plan);
       saved.current = undefined;
@@ -68,7 +70,8 @@ function Button({ text, press, disabled, gold, label }: {
   </Pressable>;
 }
 
-function Dealer({ count, packets, scene, ready, gathered, last, back, finish }: {
+function Dealer({ requestHome, count, packets, scene, ready, gathered, last, back, finish }: {
+  requestHome?: () => void;
   scene?: PickupGroup[]; ready: (groups: PickupGroup[]) => void;
   count: number; packets: Pickup[]; gathered: () => void; last: Move[]; back: () => void; finish: (moves: Move[]) => void;
 }) {
@@ -85,10 +88,19 @@ function Dealer({ count, packets, scene, ready, gathered, last, back, finish }: 
   const clock = useMemo(() => new Animated.Value(0), [index, run, collect]);
   const [reduce, setReduce] = useState<boolean>();
   const focused = useIsFocused();
-  const { cue, autoShuffle, skipDeal, ready: preferencesReady } = useGameFeedback();
+  const { cue, autoShuffle, skipDeal, setPreference, ready: preferencesReady } = useGameFeedback();
+  const [manualHand, setManualHand] = useState(false);
+  const [fraction, setFraction] = useState(1);
+  const counting = focused && preferencesReady && autoShuffle && !collect && !run && !manualHand;
   useEffect(() => {
-    if (preferencesReady && autoShuffle && !collect && !run) setRun(automatic());
-  }, [preferencesReady, autoShuffle, collect, run]);
+    if (!counting) return;
+    const start = Date.now();
+    setFraction(1);
+    const tick = setInterval(() => setFraction(Math.max(0, 1 - (Date.now() - start) / 2500)), 60);
+    // Leave the switches reachable even when both automatic options are on.
+    const timer = setTimeout(() => setRun(automatic()), 2500);
+    return () => { clearInterval(tick); clearTimeout(timer); };
+  }, [counting]);
   const done = useRef(false);
   const { width, height } = useWindowDimensions();
   const active = collect || !!run;
@@ -166,12 +178,12 @@ function Dealer({ count, packets, scene, ready, gathered, last, back, finish }: 
   return <SafeAreaView style={s.overlay} testID="deck-preparation">
     <View style={s.stage}>
       {collect ? <DeckPickupMotion packets={packets} scene={scene} index={index} progress={clock} ready={ready} />
-        : (wide || active) && <View style={s.pack} pointerEvents="none">
+        : active && <View style={s.pack} pointerEvents="none">
           <DeckPack move={current ?? 'Ready'} progress={clock} />
         </View>}
       {active ? <>
         <View style={s.controls}>
-          <Text style={[s.caption, s.badge]}>{count} CARDS</Text>
+          <HomeButton request={requestHome} />
           <Button text="Skip motion" press={() => run ? complete(run) : showChoices()} />
         </View>
         <View style={[s.banner, collect && s.pickup]}>
@@ -186,15 +198,36 @@ function Dealer({ count, packets, scene, ready, gathered, last, back, finish }: 
         </View>
       </> : <Animated.View style={[s.picker, { opacity: reveal }]}>
         <View style={s.row}>
-          <Button text="‹ Back" press={back} />
+          <View style={s.actions}><HomeButton request={requestHome} /><Button text="‹ Back" press={back} /></View>
           <View style={s.actions}>
             {!!last.length && <Button text="Use last sequence" press={() => setPlan(last)} />}
-            <Button text="Auto" gold press={() => setRun(automatic())} />
           </View>
         </View>
         <ScrollView style={s.scroll} contentContainerStyle={[s.options, wide && s.wideOptions]}>
           {choices('SHUFFLES', shuffles)}
-          {wide ? <View style={s.gap} /> : <DeckPack move="Ready" progress={clock} />}
+          <View style={[s.deckControls, wide && s.wideDeckControls]}>
+            <View style={s.preferences}>
+              {(['autoShuffle', 'skipDeal'] as const).map(key => {
+                const label = key === 'autoShuffle' ? 'Auto shuffle' : 'Skip animations';
+                return <View key={key} style={s.preference}>
+                  <Text style={s.note}>{label}</Text>
+                  <Switch accessibilityLabel={label} value={key === 'autoShuffle' ? autoShuffle : skipDeal}
+                    disabled={!preferencesReady} onValueChange={enabled => setPreference(key, enabled)} />
+                </View>;
+              })}
+            </View>
+            <Pressable disabled={!counting} accessibilityRole="button" accessibilityLabel="Pause auto shuffle for this hand"
+              onPress={() => setManualHand(true)} style={{ width: 100, height: 98, alignItems: 'center' }}>
+              <DeckPack move="Ready" progress={clock} />
+              {counting && <View pointerEvents="none" style={StyleSheet.absoluteFill}><Svg width="100%" height="100%" viewBox="0 0 100 100">
+                <Circle cx={50} cy={50} r={46} fill="none" stroke="#243648" strokeWidth={4} />
+                <Circle cx={50} cy={50} r={46} fill="none" stroke="#ffd461" strokeWidth={4}
+                  strokeDasharray={[289,289]} strokeDashoffset={289*(1-fraction)} transform="rotate(-90 50 50)" />
+              </Svg></View>}
+            </Pressable>
+            {counting && <Text style={s.note}>Tap deck to pause</Text>}
+            <Button text="Auto" gold press={() => setRun(automatic())} />
+          </View>
           {choices('CUTS', cuts)}
         </ScrollView>
         <View style={[s.row, s.footer]}>
@@ -226,13 +259,17 @@ const s = StyleSheet.create({
   tick: { flex: 1, height: 4, borderRadius: 2, backgroundColor: '#37786c' },
   lit: { backgroundColor: '#FFCF52' },
   row: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  preferences: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', paddingHorizontal: 8,
+    marginTop: 2, borderRadius: 14, backgroundColor: '#202040f5', columnGap: 12 },
+  preference: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 4 },
   scroll: { flex: 1, width: '100%' },
   options: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 4 },
   wideOptions: { flexDirection: 'row' },
   bank: { width: '98%', maxWidth: 420, alignItems: 'center' },
   wideBank: { width: '33%', maxWidth: 285 },
   grid: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
-  gap: { width: '15%' },
+  deckControls: { width: '100%', maxWidth: 340, alignItems: 'center', paddingVertical: 4 },
+  wideDeckControls: { width: '34%' },
   actions: { flexDirection: 'row', gap: 6 },
   picker: { flex: 1, width: '100%', alignItems: 'center' },
   footer: { maxWidth: 730, borderRadius: 16, padding: 4, backgroundColor: '#131531ef', borderWidth: 1, borderColor: '#d1ae6a' },

@@ -47,7 +47,6 @@ type Playback = {
 type DrawSource = Extract<Action, { type: 'draw' }>['source'];
 
 export function DrawPairsTable({ mode }: { mode: Mode }) {
-  const dealerPrep = useDealer(pairDeck);
   const sizes = useCardSizes();
   const { wide } = useWidePlay();
   const dhumbal = mode === 'dhumbal';
@@ -66,6 +65,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
   const game = dealing ?? playedGame;
   const visible = !dealing;
   const menu = useGameMenu(!!game);
+  const dealerPrep = useDealer(pairDeck, menu.requestHome);
   const [playback, setPlayback] = useState<Playback>();
   const pendingDeal = useRef<Table | undefined>(undefined);
   const pendingMove = useRef<Playback | undefined>(undefined);
@@ -270,7 +270,9 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
     const matchDone = dhumbal && round === 3;
     const topScore = Math.max(...scores);
     const leaders = scores.flatMap((score, id) => score === topScore ? [id] : []);
-    return <TableResult pickup={() => start(!matchDone)} winnerSeat={matchDone ? leaders.length === 1 ? leaders[0] : undefined : winnerId}>
+    return <TableResult summary={matchDone
+        ? leaders.length > 1 ? `${leaders.map(playerName).join(' & ')} tie the match` : solo && leaders[0] === 0 ? 'You win the match!' : `${playerName(leaders[0])} wins the match!`
+        : solo && winnerId === 0 ? `You win round ${round}!` : `${playerName(winnerId)} wins round ${round}`} pickup={() => start(!matchDone)} winnerSeat={matchDone ? leaders.length === 1 ? leaders[0] : undefined : winnerId}>
       <ResultPanel title={matchDone
         ? leaders.length > 1 ? `${leaders.map(playerName).join(' & ')} tie the match` : solo && leaders[0] === 0 ? 'You win the match!' : `${playerName(leaders[0])} wins the match!`
         : solo && winnerId === 0 ? `You win round ${round}!` : `${playerName(winnerId)} wins round ${round}`}

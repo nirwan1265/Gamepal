@@ -5,7 +5,8 @@ import { divePose } from '../../games/football/keeping';
 import pitch from '../../games/football/pitch.json';
 import { layout, projectX, perspectiveAt } from './camera';
 import { enteringPlayers, entranceDuration } from './entrance';
-import { presets, type Look } from '../../character/catalog';
+import { tableCast } from '../../character/tableCast';
+import { type Look } from '../../character/catalog';
 import { program, athlete, vertex, fragment, spriteBatch, spriteVertex } from '../sports/athletes';
 import {
   rules,
@@ -26,6 +27,11 @@ precision mediump float;
 varying vec2 coord;
 varying vec4 color;
 void main(){
+ // Card sprites use an opaque rectangular face with a dark edge.
+ if(color.a>1.5){
+   float edge=smoothstep(.78,.92,max(abs(coord.x),abs(coord.y)));
+   gl_FragColor=vec4(mix(color.rgb,vec3(.16,.11,.08),edge),1.); return;
+ }
  float r=length(coord);
  if(r>1.) discard;
  if(color.a>=0.) { gl_FragColor=color; return; }
@@ -78,10 +84,14 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
       : home
         ? kits[kit]
         : { shirt: '#fffaf0', trim: '#852139' };
+    if (i !== rules.striker) {
+      const member = tableCast[(i + (home ? 0 : 3)) % tableCast.length];
+      return athlete(gl, member.look, true, undefined, keeper ? clothes.shirt : bib.color);
+    }
     return athlete(
       gl,
       {
-        ...(i === rules.striker ? look : presets[(i * 5 + 2) % presets.length].look),
+        ...look,
         outfit: 'Jersey',
         height: 170,
         fabric: clothes.shirt,
@@ -397,10 +407,8 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
           const x = sx(p.x, p.z),
             y = sy(p.z),
             h = size(p.z);
-          if (p.bench === 'leaving') {
-            // Yellow marker follows the offender on the run to the stand.
-            disk(x, y + 2.82 * h, 0.22, 0.29, 0.11, 0.08, 0.12, 1);
-            disk(x, y + 2.82 * h, 0.16, 0.22, 1, 0.83, 0.1, 1);
+          if (p.fouls % 2 === 1 || p.bench === 'leaving' || p.bench === 'seated') {
+            disk(x + 0.42 * h, y + 3.14 * h, 0.19 * h, 0.27 * h, 1, 0.83, 0.1, 2, -0.12);
           }
           if (p.frozen) {
             disk(x, y + h, 0.73, 1.38, 0.36, 1, 1, 0.56);

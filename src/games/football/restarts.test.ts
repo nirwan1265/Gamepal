@@ -94,7 +94,8 @@ it('gives a penalty for a foul inside the box and keeps the keeper on the line',
   step(g);
   expect(g.phase).toBe('penalty');
   expect(g.ball.x).toBe(pitch.spotDistance - rules.half);
-  expect(p.bench).toBe('leaving');
+  expect(p.bench).toBeNull();
+  expect(p.fouls).toBe(1);
   expect(g.players[0].x).toBeCloseTo(-rules.half + 0.52);
   expect(g.players.filter((r) => !r.bench && !r.keeper && inBox(0, r))).toEqual([q]);
   advance(g, rules.freeKickDelay + 0.05);

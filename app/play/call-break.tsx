@@ -47,7 +47,6 @@ function dealPointsCell(points: number) {
 }
 
 export default function CallBreakScreen() {
-  const dealerPrep = useDealer(createFlashDeck);
   const { wide } = useWidePlay();
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
   const [rateInput, setRateInput] = useState('0');
@@ -59,12 +58,13 @@ export default function CallBreakScreen() {
   const finishDeal = useCallback(() => setDealing(false), []);
   const [round, setRound] = useState<Round>();
   const menu = useGameMenu(!!round);
+  const dealerPrep = useDealer(createFlashDeck, menu.requestHome);
   const [message, setMessage] = useState<string>();
   const [draggingLegal, setDraggingLegal] = useState(false);
   const controls = useRef<ComponentRef<typeof ScrollView>>(null);
 
   const initialSolo = useInitialSolo();
-  const { cue } = useGameFeedback();
+  const { cue, hints } = useGameFeedback();
   const [solo,setSolo]=useState(initialSolo),[difficulty,setDifficulty]=useState<Difficulty>('easy');
   const [botError,setBotError]=useState(''),[retry,setRetry]=useState(0);
   const [playback, setPlayback] = useState<Playback>();
@@ -217,7 +217,7 @@ export default function CallBreakScreen() {
       : solo && leaders[0].id === 0 ? `You win ${contest}!` : `${leaderNames} wins ${contest}!`;
     const lastTrick = round.history.at(-1);
     const lastWinner = lastTrick && callBreakTrickWinner(lastTrick);
-    resultOverlay = <TableResult pickup={nextDeal} winnerSeat={leaders.length === 1 ? leaders[0].id : undefined}>
+    resultOverlay = <TableResult summary={winnerTitle} pickup={nextDeal} winnerSeat={leaders.length === 1 ? leaders[0].id : undefined}>
       <ResultPanel title={winnerTitle}
         detail={lastWinner === undefined ? '' : `${round.players[lastWinner].name} took the final trick.`}
         score={`${highest.toFixed(1)} ${matchDone ? 'total points' : 'points this deal'}`}>
@@ -265,7 +265,7 @@ export default function CallBreakScreen() {
   const turnReady = showHand && !botTurn && !playback;
   const lastTrick = round.history.at(-1);
   const lastWinner = lastTrick ? round.players[callBreakTrickWinner(lastTrick)].name : undefined;
-  const trickCards = playback && stage !== 'play' ? playback.motion.cards : round.trick;
+  const trickCards = playback && stage !== 'play' ? playback.motion.cards : round.result && lastTrick ? lastTrick : round.trick;
   const receiver = playback?.motion.collect && stage !== 'play' ? playback.after.current : undefined;
   const transfer = stage === 'play' ? playback?.motion.play : stage === 'collect' ? playback?.motion.collect : undefined;
   const turnName = botTurn ? `${active!.name} · ${botError ? 'Paused' : bidding ? 'Calling…' : playback ? 'Playing…' : 'Thinking…'}`
@@ -314,7 +314,7 @@ export default function CallBreakScreen() {
           trailing={!wide && ownTricks}>
           {showHand && handOrder.ordered.map(card => (
             <View key={card.id} ref={anchor(handCardAnchor(card.id))} collapsable={false}
-              style={playback?.motion.played.card.id === card.id && s.lifted}>
+              style={[hints && canPlayCard(card.id) && { transform: [{ translateY: -3 }], borderBottomWidth: 2, borderColor: '#eac475' }, playback?.motion.played.card.id === card.id && s.lifted]}>
               <PlayingCard card={card} dense short disabled={turnReady && !bidding && !legalIds.has(card.id)}
                 onPress={canPlayCard(card.id) ? () => playCard(card.id) : undefined} />
             </View>

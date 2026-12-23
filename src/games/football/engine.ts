@@ -31,7 +31,7 @@ import {
 
 // Gamepal's enclosed street pitch. +x attacks the right goal, +z comes toward the camera.
 export const rules = {
-  id: 'gamepal-football-v18',
+  id: 'gamepal-football-v19',
   teamSize,
   striker,
   doubleTap: 0.26,
@@ -1465,8 +1465,11 @@ function clearSpot(g: Match, taker: Player) {
 }
 
 function foul(g: Match, p: Player, victim: Player, rear: boolean) {
-  p.out = p.fouls++ === 0 ? rules.firstFoul : rules.repeatFoul;
-  p.bench = 'leaving';
+  p.fouls++;
+  if (p.fouls % 2 === 0) {
+    p.out = p.fouls === 2 ? rules.firstFoul : rules.repeatFoul;
+    p.bench = 'leaving';
+  }
   for (const q of g.players) {
     if (q !== p && q.bench) continue;
     q.vx = q.vz = q.challengeTime = q.followThrough = q.stun = q.kick = q.dive = q.gloves = 0;

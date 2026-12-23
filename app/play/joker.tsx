@@ -55,7 +55,6 @@ const DEAL_SIZE = 53;
 const cardCount = (count: number) => count === 1 ? '1 card' : `${count} cards`;
 
 export default function JokerScreen() {
-  const dealerPrep = useDealer(createJokerDeck);
   const sizes = useCardSizes();
   const { wide, short } = useWidePlay();
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
@@ -66,6 +65,7 @@ export default function JokerScreen() {
   const [botError, setBotError] = useState('');
   const [playback, setPlayback] = useState<Playback>();
   const menu = useGameMenu(!!game || !!playback);
+  const dealerPrep = useDealer(createJokerDeck, menu.requestHome);
   const felt = useRef<CardAnchor>(null);
   const handTarget = useRef<CardAnchor>(null);
   const pending = useRef<Playback | undefined>(undefined);
@@ -300,7 +300,7 @@ export default function JokerScreen() {
   if (game?.loserId !== undefined && !opening && !dealing) {
     const loser = game.players[game.loserId];
     const safe = game.players.filter(player => player.id !== loser.id).map(player => player.name);
-    resultOverlay = <TableResult pickup={start} celebrate={!solo || loser.id !== 0}>
+    resultOverlay = <TableResult summary={solo && game.loserId !== 0 ? 'You’re safe!' : `${safe.join(' · ')} are safe`} pickup={start} celebrate={!solo || loser.id !== 0}>
         <ResultPanel title={solo && game.loserId !== 0 ? 'You’re safe!' : `${safe.join(' · ')} are safe`}
           detail={solo && game.loserId === 0 ? 'You have the final Joker.' : `${loser.name} has the final Joker.`}>
           <JokerFace />

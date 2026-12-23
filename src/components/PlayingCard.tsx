@@ -1,7 +1,7 @@
 import { usePickupRefs } from './DeckStage';
 import { CardBackArt } from '@/src/components/CardBackArt';
-import { createContext, useContext, type ComponentRef, type Ref } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, createContext, useContext, type ComponentRef, type Ref } from 'react';
+import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { MarriageCard } from '@/src/games/marriage/deck';
 
@@ -25,6 +25,7 @@ type Props = {
   previewSize?: CardSize;
   selected?: boolean;
   highlighted?: boolean;
+  drawHint?: boolean;
   dropTarget?: boolean;
   disabled?: boolean;
   onPress?: () => void;
@@ -34,7 +35,15 @@ type Props = {
 
 export const cardReorderActions = [{ name: 'earlier', label: 'Move earlier' }, { name: 'later', label: 'Move later' }];
 
-export function PlayingCard({ card, pickupAngle, pickupSeat, cardRef, faceDown, compact, dense, short, mini, previewSize, selected, highlighted, dropTarget, disabled, onPress, onReorder, label }: Props) {
+export function PlayingCard({ card, pickupAngle, pickupSeat, cardRef, faceDown, compact, dense, short, mini, previewSize, selected, highlighted, drawHint, dropTarget, disabled, onPress, onReorder, label }: Props) {
+  const glow = useRef<Animated.Value | null>(null);
+  if (drawHint && !glow.current) glow.current = new Animated.Value(0);
+  useEffect(() => {
+    if (!glow.current) return;
+    const fade = Animated.timing(glow.current, { toValue: drawHint ? 1 : 0, duration: 160, useNativeDriver: Platform.OS !== 'web' });
+    fade.start();
+    return () => fade.stop();
+  }, [drawHint]);
   const pickup = usePickupRefs();
   const fan = useContext(CardFanContext);
   const advance = fan?.advance;
@@ -90,6 +99,9 @@ export function PlayingCard({ card, pickupAngle, pickupSeat, cardRef, faceDown, 
             <Text numberOfLines={1} maxFontSizeMultiplier={1.1} style={[styles.rank, rankStyle, styles.lowerRank, ink]}>{card.rank}</Text>
           </>
         )}
+        {glow.current && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, {
+          opacity: glow.current, borderRadius: 6, borderWidth: 2, borderColor: '#ffda83', backgroundColor: '#ffe4a31a',
+        }]} />}
       </View>
     </Pressable>
   );

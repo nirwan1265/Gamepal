@@ -44,7 +44,6 @@ type Playback = { before: Round; after: Round; transfer: MarriageTransfer; landi
 const handFaceAnchor = (id: string) => `hand-face:${id}`;
 
 export default function MarriagePlayScreen() {
-  const dealerPrep = useDealer(createMarriageDeck);
   const [playerCount, setPlayerCount] = useState(2);
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4', 'Player 5']);
   const [startingBalanceInput, setStartingBalanceInput] = useState('1000');
@@ -64,7 +63,7 @@ export default function MarriagePlayScreen() {
   const [lastDiscard, setLastDiscard] = useState<{ card: MarriageCard; name: string }>();
 
   const initialSolo = useInitialSolo();
-  const { cue } = useGameFeedback();
+  const { cue, hints } = useGameFeedback();
   const [solo,setSolo]=useState(initialSolo);
   const [difficulty,setDifficulty]=useState<Difficulty>('easy');
   const [botError,setBotError]=useState('');
@@ -72,6 +71,7 @@ export default function MarriagePlayScreen() {
   const [dealing, setDealing] = useState<Round>();
   const round = dealing ?? playedRound;
   const menu = useGameMenu(!!round);
+  const dealerPrep = useDealer(createMarriageDeck, menu.requestHome);
   const dealRef = useRef<Round | null>(null);
   const [playback, setPlayback] = useState<Playback>();
   // A private group may land while a computer is playing its own transfer.
@@ -442,7 +442,7 @@ export default function MarriagePlayScreen() {
     const score = round.result?.find(row => row.id === winner.id);
     const winningGroups = winner.dubli ? (winner.dublis ?? []).map(cards => ({ cards })) : [...winner.openingGroups, ...winner.finalGroups];
     const stake = Math.max(0.01, Number(stakeInput) || 1);
-    resultOverlay = <TableResult pickup={() => startRound(true)} winnerSeat={winner.id}>
+    resultOverlay = <TableResult summary={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`} pickup={() => startRound(true)} winnerSeat={winner.id}>
         <ResultPanel title={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`} detail={winner.dubli ? `Dubli · ${winningGroups.length} pairs` : `Valid declaration · ${winningGroups.length} groups`}
           score={score && `${formatMoney(score.change, true)} this round · ${score.maalPoints} maal`}>
           {!!score?.dubliPoints && <Text style={styles.dubliResultBonus}>
@@ -605,7 +605,7 @@ export default function MarriagePlayScreen() {
     <Pressable accessibilityRole="button" accessibilityLabel={`Draw from stock, ${availableStock} cards`}
       disabled={!canDrawStock} onPress={tapStock} style={[styles.pileButton, wide && styles.miniPileButton]}>
       <View ref={anchor('stock')} collapsable={false} style={tableCard}>
-        {(stockCount > 0 || canDrawStock) && (pileDrag !== 'stock' || availableStock > 1) && <PlayingCard faceDown compact dense={wide} />}
+        {(stockCount > 0 || canDrawStock) && (pileDrag !== 'stock' || availableStock > 1) && <PlayingCard drawHint={hints && canDrawStock} faceDown compact dense={wide} />}
       </View>
       <Text style={[styles.pileLabel, wide && styles.miniPileLabel]}>{!stockCount && canDrawStock ? 'Recycle stock' : `Stock · ${stockCount}`}</Text>
     </Pressable>
@@ -640,7 +640,7 @@ export default function MarriagePlayScreen() {
                 </View>
                 <DiscardFelt viewer={viewer!.id} seats={round.players.length} wide={wide}
                   cards={round.discardPile} positions={discardPositions} pending={playback?.landing} lifted={discardLifted || pileDrag === 'discard'}
-                  drawEnabled={canDraw} choosing={choosingDiscard} highlighting={choosingDiscard || grouping || draggingWinningCard || (!!heldCard && canDiscard)}
+                  hintDraw={hints && canDraw} drawEnabled={canDraw} choosing={choosingDiscard} highlighting={(hints && canDiscard) || choosingDiscard || grouping || draggingWinningCard || (!!heldCard && canDiscard)}
                   onDraw={() => act({ type: 'draw', source: 'discard' })}
                   onDrag={(card, point) => drag.move({ pile: 'discard', card }, point)} onDrop={dropDraw}
                   onPlace={spot => throwCard(selectedCardIds.length === 1 ? selectedCardIds[0] : undefined, spot)}

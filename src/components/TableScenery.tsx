@@ -10,9 +10,9 @@ export const tableBackgrounds = {
 } as const;
 
 export const dealers = {
-  violet: { label: 'Violet', idle: require('../../assets/dealers/violet-idle.png'), deal: require('../../assets/dealers/violet-deal.png') },
-  navy: { label: 'Navy', idle: require('../../assets/dealers/navy-idle.png'), deal: require('../../assets/dealers/navy-deal.png') },
-  burgundy: { label: 'Burgundy', idle: require('../../assets/dealers/burgundy-idle.png'), deal: require('../../assets/dealers/burgundy-deal.png') },
+  violet: { label: 'Violet' },
+  navy: { label: 'Navy' },
+  burgundy: { label: 'Burgundy' },
 } as const;
 
 export const tableDesigns = {

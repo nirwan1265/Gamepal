@@ -1,6 +1,7 @@
+import Svg, { Path, Rect } from 'react-native-svg';
 import { games } from '../data/games';
 import { usePathname, useNavigation, usePreventRemove, useRouter } from 'expo-router';
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useState, type ReactNode } from 'react';
 import { BackHandler, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import GameSettings from './GameSettings';
@@ -15,41 +16,26 @@ export function useGameMenu(active: boolean) {
   const router = useRouter();
   const [panel, setPanel] = useState<Panel>();
   const [leaving, setLeaving] = useState(false);
-  const pendingBack = useRef<() => void>(undefined);
-  const close = useCallback(() => {
-    pendingBack.current = undefined;
-    setPanel(undefined);
-  }, []);
-  const leave = useCallback(() => {
-    if (router.canGoBack()) router.back();
-    else router.replace('/');
-  }, [router]);
-  const back = useCallback(() => {
-    if (active) setPanel('quit');
-    else leave();
-  }, [active, leave]);
+  const close = useCallback(() => setPanel(undefined), []);
+  const back = useCallback(() => setPanel('quit'), []);
   const settings = useCallback(() => {
     if (active) setPanel('settings');
     else router.push({ pathname: '/settings', params: { game: slug } });
   }, [active, router, slug]);
 
-  const disablePrevention = usePreventRemove(active && !leaving, ({ repeat }) => {
+  const disablePrevention = usePreventRemove(active && !leaving, () => {
     if (panel) return close();
-    pendingBack.current = repeat;
-    setPanel('quit');
+    back();
   });
   function confirm() {
     if (leaving) return;
     setLeaving(true);
-    setPanel(undefined);
-    if (pendingBack.current) pendingBack.current();
-    else {
-      disablePrevention();
-      leave();
-    }
+    close();
+    disablePrevention();
+    router.dismissTo('/');
   }
 
-  const headerLeft = useCallback(() => <TableAction iconOnly icon="‹" label="Back" hint="Back to games" onPress={back} />, [back]);
+  const headerLeft = useCallback(() => <HomeButton request={active ? back : undefined} />, [active, back]);
   const headerRight = useCallback(() => <TableAction iconOnly icon={'⚙\uFE0E'} label="Settings" hint="Game settings" onPress={settings} />, [settings]);
   useLayoutEffect(() => {
     navigation.setOptions({ headerBackVisible: false, headerLeft, headerRight });
@@ -81,19 +67,45 @@ export function useGameMenu(active: boolean) {
           </Pressable>
           {extras}
         </GameSettings>
-      </SafeAreaView> : <View style={s.scrim}>
-        <View style={s.prompt} accessibilityViewIsModal>
-          <Text accessibilityRole="header" style={s.title}>Are you sure you want to quit?</Text>
-          <View style={s.row}>
-            <Pressable accessibilityRole="button" style={[s.button, s.choice]} onPress={close}><Text style={s.label}>No</Text></Pressable>
-            <Pressable accessibilityRole="button" style={[s.button, s.choice, s.quit]} onPress={confirm}><Text style={s.label}>Yes</Text></Pressable>
-          </View>
-        </View>
-      </View>}
+      </SafeAreaView> : <QuitPrompt close={close} confirm={confirm} />}
     </Modal>;
   }
 
-  return { paused: !!panel, close, dialog, tools: <>{headerLeft()}{headerRight()}</> };
+  return { requestHome: active ? back : undefined, paused: !!panel, close, dialog, tools: <>{headerLeft()}{headerRight()}</> };
+}
+
+function QuitPrompt({ close, confirm }: { close: () => void; confirm: () => void }) {
+  return <View style={s.scrim}>
+        <View style={s.prompt} accessibilityViewIsModal>
+          <Text accessibilityRole="header" style={s.title}>Quit and return home?</Text>
+          <View style={s.row}>
+            <Pressable accessibilityRole="button" style={[s.button, s.choice]} onPress={close}><Text style={s.label}>Keep playing</Text></Pressable>
+            <Pressable accessibilityRole="button" style={[s.button, s.choice, s.quit]} onPress={confirm}><Text style={s.label}>Go home</Text></Pressable>
+          </View>
+        </View>
+      </View>;
+}
+
+export function HomeButton({ request }: { request?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const router = useRouter();
+  return <>
+    <Pressable accessibilityRole="button" accessibilityLabel="Home" onPress={request ?? (() => setOpen(true))}
+      style={{ width: 46, height: 46, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={44} height={44} viewBox="0 0 44 44">
+        <Rect x={2} y={3} width={40} height={39} rx={13} fill="#31214d" stroke="#ffc957" strokeWidth={2}/>
+        <Path d="M10 21L22 11L34 21V33Q34 35 32 35H12Q10 35 10 33Z" fill="#ffc764" stroke="#522b25" strokeWidth={2}/>
+        <Path d="M5 21L21 7Q22 6 23 7L39 21L35 25L22 14L9 25Z" fill="#ec6348" stroke="#572b30" strokeWidth={2}/>
+        <Path d="M10 18L22 8L34 18" fill="none" stroke="#ffb467" strokeWidth={2}/>
+        <Rect x={18} y={23} width={8} height={12} rx={3} fill="#49385c"/>
+        <Path d="M8 36H36" stroke="#ffe5a0" strokeWidth={2}/>
+      </Svg>
+    </Pressable>
+    {open && <Modal transparent animationType="fade" onRequestClose={() => setOpen(false)}
+      supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}>
+      <QuitPrompt close={() => setOpen(false)} confirm={() => { setOpen(false); router.dismissTo('/'); }} />
+    </Modal>}
+  </>;
 }
 
 const s = StyleSheet.create({

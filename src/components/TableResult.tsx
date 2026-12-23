@@ -22,14 +22,15 @@ export function TableShowdown({ children, label = 'Showdown' }: { children: Reac
   </View>;
 }
 
-export function TableResult({ children, pickup, winnerSeat, celebrate = true, surface = 'table' }: {
+export function TableResult({ children, pickup, summary, winnerSeat, celebrate = true, surface = 'table' }: {
   children: ReactNode;
+  summary?: string;
   pickup?: () => void;
   winnerSeat?: number;
   celebrate?: boolean;
   surface?: 'table' | 'board';
 }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(!pickup);
   const [progress] = useState(() => new Animated.Value(1));
   const [burst, setBurst] = useState(false);
   const [played, setPlayed] = useState(false);
@@ -58,9 +59,10 @@ export function TableResult({ children, pickup, winnerSeat, celebrate = true, su
     };
   }, [celebrate, played, progress]);
 
-  if (!open) return <View pointerEvents="box-none" style={[styles.reopen, !!pickup && width >= 420 && { right: 54 }]}>
+  if (!open) return <View pointerEvents="box-none" style={[styles.reopen, !!pickup && { top: 8, left: 52, right: 52, flexWrap: 'wrap', justifyContent: 'center' }]}>
+    {summary && <Text numberOfLines={2} style={styles.summary}>{summary}</Text>}
     {pickup && <Pressable accessibilityRole="button" accessibilityLabel="Pick up cards" onPress={pickup}
-      style={[styles.button, styles.pickup]}>
+      style={[styles.button, styles.pickup, { marginLeft: 0 }]}>
       <View style={styles.fan}>
         {[-1, 0, 1].map(i => <View key={i} style={[styles.back, { left: 7 + 5 * i, transform: [{ rotate: i * 14 + 'deg' }] }]}>
           <CardBackArt />
@@ -68,8 +70,8 @@ export function TableResult({ children, pickup, winnerSeat, celebrate = true, su
       </View>
       <Text style={styles.buttonText}>Pick up cards</Text>
     </Pressable>}
-    <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={styles.button}>
-      <Text style={styles.buttonText}>Show results</Text>
+    <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={[styles.button, !!pickup && { marginLeft: 0 }]}>
+      <Text style={styles.buttonText}>{pickup ? 'Scores' : 'Show results'}</Text>
     </Pressable>
   </View>;
 
@@ -120,6 +122,7 @@ const styles = StyleSheet.create({
   fan: { width: 32, height: 26 },
   back: { position: 'absolute', width: 18, height: 26, borderRadius: 3, overflow: 'hidden',
     backgroundColor: '#922038', borderWidth: 1.5, borderColor: '#FFF7E4' },
+  summary: { alignSelf: 'center', color: '#fff5d2', backgroundColor: '#211a54', padding: 8, borderRadius: 10, fontWeight: '900' },
   reopen: { flexDirection: 'row', gap: 6, position: 'absolute', right: 10, top: 8, zIndex: 40, elevation: 25 },
   burst: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   star: { position: 'absolute', textShadowColor: '#8A6127', textShadowRadius: 5 },

@@ -5,10 +5,11 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { Platform } from 'react-native';
 
 type Cue = 'card' | 'chip' | 'dice' | 'piece' | 'spike';
-type Preference = 'sound' | 'vibration' | 'autoShuffle' | 'skipDeal';
+type Preference = 'sound' | 'vibration' | 'autoShuffle' | 'skipDeal' | 'hints';
 
-const storageKeys = { autoShuffle: 'gamepal.cards.autoShuffle', skipDeal: 'gamepal.cards.skipDeal', sound: 'gamepal.feedback.sound', vibration: 'gamepal.feedback.vibration' };
+const storageKeys = { hints: 'gamepal.cards.hints', autoShuffle: 'gamepal.cards.autoShuffle', skipDeal: 'gamepal.cards.skipDeal', sound: 'gamepal.feedback.sound', vibration: 'gamepal.feedback.vibration' };
 const FeedbackContext = createContext<{
+  hints: boolean;
   autoShuffle: boolean;
   skipDeal: boolean;
   sound: boolean;
@@ -21,6 +22,7 @@ const FeedbackContext = createContext<{
 export function GameFeedback({ children }: { children: ReactNode }) {
   const [autoShuffle, setAutoShuffle] = useState(false);
   const [skipDeal, setSkipDeal] = useState(false);
+  const [hints, setHints] = useState(true);
   const [sound, setSound] = useState(false);
   const [vibration, setVibration] = useState(false);
   const [ready, setReady] = useState(false);
@@ -37,6 +39,7 @@ export function GameFeedback({ children }: { children: ReactNode }) {
       const preferences = new Map(entries);
       setAutoShuffle(preferences.get(storageKeys.autoShuffle) === 'on');
       setSkipDeal(preferences.get(storageKeys.skipDeal) === 'on');
+      setHints(preferences.get(storageKeys.hints) !== 'off');
       setSound(preferences.get(storageKeys.sound) === 'on');
       setVibration(preferences.get(storageKeys.vibration) === 'on');
     }).catch(() => {}).finally(() => {
@@ -47,7 +50,7 @@ export function GameFeedback({ children }: { children: ReactNode }) {
 
   const setPreference = useCallback((preference: Preference, enabled: boolean) => {
     if (!ready) return;
-    const setters = { sound: setSound, vibration: setVibration, autoShuffle: setAutoShuffle, skipDeal: setSkipDeal };
+    const setters = { hints: setHints, sound: setSound, vibration: setVibration, autoShuffle: setAutoShuffle, skipDeal: setSkipDeal };
     setters[preference](enabled);
     void AsyncStorage.setItem(storageKeys[preference], enabled ? 'on' : 'off').catch(() => {});
   }, [ready]);
@@ -67,7 +70,7 @@ export function GameFeedback({ children }: { children: ReactNode }) {
     }
   }, [card, chip, dice, piece, spike, sound, vibration]);
 
-  return <FeedbackContext.Provider value={{ autoShuffle, skipDeal, sound, vibration, ready, setPreference, cue }}>
+  return <FeedbackContext.Provider value={{ hints, autoShuffle, skipDeal, sound, vibration, ready, setPreference, cue }}>
     {children}
   </FeedbackContext.Provider>;
 }

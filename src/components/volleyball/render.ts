@@ -2,7 +2,8 @@ import type { ExpoWebGLRenderingContext as GL } from 'expo-gl';
 import { playerPose } from '../../games/volleyball/presentation';
 import { divePose } from '../../games/volleyball/dive';
 import { vertex, fragment, program, athlete, spriteVertex, spriteBatch } from '../sports/athletes';
-import { presets, type Look } from '../../character/catalog';
+import { tableCast } from '../../character/tableCast';
+import { type Look } from '../../character/catalog';
 import {
   availableSpike,
   court,
@@ -67,17 +68,11 @@ export function createScene(gl: GL, look: Look, size: Match['size']) {
     people.attr('aColor', 4, 11, 6),
     people.attr('part', 1, 11, 10),
   ];
-  const blue = [look, presets[look.frame === 'Female' ? 6 : 4].look, presets[10].look];
-  const red = [presets[8].look, presets[2].look, presets[5].look];
-  const models = [...blue.slice(0, size), ...red.slice(0, size)].map((l, i) =>
-    athlete(gl, {
-      ...l,
-      outfit: 'Jersey',
-      height: 170,
-      fabric: i < size ? '#136afa' : '#ed294e',
-      trim: i % 2 ? '#ffffff' : '#ffde36',
-    }),
-  );
+  const roster = [look, ...[0, 2].slice(0, size - 1).map(i => tableCast[i].look),
+    ...[5, 4, 1].slice(0, size).map(i => tableCast[i].look)];
+  const models = roster.map((member, i) => i === 0
+    ? athlete(gl, { ...look, outfit: 'Jersey', height: 170, fabric: '#136afa', trim: '#ffde36' })
+    : athlete(gl, member, false, undefined, i < size ? '#136afa' : '#ed294e'));
   const { disk, flush, batch } = spriteBatch(gl, sprites);
   // Layer rising tongues and embers around a shaking palm.
   function flames(x: number, y: number, time: number, scale: number) {

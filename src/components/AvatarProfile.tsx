@@ -1,9 +1,8 @@
 import { useSaveStore } from '@/src/account/AccountProvider';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { presets } from '@/src/character/catalog';
-import { previews } from '@/src/character/previews';
+import { tableCast } from '@/src/character/tableCast';
 
-export const avatars = presets.map(({ name }) => ({ id: name, label: name, image: previews[name] }));
+export const avatars = tableCast;
 
 type AvatarId = typeof avatars[number]['id'];
 const storageKey = 'gamepal.avatars.seats.v1';
@@ -43,7 +42,7 @@ export function AvatarProvider({ children }: { children: ReactNode }) {
   }, [ready]);
 
   const avatarForSeat = useCallback((seat: number) =>
-    avatars.find(avatar => avatar.id === equipped[seat]) ?? avatars[seat % avatars.length], [equipped]);
+    avatars.find(avatar => avatar.id === equipped[seat]) ?? avatars[Math.max(0, seat - 1) % avatars.length], [equipped]);
 
   return <AvatarContext.Provider value={{ avatarForSeat, equip, ready }}>{children}</AvatarContext.Provider>;
 }

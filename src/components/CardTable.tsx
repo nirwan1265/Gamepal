@@ -1,7 +1,8 @@
+import { TableHost } from './DealerCharacter';
 import { DeckStage } from './DeckStage';
 import { CardBackArt } from '@/src/components/CardBackArt';
 import { CardDealMotion, type TableDeal } from './CardDealMotion';
-import { dealers, tableDesigns, useCardSizes, useTableScenery } from './TableScenery';
+import { tableDesigns, useCardSizes, useTableScenery } from './TableScenery';
 import { useContext, useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { TableSeatAvatar } from './TableSeatAvatar';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -140,15 +141,13 @@ export function CardTable({ seats, viewer, current, renderSeatExtra, currentCard
   }
 
   const artwork = <Image testID={`card-table-design-${design}`} source={surface.image} resizeMode="stretch" style={styles.railTexture} />;
-  const host = dealers[dealer];
-  const serving = !!prep || !!deal || dealingPosts;
-  const station = <View pointerEvents="none" testID="card-table-dealer-recess"
+
+  const serving = !!prep || !!deal || !!dealingPosts;
+  const station = <View pointerEvents="box-none" testID="card-table-dealer-recess"
     style={wide ? [styles.dealer, short && styles.shortDealer, overflow && styles.crowdedDealer] : styles.portraitDealer}>
-    <View style={styles.portrait}>
-      <Image source={serving ? host.deal : host.idle} resizeMode="contain" style={styles.railTexture}
-        accessibilityLabel={`${host.label} dealer${serving ? ' handing out cards' : ''}`} />
-      <View ref={node => { hand.current = node; dealerHandRef?.(node); }} collapsable={false} style={[styles.fingers, dealer === 'violet' && styles.violetFingers]} />
-    </View>
+    <TableHost key={dealer} host={dealer} serving={serving} tips={!serving}>
+      <View ref={node => { hand.current = node; dealerHandRef?.(node); }} collapsable={false} style={styles.fingers} />
+    </TableHost>
   </View>;
   const distribution = (deal || (prep?.gathering && cleared)) && seats[ownIndex] && <>
     <View pointerEvents="none" style={styles.recipient}>
@@ -234,14 +233,12 @@ const styles = StyleSheet.create({
   crowdedPlayArea: { marginTop: 68 },
   landscapeRail: { position: 'absolute', top: 0, left: 47, right: 47, height: 51 },
   railSeat: { width: RAIL_SEAT_WIDTH, paddingHorizontal: 2 },
-  dealer: { position: 'absolute', top: 0, height: '22%', left: '39%', right: '39%', alignItems: 'center' },
+  dealer: { position: 'absolute', top: 0, height: '22%', left: 0, right: 0, alignItems: 'center' },
   shortDealer: { height: '19%' },
   crowdedDealer: { top: 47, height: '18%' },
   dealSpace: { height: 160, paddingTop: 12 },
   portraitDealer: { height: 72, alignItems: 'center' },
-  portrait: { height: '100%', aspectRatio: 1 },
-  violetFingers: { left: '35%' },
-  fingers: { position: 'absolute', left: '42%', top: '90%', width: 2, height: 2 },
+  fingers: { position: 'absolute', left: '86%', top: '81%', width: 2, height: 2 },
   recipient: { position: 'absolute', bottom: 10, alignSelf: 'center', flexDirection: 'row', alignItems: 'center',
     padding: 4, gap: 5, borderRadius: 10, backgroundColor: '#272056' },
   perimeterSeat: { position: 'absolute', maxWidth: '29%', alignItems: 'flex-start', gap: 2 },

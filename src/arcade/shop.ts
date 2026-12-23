@@ -34,6 +34,7 @@ export const boards = {
 export const skins = { ...backs, ...boards };
 export type SkinId = keyof typeof skins;
 export type Wallet = {
+  tipRemaining?: number;
   gear?: Gear;
   coins: number;
   cash: number;
@@ -53,6 +54,7 @@ export function readWallet(raw: string | null): Wallet {
   if (raw === null) return initialWallet;
   const w = JSON.parse(raw);
   if (!Number.isSafeInteger(w?.coins) || w.coins < 0 || !Number.isSafeInteger(w.cash) || w.cash < 0 ||
+      (w.tipRemaining !== undefined && (!Number.isSafeInteger(w.tipRemaining) || w.tipRemaining < 10 || w.tipRemaining > 100000 || w.tipRemaining % 10 !== 0)) ||
       (w.purchasedStars !== undefined && (!Number.isSafeInteger(w.purchasedStars) || w.purchasedStars < 0)) ||
       (w.credited !== undefined && (!Number.isSafeInteger(w.credited) || w.credited < 0)) ||
       !Array.isArray(w.owned) || !w.owned.every((id: unknown) => typeof id === 'string' && Object.hasOwn(skins, id)) ||
@@ -67,6 +69,15 @@ export function readWallet(raw: string | null): Wallet {
     return { ...w, gear };
   }
   return w;
+}
+
+// Count play coins across the three hosts on this profile.
+export function dealerTip(wallet: Wallet, random = Math.random): Wallet {
+  if (wallet.coins < 10) return wallet;
+  const target = () => 10000 + 10 * Math.floor(random() * 9001);
+  const remaining = (wallet.tipRemaining ?? target()) - 10;
+  return { ...wallet, coins: wallet.coins - 10 + (remaining === 0 ? 1000 : 0),
+    tipRemaining: remaining === 0 ? target() : remaining };
 }
 
 export function equip(w: Wallet, id: SkinId): Wallet {

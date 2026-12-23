@@ -1,3 +1,4 @@
+import { DealerCharacter } from './DealerCharacter';
 import { useJoystick } from '@/src/hooks/useJoystick';
 import type { Game } from '@/src/data/games';
 import { TableDesignPicker } from '@/src/components/TableDesignPicker';
@@ -66,7 +67,7 @@ function Section({ label, value, children }: { label: string; value?: string; ch
 
 export default function GameSettings({ children, kind }: { children?: ReactNode; kind?: Game['kind'] }) {
   const { left, right, bottom } = useSafeAreaInsets();
-  const { autoShuffle, skipDeal, sound, vibration, ready, setPreference, cue } = useGameFeedback();
+  const { hints, autoShuffle, skipDeal, sound, vibration, ready, setPreference, cue } = useGameFeedback();
   const { avatarForSeat, equip, ready: avatarsReady } = useAvatars();
   const [seat, setSeat] = useState(1);
 
@@ -97,6 +98,9 @@ export default function GameSettings({ children, kind }: { children?: ReactNode;
               </View>;
             })}
           </Section>
+          <View style={styles.control}><Text style={[styles.label, { flex: 1 }]}>Next move hints</Text>
+            <Switch accessibilityLabel="Next move hints" disabled={!ready} value={hints} onValueChange={on => setPreference('hints', on)} />
+          </View>
           <Section label="Card size" value={cardSize}>
             <View accessibilityRole="radiogroup" accessibilityLabel="Card size" style={styles.choices}>
               {cardSizeOptions.map((size) => {
@@ -139,7 +143,7 @@ export default function GameSettings({ children, kind }: { children?: ReactNode;
                   onPress={() => selectDealer(key)}
                   style={[styles.avatarChoice, dealer === key && styles.active]}
                 >
-                  <Image source={dealers[key].idle} style={styles.dealerImage} />
+                  <View style={{width:96,height:96}}><DealerCharacter host={key}/></View>
                   <Text style={styles.avatarLabel}>
                     {dealers[key].label}
                     {dealer === key ? ' ✓' : ''}

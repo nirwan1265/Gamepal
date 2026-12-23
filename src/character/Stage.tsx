@@ -22,12 +22,12 @@ class PreviewBoundary extends Component<{ children: ReactNode }> {
   }
 }
 
-function LiveModel({ look, focus, spin, still }: { still?: boolean; look: Look; focus: Focus; spin: { current: number } }) {
+export function LiveModel({ look, focus, spin, still, dealer, prop }: { prop?: 'idle' | 'drink' | 'card'; dealer?: { serving: boolean; reacting: boolean; violet: boolean }; still?: boolean; look: Look; focus: Focus; spin: { current: number } }) {
   const [gl, connect] = useState<ExpoWebGLRenderingContext>();
   const [reduced, setReduced] = useState(false);
   const scene = useRef<ReturnType<typeof renderer> | null>(null);
   const dirty = useRef(true);
-  const model = useMemo(() => buildModel(look), [look]);
+  const model = useMemo(() => buildModel(look, false, undefined, prop), [look, prop]);
   useEffect(() => {
     void AccessibilityInfo.isReduceMotionEnabled().then(setReduced);
     const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced);
@@ -49,6 +49,7 @@ function LiveModel({ look, focus, spin, still }: { still?: boolean; look: Look; 
   useEffect(() => {
     if (!gl || !scene.current) return;
     const r = scene.current;
+    dirty.current = true;
     let id = 0,
       last = -100,
       previous = NaN,
@@ -64,7 +65,7 @@ function LiveModel({ look, focus, spin, still }: { still?: boolean; look: Look; 
         w = gl!.drawingBufferWidth;
         h = gl!.drawingBufferHeight;
         previous = spin.current;
-        r.draw(previous, focus, still || reduced ? 0 : time / 1000);
+        r.draw(previous, focus, still || reduced ? 0 : time / 1000, dealer);
         dirty.current = false;
         last = time;
       }
@@ -72,7 +73,7 @@ function LiveModel({ look, focus, spin, still }: { still?: boolean; look: Look; 
     }
     id = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(id);
-  }, [gl, reduced, focus, spin, still]);
+  }, [gl, reduced, focus, spin, still, dealer]);
   return <GLView style={StyleSheet.absoluteFill} onContextCreate={connect} />;
 }
 
