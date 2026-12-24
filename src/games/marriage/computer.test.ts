@@ -13,8 +13,15 @@ const levels:Difficulty[]=['easy','medium','hard'];
 const readyHand=()=>['clubs','diamonds'].flatMap(suit=>['A','2','3','4','5','6','7','8','9'].map(rank=>card(rank,suit))).concat(['4','5','6'].map(rank=>card(rank,'hearts')));
 describe('Marriage computers and shared turn engine',()=>{
   it('hides other hands, stock order and unqualified maal',()=>{
-    const g=createRound(['A','B']);g.maalCard=card('7');
-    const changed={...g,maalCard:card('9'),stock:[...g.stock].reverse(),players:g.players.map((p,i)=>i?{...p,hand:[...g.stock.slice(0,21)]}:p)};
+    const g = createRound(['A', 'B']);
+    g.maalCard = g.stock.at(-1);
+    const stock = [...g.stock.slice(21), ...g.players[1].hand].reverse();
+    const changed = {
+      ...g,
+      stock,
+      maalCard: stock.at(-1),
+      players: g.players.map((p, i) => i ? { ...p, hand: g.stock.slice(0, 21) } : p),
+    };
     expect(observeMarriage(g)).toEqual(observeMarriage(changed));
     expect(observeMarriage(g).maal).toBeUndefined();
     for(const level of levels)expect(chooseMarriageAction(observeMarriage(g),level,()=>0.5)).toEqual(chooseMarriageAction(observeMarriage(changed),level,()=>0.5));

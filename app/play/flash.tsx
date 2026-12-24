@@ -1,3 +1,4 @@
+import { useAvatars } from '@/src/components/AvatarProfile';
 import { DeckStage } from '@/src/components/DeckStage';
 import { useDealer } from '@/src/components/DeckPrep';
 import { flashPickup } from '@/src/games/deckPickup';
@@ -39,6 +40,7 @@ type PrivateReview = { seats: number[]; opened: boolean };
 type Playback = { before: FlashRound; after: FlashRound; wager: Wager };
 
 export default function FlashPlayScreen() {
+  const { avatarForSeat } = useAvatars();
   const { wide, short } = useWidePlay();
   const [playerCount, setPlayerCount] = useState(4);
   const [names, setNames] = useState(Array.from({ length: 17 }, (_, index) => `Player ${index + 1}`));
@@ -169,7 +171,7 @@ export default function FlashPlayScreen() {
     const balances = preserveWallets ? wallets.slice(0, playerCount) : Array.from({ length: playerCount }, () => 0);
     if (!preserveWallets) setWallets(balances);
     const seats = Array.from({ length: playerCount }, (_, i) => solo
-      ? i === 0 ? 'You' : `Computer ${i}`
+      ? i === 0 ? 'You' : avatarForSeat(i).label
       : names[i].trim() || `Player ${i + 1}`);
     dealerPrep.prepare(pickup(), deck => {
       const next = createFlashRound(seats, boot, balances, requestedDealer, deck);
@@ -256,7 +258,7 @@ export default function FlashPlayScreen() {
   if (round.result) {
     const winner = round.result.find(row => row.id === round.winnerId)!;
     const showdown = round.result.filter(row => row.status === 'blind' || row.status === 'seen').length === 2;
-    resultOverlay = <TableResult summary={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`} pickup={startNextDeal} winnerSeat={winner.id}>
+    resultOverlay = <TableResult castWinner={solo} summary={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`} pickup={startNextDeal} winnerSeat={winner.id}>
         <ResultPanel title={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`}
           detail={showdown ? `${winner.handLabel} · ${formatChips(round.pot)} pot. ${round.endReason ?? ''}` : `${round.endReason ?? ''} Pot ${formatChips(round.pot)}.`}
           score={`${formatSigned(winner.change)} chips this deal`}>

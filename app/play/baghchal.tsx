@@ -1,3 +1,4 @@
+import { useAvatars } from '@/src/components/AvatarProfile';
 import { useWallet } from '@/src/arcade/WalletProvider';
 import { finishes } from '@/src/arcade/shop';
 import { GameSetup, SetupChoice, SetupDifficulty, SetupOptions, setupStyles } from '@/src/components/GameSetup';
@@ -61,6 +62,7 @@ function PieceMotion({ move, progress }: { move: NonNullable<Baghchal['lastMove'
 }
 
 export default function BaghchalScreen() {
+  const { avatarForSeat } = useAvatars();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const { wide, boardSize } = useWidePlay();
   const [names, setNames] = useState({ goats: 'Player 1', tigers: 'Player 2' });
@@ -96,7 +98,7 @@ export default function BaghchalScreen() {
   const destinations = moves.filter(move => move.from === (placing ? null : highlighted));
   const dragSide = dragged === null ? 'goats' : dragged !== undefined ? game?.board[dragged] : undefined;
   const profileSide = mode === 'computer' ? humanSide : 'goats';
-  const name = (side: Side) => mode === 'computer' ? side === humanSide ? 'You' : 'Computer' : names[side].trim() || (side === 'goats' ? 'Player 1' : 'Player 2');
+  const name = (side: Side) => mode === 'computer' ? side === humanSide ? 'You' : avatarForSeat(1).label : names[side].trim() || (side === 'goats' ? 'Player 1' : 'Player 2');
 
   const acceptMove = useCallback((before: Baghchal, move: Move) => {
     if (activePlayback.current || lastAccepted.current === before) return;
@@ -305,7 +307,7 @@ export default function BaghchalScreen() {
         <Text style={[s.symbol, dragSide === 'tigers' && s.light]}>{dragSide === 'tigers' ? 'T' : 'G'}</Text>
       </Animated.View>}
     </View>
-    {game?.result && <TableResult surface="board" celebrate={game.result.winner !== 'draw'}
+    {game?.result && <TableResult castWinner={mode === 'computer'} surface="board" celebrate={game.result.winner !== 'draw'}
       winnerSeat={game.result.winner === 'draw' ? undefined : game.result.winner === profileSide ? 0 : 1}>
       <ResultPanel
           title={game.result.winner === 'draw' ? 'Game drawn' : name(game.result.winner) === 'You' ? 'You win!' : `${name(game.result.winner)} wins!`}

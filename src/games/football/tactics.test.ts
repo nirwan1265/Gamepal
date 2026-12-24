@@ -477,3 +477,32 @@ it('concedes a throw-in in an empty lane when the pass crosses the sideline', ()
   expect(g.phase).toBe('throwIn');
   expect(g.players[g.owner].side).toBe(1);
 });
+
+describe('team movement personalities', () => {
+  it('sends the far attacker diagonally inside for a wide carrier', () => {
+    const g = start();
+    const carrier = g.players[3];
+    const runner = g.players[5];
+    carrier.z = -Math.sign(runner.lane) * 12;
+    possess(g, carrier.id);
+    assignRuns(g, 0, -1);
+    const diagonal = { ...runner.run };
+    carrier.z = 0;
+    possess(g, carrier.id);
+    assignRuns(g, 0, -1);
+    expect(diagonal.x).toBeGreaterThan(runner.run.x);
+    expect(Math.abs(diagonal.z)).toBeLessThan(Math.abs(runner.run.z));
+  });
+
+  it('keeps a closer covering player behind a high press', () => {
+    for (const style of ['High press', 'Possession'] as const) {
+      const g = start();
+      g.opponentStyle = style;
+      possess(g, 3);
+      assignRuns(g, 1, 10);
+      expect(g.players.some(p => p.side && !p.keeper && p.mark < 0 &&
+        p.run.x === g.ball.x + (style === 'High press' ? 3 : 6) &&
+        p.run.z === g.ball.z * 0.65)).toBe(true);
+    }
+  });
+});

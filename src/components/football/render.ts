@@ -5,7 +5,7 @@ import { divePose } from '../../games/football/keeping';
 import pitch from '../../games/football/pitch.json';
 import { layout, projectX, perspectiveAt } from './camera';
 import { enteringPlayers, entranceDuration } from './entrance';
-import { tableCast } from '../../character/tableCast';
+import { footballCast, victoryPose } from '../../character/tableCast';
 import { type Look } from '../../character/catalog';
 import { program, athlete, vertex, fragment, spriteBatch, spriteVertex } from '../sports/athletes';
 import {
@@ -85,7 +85,7 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
         ? kits[kit]
         : { shirt: '#fffaf0', trim: '#852139' };
     if (i !== rules.striker) {
-      const member = tableCast[(i + (home ? 0 : 3)) % tableCast.length];
+      const member = footballCast(i, rules.teamSize);
       return athlete(gl, member.look, true, undefined, keeper ? clothes.shirt : bib.color);
     }
     return athlete(
@@ -224,6 +224,8 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
       people.use(l);
       const blocker = g.charging && g.phase === 'play' ? closestBlocker(g) : -1;
       for (const p of players) {
+        const cheer = g.phase === 'goal' && p.side !== g.kickoff && !p.bench && p.id !== rules.striker
+          ? victoryPose(footballCast(p.id, rules.teamSize).id, rules.celebration - g.delay) : null;
         const m = models[p.id],
           run = Math.min(1, Math.hypot(p.vx, p.vz) / 5);
         const stride = Math.sin(p.stride) * run;
@@ -310,7 +312,7 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
           place,
           sx(p.x, p.z),
           sy(p.z) +
-            bounce * natural +
+            (cheer?.hop ?? 0) + bounce * natural +
             (0.04 + 0.6 * p.diveHeight) * reach -
             0.33 * land +
             0.34 * header +
@@ -318,14 +320,14 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
             0.27 * flying +
             0.05 * volley -
             (prone ? 0.45 : 0.09) * drop,
-          yaw,
+          yaw + (cheer?.turn ?? 0),
           (-p.z / rules.width) * 0.71,
         );
         gl.uniform4f(
           pose,
           stride * 0.75 * natural * (1 - kick) * (1 - contact),
           0.52 * header + 0.42 * flying,
-          0.29 * header -
+          (cheer?.lean ?? 0) + 0.29 * header -
             0.26 * volley +
             (0.025 + 0.15 * run) * (1 - contact) -
             1.02 * slide +
@@ -397,6 +399,7 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
           const glove = -0.2 - hands * Math.min(2.48, 0.18 + 0.78 * contactHeight);
           gl.uniform4f(arms, glove, glove, 0.53 + (gather ? 0.29 : -0.36) * hands, 0.54 * (1 - hands));
         } else gl.uniform4f(arms, -0.2 + lean, -0.2 - lean, 0.53, spread);
+        if (cheer) gl.uniform4f(arms, cheer.left, cheer.right, cheer.bend, cheer.spread);
         gl.bindBuffer(gl.ARRAY_BUFFER, m.buffer);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.elements);
         for (const bind of limbs) bind();

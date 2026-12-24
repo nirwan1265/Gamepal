@@ -828,3 +828,24 @@ describe('spike powers', () => {
     expect(next.shot).toBe('Normal');
   });
 });
+
+it('finishes a timed match with the score leader even when they lose the final rally', () => {
+  const g = incoming(-4, .05, -2);
+  g.options.minutes = 3;
+  g.remaining = .001;
+  g.score = [4, 1];
+  step(g, 0);
+  expect(g.score).toEqual([4, 2]);
+  expect(g.phase).toBe('over');
+  expect(g.point).toBe(0);
+});
+
+it('allows a deciding rally when the last point ties a timed match', () => {
+  const g = incoming(-4, .05, -2);
+  g.options.minutes = 5;
+  g.remaining = .001;
+  g.score = [5, 4];
+  step(g, 0);
+  expect(g.score).toEqual([5, 5]);
+  expect(g.phase).toBe('point');
+});

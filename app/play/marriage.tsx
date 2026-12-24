@@ -1,3 +1,4 @@
+import { useAvatars } from '@/src/components/AvatarProfile';
 import { DeckStage } from '@/src/components/DeckStage';
 import { useDealer } from '@/src/components/DeckPrep';
 import { marriagePickup } from '@/src/games/deckPickup';
@@ -44,6 +45,7 @@ type Playback = { before: Round; after: Round; transfer: MarriageTransfer; landi
 const handFaceAnchor = (id: string) => `hand-face:${id}`;
 
 export default function MarriagePlayScreen() {
+  const { avatarForSeat } = useAvatars();
   const [playerCount, setPlayerCount] = useState(2);
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4', 'Player 5']);
   const [startingBalanceInput, setStartingBalanceInput] = useState('1000');
@@ -218,7 +220,7 @@ export default function MarriagePlayScreen() {
     const startingBalance = Math.max(0, Number(startingBalanceInput) || 0);
     if (!preserveWallets) setWallets(Array.from({ length: playerCount }, () => startingBalance));
     const seats = Array.from({ length: playerCount }, (_, i) => solo
-      ? i === 0 ? 'You' : `Computer ${i}`
+      ? i === 0 ? 'You' : avatarForSeat(i).label
       : names[i].trim() || `Player ${i + 1}`);
     const firstSeat = preserveWallets && round ? nextMarriageSeat(round.firstPlayer ?? 0, seats.length) : 0;
     dealerPrep.prepare(pickup(), deck => {
@@ -442,7 +444,21 @@ export default function MarriagePlayScreen() {
     const score = round.result?.find(row => row.id === winner.id);
     const winningGroups = winner.dubli ? (winner.dublis ?? []).map(cards => ({ cards })) : [...winner.openingGroups, ...winner.finalGroups];
     const stake = Math.max(0.01, Number(stakeInput) || 1);
-    resultOverlay = <TableResult summary={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`} pickup={() => startRound(true)} winnerSeat={winner.id}>
+    const revealGroups = winningGroups.map(group => group.cards);
+    const winnerHand = <View style={{gap:8}}>
+      <View style={{flexDirection:'row', flexWrap:'wrap', justifyContent:'center', gap:8}}>
+        {revealGroups.map(cards => <View key={cards[0].id} style={styles.revealGroup}>
+          {cards.map(card => <PlayingCard key={card.id} card={card} mini />)}
+        </View>)}
+      </View>
+      {winner.hand.length > 0 && <>
+        <Text style={{color:'#fff0bf',textAlign:'center'}}>Loose cards</Text>
+        <View style={[styles.revealGroup, {flexWrap:'wrap',alignSelf:'center'}]}>
+          {winner.hand.map(card => <PlayingCard key={card.id} card={card} mini />)}
+        </View>
+      </>}
+    </View>;
+    resultOverlay = <TableResult winnerHand={winnerHand} castWinner={solo} summary={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`} pickup={() => startRound(true)} winnerSeat={winner.id}>
         <ResultPanel title={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`} detail={winner.dubli ? `Dubli · ${winningGroups.length} pairs` : `Valid declaration · ${winningGroups.length} groups`}
           score={score && `${formatMoney(score.change, true)} this round · ${score.maalPoints} maal`}>
           {!!score?.dubliPoints && <Text style={styles.dubliResultBonus}>
@@ -954,6 +970,7 @@ function formatPoints(value: number): string {
 const resultSuits = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' };
 
 const styles = StyleSheet.create({
+  revealGroup: {flexDirection:'row', gap:2, padding:4, borderRadius:7, backgroundColor:'#413661'},
   winningGroups: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
   winningGroup: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, padding: 5, borderRadius: 6, backgroundColor: '#FFF8EA' },
   winningCard: { color: '#211A54', fontWeight: '800' },

@@ -130,6 +130,7 @@ type Exchange = {
   destination?: Point;
 };
 export type Match = {
+  opponentStyle: 'Possession' | 'Counter' | 'High press';
   formation: Formation;
   tactic: Tactic;
   buildUp: number;
@@ -139,6 +140,7 @@ export type Match = {
   roll: number[];
   seed: number;
   time: number;
+  matchSeconds: number;
   remaining: number;
   corner: Corner | null;
   attempt: Attempt | null;
@@ -252,6 +254,7 @@ export function start(
 ): Match {
   return {
     formation,
+    opponentStyle: (['Counter', 'Possession', 'High press'] as const)[(seed >>> 0) % 3],
     tactic: 'Balance',
     buildUp: 0,
     rethink: 0,
@@ -265,6 +268,7 @@ export function start(
     phase: 'kickoff',
     score: [0, 0],
     time: 0,
+    matchSeconds: rules.seconds,
     remaining: rules.seconds,
     delay: 0,
     kickoff: 0,
@@ -1108,10 +1112,19 @@ function ai(g: Match, p: Player, chaser: number) {
     // Close the lane ahead of a dribbler. The prediction is deliberately
     // short so a cut or a pass can still wrong-foot the defender.
     const carrier = g.players[g.owner];
-    const lead = carrier ? Math.min(0.48, dist(p, b) * 0.085) : 0;
+    const looseTouch = carrier && dist(carrier, b) > 1.15;
+    const highPress = p.side === 1 && g.opponentStyle === 'High press';
+    const contain = carrier && !looseTouch && !highPress && dist(p, carrier) > 5;
+    const lead = carrier && !looseTouch ? Math.min(0.48, dist(p, b) * 0.085) : 0;
     x = b.x + (carrier?.vx ?? 0) * lead - p.x;
     z = b.z + (carrier?.vz ?? 0) * lead - p.z;
     speed = role === 'defender' ? 7.15 : p.side === 1 ? 6.4 : 5.65;
+    if (contain) {
+      // Approach goal-side, showing the carrier towards the touchline.
+      x += (p.side ? 1 : -1) * 1.6;
+      z -= Math.sign(b.z) * 0.65;
+    }
+    if (looseTouch || highPress) speed = 7.7;
     // Poke a stalled ball out of a shoulder-to-shoulder jam.
     if (
       carrier &&
@@ -1166,7 +1179,7 @@ function goal(g: Match, side: Team) {
   g.goals++;
   g.kickoff = opposite(side);
   g.corner = null;
-  g.phase = g.score[side] >= rules.limit || g.remaining <= 0 ? 'over' : 'goal';
+  g.phase = (g.matchSeconds === rules.seconds && g.score[side] >= rules.limit) || g.remaining <= 0 ? 'over' : 'goal';
   g.delay = rules.celebration;
   g.flight = null;
   g.owner = -1;

@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { CardBackArt } from './CardBackArt';
+import { celebrations } from '../character/tableCast';
+import { useAvatars } from './AvatarProfile';
 import { TableSeatAvatar } from './TableSeatAvatar';
 
 const stars = Array.from({ length: 12 }, (_, index) => {
@@ -22,14 +24,19 @@ export function TableShowdown({ children, label = 'Showdown' }: { children: Reac
   </View>;
 }
 
-export function TableResult({ children, pickup, summary, winnerSeat, celebrate = true, surface = 'table' }: {
+export function TableResult({ children, pickup, summary, winnerHand, winnerSeat, castWinner, celebrate = true, surface = 'table' }: {
   children: ReactNode;
+  castWinner?: boolean;
   summary?: string;
+  winnerHand?: ReactNode;
   pickup?: () => void;
   winnerSeat?: number;
   celebrate?: boolean;
   surface?: 'table' | 'board';
 }) {
+  const { avatarForSeat } = useAvatars();
+  const winner = castWinner && winnerSeat ? avatarForSeat(winnerSeat).label : undefined;
+  const gesture = winner && celebrate ? winner + ' ' + celebrations[winner] : undefined;
   const [open, setOpen] = useState(!pickup);
   const [progress] = useState(() => new Animated.Value(1));
   const [burst, setBurst] = useState(false);
@@ -59,8 +66,8 @@ export function TableResult({ children, pickup, summary, winnerSeat, celebrate =
     };
   }, [celebrate, played, progress]);
 
-  if (!open) return <View pointerEvents="box-none" style={[styles.reopen, !!pickup && { top: 8, left: 52, right: 52, flexWrap: 'wrap', justifyContent: 'center' }]}>
-    {summary && <Text numberOfLines={2} style={styles.summary}>{summary}</Text>}
+  if (!open) {
+    const actions = <>
     {pickup && <Pressable accessibilityRole="button" accessibilityLabel="Pick up cards" onPress={pickup}
       style={[styles.button, styles.pickup, { marginLeft: 0 }]}>
       <View style={styles.fan}>
@@ -73,7 +80,24 @@ export function TableResult({ children, pickup, summary, winnerSeat, celebrate =
     <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={[styles.button, !!pickup && { marginLeft: 0 }]}>
       <Text style={styles.buttonText}>{pickup ? 'Scores' : 'Show results'}</Text>
     </Pressable>
-  </View>;
+    </>;
+    if (winnerHand && winnerSeat !== undefined) return <View style={[styles.overlay, styles.winnerCenter]}>
+      <View pointerEvents="none" style={styles.scrim}/>
+      <View style={styles.winnerSheet}>
+        <TableSeatAvatar seat={winnerSeat} active/>
+        <Text accessibilityRole="header" style={styles.winnerName}>{summary}</Text>
+        <ScrollView style={{flexShrink:1, alignSelf:'stretch'}} contentContainerStyle={{paddingVertical:4}}>
+          {winnerHand}
+        </ScrollView>
+        <View style={styles.winnerActions}>{actions}</View>
+      </View>
+    </View>;
+    return <View pointerEvents="box-none" style={[styles.reopen, !!pickup && { top: 8, left: 52, right: 52, flexWrap: 'wrap', justifyContent: 'center' }]}>
+      {gesture && <Text style={styles.summary}>{gesture}</Text>}
+      {summary && <Text numberOfLines={2} style={styles.summary}>{summary}</Text>}
+      {actions}
+    </View>;
+  }
 
   return <View style={styles.overlay} role="dialog" aria-modal accessibilityLabel="Game results" accessibilityViewIsModal testID="table-result-overlay">
     <View pointerEvents="none" style={styles.scrim} />
@@ -83,6 +107,7 @@ export function TableResult({ children, pickup, summary, winnerSeat, celebrate =
         transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
       }]}>
         <View style={styles.bar}>
+          {gesture && <Text>{gesture}</Text>}
           {winnerSeat !== undefined && <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <TableSeatAvatar seat={winnerSeat} active compact />
           </View>}
@@ -108,6 +133,11 @@ export function TableResult({ children, pickup, summary, winnerSeat, celebrate =
 }
 
 const styles = StyleSheet.create({
+  winnerCenter: { alignItems: 'center', justifyContent: 'center', padding: 8 },
+  winnerSheet: { maxHeight: '96%', width: '94%', maxWidth: 760, alignItems: 'center', padding: 10, gap: 4,
+    backgroundColor: '#211944', borderWidth: 2, borderColor: '#dfb763', borderRadius: 18 },
+  winnerName: { color: '#fff0bf', fontSize: 20, fontWeight: '900' },
+  winnerActions: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   overlay: { ...StyleSheet.absoluteFill, zIndex: 40, elevation: 25 },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(10, 21, 17, 0.52)' },
   scroll: { flex: 1 },

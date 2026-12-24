@@ -1,3 +1,5 @@
+import { PictureGuide } from '@/src/components/PictureGuide';
+import { GameTutorial } from '@/src/components/GameTutorial';
 import { TrainingPanel } from '@/src/arcade/TrainingPanel';
 import { Shop } from '@/src/arcade/ShopModal';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -62,7 +64,7 @@ function Rules({ game }: { game: Game }) {
   </>;
 }
 
-type Panel = 'Play' | 'Shop' | 'Stats' | 'Rules' | 'Skills' | 'Stars';
+type Panel = 'Tutorial' | 'How to play' | 'Play' | 'Shop' | 'Stats' | 'Rules' | 'Skills' | 'Stars';
 
 export default function GameScreen() {
   const router = useRouter();
@@ -87,7 +89,10 @@ export default function GameScreen() {
     <SafeAreaView style={styles.grow}>
       <View style={styles.top}>
         <Raised label="Back to games" color="#2979df" onPress={back} style={s.square}><Text style={s.icon}>‹</Text></Raised>
-        <Raised label="How to play" color="#5234bb" onPress={() => setPanel('Rules')} style={styles.help}>
+        <Raised label="Tutorial" color="#176c92" onPress={() => setPanel('Tutorial')} style={styles.help}>
+          <Lettering size={18}>Tutorial</Lettering>
+        </Raised>
+        <Raised label="How to play" color="#5234bb" onPress={() => setPanel('How to play')} style={styles.help}>
           <Lettering size={18}>How to play</Lettering>
         </Raised>
       </View>
@@ -113,9 +118,9 @@ export default function GameScreen() {
             </Raised>}
         </View>
       </ScrollView>
-      {panel === 'Shop' || panel === 'Stars' ? <Shop initial={panel === 'Stars' ? 'stars' : 'games'} game={game} close={() => setPanel(panel === 'Stars' ? 'Skills' : undefined)} /> :
+      {panel === 'Tutorial' ? <PictureGuide game={game} close={() => setPanel(undefined)} /> : panel === 'Shop' || panel === 'Stars' ? <Shop initial={panel === 'Stars' ? 'stars' : 'games'} game={game} close={() => setPanel(panel === 'Stars' ? 'Skills' : undefined)} /> :
         panel && <Popup scrollRef={panelScroll} title={panel === 'Play' ? 'Play ' + title : panel} close={() => setPanel(undefined)}>
-        {panel === 'Skills' ?
+        {panel === 'How to play' ? <GameTutorial key={game.slug} game={game} finish={() => setPanel(undefined)} rules={() => setPanel('Rules')} /> : panel === 'Skills' ?
           <TrainingPanel football={slug === 'football'} showUpgrade={() => panelScroll.current?.scrollTo({ y: 0, animated: false })}
             shop={() => setPanel('Stars')} /> : panel === 'Play' ? <>
           <Text style={s.copy}>{game.summary}</Text>

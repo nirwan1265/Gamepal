@@ -2,7 +2,7 @@ import type { ExpoWebGLRenderingContext as GL } from 'expo-gl';
 import { playerPose } from '../../games/volleyball/presentation';
 import { divePose } from '../../games/volleyball/dive';
 import { vertex, fragment, program, athlete, spriteVertex, spriteBatch } from '../sports/athletes';
-import { tableCast } from '../../character/tableCast';
+import { volleyballCast, victoryPose } from '../../character/tableCast';
 import { type Look } from '../../character/catalog';
 import {
   availableSpike,
@@ -68,8 +68,7 @@ export function createScene(gl: GL, look: Look, size: Match['size']) {
     people.attr('aColor', 4, 11, 6),
     people.attr('part', 1, 11, 10),
   ];
-  const roster = [look, ...[0, 2].slice(0, size - 1).map(i => tableCast[i].look),
-    ...[5, 4, 1].slice(0, size).map(i => tableCast[i].look)];
+  const roster = Array.from({length:size*2}, (_, i) => i ? volleyballCast(i,size).look : look);
   const models = roster.map((member, i) => i === 0
     ? athlete(gl, { ...look, outfit: 'Jersey', height: 170, fabric: '#136afa', trim: '#ffde36' })
     : athlete(gl, member, false, undefined, i < size ? '#136afa' : '#ed294e'));
@@ -355,6 +354,8 @@ export function createScene(gl: GL, look: Look, size: Match['size']) {
             );
           }
         }
+        const cheer = i > 0 && g.phase === 'point' && g.point === (i < size ? 0 : 1)
+          ? victoryPose(volleyballCast(i,size).id, g.elapsed) : null;
         squat = Math.max(squat, recover * 1.2);
         gl.uniform4f(
           landing,
@@ -367,12 +368,12 @@ export function createScene(gl: GL, look: Look, size: Match['size']) {
         gl.uniform4f(
           place,
           column(p.x, p.z),
-          p.y * column(1, p.z) + row(p.z) + bounce,
-          yaw,
+          p.y * column(1, p.z) + row(p.z) + bounce + (cheer?.hop ?? 0),
+          yaw + (cheer?.turn ?? 0),
           -0.16 * p.z + i * 0.003,
         );
-        gl.uniform4f(pose, stride * 0.73, leap, lean, dive);
-        gl.uniform4f(arms, left, right, bend, wide);
+        gl.uniform4f(pose, stride * 0.73, leap, lean + (cheer?.lean ?? 0), dive);
+        gl.uniform4f(arms, cheer?.left ?? left, cheer?.right ?? right, cheer?.bend ?? bend, cheer?.spread ?? wide);
         gl.bindBuffer(gl.ARRAY_BUFFER, m.buffer);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.elements);
         for (const bind of limbs) bind();

@@ -88,13 +88,22 @@ function supportLine(g: Match, p: Player, outlet: number) {
   return x * 0.65 + (back ? -15 : mid ? 2 : 14);
 }
 
+function tacticAllowsRuns(g: Match, p: Player) {
+  return p.side === 1 || g.tactic !== 'Defend';
+}
+
 function support(g: Match, p: Player, outlet: number, reserved: Point[]) {
   const d = p.side ? -1 : 1;
   const carrier = g.players[g.owner];
   const counter = p.id === outlet;
   const preferred = counter ? 1 : firstLook(g, p.side);
-  const home = clamp(supportLine(g, p, outlet), half - 4);
-  const centre = p.lane * (g.ball.x * d > 20 ? 0.75 : 1) + g.ball.z * 0.24;
+  const wingPlay = carrier && Math.abs(carrier.z) > 4 && tacticAllowsRuns(g, p);
+  const nearWing = wingPlay && Math.sign(p.lane) === Math.sign(carrier.z);
+  const checkShort = nearWing && p.role === 'midfielder';
+  const diagonal = wingPlay && !nearWing && p.role === 'attacker';
+  const runDepth = diagonal ? (p.side && g.opponentStyle === 'Counter' ? 10 : 6) : checkShort ? -4 : 0;
+  const home = clamp(supportLine(g, p, outlet) + runDepth, half - 4);
+  const centre = (diagonal ? p.lane * 0.45 : p.lane) * (g.ball.x * d > 20 ? 0.75 : 1) + g.ball.z * 0.24;
   let best = Infinity;
   // Search both sides of this player's slot. A clear lane in the preferred
   // direction wins, then the closest safe alternative. Reserve it for this run.
@@ -200,6 +209,14 @@ export function assignRuns(g: Match, side: Team, chaser: number) {
     for (const p of available) support(g, p, outlet, reserved);
     return;
   }
+  // One spare teammate screens the inside outlet behind the pressing player.
+  if (g.owner >= 0 && chaser >= 0 && available.length) {
+    const depth = side && g.opponentStyle === 'High press' ? 3 : 6;
+    const screen = { x: clamp(b.x - d * depth, half - 2), z: clamp(b.z * 0.65, width - 2) };
+    const cover = available.reduce((a, c) => dist(a, screen) < dist(c, screen) ? a : c);
+    cover.run = screen;
+    available.splice(available.indexOf(cover), 1);
+  }
   for (const p of available) {
     const back = p.role === 'defender',
       mid = p.role === 'midfielder';
@@ -303,7 +320,8 @@ export function choosePass(g: Match, p: Player) {
     const recycle = p.role === 'attacker' && gain < -3;
     if (recycle && g.possession < 1.65) continue;
     const forward = gain > 2;
-    if (!forward && !blocked) continue;
+    const possessionStyle = p.side === 1 && g.opponentStyle === 'Possession';
+    if (!forward && !blocked && !(possessionStyle && distance < 14 && gain >= -3)) continue;
     const run = throughTarget(p, q, false, 100, 0);
     const space = clearance(g, run, opponent);
     const through =
@@ -323,6 +341,8 @@ export function choosePass(g: Match, p: Player) {
       (p.role === 'midfielder' && q.role === 'attacker') ||
       (blocked && !forward && q.role === 'defender');
     const score =
+      (possessionStyle && distance < 14 ? 2.5 : 0) +
+      (p.side && g.opponentStyle === 'Counter' && forward ? Math.min(5, gain * 0.35) : 0) +
       Number(preferred) * 5 -
       Number(recycle) * 24 +
       Number(through) * 2 +

@@ -2,6 +2,7 @@ import { useSaveStore } from '@/src/account/AccountProvider';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { tableCast } from '@/src/character/tableCast';
 
+const previousNames: Record<string, string> = { Dipesh: 'Gaurav', Srijana: 'Sudikshya', Suman: 'Subhash', Hari: 'Sujan', Prakriti: 'Ramita' };
 export const avatars = tableCast;
 
 type AvatarId = typeof avatars[number]['id'];
@@ -25,7 +26,7 @@ export function AvatarProvider({ children }: { children: ReactNode }) {
       if (!mounted || !value) return;
       const parsed: unknown = JSON.parse(value);
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
-      const valid = Object.entries(parsed).filter(([seat, id]) =>
+      const valid = Object.entries(parsed).map(([seat, id]) => [seat, previousNames[String(id)] ?? id]).filter(([seat, id]) =>
         /^\d+$/.test(seat) && avatars.some(avatar => avatar.id === id));
       current.current = Object.fromEntries(valid) as Record<number, AvatarId>;
       setEquipped(current.current);

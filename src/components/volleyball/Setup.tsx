@@ -206,12 +206,14 @@ export function Setup({
                   onChange={(teams) => setOptions({ ...o, teams })}
                 />
               )}
-              <Choices
+              {!cup && <Choices title="Match length" values={[0,3,5,7] as const} value={o.minutes ?? 0}
+                display={n => n ? n + ' min' : 'Points'} onChange={minutes => setOptions({ ...o, minutes })}/>}
+              {(cup || !o.minutes) && <Choices
                 title="First to"
                 values={[5, 10, 15, 25] as const}
                 value={o.points}
                 onChange={(points) => setOptions({ ...o, points })}
-              />
+              />}
               <Choices
                 title="Opponents"
                 values={Object.keys(difficulties) as Options['difficulty'][]}

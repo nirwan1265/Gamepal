@@ -1,3 +1,4 @@
+import { volleyballCast } from '@/src/character/tableCast';
 import { Component, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -71,7 +72,8 @@ function Score({ board: b, compact, opponent }: { board: BoardStatus; compact: b
           </Text>
         </View>
       )}
-      {!b.drill && b.phase !== 'live' && <Text style={s.set}>FIRST TO {b.points}</Text>}
+      {b.seconds !== null && <Text style={s.set}>{Math.floor(b.seconds / 60)}:{String(b.seconds % 60).padStart(2,'0')}</Text>}
+      {b.seconds === null && !b.drill && b.phase !== 'live' && <Text style={s.set}>FIRST TO {b.points}</Text>}
     </View>
   );
 }
@@ -446,7 +448,9 @@ function MatchScreen({
                         ? 'Champions!'
                         : 'You win!'
                       : opponent + ' wins'
-                    : (board.point === 0 ? 'Blue' : opponent) + ' scores!'}
+                    : game.last > 0 && board.point === (game.last < game.size ? 0 : 1)
+                      ? volleyballCast(game.last, game.size).label + ' scores!'
+                      : (board.point === 0 ? 'Blue' : opponent) + ' scores!'}
               </Text>
               {ended && (
                 <>

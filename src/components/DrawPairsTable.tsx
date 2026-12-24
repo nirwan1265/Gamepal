@@ -1,3 +1,4 @@
+import { useAvatars } from '@/src/components/AvatarProfile';
 import { DeckStage } from '@/src/components/DeckStage';
 import { useDealer } from '@/src/components/DeckPrep';
 import { pairsPickup } from '@/src/games/deckPickup';
@@ -47,6 +48,7 @@ type Playback = {
 type DrawSource = Extract<Action, { type: 'draw' }>['source'];
 
 export function DrawPairsTable({ mode }: { mode: Mode }) {
+  const { avatarForSeat } = useAvatars();
   const sizes = useCardSizes();
   const { wide } = useWidePlay();
   const dhumbal = mode === 'dhumbal';
@@ -85,7 +87,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
   const canDraw = !!game && game.winner === undefined && !game.drawn && visible && !botTurn && !playback;
   const { source: drawingSource, position: drawPosition, move: liftDraw, drop: dropDraw, cancel: cancelDraw } =
     useTableDrag<DrawSource>(canDraw ? game : undefined, () => anchors.current.get('table'), handTarget, sizes.compact);
-  const playerName = useCallback((id: number) => solo ? id === 0 ? 'You' : `Computer ${id}` : names[id], [names, solo]);
+  const playerName = useCallback((id: number) => solo ? id === 0 ? 'You' : avatarForSeat(id).label : names[id], [names, solo, avatarForSeat]);
 
   function anchor(key: string) {
     return (node: CardAnchor | null) => {
@@ -270,7 +272,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
     const matchDone = dhumbal && round === 3;
     const topScore = Math.max(...scores);
     const leaders = scores.flatMap((score, id) => score === topScore ? [id] : []);
-    return <TableResult summary={matchDone
+    return <TableResult castWinner={solo} summary={matchDone
         ? leaders.length > 1 ? `${leaders.map(playerName).join(' & ')} tie the match` : solo && leaders[0] === 0 ? 'You win the match!' : `${playerName(leaders[0])} wins the match!`
         : solo && winnerId === 0 ? `You win round ${round}!` : `${playerName(winnerId)} wins round ${round}`} pickup={() => start(!matchDone)} winnerSeat={matchDone ? leaders.length === 1 ? leaders[0] : undefined : winnerId}>
       <ResultPanel title={matchDone

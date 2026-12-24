@@ -1,6 +1,8 @@
 import { useWallet } from '@/src/arcade/WalletProvider';
 import { finishes } from '@/src/arcade/shop';
-import { memo } from 'react';
+import { LiveModel } from '../../character/Stage';
+import { tableCast } from '../../character/tableCast';
+import { memo, useRef } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop, Rect } from 'react-native-svg';
 import { aimDepth, landing, sample, type Match } from '../../games/table-tennis/engine';
@@ -100,9 +102,14 @@ export function frame(g: Match) {
   };
 }
 
-export function Rally({ f, l }: { f: ReturnType<typeof frame>; l: Layout }) {
+export function Rally({ f, l, opponent }: { f: ReturnType<typeof frame>; l: Layout; opponent: number }) {
   const { x, y, h, scale, width } = l;
   const ball = f.ball;
+  const spin = useRef(0);
+  const rival = f.players[1];
+  const swing = Math.sin(Math.PI * rival.swing / 0.36);
+  spin.current = (rival.stroke === 'Forehand' ? 1 : -1) * (0.16 + swing * 0.42);
+  const body = h * 0.32;
   const finish = finishes['table-tennis'][useWallet().gear['table-tennis']];
   const r = Math.max(6, h * 0.025 * scale(ball.z));
   const color = f.shot === 'Smash' ? '#ff872b' : f.shot === 'Drive' ? '#fffacc' : '#73ffff';
@@ -127,6 +134,10 @@ export function Rally({ f, l }: { f: ReturnType<typeof frame>; l: Layout }) {
   }
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View style={{ position: 'absolute', width: body, height: body,
+        left: x(rival.x, -1) - body * 0.48, top: y(-1) - body, overflow: 'hidden' }}>
+        <LiveModel look={tableCast[opponent].look} focus="Detail" spin={spin} />
+      </View>
       {f.aim && ring(f.aim.x, f.aim.z, width * 0.077, 0.61)}
       {f.target && ring(f.target.x, f.target.z, width * 0.099, 0.85)}
       {f.impact && ring(f.impact.x, f.impact.z, width * (0.04 + f.impact.age * 0.51), 1 - f.impact.age / 0.26)}

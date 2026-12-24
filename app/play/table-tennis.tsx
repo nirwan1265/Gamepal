@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
+import { tableCast } from '@/src/character/tableCast';
 import { useJoystick } from '@/src/hooks/useJoystick';
 import { useCompletedGame, useProgress } from '@/src/arcade/ProgressProvider';
 import { Lettering, Raised } from '@/src/arcade/Arcade';
@@ -29,19 +30,15 @@ function snapshot(g: Match) {
   const swing = incoming && travel(g) > 0.63;
   const ready = g.phase === 'ready' && g.server === 0;
   const hint = ready
-    ? 'Tap a shot to serve'
+    ? 'Tap the table to serve'
     : g.phase === 'ready'
-      ? 'Red serves'
+      ? 'Watch the serve'
       : incoming
         ? g.queued
           ? g.queued + ' · Ready'
           : swing
-            ? g.players[0].stroke + ' now!'
-            : g.to < g.players[0].x - 0.3
-              ? '‹ Move left'
-              : g.to > g.players[0].x + 0.3
-                ? 'Move right ›'
-                : 'Get ready'
+            ? 'Tap now · Drive'
+            : 'Watch the bounce ring'
         : g.shot === 'Left' || g.shot === 'Right'
           ? g.shot + ' spin'
           : g.shot;
@@ -66,6 +63,9 @@ export default function TableTennis() {
     insets = useSafeAreaInsets();
   const layout = useMemo(() => geometry(width, height), [width, height]);
   const [g] = useState(() => start(Date.now()));
+  const [opponent] = useState(() => g.seed % tableCast.length);
+  const name = tableCast[opponent].label;
+  const touch = useRef({ x: 0, y: 0 });
   const [board, show] = useState(() => snapshot(g));
   const [swapped] = useJoystick();
   const [focused, focus] = useState(false),
@@ -162,7 +162,18 @@ export default function TableTennis() {
   return (
     <View style={{ flex: 1, backgroundColor: '#110e30' }}>
       <Table l={layout} />
-      <Rally f={board.visual} l={layout} />
+      <Rally f={board.visual} l={layout} opponent={opponent} />
+      <View accessible accessibilityRole="button" accessibilityLabel="Serve or return with a drive"
+        onAccessibilityTap={() => { if (!paused) press(g, 'Drive'); }}
+        style={StyleSheet.absoluteFill}
+        onStartShouldSetResponder={() => !paused && !point}
+        onResponderGrant={({ nativeEvent: e }) => { touch.current = { x: e.pageX, y: e.pageY }; }}
+        onResponderRelease={({ nativeEvent: e }) => {
+          if (paused) return;
+          const dx = e.pageX - touch.current.x, dy = e.pageY - touch.current.y;
+          const side = Math.abs(dx) >= 24 && Math.abs(dx) > Math.abs(dy);
+          press(g, side ? (dx < 0 ? 'Left' : 'Right') : dy < -32 ? 'Smash' : 'Drive');
+        }} />
       <SafeAreaView pointerEvents="box-none" style={StyleSheet.absoluteFill}>
         <View pointerEvents="box-none" style={{ flex: 1 }}>
           <View pointerEvents="box-none" style={s.tools}>
@@ -174,7 +185,7 @@ export default function TableTennis() {
               <Text accessibilityLiveRegion="polite" style={s.points}>
                 {board.blue} – {board.red}
               </Text>
-              <Text style={[s.team, { backgroundColor: '#d02454' }]}>RED{board.server ? ' ●' : ''}</Text>
+              <Text style={[s.team, { backgroundColor: '#d02454' }]}>{name}{board.server ? ' ●' : ''}</Text>
             </View>
             <Text style={s.badge}>{board.rally ? 'RALLY  ' + board.rally : 'FIRST TO ' + rules.points}</Text>
           </View>
@@ -201,7 +212,7 @@ export default function TableTennis() {
         <View pointerEvents={ended ? 'auto' : 'none'} style={s.result}>
           <View style={s.card}>
             <Lettering size={27} color="#ffde52">
-              {ended ? (board.won ? 'You win!' : 'Red wins') : board.won ? 'Your point!' : 'Red scores'}
+              {ended ? (board.won ? 'You win!' : name + ' wins') : board.won ? 'Your point!' : name + ' scores'}
             </Lettering>
             <Text style={s.note}>
               {ended ? board.blue + ' – ' + board.red + '   ·   Best rally ' + board.best : board.reason}
@@ -232,12 +243,13 @@ export default function TableTennis() {
       {menu.dialog(
         <View style={{ gap: 10 }}>
           <Text style={s.help}>
-            Move your blue paddle sideways. Push up for a short return or down for a deeper bounce. Your grip
-            switches automatically.
+            1. Tap the table to serve. Your blue paddle follows the incoming ball. Use the stick when you want to place it yourself.
           </Text>
           <Text style={s.help}>
-            Tap any shot to serve. Swing as the ball bounces on your half. Left and Right add sidespin. Smash is
-            fast, Drive is safer.
+            2. Watch the ring on your half. As the ball bounces, tap for a steady Drive.
+          </Text>
+          <Text style={s.help}>
+            3. Swipe left or right to bend the return, or swipe up for a faster Smash. Aim away from the opponent. First to five wins.
           </Text>
           {Platform.OS === 'web' && (
             <Text style={s.help}>Arrows move and aim · W smash · A / D spin · S drive</Text>
@@ -256,7 +268,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  score: { alignSelf: 'center', alignItems: 'center', marginTop: 5 },
+  score: { position: 'absolute', left: 54, top: 5, alignItems: 'center' },
   strip: {
     flexDirection: 'row',
     alignItems: 'center',

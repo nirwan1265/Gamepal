@@ -83,6 +83,27 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 ## Handoff log
 
+### 2026-12-24T09:35:00-05:00 — Codex
+
+- All 17 menus have a separate picture tutorial with real gameplay screenshots, focus boxes and tap-to-zoom. Marriage and Flash include worked card examples. Verified typecheck, 634 tests, web export and Marriage navigation in phone-sized Chrome. Next, check readability on physical phones.
+
+### 2026-12-24T08:59:00-05:00 — Codex
+
+- How to play in each of the 17 game menus now opens a self-paced tutorial with sample controls, outcomes and access to the full rules. Football reuses its live action icons. Typecheck, 634 tests and web export passed. Next, playtest the walkthrough with a first-time player on a phone.
+
+### 2026-12-24T08:45:00-05:00 — Codex
+
+- Table Tennis now supports tap and swipe returns, assisted footwork, a more forgiving Drive, named 3D opponents and revised on-table and menu instructions. Typecheck, 634 tests and web export passed. Next, check touch timing and avatar framing on a phone.
+
+### 2026-12-24T00:14:36-05:00 — Codex
+
+- Football adds complementary wide runs, inside cover, pressure on loose touches and three opponent styles preserved on rematch. Typecheck, 634 tests and web export passed. Next, playtest how clearly the three styles read on a phone.
+
+### 2026-12-23T14:17:38-05:00 — Codex
+
+- Named the seven cast members across solo seats and sports scoring, added character celebrations, one-tap board rematches and side swaps. Football and Volleyball Quick Match offer 3, 5 and 7 minutes. Timed volleyball resolves the rally before awarding the match to the leader.
+- Verified TypeScript, 632 tests and web export. Checked live 3:00 volleyball and 7:00 football clocks in Chrome. Physical-phone celebration readability remains to playtest.
+
 ### 2026-12-23T13:17:00-05:00 — Codex
 
 - All nine card tables use original animated Violet, Navy and Burgundy hosts with fixed outfits and individual reactions to a 10-coin tip. The local wallet counts tips across hosts and pays a 1,000-coin bonus at a randomly selected cumulative threshold. README covers the shared multiplayer proposal, reusable modules and new-workspace handoff.
@@ -177,8 +198,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 - Football v12 and Volleyball v7 use seeded opponent powers by difficulty with independent team cooldowns. Added saved Football difficulty, charged computer finishes, double sprint duration, directional keeper dives, scaled goals and alternating Xtreme and CG concept boards.
 - Verified TypeScript, 528 tests, all three exports, Chrome settings persistence, 80 Football matches and 360 Volleyball attacks. Next, playtest keeper reach and Hard spikes on phones. Sponsor artwork remains provisional.
-
-### 2026-12-20T17:37:24-05:00 — Codex
-
-- Football v11 expands the pitch to 82.5 × 48, enlarges both goals and draws rectangular boxes. The live Defend, Balance and Attack controls change support runs and preserve goal-side cover. In balanced 2-2-2 the preferred direction alternates after each completed pass. Fixed the web SVG rotation warning in ActionGear.
-- Verified TypeScript, 521 tests, 80 seeded matches, web, iOS and Android exports, and Chrome with swapped controls and four landscape sizes. Next, playtest counterattacks and marking on physical phones.

@@ -1,3 +1,4 @@
+import { footballCast } from '@/src/character/tableCast';
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
@@ -79,7 +80,7 @@ const guide = [
   'On corners, aim up or down for a runner. Tap Lob for a high cross or hold for a lower one. Aim right to lead or left to play behind.',
   'Tap Shoot anytime during a cross to hit it first time. Ball height and position decide the finish.',
   'The offender runs to the dugout for 5 seconds of play, then 10 on repeat fouls.',
-  'First to five or ahead after 90 seconds wins. Ties go to golden goal.',
+  'The 90-second game also ends at five goals. Longer games run to full time. Ties go to golden goal.',
 ];
 function hud(g: Match, ball = { left: 0.5, top: 0.5 }, x = 0, z = 0) {
   const { side, height } = shotDirection(x, z);
@@ -189,6 +190,7 @@ export default function Football() {
     [visible, show] = useState(true);
   const [swapped] = useJoystick();
   const [game] = useState(() => start(Date.now(), gear.shot, training.ratings));
+  const [seconds, setSeconds] = useState<number>(game.remaining);
   const [level, selectLevel] = useState<Level>(game.difficulty);
   const levelEdited = useRef(false);
   const [formation, selectFormation] = useState<Formation>(game.formation);
@@ -573,6 +575,8 @@ export default function Football() {
                   ? board.won
                     ? 'You win!'
                     : 'Orange wins'
+                  : game.last >= 0 && game.last !== rules.striker && game.players[game.last]?.side !== game.kickoff
+                    ? footballCast(game.last, rules.teamSize).label + ' scores!'
                   : game.kickoff === 1
                     ? 'GOAL!'
                     : 'Orange scores!'}
@@ -593,7 +597,7 @@ export default function Football() {
                     entrance.current = 0;
                     camera.current = openingCamera();
                     Object.assign(game, start(Date.now(), game.equipped, training.ratings, game.formation), {
-                      difficulty: level,
+                      opponentStyle: game.opponentStyle, difficulty: level, remaining: seconds, matchSeconds: seconds, tactic: game.tactic,
                     });
                     update(hud(game));
                   }}
@@ -607,6 +611,13 @@ export default function Football() {
       )}
       {menu.dialog(
         <View style={s.options}>
+          <Text style={s.copy}>Match length</Text>
+          <View style={{flexDirection:'row', gap:8}}>
+            {[90,180,300,420].map(n => <Pressable key={n} accessibilityRole="radio" aria-checked={seconds===n}
+              style={s.replay} onPress={() => {
+                game.remaining = Math.max(0, n - (seconds - game.remaining)); game.matchSeconds = n; setSeconds(n); update(hud(game));
+              }}><Text style={s.replayText}>{seconds===n?'✓ ':''}{n===90?'90 sec':n/60+' min'}</Text></Pressable>)}
+          </View>
           <FormationPicker
             value={formation}
             choose={chooseFormation}

@@ -1,10 +1,10 @@
 // Gamepal arcade preset. z runs from the red end (-1) to the blue end (+1).
 export const rules = {
-  id: 'gamepal-table-tennis-v1',
+  id: 'gamepal-table-tennis-v2',
   points: 5,
   step: 1 / 120,
   reach: 0.45,
-  buffer: 0.4,
+  buffer: 0.65,
   net: 0.113,
 } as const;
 export type Shot = 'Drive' | 'Smash' | 'Left' | 'Right';
@@ -145,7 +145,10 @@ export function step(g: Match, move = 0, depth = 0) {
     return;
   }
   const [player, cpu] = g.players;
-  player.x = clamp(player.x + clamp(move) * dt * 2.76, 1.1);
+  // Footwork assistance yields immediately to deliberate steering.
+  const tracking = !move && g.phase === 'flight' && g.hitter === 1;
+  const stride = tracking ? clamp(g.to - player.x, dt * 1.25) : clamp(move) * dt * 2.76;
+  player.x = clamp(player.x + stride, 1.1);
   if (!player.swing) player.stroke = player.x < 0 ? 'Backhand' : 'Forehand';
   g.aimZ = clamp(g.aimZ + clamp(depth) * dt * 3);
   if (g.phase === 'ready') {
@@ -173,7 +176,7 @@ export function step(g: Match, move = 0, depth = 0) {
   g.buffer = Math.max(0, g.buffer - dt);
   if (!g.buffer) g.queued = null;
   // Wait until after the bounce even for a buffered swing.
-  const ready = receiver === 1 ? previous < 1 && u >= 1 : !!g.queued && u >= 0.99;
+  const ready = receiver === 1 ? previous < 1 && u >= 1 : !!g.queued && u >= (g.queued === 'Drive' ? 0.94 : 0.99);
   const reach = receiver === 1 ? (g.shot === 'Smash' ? 0.31 : 0.372) : rules.reach;
   if (ready && Math.abs(at.x - g.ball.x) <= reach) {
     const shot = receiver ? (['Left', 'Right', 'Drive', 'Smash'] as const)[Math.floor(rand(g) * 4)] : g.queued!;

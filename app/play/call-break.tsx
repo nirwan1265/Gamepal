@@ -1,3 +1,4 @@
+import { useAvatars } from '@/src/components/AvatarProfile';
 import { DeckStage } from '@/src/components/DeckStage';
 import { useDealer } from '@/src/components/DeckPrep';
 import { callBreakPickup } from '@/src/games/deckPickup';
@@ -47,6 +48,7 @@ function dealPointsCell(points: number) {
 }
 
 export default function CallBreakScreen() {
+  const { avatarForSeat } = useAvatars();
   const { wide } = useWidePlay();
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
   const [rateInput, setRateInput] = useState('0');
@@ -163,7 +165,7 @@ export default function CallBreakScreen() {
       setBotError('');
       cue('card');
       setDealing(true);
-      setRound(createCallBreakRound(names.map((name,id)=>solo?(id===0?'You':`Computer ${id}`):(name.trim()||`Player ${id+1}`)),dealer,deck));
+      setRound(createCallBreakRound(names.map((name,id)=>solo?(id===0?'You':avatarForSeat(id).label):(name.trim()||`Player ${id+1}`)),dealer,deck));
       handOrder.resetDeal();
       setMessage(undefined);
     });
@@ -217,7 +219,7 @@ export default function CallBreakScreen() {
       : solo && leaders[0].id === 0 ? `You win ${contest}!` : `${leaderNames} wins ${contest}!`;
     const lastTrick = round.history.at(-1);
     const lastWinner = lastTrick && callBreakTrickWinner(lastTrick);
-    resultOverlay = <TableResult summary={winnerTitle} pickup={nextDeal} winnerSeat={leaders.length === 1 ? leaders[0].id : undefined}>
+    resultOverlay = <TableResult castWinner={solo} summary={winnerTitle} pickup={nextDeal} winnerSeat={leaders.length === 1 ? leaders[0].id : undefined}>
       <ResultPanel title={winnerTitle}
         detail={lastWinner === undefined ? '' : `${round.players[lastWinner].name} took the final trick.`}
         score={`${highest.toFixed(1)} ${matchDone ? 'total points' : 'points this deal'}`}>

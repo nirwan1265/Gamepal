@@ -112,6 +112,7 @@ export function status(g: Match) {
     call: talker
       ? { text: call!.message, x: Math.round(talker.x * 8) / 8, z: Math.round(talker.z * 8) / 8 }
       : null,
+    seconds: g.options.format === 'Quick Match' && g.options.minutes ? Math.ceil(g.remaining) : null,
     points: g.options.points,
     reps: g.reps,
     success: g.success,

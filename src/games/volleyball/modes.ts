@@ -20,6 +20,7 @@ export type Options = {
   venue: (typeof venues)[number];
   difficulty: keyof typeof difficulties;
   drill: (typeof drills)[number];
+  minutes?: 0 | 3 | 5 | 7;
   points: 5 | 10 | 15 | 25;
   teams: 8 | 16;
   ghost: boolean;

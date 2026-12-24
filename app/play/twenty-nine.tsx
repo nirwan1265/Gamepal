@@ -1,3 +1,4 @@
+import { useAvatars } from '@/src/components/AvatarProfile';
 import { DeckStage } from '@/src/components/DeckStage';
 import { useDealer } from '@/src/components/DeckPrep';
 import { pickup29 } from '@/src/games/deckPickup';
@@ -47,6 +48,7 @@ function Button({ label, press, selected, primary }: {
 }
 
 export default function TwentyNineScreen() {
+  const { avatarForSeat } = useAvatars();
   const { wide } = useWidePlay();
   const initialSolo = useInitialSolo();
   const [solo, setSolo] = useState(initialSolo);
@@ -138,7 +140,7 @@ export default function TwentyNineScreen() {
   }, [accept, bot, dealing, difficulty, menu.paused, playback, problem, round]));
 
   function start(next?: Round29) {
-    const names = solo ? ['You', 'Computer 1', 'Your partner', 'Computer 2'] : ['Player 1', 'Player 2', 'Player 3', 'Player 4'];
+    const names = solo ? ['You', avatarForSeat(1).label, avatarForSeat(2).label + ' · partner', avatarForSeat(3).label] : ['Player 1', 'Player 2', 'Player 3', 'Player 4'];
     dealerPrep.prepare(pickup(), deck => {
       setDealing(true);
       setRound(createRound29(names, next ? (next.dealer + 1) % 4 : Math.floor(Math.random() * 4), next?.scores, deck));
@@ -174,7 +176,7 @@ export default function TwentyNineScreen() {
   const matchTeam = result?.matchWinner;
   const winningTeam = matchTeam ?? (result && round.revealed && biddingTeam !== undefined
     ? result.change > 0 ? biddingTeam : 1 - biddingTeam : undefined);
-  const resultOverlay = result && contract && biddingTeam !== undefined && <TableResult summary={matchTeam !== undefined ? `${teamName(matchTeam)} wins the match!`
+  const resultOverlay = result && contract && biddingTeam !== undefined && <TableResult castWinner={solo} summary={matchTeam !== undefined ? `${teamName(matchTeam)} wins the match!`
         : !round.revealed ? 'Deal void' : result.change > 0 ? `${teamName(biddingTeam)} made the bid` : `${teamName(biddingTeam)} missed the bid`} pickup={() => start(matchTeam === undefined ? round : undefined)}
     winnerSeat={round.players.find(player => teamOf(player.id) === winningTeam)?.id} celebrate={winningTeam !== undefined}>
       <ResultPanel title={matchTeam !== undefined ? `${teamName(matchTeam)} wins the match!`

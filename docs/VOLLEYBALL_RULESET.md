@@ -1,5 +1,7 @@
 # Gamepal Volleyball
 
+Quick Match offers point targets or a 3-, 5- or 7-minute clock. The current rally finishes at time, with another rally on a tie. Play again repeats the match settings.
+
 `gamepal-volleyball-v7` is a local arcade game. Choose 3v3 (default) or 2v2. You wear blue against red computer players. Each rally scores one point and the winner serves next. Play again keeps the same match settings.
 
 ## Computer spikes

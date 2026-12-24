@@ -1,3 +1,4 @@
+import { useAvatars } from '@/src/components/AvatarProfile';
 import { GameSetup, SetupPlayers, SetupDifficulty, SetupOptions } from '@/src/components/GameSetup';
 import { useGameMenu } from '@/src/components/useGameMenu';
 import { DiceTray } from '@/src/components/dice/DiceTray';
@@ -18,6 +19,7 @@ import { useLudoPlayback } from '@/src/components/ludo/useLudoPlayback';
 import { chooseToken, type Difficulty } from '@/src/games/ludo/computer';
 
 export default function LudoScreen() {
+  const { avatarForSeat } = useAvatars();
   const appearance = useLudoLook();
   const { wide } = useWidePlay();
   const [count,setCount]=useState(2);
@@ -55,13 +57,14 @@ export default function LudoScreen() {
   const standings = game && (
     <>{game.players.map(p=><View key={p.color} style={s.score}><Text style={{color:colors[p.color],fontWeight:'800'}}>{p.name} · {COLORS[p.color]}</Text><Text>{p.tokens.filter(t=>t===finish).length}/4 home</Text><Text>{p.tokens.map((t,i)=>`${i+1}: ${t===-1 ? 'yard' : t===finish ? 'home' : t>=lane ? `lane ${t-lane+1}` : `track ${t+1}${safe.has(square(p.color,t,game.boardSize)) ? ' ★ safe' : ''}`}`).join(' · ')}</Text></View>)}</>
   );
-  if (!game) return <GameSetup title="Ludo" solo={solo} setSolo={setSolo}
-    start="Start game · random first player" onStart={() => {
-      const seats = solo ? Array.from({ length: count }, (_, i) => i === 0 ? 'You' : `Computer ${i}`) : names.slice(0, count);
+  function startGame() {
+      const seats = solo ? Array.from({ length: count }, (_, i) => i === 0 ? 'You' : avatarForSeat(i).label) : names.slice(0, count);
       resetDie();
       setGame(createLudo(seats, Math.floor(Math.random() * count), boardSize));
       setError('');
-    }}>
+  }
+  if (!game) return <GameSetup title="Ludo" solo={solo} setSolo={setSolo}
+    start="Start game · random first player" onStart={startGame}>
     <SetupOptions title="Board" options={[4,6] as const} value={boardSize} label={v=>v===4?'Classic board':'Six-arm board'}
       onChange={size=>{setBoardSize(size);setCount(n=>Math.min(n,size));}} />
     <SetupPlayers solo={solo} count={count} max={boardSize} onChange={setCount} names={names} setNames={setNames} />
@@ -89,12 +92,12 @@ export default function LudoScreen() {
       {!!error && <><Text style={s.copy}>{error}</Text>{button('Retry computer turn',()=>setError(''))}</>}
   </ScrollView>
   </DiceTray>
-    {game?.winner !== undefined && <TableResult surface="board" winnerSeat={game.winner}>
+    {game?.winner !== undefined && <TableResult castWinner={solo} surface="board" winnerSeat={game.winner}>
       <ResultPanel
         title={game.players[game.winner].name === 'You' ? 'You win!' : `${game.players[game.winner].name} wins!`}
         detail={game.message} score="4 of 4 tokens home" />
       <ResultDetails label="Final token positions">{standings}</ResultDetails>
-      {button('Play again', () => setGame(undefined))}
+      {button('Play again', startGame)}
     </TableResult>}
   </SafeAreaView>;
 }

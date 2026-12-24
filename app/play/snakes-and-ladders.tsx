@@ -1,3 +1,4 @@
+import { useAvatars } from '@/src/components/AvatarProfile';
 import { useWallet } from '@/src/arcade/WalletProvider';
 import { nameBadge, playerHighlight } from '@/src/components/playerHighlight';
 import { COLORS } from '@/src/games/ludo/engine';
@@ -69,6 +70,7 @@ const MovingHead = memo(function MovingHead({ square, origin, finish, color, ani
 });
 
 export default function SnakesScreen() {
+  const { avatarForSeat } = useAvatars();
   const [count,setCount]=useState(2),[exact,setExact]=useState(true);
   const [autoMove, setAutoMove] = useState(false);
   const [held, setHeld] = useState(false);
@@ -173,15 +175,12 @@ export default function SnakesScreen() {
 
   function startGame() {
     const seats = solo
-      ? ['You', ...Array.from({ length: count - 1 }, (_, i) => `Computer ${i + 1}`)]
+      ? ['You', ...Array.from({ length: count - 1 }, (_, i) => avatarForSeat(i + 1).label)]
       : names.slice(0, count);
     setGame(createGame(seats, board, exact));
     setExpanded(false);
   }
 
-  function returnToSetup() {
-    setGame(undefined);
-  }
 
   function button(label: string, fn: () => void, disabled = false) {
     return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={fn}
@@ -280,11 +279,11 @@ export default function SnakesScreen() {
         <TokenFace seat={dragged} glowing />
       </Animated.View>}
     </View>
-    {game?.winner !== undefined && <TableResult surface="board" winnerSeat={game.winner}>
+    {game?.winner !== undefined && <TableResult castWinner={solo} surface="board" winnerSeat={game.winner}>
       <ResultPanel title={solo && game.winner === 0 ? 'You win!' : `${game.names[game.winner]} wins!`}
         detail={game.message} score={`Square ${board.finish.toLocaleString()} reached`} />
       <ResultDetails label="Final player positions">{standings}</ResultDetails>
-      {button('Play again', returnToSetup)}
+      {button('Play again', startGame)}
     </TableResult>}
   </PieceStyle.Provider></SafeAreaView>;
 }

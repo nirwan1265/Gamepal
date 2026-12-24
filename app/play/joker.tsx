@@ -1,3 +1,4 @@
+import { useAvatars } from '@/src/components/AvatarProfile';
 import { DeckStage } from '@/src/components/DeckStage';
 import { useDealer } from '@/src/components/DeckPrep';
 import { jokerPickup } from '@/src/games/deckPickup';
@@ -55,6 +56,7 @@ const DEAL_SIZE = 53;
 const cardCount = (count: number) => count === 1 ? '1 card' : `${count} cards`;
 
 export default function JokerScreen() {
+  const { avatarForSeat } = useAvatars();
   const sizes = useCardSizes();
   const { wide, short } = useWidePlay();
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4']);
@@ -179,7 +181,7 @@ export default function JokerScreen() {
   function start() {
     if (pending.current) return;
     dealerPrep.prepare(pickup(), deck => {
-      const after = createJokerGame(names.map((name, id) => solo ? id === 0 ? 'You' : `Computer ${id}` : name.trim() || `Player ${id + 1}`), deck, solo ? [0] : [0,1,2,3]);
+      const after = createJokerGame(names.map((name, id) => solo ? id === 0 ? 'You' : avatarForSeat(id).label : name.trim() || `Player ${id + 1}`), deck, solo ? [0] : [0,1,2,3]);
       const sweep = {
         label: 'Discarding opening pairs…',
         flightGroupSize: 2,
@@ -300,7 +302,7 @@ export default function JokerScreen() {
   if (game?.loserId !== undefined && !opening && !dealing) {
     const loser = game.players[game.loserId];
     const safe = game.players.filter(player => player.id !== loser.id).map(player => player.name);
-    resultOverlay = <TableResult summary={solo && game.loserId !== 0 ? 'You’re safe!' : `${safe.join(' · ')} are safe`} pickup={start} celebrate={!solo || loser.id !== 0}>
+    resultOverlay = <TableResult castWinner={solo} summary={solo && game.loserId !== 0 ? 'You’re safe!' : `${safe.join(' · ')} are safe`} pickup={start} celebrate={!solo || loser.id !== 0}>
         <ResultPanel title={solo && game.loserId !== 0 ? 'You’re safe!' : `${safe.join(' · ')} are safe`}
           detail={solo && game.loserId === 0 ? 'You have the final Joker.' : `${loser.name} has the final Joker.`}>
           <JokerFace />

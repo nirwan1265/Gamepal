@@ -72,6 +72,7 @@ export type Athlete = {
 };
 export type TeamSize = 2 | 3;
 export type Match = {
+  remaining: number;
   options: Options;
   energy: number;
   cpuEnergy: number;
@@ -192,6 +193,7 @@ export function start(
   options: Partial<Options> = {},
 ): Match {
   const g: Match = {
+    remaining: 60 * (options.minutes ?? 0),
     options: { ...defaults, ...options },
     energy: 0,
     cpuEnergy: 0,
@@ -298,8 +300,11 @@ function point(g: Match, winner: Side, reason: string) {
   g.point = winner;
   g.reason = reason;
   g.server = winner;
-  if (g.score[winner] >= g.options.points) for (const p of g.players) p.burn = 0;
-  phase(g, g.score[winner] >= g.options.points ? 'over' : 'point');
+  const timed = g.options.format === 'Quick Match' && !!g.options.minutes;
+  const finished = timed ? g.remaining <= 0 && g.score[0] !== g.score[1] : g.score[winner] >= g.options.points;
+  if (finished) g.point = g.score[0] > g.score[1] ? 0 : 1;
+  if (finished) for (const p of g.players) p.burn = 0;
+  phase(g, finished ? 'over' : 'point');
 }
 function reset(g: Match) {
   const s = g.server;
@@ -1138,6 +1143,8 @@ export function step(
   const dt = court.step;
   if (g.phase === 'over') return;
   // Use active play time even when a rally speeds up or a perfect hit slows down.
+  if (g.options.format === 'Quick Match' && g.options.minutes && g.phase !== 'point')
+    g.remaining = Math.max(0, g.remaining - dt / simulationRate);
   const increment = (100 * dt) / (simulationRate * court.rechargeSeconds);
   const recharge = (value: number) => (value + increment >= 100 - 1e-8 ? 100 : value + increment);
   g.cpuEnergy = recharge(g.cpuEnergy);

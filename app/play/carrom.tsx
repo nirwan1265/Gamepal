@@ -1,3 +1,4 @@
+import { useAvatars } from '@/src/components/AvatarProfile';
 import { nameBadge, playerHighlight } from '@/src/components/playerHighlight';
 import { GameSetup, SetupPlayers, SetupDifficulty, SetupOptions, setupStyles } from '@/src/components/GameSetup';
 import { useGameMenu } from '@/src/components/useGameMenu';
@@ -21,6 +22,7 @@ import { CarromPieces, type CarromShot } from '@/src/components/CarromPieces';
 type AcceptedShot = { before: Match; motion: CarromShot };
 
 export default function CarromScreen() {
+  const { avatarForSeat } = useAvatars();
   const [area, setArea] = useState({width: 0, height: 0});
   const wide = area.width > area.height && area.width >= 520;
   const boardSize = Math.max(0, Math.min(
@@ -110,18 +112,18 @@ export default function CarromScreen() {
   function button(label:string,fn:()=>void,disabled=false){return <Pressable accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} style={[s.button,disabled && s.disabled]} onPress={fn}><Text style={s.buttonText}>{label}</Text></Pressable>;}
   // Selecting black exchanges the first two portraits. Partners retain their own seats.
   const portraitSeat = (seat: number) => solo && humanSeat === 1 && seat < 2 ? 1 - seat : seat;
-  const setupNames=solo ? Array.from({length:count},(_,i)=>i===humanSeat ? 'You' : `Computer ${portraitSeat(i)}${count===4 && i%2===humanSeat%2 ? ' · partner' : ''}`) : names.slice(0,count);
-  function start(){const g=createCarrom(setupNames);setGame(g);setOffset(.5);setAngle(-Math.PI/2);adjustPower(0);setError('');}
+  const setupNames=(seat = humanSeat) => solo ? Array.from({length:count},(_,i)=>i===seat ? 'You' : `${avatarForSeat(seat === 1 && i < 2 ? 1-i : i).label}${count===4 && i%2===seat%2 ? ' · partner' : ''}`) : names.slice(0,count);
+  function start(seat = humanSeat){setHumanSeat(seat);const g=createCarrom(setupNames(seat));setGame(g);setOffset(.5);setAngle(-Math.PI/2);adjustPower(0);setError('');}
   const boardScore = game && (
     <Text style={s.copy}>White: {game.discs.filter(d=>d.kind==='white'&&d.pocketed).length}/9 · Black: {game.discs.filter(d=>d.kind==='black'&&d.pocketed).length}/9 · Queen: {game.queen}{'\n'}Due — white {game.due[0]}, black {game.due[1]}</Text>
   );
 
   if (!game) return <GameSetup title="Carrom" solo={solo} setSolo={setSolo}
-    start="Start board" onStart={start}>
+    start="Start board" onStart={() => start()}>
     <SetupPlayers solo={solo} count={count} sizes={[2,4]} onChange={setCount} names={names} setNames={setNames} />
     {solo && <SetupDifficulty value={difficulty} onChange={setDifficulty} />}
     {solo && <SetupOptions title="Play as" options={[0,1]} value={humanSeat} label={n=>n===0?'White':'Black'} onChange={setHumanSeat} />}
-    <Text style={setupStyles.hint}>White · {setupNames.filter((_,i)=>i%2===0).join(' + ')}{'\n'}Black · {setupNames.filter((_,i)=>i%2===1).join(' + ')}</Text>
+    <Text style={setupStyles.hint}>White · {setupNames().filter((_,i)=>i%2===0).join(' + ')}{'\n'}Black · {setupNames().filter((_,i)=>i%2===1).join(' + ')}</Text>
     <Text style={setupStyles.hint}>White breaks. Cover the queen before pocketing your last piece.</Text>
   </GameSetup>;
   const seats = (side: number) => <CarromSeats game={game} side={side} portraitSeat={portraitSeat} />;
@@ -198,13 +200,13 @@ export default function CarromScreen() {
           {controls}
         </ScrollView>)}
     </View>
-    {game?.winner !== undefined && <TableResult surface="board" winnerSeat={portraitSeat(game.winner)}>
+    {game?.winner !== undefined && <TableResult castWinner={solo} surface="board" winnerSeat={portraitSeat(game.winner)}>
       <ResultPanel
         title={`${ownKind(game.winner) === 'white' ? 'White' : 'Black'} wins!`}
         detail={`${game.names.filter((_, seat) => seat % 2 === game.winner).join(' + ')} · ${game.message}`}
         score={`+${game.points} points`} />
       <ResultDetails label="Board scores and queen status">{boardScore}</ResultDetails>
-      {button('Play another board', start)}
+      {button('Play again', () => start())}{solo && button('Play again · swap colours', () => start(1-humanSeat))}
       {button('Back to setup', () => setGame(undefined))}
     </TableResult>}
   </SafeAreaView>;

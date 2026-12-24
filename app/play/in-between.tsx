@@ -1,3 +1,4 @@
+import { useAvatars } from '@/src/components/AvatarProfile';
 import { DeckStage } from '@/src/components/DeckStage';
 import { useDealer } from '@/src/components/DeckPrep';
 import { betweenPickup } from '@/src/games/deckPickup';
@@ -26,6 +27,7 @@ import { useInitialSolo } from '@/src/hooks/useInitialSolo';
 type WagerPlayback = { before: Table; after: Table; result: WagerResult };
 
 export default function InBetween() {
+  const { avatarForSeat } = useAvatars();
   const [count, setCount] = useState(4);
   const [boot, setBoot] = useState('5');
   const [doublePost, setDoublePost] = useState(false);
@@ -123,7 +125,7 @@ export default function InBetween() {
     const n = count;
     if (!Number.isInteger(n) || n < preset.minPlayers || n > preset.maxPlayers) throw new Error('Choose 2–17 players.');
     const names = Array.from({ length: n }, (_, index) => solo
-      ? index === 0 ? 'You' : `Computer ${index}`
+      ? index === 0 ? 'You' : avatarForSeat(index).label
       : `Player ${index + 1}`);
     const amount = Number(boot);
     if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000) throw new Error('Choose a whole boot from 1–1000.');
@@ -165,7 +167,7 @@ export default function InBetween() {
   if (table.ended) {
     const topScore = Math.max(...table.ledger);
     const leaders = table.names.filter((_, id) => table.ledger[id] === topScore);
-    resultOverlay = <TableResult summary={solo && leaders.length === 1 && table.ledger[0] === topScore ? 'You win!' : `${leaders.join(' & ')} ${leaders.length > 1 ? 'tie' : 'wins'}!`} pickup={startTable} winnerSeat={leaders.length === 1 ? table.ledger.indexOf(topScore) : undefined} celebrate={leaders.length === 1}>
+    resultOverlay = <TableResult castWinner={solo} summary={solo && leaders.length === 1 && table.ledger[0] === topScore ? 'You win!' : `${leaders.join(' & ')} ${leaders.length > 1 ? 'tie' : 'wins'}!`} pickup={startTable} winnerSeat={leaders.length === 1 ? table.ledger.indexOf(topScore) : undefined} celebrate={leaders.length === 1}>
         <ResultPanel title={solo && leaders.length === 1 && table.ledger[0] === topScore ? 'You win!' : `${leaders.join(' & ')} ${leaders.length > 1 ? 'tie' : 'wins'}!`}
           detail="Final standings after the remaining pot was shared."
           score={`${topScore >= 0 ? '+' : ''}${topScore.toFixed(2)} chips`} />

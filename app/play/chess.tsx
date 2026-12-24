@@ -1,3 +1,4 @@
+import { useAvatars } from '@/src/components/AvatarProfile';
 import { useFriendMatch, type OnlineMatch } from '@/src/account/useFriendMatch';
 import { GameSetup, SetupDifficulty, SetupOptions, setupStyles } from '@/src/components/GameSetup';
 import { useGameMenu } from '@/src/components/useGameMenu';
@@ -41,6 +42,7 @@ function FriendChess({ other }: { other: string }) {
 }
 
 function ChessTable({ online }: { online?: OnlineMatch }) {
+  const { avatarForSeat } = useAvatars();
   const router = useRouter();
   const initialSolo = useInitialSolo();
   const [localSolo, setSolo] = useState(initialSolo);
@@ -142,14 +144,14 @@ function ChessTable({ online }: { online?: OnlineMatch }) {
   </GameSetup>;
 
 
-  const turnName = online ? (view.turn === human ? 'Your turn' : online.name + '’s turn') : solo ? botTurn ? 'Computer’s turn' : 'Your turn' : `${COLOR_NAMES[view.turn]} to move`;
+  const turnName = online ? (view.turn === human ? 'Your turn' : online.name + '’s turn') : solo ? botTurn ? avatarForSeat(1).label + '’s turn' : 'Your turn' : `${COLOR_NAMES[view.turn]} to move`;
   const instruction = online?.error || (online?.busy ? 'Sending move…' :
     online && view.turn !== human ? 'Waiting for ' + online.name + '…' : botFailed ? 'The computer move was interrupted.' : botTurn ? 'Thinking…'
     : view.checkedKing ? `${COLOR_NAMES[view.turn]} is in check.` : selected
     ? view.moves.some(candidate => candidate.from === selected) ? 'Choose a highlighted square.' : 'That piece has no legal moves.'
     : 'Tap a piece then a square, or drag to move.');
   const winner = game.result?.winner;
-  const resultTitle = winner === 'draw' ? 'Draw' : winner && solo ? winner === human ? 'You win!' : 'Computer wins!'
+  const resultTitle = winner === 'draw' ? 'Draw' : winner && solo ? winner === human ? 'You win!' : avatarForSeat(1).label + ' wins!'
     : winner ? `${COLOR_NAMES[winner]} wins!` : '';
   const moveTargets = enabled ? [...new Map(view.moves.map(candidate =>
     [`${candidate.from} → ${candidate.to}`, candidate])).entries()] : [];
@@ -177,11 +179,15 @@ function ChessTable({ online }: { online?: OnlineMatch }) {
         </ResultDetails>}
       </>}
     </PlayColumns>
-    {game.result && <TableResult surface="board" celebrate={winner !== 'draw'}
+    {game.result && <TableResult castWinner={solo} surface="board" celebrate={winner !== 'draw'}
       winnerSeat={winner === 'draw' ? undefined : winner === profileSide ? 0 : 1}>
         <ResultPanel title={resultTitle} detail={game.result.reason} />
         {online ? <Action label="Back to profile" primary onPress={() => router.canGoBack() ? router.back() : router.replace('/profile')} /> : <>
           <Action label="Play again" primary onPress={start} />
+          {solo && <Action label="Play again · swap sides" onPress={() => {
+            const next = human === 'w' ? 'b' : 'w';
+            start(); setHuman(next); setBottom(next);
+          }} />}
           <Action label="Game setup" onPress={returnToSetup} />
         </>}
     </TableResult>}

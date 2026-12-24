@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-20T17:37:24-05:00 — Codex
+
+- Football v11 expands the pitch to 82.5 × 48, enlarges both goals and draws rectangular boxes. The live Defend, Balance and Attack controls change support runs and preserve goal-side cover. In balanced 2-2-2 the preferred direction alternates after each completed pass. Fixed the web SVG rotation warning in ActionGear.
+- Verified TypeScript, 521 tests, 80 seeded matches, web, iOS and Android exports, and Chrome with swapped controls and four landscape sizes. Next, playtest counterattacks and marking on physical phones.
+
 ### 2026-12-20T16:50:32-05:00 — Codex
 
 - Football v10 uses hold and release for weighted ground and lofted through balls. Double-tap either button for a one-two and hold the second press to extend the run. Dotted targets preview the kick. Players can sprint while charging shots. The gear and bar reach 75% at 0.9 seconds and reset after one second.

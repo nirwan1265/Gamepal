@@ -200,12 +200,12 @@ export const games: Game[] = [
   },
   {
     slug: 'table-tennis', name: 'Table Tennis', nepaliName: 'टेबल टेनिस', kind: 'Outdoor', players: '1 vs 1', duration: 'Quick match',
-    summary: 'Play a quick singles match against the red paddle.',
+    summary: 'Play a quick singles match against a member of the Gamepal cast.',
     equipment: [], goal: 'Score five points before your opponent.',
     rules: [
-      'Tap any shot to serve. Move the blue paddle sideways and swing as the ball bounces on your half.',
-      'Your paddle switches between forehand and backhand. Push up for a shorter return or down for a deeper bounce.',
-      'Left and Right curve the ball. Drive is safer. Smash is faster and can go wide if you hit late.',
+      'Tap the table to serve. Watch the bounce ring on your half, then tap as the ball bounces for a steady Drive.',
+      'Your paddle tracks the incoming ball. Steer sideways to take control. Push up for a shorter return or down for a deeper bounce.',
+      'Swipe sideways for spin or up for a Smash. Try changing sides to catch your opponent moving the wrong way.',
       'Use arrows to move and aim, A and D to spin, W to smash and S to drive.',
     ],
     houseRules: ['Serve changes every two points. Finish a match for 10 stars or win for 25. Spend them in Football or Volleyball Skills.'],
