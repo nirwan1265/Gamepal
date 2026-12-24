@@ -66,7 +66,7 @@ export const tutorials: Record<string, Lesson[]> = {
     ['Tackle · D', 'Out of possession, approach from the front or side.', 'Tackle attempts a short poke. Slide (A) reaches farther. Switch (S) changes defender.'],
     ['Switch · S', 'When their team has the ball, switch to a teammate who can challenge.', 'The selection moves to your next defender. You steer that player.'],
     ['Slide · A', 'Line up with an exposed ball and use Slide.', 'Your player slides feet first. Hitting the player first can give away a foul.'],
-    ['Skills · W', 'On the ball, use a skill as a defender closes.', 'Use the change of direction to move past the challenge.'],
+    ['Power · Q W E', 'Tap Power to choose your three powers.', 'Swipe left to defend, up to pass or right to shoot. Each direction has its own timer.'],
   ],
   volleyball: [
     ['Float · S', 'Aim the dots with the stick and serve.', 'The ball crosses toward the receiving team.'],

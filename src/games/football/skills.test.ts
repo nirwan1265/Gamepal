@@ -34,8 +34,8 @@ describe('Football movement and footwork', () => {
     expect(bindings.ShiftRight).toBe('sprint');
   });
   it.each([
-    ['KeyW', 'stepOver'],
-    ['KeyQ', 'feint'],
+    ['KeyF', 'stepOver'],
+    ['KeyG', 'feint'],
     ['KeyR', 'roll'],
   ])('beats the first marker with %s without bypassing collisions', (key, kind) => {
     const { g, p, marker } = duel();
@@ -55,10 +55,10 @@ describe('Football movement and footwork', () => {
     expect(g.owner).toBe(p.id);
     expect(p.x).toBeGreaterThan(marker.x);
     expect(g.skill).toBeNull();
-    press(g, bindings.KeyW, 1);
+    press(g, bindings.KeyF, 1);
     expect(g.skill).toBeNull();
     for (let i = 0; i < 60; i++) step(g, 1);
-    press(g, bindings.KeyW, 1);
+    press(g, bindings.KeyF, 1);
     expect(g.skill?.kind).toBe('stepOver');
   });
   it('allows a second marker to poke the ball loose and cancels the move', () => {
@@ -77,7 +77,7 @@ describe('Football movement and footwork', () => {
   });
   it('plays a low nutmeg through one defender to the runner and returns control', () => {
     const { g, marker, teammate } = duel();
-    press(g, bindings.KeyE, 1);
+    press(g, bindings.KeyT, 1);
     expect(g.flight?.meg?.marker).toBe(marker.id);
     expect(g.target).toBe(teammate.id);
     for (let i = 0; i < 80 && g.owner < 0; i++) {

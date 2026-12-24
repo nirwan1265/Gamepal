@@ -2,6 +2,41 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-21T14:43:18-05:00 — Codex
+
+- Bow and Sharp lips now share a closed seam. Character studio Gear offers 12 frame designs with clear or shaded lenses, 16 earring designs and 16 necklaces. All are unlocked. The jewelry slots save independent finishes, stones and sizes. See `src/character/accessories.ts`.
+- Verified typecheck, 572 tests, web export, 152 rendered previews and Chrome save, reopen and reset checks at phone and desktop sizes. Next, check fit and performance on physical phones. Shop placement remains undecided.
+
+### 2026-12-21T14:24:01-05:00 — Codex
+
+- Both frames share 11 face shapes, six eye shapes, eight nose profiles and 14 lip contours. Eye spacing follows the temple width, and chin length sets the nose base and mouth height. Older saves default to the straight nose.
+- Verified typecheck, 571 tests and web export. Rendered 108 thumbnails and inspected sample faces. Next, check feature readability on a phone.
+
+### 2026-12-21T12:49:13-05:00 — Codex
+
+- Football v16 assists passes and lobs toward the nearest teammate in the chosen direction. Tap to pass immediately, hold for a through ball and double-tap for a one-two. Untargeted passes can go out for kick-ins.
+- Verified TypeScript, 570 tests and the web export. Next, playtest directional assistance on a phone.
+
+### 2026-12-21T11:02:28-05:00 — Codex
+
+- Football v15 lets you run with the keeper, dribble beyond the box and pass or lob. After distribution or a turnover the keeper sprints back around nearby players. Shoot queues a first-time finish throughout a cross, including its final drop and low passes into the attacking area.
+- Verified TypeScript, 568 tests, web, iOS and Android exports and 80 seeded matches. Phone-sized Chrome checks covered tapping Shoot early for a header, a keeper sprint outside the area, passing and automatic recovery. Next, check timing and keeper return speed on physical phones.
+
+### 2026-12-21T07:41:07-05:00 — Codex
+
+- Football v14 adds keeper tracking and manual outlets, four first-time finishes, penalty kicks, formation-specific corners with marking, forward support decisions and larger Xtreme and CG mock boards. The corner taker recovers to the edge. In 3-2-1 four outfielders defend the box with the keeper, one holds the line and one counters.
+- Verified TypeScript, 558 tests, web and native exports and 80 complete seeded matches. Chrome checks covered phone-sized layouts, a corner into a header, manual keeper passing and a penalty. Next, playtest cross timing and thumb visibility on physical phones and confirm the 3-2-1 split.
+
+### 2026-12-20T22:44:35-05:00 — Codex
+
+- Football v13 uses a two-speed stick, Shift to sprint and left-edge tactics icons. Tap Skills for a stepover or swipe for a body feint, nutmeg pass or ball roll. W/Q/E/R trigger the moves on web. Keepers dive toward the predicted contact point, gather central shots and parry wide or high saves into live play. See docs/FOOTBALL_RULESET.md.
+- Verified TypeScript, 543 tests, web, Android and iOS exports, 80 simulated matches, 450 one-on-one attempts and Chrome keyboard and two-thumb input in both layouts. Next, check swipe reach, diving and rebound balance on physical phones.
+
+### 2026-12-20T18:10:09-05:00 — Codex
+
+- Football v12 and Volleyball v7 use seeded opponent powers by difficulty with independent team cooldowns. Added saved Football difficulty, charged computer finishes, double sprint duration, directional keeper dives, scaled goals and alternating Xtreme and CG concept boards.
+- Verified TypeScript, 528 tests, all three exports, Chrome settings persistence, 80 Football matches and 360 Volleyball attacks. Next, playtest keeper reach and Hard spikes on phones. Sponsor artwork remains provisional.
+
 ### 2026-12-20T17:37:24-05:00 — Codex
 
 - Football v11 expands the pitch to 82.5 × 48, enlarges both goals and draws rectangular boxes. The live Defend, Balance and Attack controls change support runs and preserve goal-side cover. In balanced 2-2-2 the preferred direction alternates after each completed pass. Fixed the web SVG rotation warning in ActionGear.

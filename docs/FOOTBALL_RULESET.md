@@ -1,6 +1,6 @@
 # Football
 
-`gamepal-football-v19` is Gamepal’s original street football preset. Open **Outdoor → Football → Play** for a solo match against the computer. Your studio character starts at centre forward. Each 7v7 team has six outfield players and a keeper who saves automatically. Clothing and appearance have no effect on play.
+`gamepal-football-v22` is Gamepal’s original street football preset. Open **Outdoor → Football → Play** for a solo match against the computer. Your studio character starts at centre forward. Each 7v7 team has six outfield players and a keeper who saves automatically. Clothing and appearance have no effect on play.
 
 ## Match
 
@@ -18,7 +18,7 @@ The playing area and goals share a scale of 1.5 game units per metre, equivalent
 
 ## Computer shots
 
-Match settings save Easy, Medium (default) or Hard on this device. Easy opponents shoot normally. Medium picks Fire, Banana or Drop. Hard picks Magic, Shadow, Thunder or Frost. A computer shooter can wind up while moving and uses the same charge curve as the human. Hard aims nearer the first peak. The opposing team has its own seven-second cooldown. Keepers read the ball’s path as it approaches their goal line.
+Match settings save Easy, Medium (default) or Hard on this device. Easy opponents shoot normally. Medium picks Fire, Banana or Drop. Hard picks Magic, Shadow, Thunder or Frost. A computer shooter can wind up while moving and uses the same charge curve as the human. Hard aims nearer the first peak. The opposing team has its own 30-second shot cooldown. Keepers read the ball’s path as it approaches their goal line.
 
 ## Saves and rebounds
 
@@ -46,9 +46,12 @@ The stick starts on the right, with the actions on the left. Main **Settings →
 | --- | --- | --- |
 | Arrows | Move, steer a pass or aim a shot | Move |
 | Shift + arrows | Sprint | Sprint |
-| W | Stepover | — |
-| Q | Body feint | — |
-| E | Nutmeg pass | — |
+| F | Stepover | — |
+| Q | — | Defense power |
+| W | Pass power | — |
+| E | Shot power | — |
+| G | Body feint | — |
+| T | Nutmeg pass | — |
 | R | Ball roll | — |
 | S | Tap to pass, hold for a ground through ball, double-tap for a one-two | Switch to another nearby player |
 | A | Tap to lob, hold for a lofted through ball, double-tap for a lofted one-two | Slide tackle toward the ball |
@@ -58,14 +61,14 @@ The dotted ring shows the short pass target. Aim toward your own keeper and tap 
 
 ### Skills
 
-With the ball close to your feet, steer toward a gap and use the gold boot at the top of the action buttons. Hold to see the options, then release. Swipe down to cancel.
+Keyboard footwork remains available while the ball is close to your feet. The top touch button now controls powers.
 
-| Gesture | Move | Effect |
+| Key | Move | Effect |
 | --- | --- | --- |
-| Tap | Stepover | Circle a boot over the ball and take it away with the other foot. |
-| Swipe left | Body feint | Drop a shoulder, plant, then burst the other way. |
-| Swipe up | Nutmeg pass | Find a teammate beyond a nearby defender and play a low pass through the gap. If there is no lane, play a regular pass. |
-| Swipe right | Ball roll | Drag the ball sideways with the sole and accelerate out. |
+| F | Stepover | Circle a boot over the ball and take it away with the other foot. |
+| G | Body feint | Drop a shoulder, plant, then burst the other way. |
+| T | Nutmeg pass | Find a teammate beyond a nearby defender and play a low pass through the gap. If there is no lane, play a regular pass. |
+| R | Ball roll | Drag the ball sideways with the sole and accelerate out. |
 
 One nearby marker can commit to the fake. The runner exits away from pressure and avoids the boards. A covering defender can intercept and a tackle already underway still counts. Skills recover in 1.15 seconds from activation. A regular fallback pass uses no skill cooldown. Goalkeepers and free kick takers cannot use skills.
 
@@ -124,7 +127,23 @@ The Shoot button becomes Tackle (D) on defence. Within 2.5 units of the ball it 
 
 ## Powers and kits
 
-Choose a default in the Football shop, drag from Shoot to a power and release, or use keys 1–8. Special shots share seven seconds of cooldown. You can still shoot normally during that time.
+### Equipped powers
+
+Tap Power to pause the match and choose from 22 unlocked powers. The device remembers one per direction. Swipe left (Q) for defense, up (W) for pass or right (E) for shot. Swipe down to cancel. Defense targets the opposing ball carrier. Pass and shot use your movement direction. Either attacking slot can hold a boost instead. Each direction starts ready and recharges independently after a successful use. Defense and pass take 25 seconds of live play each. Shot takes 30 seconds. Boosts use the timer of their equipped direction. Switching choices keeps the timer. Rematches reset timers and keep selections.
+
+Medium and Hard opponents choose a seeded trio, save shots for scoring range, pass under pressure and target advancing carriers. Both teams follow the same recharge rules. Keepers are immune to pranks. A hit protects the player for five seconds.
+
+| Action | Items |
+| --- | --- |
+| Shot | Fireball beats one interception. Tornado swerves twice. Illusion adds two decoys. |
+| Pass | Frozen Pass freezes the first vulnerable interceptor for 1.5 seconds. Ghost Ball vanishes briefly. Kite sends a high lob. |
+| Boost | Rocket doubles speed for three seconds. Magnet tightens control for five. Giant resists tackles for three. Momo adds speed and restores human sprint stamina. |
+| Throw | Banana trips, Punch knocks the ball loose, Bubble lifts, Chicken shrinks, Monkey scatters the ball and Buffalo charges through a lane. |
+| Disrupt | Ice reduces grip, Blizzard and Slow cut speed, Reverse flips steering, Bees force a retreat and Whirlwind pulls players around. |
+
+### Selectable shots
+
+Shoot starts on Normal. Drag from Shoot to a special or use keys 1–8 to select a shot. A special resets to Normal after use. Special shots and the right swipe share one 30-second timer per team. You can still shoot normally during that time.
 
 | Key | Shot | Effect |
 | --- | --- | --- |

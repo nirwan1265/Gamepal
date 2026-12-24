@@ -12,9 +12,9 @@ function finish(level: Level, seed: number, time = 1, cooldown = 0) {
     last: 12,
     decision: 0,
     possession: time,
-    cpuCooldown: cooldown,
   });
   for (const p of g.players) if (!p.keeper && p.id !== 12) p.x = 12;
+  g.frenzy.timers[1][2] = cooldown;
   g.ball.x = g.players[12].x = 12 - football.rules.half;
   g.ball.z = g.players[12].z = 0;
   football.step(g);
@@ -28,8 +28,8 @@ it.each(levels)('uses independent power pools for %s opponents in both sports', 
   for (let seed = 0; seed < 24; seed++) {
     const match = finish(level, seed);
     shots.add(match.flight!.shot);
-    expect(match.cooldown).toBe(0);
-    expect(match.cpuCooldown).toBe(level === 'Easy' ? 0 : football.rules.recharge);
+    expect(match.frenzy.timers[0][2]).toBe(0);
+    expect(match.frenzy.timers[1][2]).toBe(level === 'Easy' ? 0 : 30);
     if (match.flight!.shot === 'Frost') expect(match.players.find((p) => p.frozen)?.side).toBe(0);
     const g = volley.start(seed * 123456, undefined, 3, { difficulty: level });
     g.cpuEnergy = g.energy = 100;

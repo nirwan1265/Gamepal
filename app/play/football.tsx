@@ -1,3 +1,6 @@
+import { FrenzyField } from '@/src/components/football/Frenzy';
+import { useItem } from '@/src/games/football/engine';
+import { available, readPowers, type Item } from '@/src/games/football/frenzy';
 import { footballCast } from '@/src/character/tableCast';
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
@@ -17,7 +20,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { levels, type Level } from '@/src/games/opponentPowers';
 import { formations, type Formation } from '@/src/games/football/formations';
 import { ActionGear } from '@/src/components/football/ActionGear';
-import { SkillButton } from '@/src/components/football/SkillButton';
+import { PowerButton, PowerPicker } from '@/src/components/football/PowerButton';
 import { ShotMeter } from '@/src/components/football/ShotMeter';
 import { TacticSwitch } from '@/src/components/football/TacticSwitch';
 import { FormationPicker } from '@/src/components/football/FormationPicker';
@@ -40,7 +43,6 @@ import { scene } from '@/src/components/football/render';
 import {
   attacking,
   bindings,
-  canUseSkill,
   press,
   release,
   start,
@@ -59,14 +61,17 @@ import {
 
 import { canFinish } from '@/src/games/football/aerial';
 
+const powerKey = 'gamepal.football.powers.v1';
+const powerKeys: Record<string, number> = { KeyQ: 0, KeyW: 1, KeyE: 2 };
 const levelKey = 'gamepal.football.difficulty.v1';
 const formationKey = 'gamepal.football.formation.v1';
 const guide = [
   'You wear yellow. Attack right. Move with the stick or arrows. The yellow arrow follows the player you control.',
+  'Tap Power to equip your choices. Swipe left (Q) for defense, up (W) for pass or right (E) for shot. Swipe down to cancel.',
+  'Defense and pass recharge in 25 seconds. Special shots share a 30-second timer. You can equip a boost in either attacking slot.',
+  'Three boxes appear every five seconds. A shield protects a player for five seconds after a hit. Keepers are protected.',
   'Use the left edge icons. Shield defends, sliders balance the team and double arrows push forward.',
   'Drag a little to jog. Push to the rim to sprint, or hold Shift with the arrows. Ease off before turning.',
-  'Tap Skills (W) for a stepover. Swipe left for a body feint (Q) or right for a ball roll (R). Aim past the nearest defender.',
-  'Swipe Skills up (E) to pass through a defender’s legs to a teammate. Without a clear lane you make a regular pass. Swipe down to cancel.',
   'Tap Pass (S) or Lob (A) to find a teammate. Follow shots in for rebounds off the keeper’s gloves.',
   'Hold Pass or Lob for a through ball. Tap during a pass to play the next ball first time, after the double-tap window.',
   'Double-tap Pass or Lob for a one-two. Hold the second press for a longer return run.',
@@ -111,7 +116,7 @@ function hud(g: Match, ball = { left: 0.5, top: 0.5 }, x = 0, z = 0) {
     if (g.attempt) return g.attempt.kind;
     if (attack && canFinish(g)) return 'Shoot for a first-time finish';
     if (g.notice) return g.message;
-    if (g.cooldown > 0) return g.equipped + '  ·  ' + Math.ceil(g.cooldown) + 's';
+    if (attack && g.frenzy.timers[0][2] > 0) return 'Special shot · ' + Math.ceil(g.frenzy.timers[0][2]) + 's';
     return attack ? g.equipped + ' shot' : 'Defend';
   }
   return {
@@ -120,11 +125,12 @@ function hud(g: Match, ball = { left: 0.5, top: 0.5 }, x = 0, z = 0) {
     attack,
     tactic: g.tactic,
     fadeTactics: ball.left < 0.14 && ball.top > 0.28,
-    canSkill: canUseSkill(g),
-    skill: !!g.skill,
+
     fadeLeft: (!!g.corner && !attack) || (ball.top > 0.55 && ball.left < 0.26),
     fadeRight: (!!g.corner && attack) || (ball.top > 0.55 && ball.left > 0.74),
     shot: power(g),
+    usable: g.frenzy.slots[0].map(item => available(g, 0, item)),
+    timers: g.frenzy.timers[0].map(Math.ceil),
     home: score[0],
     away: score[1],
     time,
@@ -189,7 +195,9 @@ export default function Football() {
     [focused, focus] = useState(false),
     [visible, show] = useState(true);
   const [swapped] = useJoystick();
-  const [game] = useState(() => start(Date.now(), gear.shot, training.ratings));
+  const [game] = useState(() => start(Date.now(), 'Normal', training.ratings));
+  const [picking, setPicking] = useState(false);
+  const powersEdited = useRef(false);
   const [seconds, setSeconds] = useState<number>(game.remaining);
   const [level, selectLevel] = useState<Level>(game.difficulty);
   const levelEdited = useRef(false);
@@ -203,6 +211,7 @@ export default function Football() {
     saveError(false);
     void AsyncStorage.setItem(formationKey, name).catch(() => saveError(true));
   }
+  const paintField = useRef<((frame: number) => void) | null>(null);
   const [board, update] = useState(() => hud(game));
   const entrance = useRef(0);
   const reducedMotion = useRef(false);
@@ -219,7 +228,7 @@ export default function Football() {
   const ended = board.phase === 'over',
     goal = board.phase === 'goal';
   const menu = useGameMenu(!ended && !error);
-  const paused = (!loaded && !failed) || !ready || error || !focused || !visible || menu.paused;
+  const paused = picking || (!loaded && !failed) || !ready || error || !focused || !visible || menu.paused;
   useCompletedGame('football', true, ended ? { won: board.won } : undefined);
   useFocusEffect(
     useCallback(() => {
@@ -233,8 +242,10 @@ export default function Football() {
       store.getItem(characterKey).catch(() => null),
       AsyncStorage.getItem(levelKey).catch(() => null),
       AsyncStorage.getItem(formationKey).catch(() => null),
-    ]).then(([raw, savedLevel, saved]) => {
+      AsyncStorage.getItem(powerKey).catch(() => null),
+    ]).then(([raw, savedLevel, saved, savedPowers]) => {
       if (!active) return;
+      if (!powersEdited.current) game.frenzy.slots[0] = readPowers(savedPowers);
       const difficulty = levels.find((v) => v === savedLevel);
       if (difficulty && !levelEdited.current) {
         game.difficulty = difficulty;
@@ -255,7 +266,7 @@ export default function Football() {
   }, [store, game]);
   useEffect(() => {
     game.ratings = training.ratings;
-    game.equipped = gear.shot;
+
     update(hud(game));
   }, [game, gear.shot, training.ratings]);
   const choose = (s: Shot) => {
@@ -285,6 +296,26 @@ export default function Football() {
     () => Number(input.keys.has('ArrowDown')) - Number(input.keys.has('ArrowUp')) || input.z,
     [input],
   );
+  function equip(slot: number, item: Item) {
+    powersEdited.current = true;
+    game.frenzy.slots[0][slot] = item;
+    update(hud(game));
+    void AsyncStorage.setItem(powerKey, JSON.stringify(game.frenzy.slots[0])).catch(() => saveError(true));
+  }
+  const activate = useCallback((slot: number) => {
+    if (paused || !gl || !look) return;
+    if (!useItem(game, slot, 0, slot ? axis() : 0, slot ? depth() : 0)) {
+      const remaining = Math.ceil(game.frenzy.timers[0][slot]);
+      game.message = remaining ? game.frenzy.slots[0][slot] + ' · ' + remaining + 's'
+        : game.phase !== 'play' ? 'Wait for live play'
+        : game.owner < 0 ? 'Wait for possession'
+        : game.players[game.owner].keeper ? 'Keeper protected'
+        : !slot && game.players[game.owner].immune ? 'Player shielded'
+        : !slot && attacking(game) ? 'Use while defending'
+        : slot && !attacking(game) ? 'Use with the ball' : 'Power unavailable';
+      game.notice = 0.9;
+    }
+  }, [game, paused, gl, look, axis, depth]);
   const reset = useCallback(() => {
     input.keys.clear();
     preview.current = undefined;
@@ -314,6 +345,11 @@ export default function Football() {
     function key(e: KeyboardEvent) {
       const held = e.type === 'keydown';
       if (held && (e.altKey || e.metaKey || e.ctrlKey || e.repeat)) return;
+      if (e.code in powerKeys) {
+        if (held) activate(powerKeys[e.code]);
+        e.preventDefault();
+        return;
+      }
       if (held && /^Digit[1-8]$/.test(e.code)) {
         select.current(shotOrder[Number(e.code.slice(-1)) - 1]);
         return;
@@ -335,7 +371,7 @@ export default function Football() {
       window.removeEventListener('keyup', key);
       window.removeEventListener('blur', reset);
     };
-  }, [paused, ended, down, up, input, reset]);
+  }, [activate, paused, ended, down, up, input, reset, game, axis, depth]);
   const canvas = useRef<ReturnType<typeof scene> | null>(null);
   useEffect(() => {
     if (!gl || !look || (!loaded && !failed)) return;
@@ -388,6 +424,7 @@ export default function Football() {
         view.y.setValue((-camera.current.y * field.height) / magnification);
         view.scale.setValue(camera.current.zoom / magnification);
       }
+      paintField.current?.(Math.floor(game.time * 30));
       const next = hud(game, ball, axis(), depth()),
         key = JSON.stringify(next);
       if (previous !== key) {
@@ -431,8 +468,8 @@ export default function Football() {
     input,
   ]);
   const labels = board.attack
-    ? (['Skills', 'Lob', 'Shoot', 'Pass'] as const)
-    : (['Skills', 'Slide', 'Tackle', 'Switch'] as const);
+    ? (['Lob', 'Shoot', 'Pass'] as const)
+    : (['Slide', 'Tackle', 'Switch'] as const);
   const small = w < 620;
   return (
     <View style={s.page}>
@@ -453,6 +490,7 @@ export default function Football() {
         <GraphicsBoundary fail={() => setError(true)}>
           <GLView msaaSamples={0} style={StyleSheet.absoluteFill} onContextCreate={setGL} />
         </GraphicsBoundary>
+        {board.phase === 'play' && <FrenzyField paint={paintField} game={game} field={field} reduced={reducedMotion.current} />}
       </Animated.View>
       <SafeAreaView style={StyleSheet.absoluteFill} pointerEvents="box-none">
         <View style={{ flex: 1 }} pointerEvents="box-none">
@@ -495,12 +533,21 @@ export default function Football() {
               fadeLeft={board.fadeLeft && (!board.held || swapped)}
               fadeRight={board.fadeRight && (!board.held || !swapped)}
               hint=""
-              actions={(['stepOver', 'lob', 'shoot', 'pass'] as const).map((a, i) => {
-                const highlight =
-                  a === 'stepOver' ? board.skill : board.tackling && a === (board.sliding ? 'lob' : 'shoot');
+              actions={(['power', 'lob', 'shoot', 'pass'] as const).map((a, i) => {
+                if (a === 'power') return {
+                  label: 'Power',
+                  face: <Text>⚡</Text>,
+                  press: () => setPicking(true),
+                  control: (size: number) => (
+                    <PowerButton swapped={swapped} size={size} equipped={game.frenzy.slots[0]}
+                      ready={board.usable} timers={board.timers} disabled={paused}
+                      open={() => setPicking(true)} perform={activate} />
+                  ),
+                };
+                const highlight = board.tackling && a === (board.sliding ? 'lob' : 'shoot');
                 const face = (
                   <ActionGear
-                    label={labels[i]}
+                    label={labels[i - 1]}
                     active={highlight}
                     percent={board.held === a ? board.percent : undefined}
                     reduced={reducedMotion.current}
@@ -509,27 +556,17 @@ export default function Football() {
                 return {
                   face,
                   value: board.held === a ? board.percent + '%' : undefined,
-                  label: labels[i],
+                  label: labels[i - 1],
                   press: () => down(a),
                   release: (cancel) => up(a, cancel),
                   disabled:
                     ((board.phase === 'corner' || board.phase === 'throwIn') && (!board.attack || (a !== 'pass' && a !== 'lob'))) ||
                     (board.phase === 'penalty' && (!board.attack || a !== 'shoot')) ||
-                    (board.phase === 'freeKick' && (board.forming || !board.attack || a === 'stepOver')) ||
+                    (board.phase === 'freeKick' && (board.forming || !board.attack)) ||
                     ((a === 'lob' || a === 'shoot') && !board.attack && board.tackle),
                   highlight,
                   control:
-                    a === 'stepOver'
-                      ? (size) => (
-                          <SkillButton
-                            swapped={swapped}
-                            face={face}
-                            size={size}
-                            perform={down}
-                            disabled={paused || !board.canSkill}
-                          />
-                        )
-                      : a === 'shoot' && board.attack
+                    a === 'shoot' && board.attack
                         ? (size, spacing, pad) => (
                             <>
                               {board.charging && (
@@ -596,9 +633,11 @@ export default function Football() {
                     reset();
                     entrance.current = 0;
                     camera.current = openingCamera();
-                    Object.assign(game, start(Date.now(), game.equipped, training.ratings, game.formation), {
+                    const powers = game.frenzy.slots[0];
+                    Object.assign(game, start(Date.now(), 'Normal', training.ratings, game.formation), {
                       opponentStyle: game.opponentStyle, difficulty: level, remaining: seconds, matchSeconds: seconds, tactic: game.tactic,
                     });
+                    game.frenzy.slots[0] = powers;
                     update(hud(game));
                   }}
                 >
@@ -609,6 +648,7 @@ export default function Football() {
           </View>
         </View>
       )}
+      {picking && <PowerPicker equipped={game.frenzy.slots[0]} choose={equip} close={() => setPicking(false)} />}
       {menu.dialog(
         <View style={s.options}>
           <Text style={s.copy}>Match length</Text>

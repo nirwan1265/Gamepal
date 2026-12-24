@@ -229,7 +229,7 @@ describe('street football', () => {
     press(g, 'shoot');
     release(g, 'shoot', 1, true);
     expect(g.flight).toBeNull();
-    expect(g.cooldown).toBe(0);
+    expect(g.frenzy.timers[0][2]).toBe(0);
     expect(strike('Normal', 65).flight!.duration).toBeLessThan(strike('Normal').flight!.duration);
   });
   it('keeps normal shots available while powers recharge and gives every power a distinct effect', () => {
@@ -239,7 +239,7 @@ describe('street football', () => {
         f = g.flight!;
       expect(f.shot).toBe(name);
       expect(power(g)).toBe('Normal');
-      expect(g.cooldown).toBe(name === 'Normal' ? 0 : rules.recharge);
+      expect(g.frenzy.timers[0][2]).toBe(name === 'Normal' ? 0 : 30);
       expect(trajectory(f, f.duration).z).toBeCloseTo(f.end.z);
       switch (name) {
         case 'Fire':

@@ -96,7 +96,7 @@ function Equipment({ game, item }: { game: Game; item: (id: SkinId) => ReactNode
           }))}
         />
         <Text style={s.copy}>
-          Your team wears yellow bibs over this kit. Drag from Shoot or press 1–8 to switch shots. Powers recharge in seven seconds.
+          Your team wears yellow bibs over this kit. Drag from Shoot or press 1–8 to switch shots. Special shots share a 30-second timer.
         </Text>
         <Options
           title="Shot powers"

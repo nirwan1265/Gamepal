@@ -1,3 +1,4 @@
+import { affect, available, frenzy, items, rechargeSeconds, modifyRun, throwItem, updateItems, type Item, type Status } from './frenzy';
 import { opponentPower, type Level } from '../opponentPowers';
 import { deflect, diveDuration, divePose, keeperContact, recoveryRun } from './keeping';
 import {
@@ -31,7 +32,7 @@ import {
 
 // Gamepal's enclosed street pitch. +x attacks the right goal, +z comes toward the camera.
 export const rules = {
-  id: 'gamepal-football-v19',
+  id: 'gamepal-football-v22',
   teamSize,
   striker,
   doubleTap: 0.26,
@@ -61,7 +62,6 @@ export const rules = {
   benchZ: pitch.benchZ,
   firstFoul: 5,
   repeatFoul: 10,
-  recharge: 7,
   chargeSeconds: 1,
   shotRamp: 0.9,
   tapSeconds: 0.18,
@@ -96,6 +96,9 @@ export type Player = Point & {
   out: number;
   bench: 'leaving' | 'seated' | 'returning' | null;
   stun: number;
+  immune: number;
+  boost?: Status;
+  affliction?: Status;
   frozen: number;
   dive: number;
   diveSide: number;
@@ -103,6 +106,8 @@ export type Player = Point & {
   gloves: number;
 };
 type Flight = {
+  item?: Item;
+  pierced?: number;
   meg?: { marker: number; cleared: boolean };
   through?: boolean;
   startY?: number;
@@ -130,6 +135,7 @@ type Exchange = {
   destination?: Point;
 };
 export type Match = {
+  frenzy: ReturnType<typeof frenzy>;
   opponentStyle: 'Possession' | 'Counter' | 'High press';
   formation: Formation;
   tactic: Tactic;
@@ -172,8 +178,6 @@ export type Match = {
   charge: number;
   chargeTime: number;
   equipped: Shot;
-  cooldown: number;
-  cpuCooldown: number;
   difficulty: Level;
   tackle: number;
   cut: number;
@@ -188,9 +192,9 @@ export type Match = {
 export const bindings: Record<string, Action> = {
   ShiftLeft: 'sprint',
   ShiftRight: 'sprint',
-  KeyW: 'stepOver',
-  KeyQ: 'feint',
-  KeyE: 'nutmeg',
+  KeyF: 'stepOver',
+  KeyG: 'feint',
+  KeyT: 'nutmeg',
   KeyR: 'roll',
   KeyS: 'pass',
   KeyA: 'lob',
@@ -238,7 +242,7 @@ function lineup(side: Team, formation: Formation) {
       out: 0,
       bench: null,
       stun: 0,
-      frozen: 0,
+      frozen: 0, immune: 0,
       dive: 0,
       diveSide: 1,
       diveHeight: 0,
@@ -254,6 +258,7 @@ export function start(
 ): Match {
   return {
     formation,
+    frenzy: frenzy(seed),
     opponentStyle: (['Counter', 'Possession', 'High press'] as const)[(seed >>> 0) % 3],
     tactic: 'Balance',
     buildUp: 0,
@@ -292,8 +297,6 @@ export function start(
     shotYaw: 0,
     charging: false,
     equipped,
-    cooldown: 0,
-    cpuCooldown: 0,
     difficulty: 'Medium',
     tackle: 0,
     cut: 0,
@@ -331,9 +334,11 @@ export function setFormation(g: Match, name: Formation) {
   g.rethink = 0;
 }
 function restart(g: Match) {
+  g.frenzy.effects = [];
   const players = lineup(g.kickoff, g.formation);
   g.rethink = 0;
   for (const p of players) {
+    p.immune = g.players[p.id].immune;
     p.fouls = g.players[p.id].fouls;
     if (g.players[p.id].bench) players[p.id] = g.players[p.id];
   }
@@ -392,7 +397,7 @@ export function attacking(g: Match) {
   return team(g.owner < 0 ? g.last : g.owner) === 0;
 }
 export function power(g: Match): Shot {
-  return g.cooldown > 0 ? 'Normal' : g.equipped;
+  return g.frenzy.timers[0][2] > 0 ? 'Normal' : g.equipped;
 }
 function nearest(g: Match, s: Team, to: Point, skip = -1) {
   let best = Infinity,
@@ -730,7 +735,7 @@ function shoot(g: Match, { x = 0, z = 0, corner }: { x?: number; z?: number; cor
   if (p.side === 1) {
     const level = g.difficulty;
     const shot =
-      level === 'Easy' || g.cpuCooldown > 0 ? 'Normal' : opponentPower(level, random(g), 'football');
+      level === 'Easy' || g.frenzy.timers[1][2] > 0 ? 'Normal' : opponentPower(level, random(g), 'football');
     // Release by the first peak. A rushed finish uses the time actually available.
     const limit =
       level === 'Hard' ? 0.94 + random(g) * 0.06 : level === 'Medium' ? 0.63 + random(g) * 0.29 : 0;
@@ -748,13 +753,13 @@ function shoot(g: Match, { x = 0, z = 0, corner }: { x?: number; z?: number; cor
   }
   const { shot } = flight;
   if (shot !== 'Normal') {
-    if (p.side) g.cpuCooldown = rules.recharge;
-    else g.cooldown = rules.recharge;
+    g.frenzy.timers[p.side][2] = rechargeSeconds[2];
+    if (!p.side) g.equipped = 'Normal';
     if (shot === 'Frost') {
       const rivals = g.players
         .filter((q) => q.side !== p.side && !q.keeper && !q.bench)
         .sort((a, b) => dist(a, p) - dist(b, p));
-      if (rivals.length) rivals[Math.floor(random(g) * Math.min(2, rivals.length))].frozen = 1;
+      if (rivals.length) affect(rivals[Math.floor(random(g) * Math.min(2, rivals.length))], 'Frozen Pass', 1);
     }
   }
   flight.fooled = shot === 'Magic' && random(g) < 0.75;
@@ -768,6 +773,13 @@ function shoot(g: Match, { x = 0, z = 0, corner }: { x?: number; z?: number; cor
 export function trajectory(f: Flight, t: number) {
   const u = Math.min(1, Math.max(0, t / f.duration));
   // Bend around the defender early, then straighten into the chosen corner.
+  if (f.item === 'Tornado') {
+    return {
+      x: f.start.x + (f.end.x - f.start.x) * u,
+      z: f.start.z + (f.end.z - f.start.z) * u + f.curve * Math.sin(4 * Math.PI * u) * Math.sin(Math.PI * u),
+      y: radius + 4 * f.lift * u * (1 - u) + (f.rise ?? 0) * u,
+    };
+  }
   const bend = f.shot === 'Thunder' ? Math.sin(2 * Math.PI * u) : Math.sin(Math.PI * u) * (1 - u) * 1.72;
   return {
     x: f.start.x + (f.end.x - f.start.x) * u + (f.bendX ?? 0) * bend,
@@ -821,6 +833,67 @@ function useSkill(g: Match, kind: Skill, x: number, z: number) {
   g.skill = beginMove(g, p, kind, x, z);
   g.skillCooldown = rules.skillRecovery;
   notify(g, skillNames[kind]);
+}
+
+export function useItem(g: Match, slot: number, side: Team = 0, x = 0, z = 0) {
+  const state = g.frenzy;
+  const item = state.slots[side][slot];
+  if (!item || !available(g, side, item)) return false;
+  const kind = items[item][1];
+  const actor = g.players[side ? nearest(g, 1, g.ball) : g.selected];
+  const carrier = g.players[g.owner];
+  if (kind === 'Throw') {
+    if (actor.bench || actor.keeper || actor.frozen || actor.stun) return false;
+    throwItem(g, actor, item, x, z);
+  } else {
+    if (carrier.stun || carrier.challengeTime || (!side && (g.charging || g.passHold || g.skill))) return false;
+    if (kind === 'Boost') {
+      if (carrier.boost) return false;
+      const duration = item === 'Magnet' ? 5 : 3;
+      carrier.boost = { item, duration, left: duration };
+      if (!side && item === 'Momo') {
+        g.stamina = 1;
+        g.exhausted = false;
+      }
+    } else if (kind === 'Pass') {
+      const id = side ? choosePass(g, carrier)?.id : passTarget(g, carrier, x, z, item === 'Kite');
+      if (id === undefined || id < 0) return false;
+      pass(g, { id, lob: item === 'Kite', x, z });
+      if (g.flight) {
+        g.flight.item = item;
+        if (item === 'Kite') g.flight.lift = 4.5;
+      }
+    } else {
+      const end = { x: dir(side) * half, z: (Math.sign(z) || (carrier.z > 0 ? -1 : 1)) * (post - 0.8) };
+      const shot = item === 'Fireball' ? 'Fire' : item === 'Illusion' ? 'Magic' : 'Thunder';
+      const f = strikeFlight(g, end, shot, 0.87, x, 0, !!side);
+      f.item = item;
+      f.fooled = item === 'Illusion';
+      f.reaction = 0.18;
+      kick(g, carrier, f);
+    }
+  }
+  state.timers[side][slot] = rechargeSeconds[slot];
+  if (side) state.think = 1.5;
+  notify(g, (side ? 'Orange · ' : '') + item);
+  return true;
+}
+
+function computerItems(g: Match) {
+  const state = g.frenzy;
+  if (state.think > 0 || g.owner < 0 || g.difficulty === 'Easy' || g.possession < 0.22) return;
+  state.think = g.difficulty === 'Hard' ? 0.32 : 0.72;
+  const carrier = g.players[g.owner];
+  const pressure = dist(carrier, g.players[nearest(g, 0, carrier)]);
+  for (const [index, item] of state.slots[1].entries()) {
+    if (!available(g, 1, item)) continue;
+    const kind = items[item][1];
+    if (kind === 'Shot' && (half + carrier.x > 21 || Math.abs(carrier.z) > 12)) continue;
+    if (kind === 'Throw' && (carrier.x < -10 || g.possession < 0.35)) continue;
+    if (kind === 'Pass' && (pressure > 6 || half + carrier.x < 14)) continue;
+    if (kind === 'Boost' && carrier.boost) continue;
+    if (useItem(g, index, 1)) break;
+  }
 }
 
 export function press(g: Match, a: Action, x = 0, z = 0) {
@@ -964,9 +1037,15 @@ function planRun(p: Player, x: number, z: number, speed: number) {
     p.vz = Math.cos(p.yaw) * remaining;
     return;
   }
+  const curse = p.affliction?.item;
+  if (curse === 'Slow' || curse === 'Blizzard') speed *= 0.45;
+  if (curse === 'Reverse') { x = -x; z = -z; }
+  if (p.boost?.item === 'Rocket') speed *= 2;
+  if (p.boost?.item === 'Momo') speed *= 1.4;
   const scale = speed / Math.max(1, Math.hypot(x, z));
-  p.vx += clamp(x * scale - p.vx, dt * 48);
-  p.vz += clamp(z * scale - p.vz, dt * 48);
+  const acceleration = curse === 'Ice' ? 4 : 48;
+  p.vx += clamp(x * scale - p.vx, dt * acceleration);
+  p.vz += clamp(z * scale - p.vz, dt * acceleration);
 }
 
 // Limit intended travel before resolving contacts so a wall cannot push a runner into another.
@@ -1352,6 +1431,17 @@ function finishCross(g: Match) {
   return true;
 }
 
+function bypass(g: Match, p: Player) {
+  const f = g.flight;
+  if (!f || p.keeper || team(g.last) === p.side) return false;
+  if (f.pierced === p.id) return true;
+  if (f.item === 'Ghost Ball' && f.age / f.duration < 0.8) return true;
+  if (f.pierced !== undefined) return false;
+  if (f.item === 'Frozen Pass' && affect(p, f.item, 1.5)) f.pierced = p.id;
+  if (f.item === 'Fireball') f.pierced = p.id;
+  return f.pierced === p.id;
+}
+
 function moveBall(g: Match) {
   const { x: x0, z: z0 } = g.ball;
   const b = g.ball,
@@ -1436,6 +1526,7 @@ function moveBall(g: Match) {
     if (f?.meg?.marker === p.id && throughLegs(g, p, f.meg)) continue;
     if (f && f.kind !== 'shot' && p.side === team(g.last) && g.target >= 0 && p.id !== g.target) continue;
     if (f?.kind === 'shot' && (team(g.last) === p.side || f.shot === 'Shadow')) continue;
+    if (bypass(g, p)) continue;
     const intercepted = p.side !== team(g.last);
     control(g, p.id);
     if (intercepted) notify(g, 'Intercepted');
@@ -1615,7 +1706,8 @@ function challenge(g: Match, p: Player) {
       return;
     }
   }
-  if (!ballFirst) return;
+  if (!ballFirst || bypass(g, p)) return;
+  if (owner?.boost?.item === 'Giant' && !p.sliding) return;
   // Deflect a clean tackle into open play. Neither side owns the rebound.
   const nx = Math.sin(p.yaw),
     nz = Math.cos(p.yaw);
@@ -1726,7 +1818,7 @@ function carry(g: Match) {
     return;
   }
   if (g.skill) touchSkill(g.skill, p, b, dt);
-  else if (dribble(p, b, dt, p.side ? 50 : g.ratings.control, g.cut)) p.kick = 0.055;
+  else if (dribble(p, b, dt, p.boost?.item === 'Magnet' ? 100 : p.side ? 50 : g.ratings.control, p.boost?.item === 'Magnet' ? 0 : g.cut)) p.kick = 0.055;
   b.x = clamp(b.x, half - 0.1);
   if (Math.abs(b.z) >= width) return startThrow(g, b.x);
   b.y = radius;
@@ -1750,7 +1842,7 @@ function carry(g: Match) {
     // A long touch exposes the ball immediately, even on a new possession.
     const exposed = lead > 1.12;
     if (!exposed && g.possession < 0.76 + (g.charging ? 0.25 : 0)) continue;
-    const reach = 0.8 + (exposed ? 0.18 : 0);
+    const reach = p.boost?.item === 'Giant' ? 0.47 : 0.8 + (exposed ? 0.18 : 0);
     if (dist(q, b) < reach) {
       steal(g, q, p);
       return;
@@ -1817,6 +1909,10 @@ export function step(g: Match, x = 0, z = 0, heldSeconds?: number) {
     g.phase = 'play';
   }
   g.time += dt;
+  const previousOwner = g.owner;
+  updateItems(g, dt);
+  if (previousOwner >= 0 && g.owner < 0) stopKick(g);
+  computerItems(g);
   if (!g.flight) g.attempt = null;
   if (g.finish && g.time - g.finish.contact > recovery[g.finish.kind]) g.finish = null;
   if (g.corner && !g.flight) g.corner = null;
@@ -1843,8 +1939,6 @@ export function step(g: Match, x = 0, z = 0, heldSeconds?: number) {
   }
   g.cut = tick(g.cut);
   g.tackle = tick(g.tackle);
-  g.cooldown = tick(g.cooldown);
-  g.cpuCooldown = tick(g.cpuCooldown);
   g.locked = tick(g.locked);
   g.pickup = tick(g.pickup);
   g.notice = tick(g.notice);
@@ -1904,7 +1998,7 @@ export function step(g: Match, x = 0, z = 0, heldSeconds?: number) {
       const wrongWay = moveVector(skill, -0.92, -1);
       planRun(p, wrongWay.x, wrongWay.z, skill.age < 0.27 ? 4.5 : 1.6);
     } else if (p === active && manual && p.id !== g.target) {
-      if (dash && p.id === g.owner && !g.cut) {
+      if (dash && p.id === g.owner && !g.cut && p.boost?.item !== 'Magnet') {
         const speed = Math.hypot(p.vx, p.vz);
         const alignment = (x * p.vx + z * p.vz) / Math.max(0.001, speed * Math.hypot(x, z));
         if (speed > 6 && alignment < 0.86) {
@@ -1925,6 +2019,7 @@ export function step(g: Match, x = 0, z = 0, heldSeconds?: number) {
       ai(g, p, chaser);
     }
   }
+  for (const p of g.players) modifyRun(p);
   const activePlayers = g.players.some((p) => p.bench) ? g.players.filter((p) => !p.bench) : g.players;
   blockPaths(activePlayers, 0, activePlayers.length, rules, dt, constrain);
   for (const p of activePlayers) {

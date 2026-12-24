@@ -206,7 +206,7 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
         }
       }
       if (g.charging) {
-        const shot = g.cooldown ? 'Normal' : (preview ?? power(g));
+        const shot = g.frenzy.timers[0][2] ? 'Normal' : (preview ?? power(g));
         const plan = shotPlan(g, axis, aim, shot);
         for (let i = 1; i < 24; i++) {
           const q = trajectory(plan, (plan.duration * i) / 24);
@@ -269,7 +269,12 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
         const flying = finish?.kind === 'Diving header' ? air : 0;
         const volley = finish?.kind === 'Volley' ? air : 0;
         const prone = finish?.kind === 'Diving header' || finish?.kind === 'Bicycle kick';
-        gl.uniform1f(airborneTilt, 1.32 * flying - 1.71 * bicycle);
+        const curse = p.affliction;
+        const pulse = curse ? Math.sin(Math.PI * curse.left / curse.duration) : 0;
+        const slip = curse?.item === 'Banana' || curse?.item === 'Buffalo' ? pulse : 0;
+        const floating = curse?.item === 'Bubble' ? pulse : 0;
+        const giant = p.boost?.item === 'Giant' ? Math.min(1, 6 * p.boost.left, 6 * (3 - p.boost.left)) : 0;
+        gl.uniform1f(airborneTilt, 1.32 * flying - 1.71 * bicycle - slip * 1.36);
         const natural =
             (1 - air) * (1 - dive) * (1 - wide) * (move ? 1 - smooth(0, 0.15, t) + smooth(0.48, 0.79, t) : 1),
           contact = tacklePose(p),
@@ -307,12 +312,12 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
         );
         gl.uniform1f(feetFirst, slide);
         const tunnelScale = entering ? 1 - Math.max(0, -rules.width - p.z) * 0.22 : 1;
-        gl.uniform1f(perspective, 1.04 * size(p.z) * tunnelScale);
+        gl.uniform1f(perspective, 1.04 * size(p.z) * tunnelScale * (curse?.item === 'Chicken' ? 0.02 : 1 + giant * 0.55));
         gl.uniform4f(
           place,
           sx(p.x, p.z),
           sy(p.z) +
-            (cheer?.hop ?? 0) + bounce * natural +
+            1.15 * floating - 0.52 * slip + (cheer?.hop ?? 0) + bounce * natural +
             (0.04 + 0.6 * p.diveHeight) * reach -
             0.33 * land +
             0.34 * header +
@@ -399,6 +404,7 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
           const glove = -0.2 - hands * Math.min(2.48, 0.18 + 0.78 * contactHeight);
           gl.uniform4f(arms, glove, glove, 0.53 + (gather ? 0.29 : -0.36) * hands, 0.54 * (1 - hands));
         } else gl.uniform4f(arms, -0.2 + lean, -0.2 - lean, 0.53, spread);
+        if (slip || floating) gl.uniform4f(arms, -2.1 * pulse, -1.6 * pulse, 0.35, 0.95);
         if (cheer) gl.uniform4f(arms, cheer.left, cheer.right, cheer.bend, cheer.spread);
         gl.bindBuffer(gl.ARRAY_BUFFER, m.buffer);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.elements);
@@ -413,7 +419,22 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
           if (p.fouls % 2 === 1 || p.bench === 'leaving' || p.bench === 'seated') {
             disk(x + 0.42 * h, y + 3.14 * h, 0.19 * h, 0.27 * h, 1, 0.83, 0.1, 2, -0.12);
           }
-          if (p.frozen) {
+          if (p.affliction?.item === 'Bubble') {
+            const rise = 1.15 * Math.sin(Math.PI * p.affliction.left / p.affliction.duration);
+            disk(x, y + rise + 1.34 * h, 1.5 * h, 1.5 * h, 0.31, 0.9, 1, 0.36);
+            disk(x - 0.54 * h, y + rise + 2.33 * h, 0.36, 0.12, 1, 1, 1, 0.9, 0.54);
+          }
+          if (p.boost && !reduced) {
+            for (let i = 0; i < 7; i++) {
+              const u = (g.time * 3 + i / 7) % 1;
+              const angle = 6.28 * u;
+              const fast = p.boost.item === 'Rocket' || p.boost.item === 'Momo';
+              const tx = fast ? -p.vx * u * 0.2 : Math.cos(angle);
+              const ty = fast ? p.vz * u * 0.12 : u * 2.7;
+              disk(x + tx, y + ty + 0.15, 0.22 - u * 0.12, 0.11, 1, 0.55 + 0.44 * u, fast ? 0.1 : 1, 1 - u);
+            }
+          }
+          if (p.frozen && p.affliction?.item === 'Frozen Pass') {
             disk(x, y + h, 0.73, 1.38, 0.36, 1, 1, 0.56);
             for (let j = 0; j < 3; j++) disk(x, y + 2.53, 0.28, 0.04, 0.95, 1, 1, 1, (j * Math.PI) / 3);
           }
@@ -444,8 +465,9 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
         const r = 0.32 * size(z);
         disk(sx(x, z), sy(z, b.y), r, r, sign * qx, sign * qy, sign * qz, -alpha);
       };
-      if (f) {
-        const color = spikes[f.shot].color;
+      const ghost = f?.item === 'Ghost Ball' && f.age > f.duration * 0.2 && f.age < f.duration * 0.8;
+      if (f && !ghost) {
+        const color = f.item === 'Frozen Pass' ? '#68eeff' : f.item === 'Kite' ? '#ffd43a' : spikes[f.shot].color;
         const tint = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255);
         const count = f.kind === 'shot' ? 22 : 7;
         for (let i = count; i > 0; i--) {
@@ -473,7 +495,11 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
         }
         if (f.shot === 'Magic') {
           const z = b.z - (2 * f.end.z * f.age) / f.duration;
-          ball(b.x, z, 0.84);
+          if (f.item === 'Illusion') {
+            const spread = 3.2 * Math.sin(Math.PI * f.age / f.duration);
+            ball(b.x, b.z + spread, 1);
+            ball(b.x, b.z - spread, 1);
+          } else ball(b.x, z, 0.84);
         }
       }
       const x = sx(b.x, b.z),
@@ -481,7 +507,7 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
       if (f?.shot === 'Shadow' && f.age / f.duration < 0.76) {
         disk(x, y - 0.2, 0.59, 0.26, 0.14, 0.03, 0.26, 0.98);
         disk(x, y - 0.2, 0.38, 0.14, 0.78, 0.38, 1, 0.9);
-      } else {
+      } else if (!ghost) {
         ball(b.x, b.z, 1);
       }
       if (net && !reduced) {
