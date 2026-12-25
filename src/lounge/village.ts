@@ -1,0 +1,63 @@
+import { games, type Game } from '../data/games';
+
+export const districtNames = {
+  Card: 'Card Lane',
+  Board: 'Board Garden',
+  Outdoor: 'Sports Meadow',
+} as const;
+
+export const bounds = { west: -52, east: 52, north: -18.5, south: 14 };
+export const shrine = { x: 4.95, z: -9.7, radius: 1.3 };
+export const houseDepth = 4.5;
+export const doorway = { width: 1.86, height: 2.75, recess: 1.18 };
+export const porch = { depth: 1.55, rise: .17, overhang: .16 };
+export const houseFront = (house: VillageHouse) => house.z + houseDepth / 2;
+export const signHeight = 2.86;
+
+export interface VillageHouse {
+  game: Game;
+  x: number;
+  z: number;
+  width: number;
+  style: number;
+}
+
+// Place Marriage on the square, then branch out along the upper lane.
+// The sports and board houses look onto the two ends of the lower street.
+const plots: Record<Game['kind'], number[]> = {
+  Card: [0, -7.7, 8.1, -15.5, 16.4, -24, 24.5, -32, 33],
+  Board: [13, 20, 27, 34, 41],
+  Outdoor: [-14, -23, -32],
+};
+export const houses: VillageHouse[] = (Object.keys(plots) as Game['kind'][]).flatMap(kind =>
+  games.filter(game => game.kind === kind).map((game, index) => ({
+    game,
+    x: plots[kind][index] * 1.18,
+    z: kind === 'Card' ? -11.4 - (index % 3) * .8 : 2 - (index % 2) * 1.1,
+    width: [6.6, 6.1, 7.15, 6.25][index % 4],
+    style: index + (kind === 'Board' ? 2 : kind === 'Outdoor' ? 3 : 0),
+  }))
+);
+
+export function onBuilding(x: number, z: number, margin = 0) {
+  return houses.some(h => {
+    const side = Math.abs(x - h.x), front = houseFront(h);
+    if (side >= h.width / 2 + margin || Math.abs(z - h.z) >= houseDepth / 2 + margin) return false;
+    return side > doorway.width / 2 - margin || z < front - doorway.recess + margin;
+  }) || Math.hypot(x - shrine.x, z - shrine.z) < shrine.radius + margin;
+}
+
+export function porchAt(x: number, z: number) {
+  return houses.find(h =>
+    Math.abs(x - h.x) <= h.width / 2 + porch.overhang &&
+    z <= houseFront(h) + porch.depth && z >= houseFront(h) - doorway.recess
+  );
+}
+
+// Only crossing inward through the mouth of the doorway enters a house.
+export function enteredHouse(x: number, oldZ: number, newZ: number) {
+  return houses.find(h => {
+    const threshold = houseFront(h) - .3;
+    return Math.abs(x - h.x) <= doorway.width / 2 - .24 && oldZ > threshold && newZ <= threshold;
+  });
+}

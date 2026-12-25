@@ -1,3 +1,4 @@
+import { useLoungeCount } from '@/src/lounge/useLoungeMatch';
 import { useComputerTimer } from '@/src/hooks/matchClock';
 import { useAvatars } from '@/src/components/AvatarProfile';
 import { DeckStage } from '@/src/components/DeckStage';
@@ -47,7 +48,7 @@ const handFaceAnchor = (id: string) => `hand-face:${id}`;
 
 export default function MarriagePlayScreen() {
   const { avatarForSeat } = useAvatars();
-  const [playerCount, setPlayerCount] = useState(2);
+  const [playerCount, setPlayerCount] = useState(useLoungeCount(2, 5));
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4', 'Player 5']);
   const [startingBalanceInput, setStartingBalanceInput] = useState('1000');
   const [stakeInput, setStakeInput] = useState('1');

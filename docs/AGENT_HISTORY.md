@@ -2,6 +2,31 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-23T13:07:49-05:00 — Codex
+
+- Added optional Marriage and Call Break hints, compact card results, a one-hand Auto shuffle pause, an illustrated Home control and a studio portrait dealer choice.
+- Verified typecheck, 629 tests and web export. Played through Flash in Chrome with the avatar dealer, countdown pause, scores, pickup and next automatic deal. Next, check hint visibility and portrait fit on physical phones.
+
+### 2026-12-22T14:59:31-05:00 — Codex
+
+- All game routes offer Home with Keep playing and Go home choices. Confirming opens the catalog. Card preparation also offers Home.
+- Verified typecheck, tests, web export and Chrome navigation across all seventeen game routes. Next, check native navigation on a phone.
+
+### 2026-12-22T12:28:47-05:00 — Codex
+
+- Card settings save independent Auto shuffle and Skip animations switches shared across the nine games. Both default off.
+- Verified typecheck, 629 tests, web export and both switches across Marriage and In Between in Chrome. Next, check on physical phones.
+
+### 2026-12-22T12:25:15-05:00 — Codex
+
+- Added a centered Skip deal control for shared deals and In Between posts. Faro weaves end to end, Straight cuts slide across the felt and Charlier cuts pivot vertically.
+- Verified typecheck, 629 tests, web export and tapping Skip deal in Marriage and In Between in Chrome. Next, check the motion on a phone.
+
+### 2026-12-21T23:38:39-05:00 — Codex
+
+- DeckPickupMotion gathers exposed cards at their measured positions and angles, then collects seat packets and turns the stack over before showing shuffle choices. Hidden cards stay face down. See docs/DECK_PREPARATION.md.
+- Verified typecheck, 629 tests, web, iOS and Android exports, and phone-sized Chrome deals across all nine games. Checked end-of-round pickup in Joker, Flash and In Between. Next, check dense Marriage discards and pickup timing on physical phones.
+
 ### 2026-12-21T21:49:45-05:00 — Codex
 
 - All nine card games offer shuffle choices on the felt. Next deal or View table → Pick up cards starts face-down pickup using seat IDs and measured card positions. DeckStage keeps CardTable in place through preparation. See docs/DECK_PREPARATION.md.

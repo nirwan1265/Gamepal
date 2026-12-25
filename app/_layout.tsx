@@ -35,6 +35,8 @@ function GameStack() {
           contentStyle: { backgroundColor: '#EEF2FF' },
         }}
       >
+        <Stack.Screen name="catalog" options={{ headerShown: false }} />
+        <Stack.Screen name="lounge" options={{ headerShown: false }} />
         <Stack.Screen name="character" options={{ headerShown: false, orientation: 'default' }} />
         <Stack.Screen name="profile" options={{ title: 'Player profile', headerRight: () => null, orientation: 'default' }} />
         <Stack.Screen name="delete-account" options={{ title: 'Delete account', headerRight: () => null, orientation: 'default' }} />

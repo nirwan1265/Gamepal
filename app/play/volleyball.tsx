@@ -1,6 +1,5 @@
 import { runMatchClock } from '@/src/hooks/matchClock';
-import { shuffled } from '@/src/character/roster';
-import { tableCast } from '@/src/character/tableCast';
+import { useLoungeCast, useLoungeCount } from '@/src/lounge/useLoungeMatch';
 import { Component, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -95,7 +94,7 @@ class CourtBoundary extends Component<{ onFailure: () => void; children: ReactNo
 
 export default function Volleyball() {
   const [options, configure] = useState<Options>(defaults);
-  const [size, resize] = useState<TeamSize>(3);
+  const [size, resize] = useState<TeamSize>(useLoungeCount(6, 6) === 4 ? 2 : 3);
   const [cup, setCup] = useState<Cup>();
   const [playing, play] = useState(false);
   const reset = () => {
@@ -190,7 +189,7 @@ function MatchScreen({
     ready,
     saveFailed,
   } = useProgress();
-  const [cast] = useState(() => shuffled(tableCast));
+  const cast = useLoungeCast(0);
   const [game] = useState(() => start(Date.now(), training.ratings, size, options));
   const { gear, wear, ready: walletReady, failed: walletFailed } = useWallet();
   const [board, update] = useState(() => status(game));

@@ -1,3 +1,4 @@
+import { useLoungeCount } from '@/src/lounge/useLoungeMatch';
 import { useComputerTimer } from '@/src/hooks/matchClock';
 import { useAvatars } from '@/src/components/AvatarProfile';
 import { useWallet } from '@/src/arcade/WalletProvider';
@@ -72,7 +73,7 @@ const MovingHead = memo(function MovingHead({ square, origin, finish, color, ani
 
 export default function SnakesScreen() {
   const { avatarForSeat } = useAvatars();
-  const [count,setCount]=useState(2),[exact,setExact]=useState(true);
+  const [count,setCount]=useState(useLoungeCount(2, 4)),[exact,setExact]=useState(true);
   const [autoMove, setAutoMove] = useState(false);
   const [held, setHeld] = useState(false);
   const initialSolo = useInitialSolo();

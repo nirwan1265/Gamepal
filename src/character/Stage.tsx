@@ -77,7 +77,7 @@ export function LiveModel({ look, focus, spin, still, dealer, prop }: { prop?: '
   return <GLView style={StyleSheet.absoluteFill} onContextCreate={connect} />;
 }
 
-export function Portrait({ still = false }: { still?: boolean }) {
+export function Portrait({ still = false, focus = 'Face' }: { still?: boolean; focus?: Focus }) {
   const store = useSaveStore();
   const [character, setCharacter] = useState<Look>();
   useFocusEffect(
@@ -101,7 +101,7 @@ export function Portrait({ still = false }: { still?: boolean }) {
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {character && (
         <PreviewBoundary>
-          <LiveModel look={character} focus="Face" spin={spin} still={still} />
+          <LiveModel look={character} focus={focus} spin={spin} still={still} />
         </PreviewBoundary>
       )}
     </View>

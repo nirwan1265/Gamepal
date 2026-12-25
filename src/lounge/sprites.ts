@@ -1,0 +1,18 @@
+export const sprites: Record<string, number> = {
+  Aashish: require('../../assets/lounge/aashish.png'),
+  Anjana: require('../../assets/lounge/anjana.png'),
+  Bikash: require('../../assets/lounge/bikash.png'),
+  Bishnu: require('../../assets/lounge/bishnu.png'),
+  Dolma: require('../../assets/lounge/dolma.png'),
+  Gaurav: require('../../assets/lounge/gaurav.png'),
+  Kiran: require('../../assets/lounge/kiran.png'),
+  Mohan: require('../../assets/lounge/mohan.png'),
+  Nima: require('../../assets/lounge/nima.png'),
+  Pranav: require('../../assets/lounge/pranav.png'),
+  Ramita: require('../../assets/lounge/ramita.png'),
+  Sarita: require('../../assets/lounge/sarita.png'),
+  Subhash: require('../../assets/lounge/subhash.png'),
+  Sudikshya: require('../../assets/lounge/sudikshya.png'),
+  Sujan: require('../../assets/lounge/sujan.png'),
+  Sumnima: require('../../assets/lounge/sumnima.png'),
+};

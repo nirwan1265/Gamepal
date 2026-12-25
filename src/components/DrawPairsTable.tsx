@@ -1,3 +1,4 @@
+import { useLoungeCount } from '@/src/lounge/useLoungeMatch';
 import { useComputerTimer } from '@/src/hooks/matchClock';
 import { useAvatars } from '@/src/components/AvatarProfile';
 import { DeckStage } from '@/src/components/DeckStage';
@@ -54,7 +55,7 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
   const { wide } = useWidePlay();
   const dhumbal = mode === 'dhumbal';
   const title = dhumbal ? 'Dhumbal / Jhyap' : 'Joot Paati / Jutpatti';
-  const [count, setCount] = useState(2);
+  const [count, setCount] = useState(useLoungeCount(2, 6));
   const [names, setNames] = useState(['Player 1', 'Player 2', 'Player 3', 'Player 4', 'Player 5', 'Player 6']);
   const [playedGame, setGame] = useState<Table>();
   const [selected, setSelected] = useState<string[]>([]);

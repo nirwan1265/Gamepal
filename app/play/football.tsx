@@ -2,8 +2,7 @@ import { runMatchClock } from '@/src/hooks/matchClock';
 import { FrenzyField } from '@/src/components/football/Frenzy';
 import { useItem } from '@/src/games/football/engine';
 import { available, readPowers, type Item } from '@/src/games/football/frenzy';
-import { shuffled } from '@/src/character/roster';
-import { tableCast } from '@/src/character/tableCast';
+import { useLoungeCast } from '@/src/lounge/useLoungeMatch';
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
@@ -180,7 +179,7 @@ export default function Football() {
     h = height - insets.top - insets.bottom;
   const field = useMemo(() => layout(width, height), [width, height]);
   const camera = useRef(openingCamera());
-  const [cast] = useState(() => shuffled(tableCast));
+  const cast = useLoungeCast(rules.striker);
   const [view] = useState(() => ({
     x: new Animated.Value(0),
     y: new Animated.Value(0),

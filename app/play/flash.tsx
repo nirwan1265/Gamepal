@@ -1,3 +1,4 @@
+import { useLoungeCount } from '@/src/lounge/useLoungeMatch';
 import { useComputerTimer } from '@/src/hooks/matchClock';
 import { useAvatars } from '@/src/components/AvatarProfile';
 import { DeckStage } from '@/src/components/DeckStage';
@@ -43,7 +44,7 @@ type Playback = { before: FlashRound; after: FlashRound; wager: Wager };
 export default function FlashPlayScreen() {
   const { avatarForSeat } = useAvatars();
   const { wide, short } = useWidePlay();
-  const [playerCount, setPlayerCount] = useState(4);
+  const [playerCount, setPlayerCount] = useState(useLoungeCount(4, 17));
   const [names, setNames] = useState(Array.from({ length: 17 }, (_, index) => `Player ${index + 1}`));
   const [bootInput, setBootInput] = useState('10');
   const [sequenceRule, setSequenceRule] = useState<FlashSequenceRule>('a23-high');

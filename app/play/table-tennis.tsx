@@ -1,3 +1,4 @@
+import { useLoungeCast } from '@/src/lounge/useLoungeMatch';
 import { runMatchClock } from '@/src/hooks/matchClock';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -64,7 +65,7 @@ export default function TableTennis() {
     insets = useSafeAreaInsets();
   const layout = useMemo(() => geometry(width, height), [width, height]);
   const [g] = useState(() => start(Date.now()));
-  const [opponent] = useState(() => Math.floor(Math.random() * tableCast.length));
+  const opponent = tableCast.indexOf(useLoungeCast(-1)[0]);
   const name = tableCast[opponent].label;
   const touch = useRef({ x: 0, y: 0 });
   const [board, show] = useState(() => snapshot(g));

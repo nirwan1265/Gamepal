@@ -1,3 +1,4 @@
+import { invitedFirst } from '@/src/lounge/party';
 import { useSaveStore } from '@/src/account/AccountProvider';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRoute } from 'expo-router';
@@ -56,7 +57,8 @@ export function useAvatars() {
   const route = useRoute();
   const local = (route.params as {mode?: string} | undefined)?.mode === 'local';
   const solo = route.name.startsWith('play/') && !local;
-  const order = useMemo(() => seatOrder(avatars, route.key), [route.key]);
+  const guests = (route.params as { guests?: string } | undefined)?.guests;
+  const order = useMemo(() => invitedFirst(seatOrder(avatars, route.key), guests), [route.key, guests]);
   const avatarForSeat = useCallback((seat: number) =>
     solo && seat > 0 ? order[(seat - 1) % order.length] : context.avatarForSeat(seat),
     [solo, order, context.avatarForSeat]);

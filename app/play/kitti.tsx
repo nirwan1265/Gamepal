@@ -1,3 +1,4 @@
+import { useLoungeCount } from '@/src/lounge/useLoungeMatch';
 import { useComputerTimer } from '@/src/hooks/matchClock';
 import { useAvatars } from '@/src/components/AvatarProfile';
 import { DeckStage, usePickupRefs } from '@/src/components/DeckStage';
@@ -52,7 +53,7 @@ const GROUP_PREVIEW = { width: 82, height: 76 };
 export default function KittiPlayScreen() {
   const { avatarForSeat } = useAvatars();
   const { wide, short } = useWidePlay();
-  const [playerCount, setPlayerCount] = useState(4);
+  const [playerCount, setPlayerCount] = useState(useLoungeCount(4, 5));
   const [names, setNames] = useState(Array.from({ length: 5 }, (_, index) => `Player ${index + 1}`));
   const [bootInput, setBootInput] = useState('10');
   const [sequenceRule, setSequenceRule] = useState<FlashSequenceRule>('akq-high');

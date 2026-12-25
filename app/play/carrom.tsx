@@ -1,3 +1,4 @@
+import { useLoungeCount } from '@/src/lounge/useLoungeMatch';
 import { useComputerTimer } from '@/src/hooks/matchClock';
 import { useAvatars } from '@/src/components/AvatarProfile';
 import { nameBadge, playerHighlight } from '@/src/components/playerHighlight';
@@ -30,7 +31,7 @@ export default function CarromScreen() {
     wide ? Math.min(area.width, 1250) * .57 : area.width - 12,
     wide ? area.height - 12 : Math.max(230, area.height - 198),
   ));
-  const [count,setCount]=useState(2),[names,setNames]=useState(['Player 1','Player 2','Player 3','Player 4']);
+  const [count,setCount]=useState(useLoungeCount(2, 4)),[names,setNames]=useState(['Player 1','Player 2','Player 3','Player 4']);
   const [game,setGame]=useState<Match>();
   const menu = useGameMenu(!!game);
   const [playing,setPlaying]=useState<AcceptedShot>();

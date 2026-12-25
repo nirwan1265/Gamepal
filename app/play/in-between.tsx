@@ -1,3 +1,4 @@
+import { useLoungeCount } from '@/src/lounge/useLoungeMatch';
 import { useComputerTimer } from '@/src/hooks/matchClock';
 import { useAvatars } from '@/src/components/AvatarProfile';
 import { DeckStage } from '@/src/components/DeckStage';
@@ -29,7 +30,7 @@ type WagerPlayback = { before: Table; after: Table; result: WagerResult };
 
 export default function InBetween() {
   const { avatarForSeat } = useAvatars();
-  const [count, setCount] = useState(4);
+  const [count, setCount] = useState(useLoungeCount(4, 17));
   const [boot, setBoot] = useState('5');
   const [doublePost, setDoublePost] = useState(false);
   const [table, setTable] = useState<Table>();
