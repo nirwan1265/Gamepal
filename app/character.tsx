@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSaveStore } from '@/src/account/AccountProvider';
 import {
   buildForFrame,
@@ -160,10 +160,11 @@ export default function Character() {
   const storage = useSaveStore();
   const { width, height } = useWindowDimensions();
   const wide = width > height || width >= 820;
-  const [tab, setTab] = useState<Tab>('Looks');
-  const [gear, setGear] = useState<GearTab>('glasses');
+  const {section}=useLocalSearchParams<{section?:string}>();
+  const [tab, setTab] = useState<Tab>(section==='jewellery'?'Gear':section==='clothing'?'Style':'Looks');
+  const [gear, setGear] = useState<GearTab>(section==='jewellery'?'earrings':'glasses');
   const [customizing, setCustomizing] = useState(false);
-  const [focus, setFocus] = useState<Focus>('Full');
+  const [focus, setFocus] = useState<Focus>(section==='jewellery'?'Face':'Full');
   const [saved, setSaved] = useState<Look>();
   const [look, setLook] = useState<Look>(presets[0].look);
   const [error, setError] = useState('');

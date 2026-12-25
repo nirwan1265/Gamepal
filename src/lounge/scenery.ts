@@ -1,6 +1,9 @@
+import { riverside } from './riverside';
+import { drawStation } from './station';
 import { bounds, houses, houseDepth, doorway, porch, houseFront, signHeight, shrine, type VillageHouse } from './village';
-import { floorHeight, stair, stairways, terraceEdge, tree } from './terrain';
+import { platform, floorHeight, stair, stairways, terraceEdge, tree } from './terrain';
 import { villageMesh, type V } from './mesh';
+import { dressSports } from './sportsProps';
 import { gatherings } from './gatherings';
 import { dressTable } from './tabletop';
 const tau=2*Math.PI;
@@ -76,12 +79,12 @@ export function courtyard() {
     }
   }
   const west = bounds.west-1, east = bounds.east+1;
-  box(0,-.27,6,east-west,.26,22,'#98a364');
+  box((east+west)/2,-.27,9.5,east-west+8,.26,29,'#98a364');
   paving(west,east,8,4.2,0);
   paving(-11.5,10.5,12,8,0);
   paving(-11.5,10.5,4.2,terraceEdge,0);
   const back=bounds.north-1;
-  box(0,0,(back+terraceEdge)/2,east-west,stair.count*stair.rise,terraceEdge-back,'#93896e','#b1af79');
+  box((east+west)/2,0,(back+terraceEdge)/2,east-west,stair.count*stair.rise,terraceEdge-back,'#93896e','#b1af79');
   paving(west,east,-5,-9.5,stair.count*stair.rise+.004);
   for(const flight of stairways)for(let i=0;i<stair.count;i++){
     const z=stair.front-(i+.5)*stair.tread,h=(i+1)*stair.rise;
@@ -183,6 +186,32 @@ export function courtyard() {
   for(let i=0;i<9;i++)drum(2.52+i*.097,.43-i*.037,.35-i*.033,.097,i%2?'#b97d36':'#d9a148');
   drum(3.39,.15,.015,.33,'#e6be64');
   const {x,z}=tree;
+  // Recess the mortar behind four courses of hand-fired brick.
+  const {half,height,steps,tread,width}=platform;
+  const span=2*half, cap=.09, brickHeight=(height-cap)/4;
+  const clay=['#a95539','#c67549','#a64d32','#b76342','#cf8259','#914931'];
+  box(x,0,z,span-.04,height-cap,span-.04,'#866855');
+  for(let row=0;row<4;row++){
+    const length=span/10;
+    for(let i=0;i<10+row%2;i++){
+      const start=Math.max(0,(i-row%2*.5)*length);
+      const end=Math.min(span,(i+1-row%2*.5)*length);
+      const offset=(start+end)/2-half, size=end-start-.016;
+      const base=row*brickHeight+.008;
+      for(const side of [-1,1]){
+        const color=clay[(i*7+row*3+side+1+Math.floor(i/3))%clay.length];
+        box(x+offset,base,z+side*(half-.06),size,brickHeight-.015,.12,color);
+        box(x+side*(half-.06),base,z+offset,.12,brickHeight-.015,size,color);
+      }
+    }
+  }
+  box(x,height-cap,z,span+.08,cap,span+.08,'#d2af83','#d6be99');
+  // A short flight on the square side leaves the front wall free for sitting.
+  for(let i=0;i<steps;i++){
+    const center=x+half+(i+.5)*tread, top=height*(steps-i)/(steps+1);
+    box(center,0,z,tread,top-.055,width,'#a95336');
+    box(center,top-.055,z,tread+.025,.055,width+.04,'#cca478','#e1c79c');
+  }
   branch([x,0,z],[x-.18,2.8,z],.92,.6,'#79603e');
   const foliage=['#649547','#467c43','#80a64a','#98b745','#56863b'];
   for(let i=0;i<12;i++){
@@ -200,7 +229,7 @@ export function courtyard() {
       tri(root,[mid[0]-.12*Math.sin(az),ly,mid[2]+.12*Math.cos(az)],tip,'#8dac48');
       tri(root,tip,[mid[0]+.12*Math.sin(az),ly-.035,mid[2]-.12*Math.cos(az)],foliage[j%5]);
     }
-    branch([x+dx*.95,.03,z+dz*.95],[x,.83,z],.16,.3,'#80694b');
+    branch([x+dx*1.13,platform.height-.04,z+dz*1.13],[x,1.13,z],.16,.3,'#80694b');
   }
   crown(x-.2,6.3,z,2.25,'#83ac50');
   for(let i=0;i<32;i++){
@@ -215,5 +244,10 @@ export function courtyard() {
     quad([x,y,z],[x+.48,y-.02,z],[x+.43,y-.49,z+.1],[x-.03,y-.52,z+.11],flags[i%5]);
   }
   for(const table of gatherings)dressTable(mesh,table);
+  riverside(mesh);
+  box(23.4,2.15,15,5,.17,3.3,'#984731');
+  for(const x of [21.2,25.6])for(const z of [13.7,16.3])box(x,0,z,.15,2.15,.15,'#63402c');
+  drawStation(mesh);
+  dressSports(mesh);
   return mesh.vertices();
 }

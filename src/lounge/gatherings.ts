@@ -4,6 +4,7 @@ export type Gathering = typeof gatherings[number];
 export const boardColors = ['#d84c42','#368654','#f7bd38','#427ec1'];
 const fourSeats = new Set(['ludo','call-break','twenty-nine','joker','carrom']);
 
+let nextSeat = 0;
 export const gatherings = houses.filter(h => h.game.kind !== 'Outdoor').map((h,index) => {
   const slug=h.game.slug;
   const count=fourSeats.has(slug)?4:h.game.kind==='Card'?3:2;
@@ -11,10 +12,12 @@ export const gatherings = houses.filter(h => h.game.kind !== 'Outdoor').map((h,i
   const seats=Array.from({length:count},(_,i)=>{
     const angle=count===2?i*Math.PI:count===3?(.5+i*2/3)*Math.PI:(.25+i*.5)*Math.PI;
     const dx=Math.cos(angle), dz=Math.sin(angle);
-    return {x:x+dx*1.05,z:z+dz*1.05,yaw:Math.atan2(-dx,-dz),model:(index*5+i*3)%13};
+    return {x:x+dx*1.05,z:z+dz*1.05,yaw:Math.atan2(-dx,-dz),model:nextSeat++};
   });
   return {slug,x,z,seats,standing:slug==='carrom',offset:index*1.73,card:h.game.kind==='Card'};
 });
+
+export const tablePlayerCount = nextSeat;
 
 export function atGathering(x:number,z:number) {
   return gatherings.some(t=>Math.abs(x-t.x)<2 && Math.abs(z-t.z)<2 && (

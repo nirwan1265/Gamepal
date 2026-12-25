@@ -1,13 +1,17 @@
+import { Shop } from '@/src/arcade/ShopModal';
+import { useWallet } from '@/src/arcade/WalletProvider';
+import { gestures, placeNames, type Action, type Gesture, type Place } from '@/src/lounge/life';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useIsFocused, useRouter } from 'expo-router';
 import { games, type Game } from '@/src/data/games';
 import { tableCast } from '@/src/character/tableCast';
 import { shuffled } from '@/src/character/roster';
 import { acceptInvite, partySizes, type Party } from '@/src/lounge/party';
-import { ValleyStage } from '@/src/lounge/ValleyStage';
-import { districtNames, houses, type VillageHouse } from '@/src/lounge/village';
+import { babaName } from '@/src/lounge/terrain';
+import { ValleyStage, type Visit } from '@/src/lounge/ValleyStage';
+import { districtNames, houses } from '@/src/lounge/village';
 
 const districts = ['Outdoor', 'Card', 'Board'] as const;
 const nameOf = (game: Game) => game.name.split(' / ')[0];
@@ -23,9 +27,51 @@ export default function Lounge() {
   const focused=useIsFocused();
   const compact=useWindowDimensions().width<720;
   const [chat,setChat]=useState(!compact);
-  const [locals]=useState(()=>shuffled(tableCast).map(p=>p.id));
+  const [locals]=useState(()=>shuffled(tableCast.filter(p=>p.id!==babaName)).map(p=>p.id));
   const [directory,setDirectory]=useState(false);
-  const [visit,setVisit]=useState<{ house: VillageHouse }>();
+  const [visit,setVisit]=useState<Visit>();
+  const [near,setNear]=useState<Place>();
+  const [panel,setPanel]=useState<Place|'Emotes'>();
+  const [action,setAction]=useState<Action>();
+  const [photo,setPhoto]=useState('');
+  const [notice,setNotice]=useState('');
+  const [shop,setShop]=useState<Game>();
+  const account=useWallet();
+  const interacting=!!panel || !!photo || !!shop;
+  useEffect(()=>{
+    if(!notice)return;
+    const timeout=setTimeout(()=>setNotice(''),4300);
+    return ()=>clearTimeout(timeout);
+  },[notice]);
+  function pose(name:Gesture){
+    setAction(old=>({name,id:(old?.id??0)+1}));
+    setPanel(undefined);
+  }
+  function openPlace(name:Place){
+    setDirectory(false);
+    if(compact)setChat(false);
+    if(near!==name){setVisit({place:name});return;}
+    if(name==='Clothing'||name==='Jewellery'){
+      router.push({pathname:'/character',params:{section:name.toLowerCase()}});
+    }else if(name==='Linge ping')pose('Swing');
+    else if(name==='Suspension bridge')setNotice('Follow the planks to the market.');
+    else setPanel(name);
+  }
+  async function treat(name:string){
+    if(!account.ready || account.busy)return;
+    const change=await account.visit('tea');
+    if(change===null){setNotice(account.wallet.coins<5?'You need 5 coins for tea.':'Could not save the purchase.');setPanel(undefined);return;}
+    pose('Tea');
+    say(name,'Dhanyabad! Come sit with us.');
+    setNotice('Tea for '+name+' · 5 coins');
+  }
+  async function bless(){
+    if(!account.ready || account.busy)return;
+    const change=await account.visit('blessing');
+    pose('Sit');
+    setNotice(change===null?'Could not save the blessing.':change==='already'?'Come back tomorrow for another blessing.':
+      'Bishnu Baba · May your path be bright.'+(change?' +25 coins':''));
+  }
   const [party,setParty]=useState<Party | null>(()=>({id:1,slug:'volleyball',capacity:4,members:[locals[0],locals[1]]}));
   const [inspect,setInspect]=useState<Game | null>(null);
   const [capacity,setCapacity]=useState(2);
@@ -86,51 +132,79 @@ export default function Lounge() {
   const partyLabel=party ? nameOf(findGame(party.slug))+' · '+party.members.length+'/'+party.capacity : '';
   return <SafeAreaView style={s.screen}>
     <View style={s.header}>
-      <View style={s.grow}><Text style={s.heading}>Valley Lounge</Text><Text style={s.meta}>Local demo · simulated guests</Text></View>
-      <Button label={chat?'Hide chat':'Valley chat'} onPress={()=>setChat(!chat)}/>
+      <View style={s.grow}><Text style={s.heading}>Chautari</Text><Text style={s.meta}>Local demo · simulated guests</Text></View>
+      <Button label={chat?'Hide chat':'Chautari chat'} onPress={()=>setChat(!chat)}/>
       <Button label="Game list" onPress={()=>router.push('/catalog')}/>
     </View>
     <View style={s.body}>
       <View style={s.grow}>
-        <ValleyStage active={focused} onEnter={game=>router.push(`/game/${game.slug}`)} guests={visible} members={party?.members || []} host={host} partyLabel={partyLabel} visit={visit}
-          paused={!focused || directory || !!inspect || invitation || (compact && chat)} onDoor={select} onPerson={name=>{
+        <ValleyStage teaGuests={locals.slice(-2)} action={action} onNear={setNear} onPlace={openPlace} onPhoto={uri=>uri?setPhoto(uri):setNotice('Photo unavailable')} active={focused} onEnter={game=>router.push(`/game/${game.slug}`)} guests={visible} members={party?.members || []} host={host} partyLabel={partyLabel} visit={visit}
+          paused={!focused || interacting || directory || !!inspect || invitation || (compact && chat)} onDoor={select} onPerson={name=>{
             if(name===host || (name==='You' && joined)){setInspect(null);showInvitation(true);}
             else if(name!=='You')say(name,'Namaste! See you in the village.');
           }}/>
-        <View style={s.nav}><Text style={s.sub}>Valley village</Text>
-          <Button label="Find a game house" onPress={()=>setDirectory(true)}/></View>
+        <View style={s.nav}><Button label="Emotes" onPress={()=>setPanel('Emotes')}/>
+          {near && <Button gold label={near==='Linge ping'?'Swing':near} onPress={()=>openPlace(near)}/>}
+          <Button label={compact?'Places':'Find a game house'} onPress={()=>setDirectory(true)}/></View>
       </View>
       {chat && <View style={[s.chat,compact && s.drawer]}>
-        <Text style={s.sub}>Valley chat</Text>
+        <Text style={s.sub}>Chautari chat</Text>
         <ScrollView ref={history} style={s.grow} onContentSizeChange={()=>history.current?.scrollToEnd({animated:true})}>
           {messages.map((m,i)=><View key={i} style={s.message}><Text style={s.author}>{m.who}</Text><Text style={s.copy}>{m.text}</Text></View>)}
         </ScrollView>
         {party && <View style={s.invite}><Text style={s.author}>{host} · Game invite</Text><Text style={s.sub}>{partyLabel}</Text>
           <Button gold label={joined?(full?'Match ready':'View party'):'Join game'} onPress={()=>{if(joined)showInvitation(true);else join();}}/></View>}
-        <Button label="Start a game" onPress={()=>{setChat(!compact);select(visit?.house.game || findGame('marriage'));}}/>
-        <View style={s.compose}><TextInput accessibilityLabel="Chat message" placeholder="Message the valley" placeholderTextColor="#a6b5b1" value={draft} maxLength={240} onChangeText={setDraft} onSubmitEditing={send} style={s.input}/><Button label="Send" onPress={send}/></View>
+        <Button label="Start a game" onPress={()=>{setChat(!compact);select((visit && visit!=='station' && 'house' in visit && visit.house.game) || findGame('marriage'));}}/>
+        <View style={s.compose}><TextInput accessibilityLabel="Chat message" placeholder="Message Chautari" placeholderTextColor="#a6b5b1" value={draft} maxLength={240} onChangeText={setDraft} onSubmitEditing={send} style={s.input}/><Button label="Send" onPress={send}/></View>
       </View>}
     </View>
+    {!!notice && <Text pointerEvents="none" style={s.notice}>{notice}</Text>}
+    {shop && <Shop initial="games" game={shop} close={()=>setShop(undefined)}/>}
+    {!!photo && <View style={s.scrim}><Image source={{uri:photo}} style={{flex:1}} resizeMode="contain"/>
+      <Button label="Close photo" onPress={()=>setPhoto('')}/></View>}
+    {panel && <View style={s.scrim}><ScrollView contentContainerStyle={s.modalWrap}><View style={s.panel}>
+      <Text style={s.heading}>{panel}</Text>
+      {panel==='Emotes' && <View style={s.houseList}>{gestures.map(name=><Button key={name} label={name} onPress={()=>pose(name)}/>)}</View>}
+      {panel==='Chiya Pasal' && <>
+        <Button label="Sit together" onPress={()=>pose('Tea')}/>
+        <Text style={s.copy}>Buy a guest tea · {account.wallet.coins} coins left</Text>
+        {locals.slice(-2).map(name=><Button key={name} label={'Tea for '+name+' · 5 coins'} onPress={()=>treat(name)}/>)}
+      </>}
+      {panel==='Bishnu Baba' && <>
+        <Button label="Sit beside Baba" onPress={()=>pose('Sit')}/>
+        <Button gold label="Receive daily blessing" onPress={bless}/>
+      </>}
+      {panel==='Sports shop' && games.filter(game=>game.kind==='Outdoor').map(game=>
+        <Button key={game.slug} label={game.name} onPress={()=>{setPanel(undefined);setShop(game);}}/>)}
+      {panel==='Bus stop' && <Text style={s.copy}>The local bus calls here every 36 seconds.</Text>}
+      <Button label="Back to Chautari" onPress={()=>setPanel(undefined)}/>
+    </View></ScrollView></View>}
     {directory && <View style={s.scrim}><ScrollView contentContainerStyle={s.modalWrap}><View style={s.panel}>
       <Text style={s.heading}>Visit a game house</Text>
       {districts.map(kind=><View key={kind}><Text style={s.author}>{districtNames[kind]}</Text>
         <View style={s.houseList}>{houses.filter(h=>h.game.kind===kind).map(h=><Button key={h.game.slug} label={nameOf(h.game)}
           onPress={()=>{setDirectory(false);setChat(!compact && chat);setVisit({house:h});}}/>)}</View></View>)}
-      <Button label="Back to valley" onPress={()=>setDirectory(false)}/>
+      <Text style={s.author}>Around Chautari</Text>
+      <View style={s.houseList}>
+        {placeNames.map(name=><Button key={name} label={name} onPress={()=>{setDirectory(false);setVisit({place:name});}}/>)}
+        <Button label="Police station" onPress={()=>{setDirectory(false);setVisit('station');}}/>
+      </View>
+      <Button label="Back to Chautari" onPress={()=>setDirectory(false)}/>
     </View></ScrollView></View>}
     {(inspect || (invitation && party)) && <View style={s.scrim}><ScrollView contentContainerStyle={s.modalWrap}><View style={s.panel}>
       {inspect ? <><Text style={s.author}>Host a game</Text><Text style={s.heading}>{nameOf(inspect)}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator style={{maxHeight:55}}>{games.map(g=><Button key={g.slug} label={nameOf(g)} gold={inspect.slug===g.slug} onPress={()=>select(g)}/>)}</ScrollView>
         <Text style={s.copy}>Players needed</Text><ScrollView horizontal style={{maxHeight:55}}>{partySizes(inspect).map(n=><Button key={n} label={String(n)} gold={capacity===n} onPress={()=>setCapacity(n)}/>)}</ScrollView>
-        <Button gold label="Invite the valley" onPress={hostGame}/></> : party && <>
+        <Button gold label="Invite Chautari" onPress={hostGame}/></> : party && <>
           <Text style={s.author}>{host}’s party</Text><Text style={s.heading}>{partyLabel}</Text><Text style={s.copy}>{party.members.join('  ·  ')}</Text>
           <Button gold label={joined?'Leave party':'Accept invite'} onPress={joined?leave:join}/></>}
-      <Button label="Back to valley" onPress={()=>{setInspect(null);showInvitation(false);}}/>
+      <Button label="Back to Chautari" onPress={()=>{setInspect(null);showInvitation(false);}}/>
     </View></ScrollView></View>}
   </SafeAreaView>;
 }
 
 const s=StyleSheet.create({
+  notice:{position:'absolute',top:64,alignSelf:'center',padding:10,backgroundColor:'#17392f',borderRadius:9,color:'#ffedbb',fontWeight:'bold'},
   screen:{flex:1,backgroundColor:'#153b36'},grow:{flex:1},center:{alignItems:'center'},
   header:{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:12,paddingVertical:5,backgroundColor:'#163c36'},
   heading:{fontFamily:'Lilita',fontSize:26,color:'#fff5d8'},sub:{fontFamily:'Lilita',fontSize:18,color:'#fff1ce'},

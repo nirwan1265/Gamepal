@@ -1,9 +1,10 @@
+import { station, stationView, officers } from './station';
 import { atGathering, gatherings, tableTurn } from './gatherings';
 import { games } from '../data/games';
 import { houses, houseFront, enteredHouse, porch, doorway } from './village';
 import { expect, it } from 'vitest';
 import { freeSpot, moveWalkers, avatarDiameter } from './walking';
-import { floorHeight, stair, travel, tree } from './terrain';
+import { platform, floorHeight, stair, travel, tree } from './terrain';
 
 it('crosses seven treads both ways and stops at the retaining wall',()=>{
   const top=travel({x:5,z:1},0,-6);
@@ -70,4 +71,27 @@ it('keeps outdoor play groups off the entry path of each card and board house', 
     expect(atGathering(h.x,t.z)).toBe(false);
     expect(tableTurn(t,0).actor).not.toBe(tableTurn(t,3.4).actor);
   }
+});
+
+it('reaches the brick platform from the square and blocks the tall front wall',()=>{
+  const start={x:tree.x+platform.half+platform.steps*platform.tread+.1,z:tree.z};
+  const top=travel(start,-1.5,0);
+  expect(floorHeight(top.x,top.z)).toBeCloseTo(platform.height);
+  expect(travel(top,1.5,0).x).toBeCloseTo(start.x);
+  const front=tree.z+platform.half;
+  expect(travel({x:tree.x-1,z:front+1},0,-2).z).toBeGreaterThanOrEqual(front);
+});
+
+it('reaches the station steps from Table Tennis and can pass the van on grass',()=>{
+  const tennis=houses.find(h=>h.game.slug==='table-tennis')!;
+  const lawn=travel({x:tennis.x,z:tennis.z+9.4},0,6);
+  const pastVan=travel(lawn,station.x-lawn.x,0);
+  expect(pastVan.x).toBeCloseTo(station.x);
+  expect(travel(pastVan,0,-8).z).toBeGreaterThan(station.z+8);
+  const approach=travel(lawn,stationView.x-lawn.x,0);
+  const lane=travel(approach,0,station.z-approach.z);
+  const landing=travel(lane,-9,0);
+  expect(landing.x).toBeGreaterThan(station.x);
+  expect(floorHeight(landing.x,landing.z)).toBeCloseTo(.51);
+  expect(officers.filter(p=>p.stick)).toHaveLength(3);
 });

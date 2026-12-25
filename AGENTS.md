@@ -49,7 +49,7 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 ## Continuing from another Codex/Claude account
 
-- Valley Lounge is the opening screen. Game list opens the stadium catalog at /catalog with a menu for each of the seventeen games with Play, Shop, Stats and How to play. Home and game menus share `src/arcade/ShopModal.tsx`. The Games tab and each game menu open `GameShop.tsx`. Volleyball powers in `src/games/volleyball/spikes.ts` are all unlocked. Card game settings also offer the free table picker. `WalletProvider.tsx` saves play balances, inventory and active skins together under `gamepal.wallet.v1`. Prices are in `src/arcade/shop.ts`. Keep this wallet independent of match ledgers and real money. The device stores completed results through `src/arcade/ProgressProvider.tsx`. Local games count as plays. Wins and play-money totals are solo only. Daily quests reset at local midnight and weekly quests on Mondays. Progress stores cumulative quest cash. The wallet applies new earnings since the last purchase via withRewards. The mode parameter initializes Solo or Local through `src/hooks/useInitialSolo.ts`. `src/components/GamePanels.tsx` provides shared turn and results UI. See `docs/VISUAL_ASSETS.md` for asset locations and generation prompts.
+- Chautari is the opening screen. Game list opens the stadium catalog at /catalog with a menu for each of the seventeen games with Play, Shop, Stats and How to play. Home and game menus share `src/arcade/ShopModal.tsx`. The Games tab and each game menu open `GameShop.tsx`. Volleyball powers in `src/games/volleyball/spikes.ts` are all unlocked. Card game settings also offer the free table picker. `WalletProvider.tsx` saves play balances, inventory and active skins together under `gamepal.wallet.v1`. Prices are in `src/arcade/shop.ts`. Keep this wallet independent of match ledgers and real money. The device stores completed results through `src/arcade/ProgressProvider.tsx`. Local games count as plays. Wins and play-money totals are solo only. Daily quests reset at local midnight and weekly quests on Mondays. Progress stores cumulative quest cash. The wallet applies new earnings since the last purchase via withRewards. The mode parameter initializes Solo or Local through `src/hooks/useInitialSolo.ts`. `src/components/GamePanels.tsx` provides shared turn and results UI. See `docs/VISUAL_ASSETS.md` for asset locations and generation prompts.
 - `src/components/TableResult.tsx` overlays results on the live table or board in all fourteen games. It plays a one-time star burst after settlement and honors Reduce Motion. View table or View board dismisses the overlay until Show results. `TableShowdown` keeps card reveals and chip transfers over the same table before settlement. The overlay uses existing seat icons and preserves game-specific scores and replay controls.
 - `TableSeatAvatar.tsx` uses the saved studio character for the profile seat (0). `AvatarProfile.tsx` supplies studio presets for other players. Map selectable sides to the profile seat in turn and result panels.
 - `src/components/GameFeedback.tsx` loads local WAV cues, uses Expo Audio and Haptics, and stores two independent device preferences with AsyncStorage. Both default off. Settings is available from the catalog and game headers. Only main Settings offers joystick placement. All three sports read the same device preference through `useJoystick.ts`.
@@ -82,6 +82,31 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 - Older handoff entries are in `docs/AGENT_HISTORY.md`. Preserve the owner’s Git identity above and inspect diffs before committing.
 
 ## Handoff log
+
+### 2026-12-24T23:49:15-05:00 — Codex
+
+- Chautari adds tea gifts, bus passengers, animals, weather and lighting, playground activities, daily Baba blessings, emotes and selfie previews, shops, a river crossing and police patrols. Guests remain local. The bus is scenery and sports powers remain unlocked.
+- Typecheck, 689 tests and web export passed. Checked the bridge, shops, bus, tea, blessing, swing and selfie preview in Chrome. Next, test performance and camera capture on physical phones. Inter-village travel remains open.
+
+### 2026-12-24T23:08:52-05:00 — Codex
+
+- Added a police station exterior beyond Table Tennis, five officers, a parked van and walkable grass. The village directory offers a shortcut. Station layout and collisions live in src/lounge/station.ts.
+- Verified the directory view in landscape Chrome, typecheck, 686 tests and web export. Next, check the walk from the sports lane on a phone.
+
+### 2026-12-24T22:57:44-05:00 — Codex
+
+- Rebuilt the tree platform in brick with a short east stair. Bishnu now has modeled crossed legs, bare feet and hands resting in his lap.
+- Checked the scene in landscape Chrome. Typecheck, 685 tests and web export passed. Next, check the stair approach and pose on a phone.
+
+### 2026-12-24T22:54:00-05:00 — Codex
+
+- The central tree now has three walkable stone tiers. Bishnu occupies a fixed cross-legged seat in the shade and is excluded from the wandering guest pool.
+- Typecheck, 684 tests and the web export passed. Checked the tree from the starting square in landscape Chrome. Physical-phone framing remains to playtest.
+
+### 2026-12-24T22:19:49-05:00 — Codex
+
+- Renamed the village Chautari. Every card, board and sports gathering draws distinct outfits per visit. The sports houses host a five-on-one rondo with shoe goalposts, a four-person volleyball circle with missed-ball retrieval, and a two-player table tennis rally. Shared choreography lives in `src/lounge/sportsCircles.ts`.
+- Typecheck, all 684 tests and the web export passed. Visited all three houses in landscape Chrome. Next, check crowd rendering speed and ball visibility on a physical phone.
 
 ### 2026-12-24T22:07:46-05:00 — Codex
 
@@ -156,25 +181,3 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 ### 2026-12-24T09:35:00-05:00 — Codex
 
 - All 17 menus have a separate picture tutorial with real gameplay screenshots, focus boxes and tap-to-zoom. Marriage and Flash include worked card examples. Verified typecheck, 634 tests, web export and Marriage navigation in phone-sized Chrome. Next, check readability on physical phones.
-
-### 2026-12-24T08:59:00-05:00 — Codex
-
-- How to play in each of the 17 game menus now opens a self-paced tutorial with sample controls, outcomes and access to the full rules. Football reuses its live action icons. Typecheck, 634 tests and web export passed. Next, playtest the walkthrough with a first-time player on a phone.
-
-### 2026-12-24T08:45:00-05:00 — Codex
-
-- Table Tennis now supports tap and swipe returns, assisted footwork, a more forgiving Drive, named 3D opponents and revised on-table and menu instructions. Typecheck, 634 tests and web export passed. Next, check touch timing and avatar framing on a phone.
-
-### 2026-12-24T00:14:36-05:00 — Codex
-
-- Football adds complementary wide runs, inside cover, pressure on loose touches and three opponent styles preserved on rematch. Typecheck, 634 tests and web export passed. Next, playtest how clearly the three styles read on a phone.
-
-### 2026-12-23T14:17:38-05:00 — Codex
-
-- Named the seven cast members across solo seats and sports scoring, added character celebrations, one-tap board rematches and side swaps. Football and Volleyball Quick Match offer 3, 5 and 7 minutes. Timed volleyball resolves the rally before awarding the match to the leader.
-- Verified TypeScript, 632 tests and web export. Checked live 3:00 volleyball and 7:00 football clocks in Chrome. Physical-phone celebration readability remains to playtest.
-
-### 2026-12-23T13:17:00-05:00 — Codex
-
-- All nine card tables use original animated Violet, Navy and Burgundy hosts with fixed outfits and individual reactions to a 10-coin tip. The local wallet counts tips across hosts and pays a 1,000-coin bonus at a randomly selected cumulative threshold. README covers the shared multiplayer proposal, reusable modules and new-workspace handoff.
-- Verified TypeScript, 630 tests, web export and all three tip buttons, responses and persisted debits in landscape Chrome. Next, check dealer placement and touch targets on physical devices and confirm multiplayer pool economics before building a server.

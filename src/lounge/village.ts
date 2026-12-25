@@ -1,3 +1,5 @@
+import { blocked } from './life';
+import { stationObstacle } from './station';
 import { games, type Game } from '../data/games';
 
 export const districtNames = {
@@ -6,7 +8,7 @@ export const districtNames = {
   Outdoor: 'Sports Meadow',
 } as const;
 
-export const bounds = { west: -52, east: 52, north: -18.5, south: 14 };
+export const bounds = { west: -60, east: 52, north: -18.5, south: 44 };
 export const shrine = { x: 4.95, z: -9.7, radius: 1.3 };
 export const houseDepth = 4.5;
 export const doorway = { width: 1.86, height: 2.75, recess: 1.18 };
@@ -40,7 +42,7 @@ export const houses: VillageHouse[] = (Object.keys(plots) as Game['kind'][]).fla
 );
 
 export function onBuilding(x: number, z: number, margin = 0) {
-  return houses.some(h => {
+  return blocked(x,z,margin) || stationObstacle(x,z,margin) || houses.some(h => {
     const side = Math.abs(x - h.x), front = houseFront(h);
     if (side >= h.width / 2 + margin || Math.abs(z - h.z) >= houseDepth / 2 + margin) return false;
     return side > doorway.width / 2 - margin || z < front - doorway.recess + margin;

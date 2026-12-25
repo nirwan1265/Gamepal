@@ -6,13 +6,13 @@ import { head } from './head';
 
 export type Bib = { color: string; shorts: string };
 
-export type CastLook = Look & { signature?: 'sari' | 'shawl' | 'guide' | 'waistcoat' | 'plume' | 'rosette' | 'satchel' | 'dhaka' | 'brocade' | 'wrap' | 'turban' | 'saffron' };
-export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?: 'idle' | 'drink' | 'card', teamBand?: string) {
+export type CastLook = Look & { police?: { stick: boolean }; signature?: 'sari' | 'shawl' | 'guide' | 'waistcoat' | 'plume' | 'rosette' | 'satchel' | 'dhaka' | 'brocade' | 'wrap' | 'turban' | 'saffron' };
+export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?: 'idle' | 'drink' | 'card', teamBand?: string, foldedLegs = false) {
   const m = new Model();
   m.compact = compact;
   const { skin, fabric: c, trim: t, outfit: o, build } = l;
   const male = l.frame === 'Male',
-    jersey = o === 'Jersey',
+    jersey = !l.police && o === 'Jersey',
     hood = o === 'Hoodie',
     track = o === 'Track suit',
     daura = o === 'Daura',
@@ -40,7 +40,7 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
     mid = (male ? 0.43 : 0.365) * waist + (hood ? 0.066 : 0);
   const depth = 0.335 * (0.7 + 0.3 * waist) + (hood ? 0.046 : 0);
   const pants =
-      bib?.shorts ??
+      (l.police ? '#142242' : bib?.shorts) ??
       (o === 'Ripped denim'
         ? '#294a77'
         : o === 'Ogre'
@@ -125,7 +125,7 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
     [1.773, hip + 0.035, 0.326 * bulk],
     [1.83, hip, 0.316 * bulk],
   ]);
-  if (skirt) {
+  if (skirt && !foldedLegs) {
     const w = (gala ? 0.99 : 0.728) * bulk;
     m.rings(c, [
       [0.33, 0.001, 0.001],
@@ -147,7 +147,7 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
     ]);
     m.ball(gold, 0, 1.986, 0.398 * bulk, 0.12, 0.099, 0.047, 0, 12, 0.5);
   }
-  if (patasi || robe) {
+  if ((patasi || robe) && !foldedLegs) {
     for (let i = 0; i < 5; i++) {
       const y = 0.65 + i * 0.133;
       m.rings(i % 2 ? t : gold, [
@@ -170,6 +170,19 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
     layer(t, -.29, -.24, .009);
     layer(shawl ? '#c9a36c' : t, .074, .12, .009);
     if (shawl) layer('#ad635b', -.09, -.055, .009);
+  }
+  if (l.police) {
+    m.rings('#171f32', [[1.78,hip+.08,.39],[1.97,hip+.08,.39]]);
+    m.ball(gold,0,1.87,.396,.12,.079,.025);
+    for(const side of [-1,1]){
+      m.ball('#162950',side*.51,3.12,0,.24,.055,.17);
+      m.ball(gold,side*.53,3.16,.065,.046,.03,.04);
+      m.ball('#203b69',side*.27,2.77,.393,.19,.065,.039);
+      m.ball(gold,side*.27,2.77,.43,.13,.017,.012);
+      m.ball('#3975ba',side*.27,2.54,.373,.17,.13,.042);
+    }
+    for(let i=0;i<4;i++)m.ball('#183865',0,2.14+i*.21,.415,.024,.024,.022);
+    if(l.hat==='Captain')m.stroke('#172746',[[0,3.16,.29,.08],[0,2.95,.43,.046],[0,2.42,.45,.1],[0,2.35,.45,.01]]);
   }
   const style = l.signature;
   if (style === 'brocade' || style === 'dhaka') {
@@ -245,6 +258,28 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
     }
   }
   for (const s of [-1, 1]) {
+    if (foldedLegs) {
+      // Build the seated silhouette directly. Each ankle rests on the opposite
+      // thigh, with a lower and upper shin crossing in front of the robe.
+      const lift = s > 0 ? .22 : 0;
+      const cloth = tone(c, s > 0 ? .98 : .79);
+      m.ball(c, s*.34, 1.49, .14, .54, .33, .55);
+      m.stroke(cloth, [
+        [s*.16,1.65,.02,.31], [s*.66,1.5,.24,.31],
+        [s*.96,1.41,.49,.25], [s*.94,1.4,.72,.23],
+        [s*.58,1.43+lift*.36,.88,.20], [0,1.51+lift,.91,.17],
+        [-s*.52,1.77+lift*.5,.73,.13],
+      ], 14);
+      m.stroke(t, [[-s*.32,1.66+lift*.68,.81,.157],[-s*.43,1.73+lift*.56,.77,.15]],12);
+      m.stroke(skin, [[-s*.42,1.73+lift*.56,.77,.116],[-s*.68,1.84+lift*.4,.62,.12],
+        [-s*.87,1.86+lift*.33,.49,.093],[-s*.97,1.84+lift*.33,.43,.012]],12);
+      // Bent elbows and overlapping palms above the ankles.
+      m.stroke(c, [[s*.48,3.04,0,.14],[s*.65,2.8,.04,.21],[s*.74,2.32,.16,.17]],12);
+      m.stroke(skin, [[s*.74,2.36,.16,.14],[s*.73,2.21,.21,.15],
+        [s*.52,2.05,.48,.14],[s*.18,1.99+lift*.35,.66,.09]],12);
+      m.ball(skin,s*.075,1.99+lift*.35,.67,.24,.066,.123);
+      continue;
+    }
     const legStart = m.vertices.length / 11;
     const x = s * hip * 0.59,
       leg = 0.229 * bulk,
@@ -303,7 +338,7 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
           [x + s * leg, 1.65, 0, 0.024],
         ]);
     }
-    const shoe = armor ? metal : daura || skirt ? '#462738' : c;
+    const shoe = l.police ? '#151e2b' : armor ? metal : daura || skirt ? '#462738' : c;
     m.rings(
       shoe,
       [
@@ -349,7 +384,7 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
       [2.932, r, r, 0, sx],
       [3.047, 0.08, 0.096, 0, sx],
     ]);
-    const sleeve = dealerProp ? 2.23 : coat
+    const sleeve = l.police ? 2.49 : dealerProp ? 2.23 : coat
       ? 1.93
       : gown || o === 'Ogre' || o === 'Ripped denim' || jersey || patasi || (gala && !male) || armor
         ? 2.67
@@ -432,6 +467,10 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
       [sleeve + .06, r * 1.27, r * 1.26, 0, cuff],
       [sleeve + .18, r * 1.31, r * 1.30, 0, cuff],
     ]);
+    if(l.police?.stick && s===1){
+      m.stroke('#83532d',[[hand+.21,.05,.54,.046],[hand,1.51,.24,.05],[hand-.04,1.85,.17,.049]],12);
+      m.stroke('#35251e',[[hand+.03,1.31,.28,.058],[hand-.04,1.85,.17,.058]],12);
+    }
     wrist(m, l, hand - s * 0.016, r, s);
     if (s === 1) tattoo(m, l, arm, r);
     m.limbs.push({ first: armStart, end: m.vertices.length / 11, side: s, arm: true, pivot: sx });
@@ -576,6 +615,10 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
   m.offset = 3.345 * m.height + (0.84 + Math.max(0, profile.chin - 0.84) * 0.82) * m.scale;
   m.headStart = m.vertices.length / 11;
   head(m, l, profile);
+  if(l.police && l.hat==='Beret'){
+    m.ball('#16274a',0,.555,.884,.116,.141,.026);
+    m.ball(gold,0,.555,.91,.067,.09,.018);
+  }
   if (style === 'rosette' || style === 'plume') {
     if (style === 'plume') {
       m.ball('#175457',.2,1.05,.55,.107,.335,.06,-.5);

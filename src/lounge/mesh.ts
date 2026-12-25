@@ -1,6 +1,6 @@
 export type V = [number,number,number];
 const tau=2*Math.PI;
-export function villageMesh() {
+export function villageMesh(lightweight=false) {
   const data:number[]=[];
   const colors=new Map<string,number[]>();
   function tri(a:V,b:V,c:V,color:string) {
@@ -29,12 +29,13 @@ export function villageMesh() {
     for(let i=0;i<9;i++)quad(pt(a,r,i),pt(a,r,i+1),pt(b,s,i+1),pt(b,s,i),color);
   }
   function crown(x:number,y:number,z:number,r:number,col:string){
+    const rows=lightweight?3:5,segments=lightweight?6:9;
     const vertex=(j:number,i:number):V=>{
-      const lat=(j/5-.5)*Math.PI,a=(i+(j%2)*.45)*tau/9;
+      const lat=(j/rows-.5)*Math.PI,a=(i+(j%2)*.45)*tau/segments;
       const radius=r*(1+.07*Math.sin(3*a+j));
       return [x+radius*Math.cos(lat)*Math.sin(a),y+r*.74*Math.sin(lat),z+radius*Math.cos(lat)*Math.cos(a)];
     };
-    for(let j=0;j<5;j++)for(let i=0;i<9;i++)quad(vertex(j,i),vertex(j,i+1),vertex(j+1,i+1),vertex(j+1,i),col);
+    for(let j=0;j<rows;j++)for(let i=0;i<segments;i++)quad(vertex(j,i),vertex(j,i+1),vertex(j+1,i+1),vertex(j+1,i),col);
   }
   return {box,branch,crown,tri,quad,vertices:()=>new Float32Array(data)};
 }

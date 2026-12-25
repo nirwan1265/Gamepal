@@ -1,10 +1,11 @@
 import { useProgress } from './ProgressProvider';
 import { useSaveStore } from '@/src/account/AccountProvider';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { defaults, dealerTip, type Gear, exchangeStars, type Currency, type Wallet, equip, withRewards, initialWallet, readWallet, type SkinId } from './shop';
+import { villagePurchase, defaults, dealerTip, type Gear, exchangeStars, type Currency, type Wallet, equip, withRewards, initialWallet, readWallet, type SkinId } from './shop';
 
 const key = 'gamepal.wallet.v1';
 const WalletContext = createContext({
+  visit: async (_kind:'tea'|'blessing'):Promise<number|'already'|null>=>null,
   tip: async (): Promise<false | 'thanks' | 'bonus'> => false,
   gear: defaults, wear: async (_change: Partial<Gear>) => false,
   wallet: initialWallet, exchange: async (_currency: Currency, _stars: number) => false, ready: false, busy: false, failed: false, select: (_id: SkinId) => {},
@@ -55,11 +56,17 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     if (!await save(next)) return false;
     return next.coins > wallet.coins ? 'bonus' : 'thanks';
   }
+  async function visit(kind:'tea'|'blessing'){
+    const next=villagePurchase(wallet,kind);
+    if(kind==='blessing' && next===wallet)return 'already' as const;
+    if(!await save(next))return null;
+    return next.coins-wallet.coins;
+  }
   const gear = wallet.gear ?? defaults;
   const wear = (change: Partial<Gear>) => save({ ...wallet, gear: { ...gear, ...change } });
   const select = (id: SkinId) => save(equip(wallet, id));
   const exchange = async (currency: Currency, stars: number) =>
     !saveFailed && save(exchangeStars(wallet, currency, stars));
-  return <WalletContext.Provider value={{ wallet, gear, wear, ready, busy, failed, select, exchange, tip }}>{children}</WalletContext.Provider>;
+  return <WalletContext.Provider value={{ wallet, gear, wear, ready, busy, failed, select, exchange, tip, visit }}>{children}</WalletContext.Provider>;
 }
 export const useWallet = () => useContext(WalletContext);

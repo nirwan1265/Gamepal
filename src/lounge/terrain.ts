@@ -1,7 +1,21 @@
+import { bridgeHeight, river } from './life';
+import { stationHeight } from './station';
+import { atTennisTable } from './sportsCircles';
 import { atGathering } from './gatherings';
 import { bounds, onBuilding, porch, porchAt } from './village';
 export type GroundPoint = { x: number; z: number };
 export const tree = { x: -5.1, z: 2.1, radius: 1.07 };
+export const platform = { half: 2.36, height: .76, steps: 3, tread: .36, width: 1.65 };
+export const babaSeat = { x: tree.x + .62, z: tree.z + 1.61 };
+export const babaName = 'Bishnu';
+export function platformHeight(x:number,z:number) {
+  const dx=x-tree.x, dz=Math.abs(z-tree.z);
+  const {half,height,steps,tread,width}=platform;
+  if(Math.max(Math.abs(dx),dz)<=half)return height;
+  if(dx<=half || dz>width/2)return 0;
+  const level=steps+1-Math.ceil((dx-half)/tread);
+  return Math.max(0,level)*height/(steps+1);
+}
 export const stair = { left: 3, right: 8.5, front: -.4, count: 7, tread: .43, rise: .19 };
 export const terraceEdge = stair.front - stair.tread * stair.count;
 export const stairways = [-32, 0, 27].map(offset => ({ left: stair.left + offset, right: stair.right + offset }));
@@ -13,7 +27,7 @@ export function terrainHeight(x: number, z: number) {
   return clamp(Math.ceil((stair.front - z) / stair.tread), 0, stair.count) * stair.rise;
 }
 export function floorHeight(x: number, z: number) {
-  return terrainHeight(x, z) + (porchAt(x, z) ? porch.rise : 0);
+  return bridgeHeight(z) + stationHeight(x,z) + terrainHeight(x, z) + platformHeight(x,z) + (porchAt(x, z) ? porch.rise : 0);
 }
 
 export function travel(from: GroundPoint, dx: number, dz: number) {
@@ -21,7 +35,9 @@ export function travel(from: GroundPoint, dx: number, dz: number) {
   let bumped = false;
   function attempt(nx:number,nz:number) {
     nx=clamp(nx,bounds.west,bounds.east); nz=clamp(nz,bounds.north,bounds.south);
-    if (onBuilding(nx,nz,.24) || atGathering(nx,nz)) return;
+    if (nz>river.near && nz<river.far && Math.abs(nx)>river.width/2-.24) return;
+    if (Math.hypot(nx-babaSeat.x,nz-babaSeat.z)<.8) return;
+    if (onBuilding(nx,nz,.24) || atGathering(nx,nz) || atTennisTable(nx,nz)) return;
     if (Math.hypot(nx-tree.x,nz-tree.z)<tree.radius+.26) { bumped=true; return; }
     if (Math.abs(floorHeight(nx,nz)-floorHeight(x,z))>stair.rise+.001) return;
     x=nx; z=nz;

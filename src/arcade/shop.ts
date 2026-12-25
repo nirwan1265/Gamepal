@@ -34,6 +34,7 @@ export const boards = {
 export const skins = { ...backs, ...boards };
 export type SkinId = keyof typeof skins;
 export type Wallet = {
+  blessingDay?: string;
   tipRemaining?: number;
   gear?: Gear;
   coins: number;
@@ -103,4 +104,11 @@ export function exchangeStars(wallet: Wallet, currency: Currency, stars: number)
   const pack = exchangePacks.find(item => item.stars === stars);
   if (!pack || wallet[currency] < pack[currency]) return wallet;
   return { ...wallet, [currency]: wallet[currency] - pack[currency], purchasedStars: (wallet.purchasedStars ?? 0) + stars };
+}
+
+export function villagePurchase(wallet:Wallet,kind:'tea'|'blessing',date=new Date(),random=Math.random):Wallet {
+  if(kind==='tea')return wallet.coins<5?wallet:{...wallet,coins:wallet.coins-5};
+  const day=date.getFullYear()*10000+(date.getMonth()+1)*100+date.getDate();
+  if(Number(wallet.blessingDay)>=day)return wallet;
+  return {...wallet,blessingDay:String(day),coins:wallet.coins+(random()<.25?25:0)};
 }

@@ -122,7 +122,7 @@ export default function HomeScreen() {
           {stack && <Balances open={setShop} small />}
           {filters}
         </View>}
-        <Raised color="#14776c" label="Enter Valley Lounge" onPress={() => router.dismissTo('/')} style={{alignSelf: 'stretch', marginTop: 12, minHeight: 48}}><Lettering size={22}>Valley Lounge  ›</Lettering></Raised>
+        <Raised color="#14776c" label="Enter Chautari" onPress={() => router.dismissTo('/')} style={{alignSelf: 'stretch', marginTop: 12, minHeight: 48}}><Lettering size={22}>Chautari  ›</Lettering></Raised>
         <View style={[styles.grid, { columnGap: gap, rowGap: vertical ? 28 : 26 }]}>
           {games.filter(game => filter === 'All' || game.kind === filter).map(game => {
             const { image, color } = art[game.slug];
