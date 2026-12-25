@@ -45,6 +45,8 @@ export class Model {
     steps: number;
     flow: (angle: number, row: number) => number;
   }[] = [];
+  // Fabric shares the studio detail buffer. U above 2 distinguishes it from unit hair vectors.
+  fabric?: { start: number; coords: Float32Array; shadows: Float32Array; pixels: Uint8Array; size: number };
   strandCoordinates() {
     const data = new Float32Array((2 * this.vertices.length) / 11);
     for (const { start, n, steps, flow } of this.hairSurfaces) {
@@ -56,6 +58,7 @@ export class Model {
           data[k++] = sin(phase);
         }
     }
+    if (this.fabric) data.set(this.fabric.coords, this.fabric.start * 2);
     return data;
   }
   surface(

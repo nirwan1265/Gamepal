@@ -2,7 +2,7 @@ import type { ExpoWebGLRenderingContext as GL } from 'expo-gl';
 import { playerPose } from '../../games/volleyball/presentation';
 import { divePose } from '../../games/volleyball/dive';
 import { vertex, fragment, program, athlete, spriteVertex, spriteBatch } from '../sports/athletes';
-import { volleyballCast, victoryPose } from '../../character/tableCast';
+import { type Cast, victoryPose } from '../../character/tableCast';
 import { type Look } from '../../character/catalog';
 import {
   availableSpike,
@@ -51,7 +51,7 @@ void main(){
   }else gl_FragColor=color;
 }`;
 
-export function createScene(gl: GL, look: Look, size: Match['size']) {
+export function createScene(gl: GL, look: Look, size: Match['size'], cast: Cast) {
   const people = program(gl, vertex, fragment),
     sprites = program(gl, spriteVertex, spriteFragment);
   const perspective = people.loc('perspective'),
@@ -68,7 +68,7 @@ export function createScene(gl: GL, look: Look, size: Match['size']) {
     people.attr('aColor', 4, 11, 6),
     people.attr('part', 1, 11, 10),
   ];
-  const roster = Array.from({length:size*2}, (_, i) => i ? volleyballCast(i,size).look : look);
+  const roster = Array.from({length:size*2}, (_, i) => i ? cast[i].look : look);
   const models = roster.map((member, i) => i === 0
     ? athlete(gl, { ...look, outfit: 'Jersey', height: 170, fabric: '#136afa', trim: '#ffde36' })
     : athlete(gl, member, false, undefined, i < size ? '#136afa' : '#ed294e'));
@@ -355,7 +355,7 @@ export function createScene(gl: GL, look: Look, size: Match['size']) {
           }
         }
         const cheer = i > 0 && g.phase === 'point' && g.point === (i < size ? 0 : 1)
-          ? victoryPose(volleyballCast(i,size).id, g.elapsed) : null;
+          ? victoryPose(cast[i].id, g.elapsed) : null;
         squat = Math.max(squat, recover * 1.2);
         gl.uniform4f(
           landing,

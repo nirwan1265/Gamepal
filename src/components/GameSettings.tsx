@@ -179,7 +179,7 @@ export default function GameSettings({ children, kind }: { children?: ReactNode;
         </>
       )}
       {(kind === 'Board' || kind === 'Card') && (
-        <Section label="Other player avatars">
+        <Section label="Local player avatars" value="Solo opponents are randomized">
           <View style={styles.seatPicker}>
             <Pressable
               accessibilityRole="button"

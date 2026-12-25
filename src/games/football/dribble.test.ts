@@ -210,8 +210,9 @@ it('carries a sprint touch down the old lane through a cut, especially at averag
 });
 
 it('keeps the D tackle short and commits A feet first with more travel and recovery', () => {
-  function miss(key: string) {
+  function miss(key: string, distance = 50) {
     const { g, p, q } = defending();
+    g.ratings.slideDistance = distance;
     q.x = 14;
     g.ball.x = 13;
     press(g, bindings[key]);
@@ -222,6 +223,8 @@ it('keeps the D tackle short and commits A feet first with more travel and recov
   }
   const poke = miss('KeyD'),
     slide = miss('KeyA');
+  expect(miss('KeyA', 100).x).toBeGreaterThan(slide.x);
+  expect(miss('KeyD', 100).x).toBe(poke.x);
   expect(poke.sliding).toBe(false);
   expect(poke.remaining).toBe(0);
   expect(slide.sliding).toBe(true);

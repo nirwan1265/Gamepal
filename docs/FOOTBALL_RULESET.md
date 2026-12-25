@@ -1,6 +1,6 @@
 # Football
 
-`gamepal-football-v22` is Gamepal’s original street football preset. Open **Outdoor → Football → Play** for a solo match against the computer. Your studio character starts at centre forward. Each 7v7 team has six outfield players and a keeper who saves automatically. Clothing and appearance have no effect on play.
+`gamepal-football-v24` is Gamepal’s original street football preset. Open **Outdoor → Football → Play** for a solo match against the computer. Your studio character starts at centre forward. Each 7v7 team has six outfield players and a keeper who saves automatically. Clothing and appearance have no effect on play.
 
 ## Match
 
@@ -98,6 +98,8 @@ Use the stick or arrow keys to aim up or down at a runner. The dotted ring shows
 
 Tap **Shoot (D)** any time after the cross leaves the passer, including while a high delivery drops. The receiver tries to strike first time without trapping the ball. Low passes into the final 20 units also accept a first-time shot. Leave Shoot alone to control the ball instead. A reachable ball at head height leads to a header, a lower ball to a volley. A stretching player can dive to head a ball out in front or try a bicycle kick for a ball behind. The receiver must still reach the ball at contact. Defenders can intercept. Steer left or right to choose the side of goal, or leave the stick centred for the far post.
 
+On high corners the assigned marker steps toward the dropping cross and tries to head it away. Both teams can mistime the jump. On defense the game selects your marker. Leave the stick neutral to track automatically. Tap Tackle (D) in the last 0.42 seconds before expected contact for extra reach and distance. Aim up or down to choose a flank. The clearance remains in play for either team to chase.
+
 These are Gamepal’s corner assignments for six available outfielders. The taker starts at the flag and runs toward one of the edge positions after delivery. Defenders mark individual runners and spare defenders cover space. Players serving suspensions stay off the pitch.
 
 | Formation | Attacking · box / edge / halfway | Defending · box / line / counter |
@@ -123,7 +125,7 @@ The Shoot button becomes Tackle (D) on defence. Within 2.5 units of the ball it 
 
 **Dugouts.** Each player gets a yellow warning on their first foul and stays on the pitch. A second foul sends them to timeout. The warning clears when the timeout ends, and the cycle repeats. The suspended player runs to the far stand, left for your side and right for Orange. The first timeout lasts five seconds of seated playing time and each later timeout lasts ten. The countdown pauses at stoppages and carries through kickoff. Players run back onto the pitch through a clear sideline lane. A new match clears fouls.
 
-**Football → Skills** uses the same stars as Volleyball with separate upgrades. Everyone starts at 50. Ball control shortens sprint touches, Passing improves through balls, Tackling extends boot reach, Pace raises sprint speed, Finishing reduces shot error and Stamina slows sprint drain. A continuous baseline sprint lasts about 6.45 seconds. Upgrades apply to the player you control. Computer players keep baseline ratings.
+**Football → Skills** uses the same stars as Volleyball with separate upgrades. Everyone starts at 50. Ball control shortens sprint touches, Passing improves through balls, Tackling extends boot reach, Slide distance increases slide travel, Speed improves jogging and sprinting, Shot power increases ball speed, Shot accuracy reduces shot error and Stamina slows sprint drain. A continuous baseline sprint lasts about 6.45 seconds. One set of upgrades follows control across the team. Supporting runners also benefit from Speed. Opponents keep baseline ratings.
 
 ## Powers and kits
 

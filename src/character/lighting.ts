@@ -7,6 +7,7 @@ varying float shine;
 #ifdef STUDIO
 varying vec2 flow;
 uniform float detail;
+uniform sampler2D fabric;
 #endif
 void main(){
   vec3 n = normalize(N);
@@ -19,14 +20,18 @@ void main(){
   light += vec3(.23,.13,.09)*max(-n.y,0.);
   float edge = 1.-clamp(n.z,0.,1.);
   float rim = max(dot(n,normalize(vec3(.78,.53,-.32))),0.);
-  vec3 lit = C*light;
+  vec3 albedo = C;
+#ifdef STUDIO
+  if(flow.x>2.) albedo*=texture2D(fabric,flow).rgb;
+#endif
+  vec3 lit = albedo*light;
   lit += vec3(.55,.69,1.)*rim*rim*(.085+.86*edge*edge);
   lit += vec3(1.,.65,.39)*edge*edge*max(d,0.)*.52;
   float h = max(dot(n,normalize(key+vec3(0.,0.,1.))),0.);
   float gloss = clamp(shine,0.,1.);
   lit += vec3(1.,.94,.88)*gloss*(.48*pow(h,9.)+.78*pow(h,42.));
 #ifdef STUDIO
-  if(detail>0. && dot(flow,flow)>.25){
+  if(flow.x<=2. && detail>0. && dot(flow,flow)>.25){
     // Layer broad channels and finer hairs down the length of a lock.
     float a=atan(flow.y,flow.x);
     float u=12.*a+1.55*sin(3.*a)+.53*sin(7.*a);

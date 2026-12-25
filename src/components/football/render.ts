@@ -5,7 +5,7 @@ import { divePose } from '../../games/football/keeping';
 import pitch from '../../games/football/pitch.json';
 import { layout, projectX, perspectiveAt } from './camera';
 import { enteringPlayers, entranceDuration } from './entrance';
-import { footballCast, victoryPose } from '../../character/tableCast';
+import { type Cast, victoryPose } from '../../character/tableCast';
 import { type Look } from '../../character/catalog';
 import { program, athlete, vertex, fragment, spriteBatch, spriteVertex } from '../sports/athletes';
 import {
@@ -53,7 +53,7 @@ void main(){
  gl_FragColor=vec4(c,-color.a*(1.-smoothstep(.90,1.,r)));
 }`;
 
-export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
+export function scene(gl: GL, look: Look, kit: keyof typeof kits, cast: Cast) {
   const people = program(gl, vertex, fragment),
     sprites = program(gl, spriteVertex, ballFragment);
   const { disk, flush, batch } = spriteBatch(gl, sprites);
@@ -85,7 +85,7 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
         ? kits[kit]
         : { shirt: '#fffaf0', trim: '#852139' };
     if (i !== rules.striker) {
-      const member = footballCast(i, rules.teamSize);
+      const member = cast[i];
       return athlete(gl, member.look, true, undefined, keeper ? clothes.shirt : bib.color);
     }
     return athlete(
@@ -225,7 +225,7 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
       const blocker = g.charging && g.phase === 'play' ? closestBlocker(g) : -1;
       for (const p of players) {
         const cheer = g.phase === 'goal' && p.side !== g.kickoff && !p.bench && p.id !== rules.striker
-          ? victoryPose(footballCast(p.id, rules.teamSize).id, rules.celebration - g.delay) : null;
+          ? victoryPose(cast[p.id].id, rules.celebration - g.delay) : null;
         const m = models[p.id],
           run = Math.min(1, Math.hypot(p.vx, p.vz) / 5);
         const stride = Math.sin(p.stride) * run;
@@ -251,7 +251,7 @@ export function scene(gl: GL, look: Look, kit: keyof typeof kits) {
           wide + 0.75 * push,
         );
         // Wind up before contact, then lower the hips and recover on landing.
-        const finish = g.attempt?.id === p.id ? g.attempt : g.finish?.id === p.id ? g.finish : null;
+        const finish = g.corner?.challenge?.id === p.id ? g.corner.challenge : g.attempt?.id === p.id ? g.attempt : g.finish?.id === p.id ? g.finish : null;
         const elapsed = finish
           ? g.time - finish.contact + (g.phase === 'goal' ? rules.celebration - g.delay : 0)
           : 0;

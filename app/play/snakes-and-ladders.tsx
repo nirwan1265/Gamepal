@@ -1,3 +1,4 @@
+import { useComputerTimer } from '@/src/hooks/matchClock';
 import { useAvatars } from '@/src/components/AvatarProfile';
 import { useWallet } from '@/src/arcade/WalletProvider';
 import { nameBadge, playerHighlight } from '@/src/components/playerHighlight';
@@ -132,9 +133,10 @@ export default function SnakesScreen() {
   }, [game, boardFinish, playing, landing, positions, follow]);
   useCompletedGame('snakes-and-ladders', solo, game?.winner === undefined ? undefined : { won: game.winner === 0 });
   const computerTurn = solo && game !== undefined && game.current !== 0 && game.winner === undefined;
+  const computerTimer = useComputerTimer(Boolean(computerTurn) && !menu.paused);
   useFocusEffect(useCallback(() => {
     if (!game || !computerTurn || playing || menu.paused) return;
-    const timer = setTimeout(() => roll(game), COMPUTER_TURN_DELAY_MS);
+    const timer = computerTimer(() => roll(game), COMPUTER_TURN_DELAY_MS);
     return () => clearTimeout(timer);
   }, [game, computerTurn, playing, menu.paused, roll]));
 

@@ -1,5 +1,6 @@
+import { runMatchClock } from '@/src/hooks/matchClock';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { tableCast } from '@/src/character/tableCast';
@@ -63,13 +64,12 @@ export default function TableTennis() {
     insets = useSafeAreaInsets();
   const layout = useMemo(() => geometry(width, height), [width, height]);
   const [g] = useState(() => start(Date.now()));
-  const [opponent] = useState(() => g.seed % tableCast.length);
+  const [opponent] = useState(() => Math.floor(Math.random() * tableCast.length));
   const name = tableCast[opponent].label;
   const touch = useRef({ x: 0, y: 0 });
   const [board, show] = useState(() => snapshot(g));
   const [swapped] = useJoystick();
-  const [focused, focus] = useState(false),
-    [foreground, active] = useState(true);
+  const [focused, focus] = useState(false);
   const stick = useRef([0, 0]);
   const steer = useCallback((x: number, z: number) => {
     stick.current = [x, z];
@@ -78,7 +78,7 @@ export default function TableTennis() {
   const ended = board.phase === 'over',
     point = board.phase === 'point';
   const menu = useGameMenu(!ended);
-  const paused = !foreground || !focused || menu.paused || ended;
+  const paused = !focused || menu.paused || ended;
   const { cue } = useGameFeedback();
   const {
     data: { training },
@@ -91,10 +91,6 @@ export default function TableTennis() {
       return () => focus(false);
     }, []),
   );
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => active(s === 'active'));
-    return () => sub.remove();
-  }, []);
   useEffect(() => {
     if (paused) return;
     const key = (e: KeyboardEvent) => {
@@ -120,37 +116,34 @@ export default function TableTennis() {
       window.addEventListener('blur', clear);
     }
     const down = (dir: string) => Number(held.has('Arrow' + dir));
-    let last = 0,
-      acc = 0,
-      raf = 0,
+    let acc = 0,
       idle = false,
       hits = g.rally,
       bounces = g.bounces,
       prev = g.point;
-    const tick = (now: number) => {
-      if (last) acc += Math.min(0.1, (now - last) / 1000);
-      last = now;
+    const tick = (elapsed: number, away: boolean) => {
+      if (away) { held.clear(); stick.current = [0, 0]; }
+      acc += elapsed;
       while (acc >= rules.step) {
         step(
           g,
-          down('Right') - down('Left') || stick.current[0],
-          down('Down') - down('Up') || stick.current[1],
+          away ? 0 : down('Right') - down('Left') || stick.current[0],
+          away ? 0 : down('Down') - down('Up') || stick.current[1],
         );
         acc -= rules.step;
       }
-      if (g.point !== null && prev !== g.point) cue('chip');
-      else if (g.rally > hits || g.bounces !== bounces) cue('piece');
+      if (!away && g.point !== null && prev !== g.point) cue('chip');
+      else if (!away && (g.rally > hits || g.bounces !== bounces)) cue('piece');
       hits = g.rally;
       bounces = g.bounces;
       prev = g.point;
       const resting = g.phase === 'ready' && !g.server && !held.size && !stick.current[0] && !stick.current[1];
       if (!resting || !idle) show(snapshot(g));
       idle = resting;
-      raf = requestAnimationFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
+    const stopClock = runMatchClock(tick);
     return () => {
-      cancelAnimationFrame(raf);
+      stopClock();
       clear();
       if (Platform.OS === 'web') {
         window.removeEventListener('keydown', key);

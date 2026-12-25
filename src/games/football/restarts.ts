@@ -1,6 +1,6 @@
 import type { Match, Player, Point, Team } from './engine';
 import type { Formation } from './formations';
-import { markSpot } from './tactics';
+import type { Attempt } from './aerial';
 import pitch from './pitch.json';
 
 const { halfLength: half, halfWidth: width, boxDepth, boxHalfWidth, spotDistance } = pitch;
@@ -60,12 +60,15 @@ export function penaltyPositions(g: Match, taker: Player) {
 // Guard the near shoulder on central runs. Standing directly in the
 // shooting lane would block every low finish before the striker can move.
 export function cornerMark(p: Player, runner: Player, wing: number) {
-  const spot = markSpot(p, runner);
-  if (Math.abs(runner.z) < 1) spot.z += wing * 1.08;
-  return spot;
+  // Stay goal-side, with a shoulder in the incoming crossing lane.
+  return { x: runner.x + (p.side ? 1 : -1) * 1.09, z: runner.z + wing * 0.79 };
 }
 
-export type Corner = { taker: number; targets: number[]; wing: number };
+export type Corner = {
+  taker: number; targets: number[]; wing: number;
+  challenge?: Attempt;
+  timed?: boolean;
+};
 
 // Both sides keep their own formation. Leave suspended players in the dugout.
 export function cornerPositions(g: Match, side: Team, wing: number): Corner {

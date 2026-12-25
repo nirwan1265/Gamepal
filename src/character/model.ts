@@ -6,7 +6,7 @@ import { head } from './head';
 
 export type Bib = { color: string; shorts: string };
 
-export type CastLook = Look & { signature?: 'sari' | 'shawl' | 'guide' | 'waistcoat' };
+export type CastLook = Look & { signature?: 'sari' | 'shawl' | 'guide' | 'waistcoat' | 'plume' | 'rosette' | 'satchel' | 'dhaka' | 'brocade' | 'wrap' | 'turban' | 'saffron' };
 export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?: 'idle' | 'drink' | 'card', teamBand?: string) {
   const m = new Model();
   m.compact = compact;
@@ -170,6 +170,36 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
     layer(t, -.29, -.24, .009);
     layer(shawl ? '#c9a36c' : t, .074, .12, .009);
     if (shawl) layer('#ad635b', -.09, -.055, .009);
+  }
+  const style = l.signature;
+  if (style === 'brocade' || style === 'dhaka') {
+    // Woven diamond panels with contrasting centres.
+    for (const side of [-1, 1]) for (let row = 0; row < 7; row++) {
+      const x = side * (style === 'dhaka' && row % 2 ? .26 : .115);
+      const y = 2.14 + row * .143, z = depth + .04 - x*x*.54;
+      m.stroke(t, [[x,y+.077,z,.014],[x+.075,y,z,.015],[x,y-.077,z,.014],[x-.075,y,z,.015],[x,y+.077,z,.014]]);
+      m.ball(gold,x,y,z,.032,.037,.022,0,8);
+    }
+  }
+  if (style === 'plume' || style === 'rosette' || style === 'satchel' || style === 'dhaka' || style === 'wrap') {
+    const side = style === 'rosette' || style === 'satchel' ? -1 : 1;
+    const sash = style === 'satchel' ? '#107961' : style === 'wrap' ? '#ecd6b9' : '#fff6ef';
+    for (const back of [-1,1]) {
+      m.stroke(sash, [[side*.42,3.18,0,.115],[side*.37,3.04,back*.32,.12],
+        [side*.08,2.61,back*(depth+.065),.116],[-side*.35,2.04,back*.29,.115]]);
+    }
+    if (style === 'satchel') {
+      m.ball('#17609a',.51,1.76,.24,.25,.3,.155);
+      for (const x of [.39,.52,.65]) m.ball('#ffd339',x,1.78,.394,.059,.11,.025);
+    }
+    if (style === 'plume' || style === 'rosette') {
+      m.ball('#dedbdd',0,2.33,.49,.157,.157,.045);
+      m.ball(gold,0,2.33,.535,.09,.09,.028);
+    }
+  }
+  if (style === 'turban' || style === 'saffron') {
+    for (const side of [-1,1]) m.stroke(t, [[side*.31,1.42,.52,.1],[side*.28,2.1,.38,.095],
+      [side*.31,2.75,.36,.11],[side*.34,3.13,.18,.12],[side*.29,3.06,-.29,.11]]);
   }
   if (l.signature === 'guide') {
     m.ball('#343e49', 0, 2.47, -.42, .43, .57, .21);
@@ -546,6 +576,26 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
   m.offset = 3.345 * m.height + (0.84 + Math.max(0, profile.chin - 0.84) * 0.82) * m.scale;
   m.headStart = m.vertices.length / 11;
   head(m, l, profile);
+  if (style === 'rosette' || style === 'plume') {
+    if (style === 'plume') {
+      m.ball('#175457',.2,1.05,.55,.107,.335,.06,-.5);
+      m.ball('#26a2a3',.29,1.22,.601,.076,.104,.028,-.5);
+      m.ball('#21254f',.29,1.22,.63,.042,.061,.02);
+    }
+    for (let i=0;i<12;i++) {
+      const a = i*tau/12;
+      m.ball(gold,.186*Math.sin(a),.74+.186*Math.cos(a),.79,.06,.06,.035,0,8);
+    }
+    m.ball('#e99b26',0,.74,.805,.19,.19,.07);
+    m.ball('#a51d39',0,.74,.875,.066,.066,.033);
+    m.ball(gold,0,.47,.853,.045,.075,.03);
+    if (style === 'rosette') for (let i=0;i<6;i++)
+      m.ball('#ce1631',-.65+.12*Math.sin(tau*i/6),.51+.12*Math.cos(tau*i/6),.54,.099,.1,.066);
+  }
+  if (style === 'turban' || style === 'saffron') {
+    for (let i=0;i<4;i++) m.ball(i%2 ? c : t,0,.47+i*.119,0,.92-i*.047,.24,.92-i*.047,i%2 ? .14 : -.14);
+    m.ball('#b92a25',0,.23,.818,.04,.115,.025);
+  }
   return m;
 }
 function tattoo(m: Model, l: Look, x: number, r: number) {

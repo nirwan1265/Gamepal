@@ -2,6 +2,36 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-21T21:49:45-05:00 — Codex
+
+- All nine card games offer shuffle choices on the felt. Next deal or View table → Pick up cards starts face-down pickup using seat IDs and measured card positions. DeckStage keeps CardTable in place through preparation. See docs/DECK_PREPARATION.md.
+- Verified typecheck, 626 tests and web, iOS and Android exports. Chrome checks covered setup and dealing in all nine games, plus live pickup and replay in Flash and In Between. Next, check crowded tables and cut targets on physical phones.
+
+### 2026-12-21T21:13:28-05:00 — Codex
+
+- All nine games show slower pickup, shuffle and cut playback on the selected table. DeckPack uses staged packet paths from deckMotion.ts. CardDealMotion also slows and fans the shared seat deal. The actual deck order is unchanged.
+- Verified typecheck, 626 tests, web, iOS and Android exports. Phone-sized Chrome checks covered all 14 moves in Marriage and Call Break and skipping in Flash. Next, check animation pacing on a physical phone.
+
+### 2026-12-21T20:05:23-05:00 — Codex
+
+- All nine card games share DeckPrep for face-down pickup, four to seven shuffle and cut moves, Auto and sequence reuse. See docs/DECK_PREPARATION.md for session scope and pickup choices when there is no single winner.
+- Verified typecheck, 611 tests, web export and phone-sized Chrome deals across all nine games, including In Between replay. Next, check motion on devices and confirm tie and team pickup preferences.
+
+### 2026-12-21T19:48:14-05:00 — Codex
+
+- Football v18 replaces sideline rebounds and kick-ins with overhead throws. Aim and release Pass or Lob for a short or high throw. Orange restarts automatically. End-line rules stay unchanged.
+- Verified TypeScript, 586 tests and web export. Next, check overhead hand placement and near-side control visibility on phones.
+
+### 2026-12-21T15:04:33-05:00 — Codex
+
+- Football v17 adds net recoil, directional free kicks and three-player walls within 22 units. Ground passes travel faster and receivers can play queued passes first time. D stops on front or side misses and A slides farther.
+- Verified TypeScript, 582 tests and the Expo web export. Next, playtest wall distance, net visibility and the 260 ms one-two window on phones.
+
+### 2026-12-21T14:52:00-05:00 — Codex
+
+- Gear offers 48 hats with independent fabric and trim colors, and 39 bracelets with left, right or both wrists and a wrist close-up. The 36 new bracelets support separate metal, stone and size choices. All are unlocked. Style links to Hats.
+- Verified typecheck, 574 tests, web, iOS and Android exports, 239 preview renders and Chrome checks for saving, reopening and resetting at phone and desktop sizes. Next, check wide brims and sleeve clearance on devices. Shop placement remains open.
+
 ### 2026-12-21T14:43:18-05:00 — Codex
 
 - Bow and Sharp lips now share a closed seam. Character studio Gear offers 12 frame designs with clear or shaded lenses, 16 earring designs and 16 necklaces. All are unlocked. The jewelry slots save independent finishes, stones and sizes. See `src/character/accessories.ts`.

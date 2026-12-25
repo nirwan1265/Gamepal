@@ -1,3 +1,4 @@
+import { useComputerTimer } from '@/src/hooks/matchClock';
 import { useAvatars } from '@/src/components/AvatarProfile';
 import { DeckStage } from '@/src/components/DeckStage';
 import { useDealer } from '@/src/components/DeckPrep';
@@ -140,9 +141,10 @@ export default function CallBreakScreen() {
     setPlayback(next);
   }, [commit, totals, cue]);
 
+  const computerTimer = useComputerTimer(Boolean(botTurn) && !menu.paused);
   useFocusEffect(useCallback(() => {
     if (menu.paused || dealing || !round || !botTurn || playback || botError) return;
-    const timer = setTimeout(() => {
+    const timer = computerTimer(() => {
       try { accept(round, chooseCallBreakAction(observeCallBreak(round), difficulty), false); }
       catch (error) { setBotError((error as Error).message); }
     }, 650);

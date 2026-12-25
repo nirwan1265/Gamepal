@@ -1,8 +1,9 @@
-import { volleyballCast } from '@/src/character/tableCast';
+import { runMatchClock } from '@/src/hooks/matchClock';
+import { shuffled } from '@/src/character/roster';
+import { tableCast } from '@/src/character/tableCast';
 import { Component, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
-  AppState,
   Platform,
   Pressable,
   StyleSheet,
@@ -189,6 +190,7 @@ function MatchScreen({
     ready,
     saveFailed,
   } = useProgress();
+  const [cast] = useState(() => shuffled(tableCast));
   const [game] = useState(() => start(Date.now(), training.ratings, size, options));
   const { gear, wear, ready: walletReady, failed: walletFailed } = useWallet();
   const [board, update] = useState(() => status(game));
@@ -205,7 +207,6 @@ function MatchScreen({
   useEffect(() => {
     chooseRef.current = chooseSpike;
   });
-  const [foreground, setForeground] = useState(true);
   const [focused, setFocused] = useState(false);
   useFocusEffect(
     useCallback(() => {
@@ -218,7 +219,7 @@ function MatchScreen({
   useEffect(() => {
     if (ready) game.ratings = training.ratings;
   }, [ready, training.ratings, game]);
-  const paused = (!walletReady && !walletFailed) || !ready || error || menu.paused || !focused || !foreground;
+  const paused = (!walletReady && !walletFailed) || !ready || error || menu.paused || !focused;
   const analog = useRef(0);
   const keyboard = useRef(0);
   const vertical = useRef(0),
@@ -242,10 +243,8 @@ function MatchScreen({
       .then((raw) => {
         if (active) setLook(readLook(raw));
       });
-    const sub = AppState.addEventListener('change', (next) => setForeground(next === 'active'));
     return () => {
       active = false;
-      sub.remove();
     };
   }, [storage]);
   const action = useCallback(
@@ -308,7 +307,7 @@ function MatchScreen({
   useEffect(() => {
     if (!gl || !look) return;
     try {
-      scene.current = createScene(gl, look, game.size);
+      scene.current = createScene(gl, look, game.size, cast);
     } catch {
       setError(true);
     }
@@ -320,14 +319,13 @@ function MatchScreen({
   useEffect(() => {
     const canvas = scene.current;
     if (!canvas || paused || ended) return;
-    let frame = 0,
-      last = 0,
-      acc = 0,
+    let acc = 0,
       contacts = game.contacts,
       previous = '',
       point = game.point;
-    const tick = (now: number) => {
+    const tick = (elapsed: number, away: boolean) => {
       // Keep real-time windows for serves, dives and timed powers.
+      if (away) vertical.current = analog.current = keyboard.current = keysZ.current = 0;
       const impact = game.impact;
       const age = impact ? game.time - impact.time : 1;
       const slow =
@@ -338,20 +336,19 @@ function MatchScreen({
         !game.pending &&
         game.shot !== 'Tornado';
       const pace = slow ? 0.48 : rallySpeed(game);
-      if (last) acc += Math.min(0.1, (now - last) / 1000) * pace;
-      last = now;
+      acc += elapsed * pace;
       while (acc >= court.step) {
-        step(game, move(), depth(), runSpeed, pace);
+        step(game, away ? 0 : move(), away ? 0 : depth(), runSpeed, pace);
         acc -= court.step;
       }
       if (contacts !== game.contacts) {
         contacts = game.contacts;
-        cue(game.hit === 'Spike' ? 'spike' : 'piece');
+        if (!away) cue(game.hit === 'Spike' ? 'spike' : 'piece');
       }
       if (point !== game.point) {
         point = game.point;
         vertical.current = analog.current = keyboard.current = keysZ.current = 0;
-        if (point !== null) cue('chip');
+        if (!away && point !== null) cue('chip');
       }
       const next = status(game);
       const key = JSON.stringify(next);
@@ -359,11 +356,9 @@ function MatchScreen({
         update(next);
         previous = key;
       }
-      canvas.draw(game, layout, reduced);
-      frame = requestAnimationFrame(tick);
+      if (!away) canvas.draw(game, layout, reduced);
     };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    return runMatchClock(tick);
   }, [game, look, gl, paused, layout, cue, ended, move, depth, runSpeed, reduced]);
 
   return (
@@ -449,7 +444,7 @@ function MatchScreen({
                         : 'You win!'
                       : opponent + ' wins'
                     : game.last > 0 && board.point === (game.last < game.size ? 0 : 1)
-                      ? volleyballCast(game.last, game.size).label + ' scores!'
+                      ? cast[game.last].label + ' scores!'
                       : (board.point === 0 ? 'Blue' : opponent) + ' scores!'}
               </Text>
               {ended && (

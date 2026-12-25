@@ -367,7 +367,7 @@ export const presets = [
   }),
   preset('Bikash', 'Male', {
     hair: 'Buzz',
-    hat: 'Topi',
+    hat: 'Dhaka Topi',
     face: 'Long',
     outfit: 'Daura',
     fabric: '#f8f4ec',

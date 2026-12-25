@@ -137,3 +137,12 @@ it('blocks a covered shot but lets a curl around the opposite shoulder through',
     else expect(g.flight?.kind).toBe('shot');
   }
 });
+
+it('adds shot speed independently of aim and charge', () => {
+  const g = windUp(0.7);
+  const before = shotPlan(g, 1, 0);
+  g.ratings.shotPower = 100;
+  const after = shotPlan(g, 1, 0);
+  expect(after.duration).toBeLessThan(before.duration);
+  expect(after.end).toEqual(before.end);
+});

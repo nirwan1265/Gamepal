@@ -1,3 +1,4 @@
+import { runMatchClock } from '@/src/hooks/matchClock';
 import { useWallet } from '@/src/arcade/WalletProvider';
 import { finishes } from '@/src/arcade/shop';
 import { useEffect, useRef, useState } from 'react';
@@ -43,7 +44,7 @@ export function CarromPieces({ discs, striker, angle, power, shot, onSettled, on
     let impacts: Impact[] = [];
     let impactId = 0;
     let time = 0;
-    let lastFrame: number | undefined;
+
     let released = false;
     let atRest = false;
 
@@ -61,12 +62,11 @@ export function CarromPieces({ discs, striker, angle, power, shot, onSettled, on
       return;
     }
 
-    let animation = requestAnimationFrame(animate);
-    function animate(timestamp: number) {
+    const stop = runMatchClock(animate);
+    function animate(seconds: number, away: boolean) {
       try {
         const previous = time;
-        if (lastFrame !== undefined) time += Math.min(100, Math.max(0, timestamp - lastFrame));
-        lastFrame = timestamp;
+        time += seconds * 1000;
         drops = drops.filter(drop => time - drop.at < DROP_MS);
         impacts = impacts.filter(impact => time - impact.at < IMPACT_MS);
         if (time >= RELEASE_MS && !atRest) {
@@ -74,7 +74,9 @@ export function CarromPieces({ discs, striker, angle, power, shot, onSettled, on
             released = true;
             latestCue.current('piece');
           }
-          current = simulation.advance((time - Math.max(previous, RELEASE_MS)) / 1000);
+          for (let left = time - Math.max(previous, RELEASE_MS); left > 0; left -= 100) {
+            current = simulation.advance(Math.min(100, left) / 1000);
+          }
           current.forEach(disc => {
             if (!disc.pocketed || captured.has(disc.id)) return;
             captured.add(disc.id);
@@ -83,16 +85,18 @@ export function CarromPieces({ discs, striker, angle, power, shot, onSettled, on
           atRest = resting(current);
         }
         if (atRest && drops.length === 0) {
+          stop();
           onSettled(activeShot, current);
           return;
         }
-        setFrame({ shot: activeShot, discs: atRest ? current : simulation.visualSnapshot(current), time, drops, impacts });
-        animation = requestAnimationFrame(animate);
+        if (!away) setFrame({ shot: activeShot, discs: atRest ? current : simulation.visualSnapshot(current), time, drops, impacts });
+
       } catch (error) {
+        stop();
         onFailure(activeShot, error);
       }
     }
-    return () => cancelAnimationFrame(animation);
+    return stop;
   }, [onFailure, onSettled, shot]);
 
   const active = frame?.shot === shot ? frame : undefined;

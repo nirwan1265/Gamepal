@@ -1,3 +1,4 @@
+import { useComputerTimer } from '@/src/hooks/matchClock';
 import { useAvatars } from '@/src/components/AvatarProfile';
 import { DeckStage } from '@/src/components/DeckStage';
 import { useDealer } from '@/src/components/DeckPrep';
@@ -194,9 +195,10 @@ export default function MarriagePlayScreen() {
     return after;
   }, [commit, wallets, stakeInput, cue]);
 
+  const computerTimer = useComputerTimer(Boolean(botPlayer) && !menu.paused);
   useFocusEffect(useCallback(()=>{
     if (menu.paused || !botPlayer||moving||dealing||botError)return;
-    const timer=setTimeout(()=>{try{
+    const timer = computerTimer(()=>{try{
       const before = currentRound.current;
       if (!before || before.players[before.currentPlayer] !== botPlayer) return;
       const action=chooseMarriageAction(observeMarriage(before),difficulty);

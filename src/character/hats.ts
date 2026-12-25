@@ -1,3 +1,4 @@
+import { topi } from './topi';
 import type { Look } from './catalog';
 import { Model, tau, tone, type Ring } from './geometry';
 import { hatColors } from './headwear';
@@ -174,39 +175,11 @@ export function headwear(m: Model, l: Look, w: number) {
     }
   }
   switch (h) {
+    case 'Dhaka Topi':
+    case 'Dhaka Peaks':
+    case 'Dhaka Bands':
     case 'Topi':
-      m.rings(
-        c,
-        [
-          [0.33, w + 0.07, 0.837],
-          [0.795, w - 0.022, 0.74],
-          [1.087, w - 0.084, 0.583, 0, -0.05],
-          [1.11, 0.001, 0.001],
-        ],
-        40,
-      );
-      for (let i = 0; i < 2; i++)
-        m.rings(
-          t,
-          [
-            [0.37 + i * 0.349, w + 0.072 - i * 0.066, 0.847 - i * 0.083],
-            [0.41 + i * 0.349, w + 0.068 - i * 0.066, 0.84 - i * 0.083],
-          ],
-          40,
-        );
-      for (let i = 0; i < 16; i++)
-        m.ball(
-          '#ffdc9b',
-          (w + 0.035) * sin((i * tau) / 16),
-          0.559,
-          0.803 * cos((i * tau) / 16),
-          0.084,
-          0.102,
-          0.029,
-          0,
-          4,
-        );
-      return;
+      return topi(m, h, c, t, w);
     case 'Crown':
       m.surface(
         c,

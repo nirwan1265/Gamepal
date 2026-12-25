@@ -1,3 +1,4 @@
+import { useComputerTimer } from '@/src/hooks/matchClock';
 import { useAvatars } from '@/src/components/AvatarProfile';
 import { DeckStage } from '@/src/components/DeckStage';
 import { useDealer } from '@/src/components/DeckPrep';
@@ -130,9 +131,10 @@ export default function TwentyNineScreen() {
     setPlayback(next);
   }, [commit, cue]);
 
+  const computerTimer = useComputerTimer(Boolean(bot) && !menu.paused);
   useFocusEffect(useCallback(() => {
     if (dealing || !round || !bot || playback || problem || menu.paused) return;
-    const timer = setTimeout(() => {
+    const timer = computerTimer(() => {
       try { accept(round, choose29(observe29(round), difficulty), false); }
       catch (error) { setProblem((error as Error).message); }
     }, 460);

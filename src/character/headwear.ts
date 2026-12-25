@@ -1,6 +1,9 @@
 // Starter fabric and detail colors. The artist's palette can be restored per channel.
 export const hatColors = {
-  Topi: ['#af2444', '#ffbc38'],
+  'Dhaka Topi': ['#fff1d9', '#a01438'],
+  'Dhaka Peaks': ['#a33246', '#bce3e6'],
+  'Dhaka Bands': ['#ffebd4', '#b33446'],
+  Topi: ['#192233', '#15202d'],
   Crown: ['#ffbc38', '#e42357'],
   Headband: ['#ffce39', '#fff4cc'],
   Baseball: ['#124da0', '#f8f4ec'],

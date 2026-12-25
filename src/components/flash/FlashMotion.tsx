@@ -1,3 +1,4 @@
+import { useMatchHidden } from '@/src/hooks/matchClock';
 import { useEffect, useState, type Ref } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import type { CardAnchor } from '@/src/components/CardTransfer';
@@ -27,8 +28,10 @@ export function FlashPot({ amount, stake, wager, onPaid, potRef, compact, dropAc
 }) {
   const [progress] = useState(() => new Animated.Value(0));
 
+  const background = useMatchHidden();
   useEffect(() => {
     if (!wager) return;
+    if (background) { onPaid(wager); return; }
     let cancelled = false;
     progress.setValue(0);
     const animation = Animated.timing(progress, {
@@ -41,7 +44,7 @@ export function FlashPot({ amount, stake, wager, onPaid, potRef, compact, dropAc
       if (!cancelled && finished) onPaid(wager);
     });
     return () => { cancelled = true; animation.stop(); };
-  }, [wager, progress, onPaid]);
+  }, [background, wager, progress, onPaid]);
 
   const stackX = compact ? 50 : 80;
   const stackY = compact ? 21 : 55;
@@ -85,9 +88,11 @@ export function FlashShowdown({ hands, onComplete }: {
   const [revealed, setRevealed] = useState(0);
   const cardCount = hands.reduce((count, row) => count + row.hand.length, 0);
 
+  const background = useMatchHidden();
   useEffect(() => {
     let cancelled = false;
     let finishTimer: ReturnType<typeof setTimeout> | undefined;
+    if (background) { onComplete(); return; }
     const duration = (cardCount - 1) * BETWEEN_CARDS_MS + FLIP_MS;
     const subscription = progress.addListener(({ value }) => {
       setRevealed(Math.min(cardCount, Math.max(0, 1 + Math.floor((value - FLIP_MS / 2) / BETWEEN_CARDS_MS))));
@@ -109,7 +114,7 @@ export function FlashShowdown({ hands, onComplete }: {
       progress.removeListener(subscription);
       animation.stop();
     };
-  }, [progress, cardCount, onComplete]);
+  }, [background, progress, cardCount, onComplete]);
 
   return <View style={s.showdown}>
     <Text style={s.heading}>Showdown</Text>

@@ -1,3 +1,4 @@
+import { useComputerTimer } from '@/src/hooks/matchClock';
 import { useAvatars } from '@/src/components/AvatarProfile';
 import { DeckStage, usePickupRefs } from '@/src/components/DeckStage';
 import { useDealer } from '@/src/components/DeckPrep';
@@ -132,9 +133,10 @@ export default function KittiPlayScreen() {
     finishSettlement();
   }, [cancelGroupDrag, finishDeal, finishGroupPlay, finishSettlement]));
 
+  const computerTimer = useComputerTimer(Boolean(botTurn) && !menu.paused);
   useFocusEffect(useCallback(()=>{
     if (menu.paused || !round||!botTurn||dealing||settling||playing||showingComplete||botError)return;
-    const timer=setTimeout(()=>{try{
+    const timer = computerTimer(()=>{try{
       if (round.showing) { playGroup(round); return; }
       const p=round.players[round.currentPlayer];
       const groups=chooseKittiGroups(p.hand,difficulty,sequenceRule,round.players.filter(v=>v.id!==p.id&&v.status!=='packed').length);

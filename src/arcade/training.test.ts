@@ -36,7 +36,7 @@ it('adds football skills to existing profiles without spending stars or changing
   expect(trained.stars).toBe(20);
   expect(restoreProgress({ ...initialProgress, training: trained }, '').training.ratings.passing).toBe(51);
   const next = upgrade(training, 'control');
-  expect(next.ratings).toMatchObject({ control: 51, power: 72, speed: 60, tackling: 50 });
+  expect(next.ratings).toMatchObject({ control: 51, slideDistance: 50, shotPower: 50, power: 72, speed: 60, tackling: 50 });
   expect(next.stars).toBe(20);
   expect(restoreProgress({ ...initialProgress, training: next }, '').training).toEqual(next);
 });

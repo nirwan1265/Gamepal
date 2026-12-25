@@ -1,12 +1,13 @@
+import { runMatchClock } from '@/src/hooks/matchClock';
 import { FrenzyField } from '@/src/components/football/Frenzy';
 import { useItem } from '@/src/games/football/engine';
 import { available, readPowers, type Item } from '@/src/games/football/frenzy';
-import { footballCast } from '@/src/character/tableCast';
+import { shuffled } from '@/src/character/roster';
+import { tableCast } from '@/src/character/tableCast';
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   Animated,
-  AppState,
   Image,
   Platform,
   Pressable,
@@ -82,6 +83,7 @@ const guide = [
   'Fouls in your box give away a penalty. Elsewhere the other team gets a free kick.',
   'Turn around the ball with the stick or arrows. Near goal, wait for the wall before passing, lobbing or shooting.',
   'For a throw-in, aim with the stick or arrows. Pass (S) throws short, Lob (A) throws high. Hold to reach farther.',
+  'Defending a high corner? Let your marker track the runner. Tap Tackle (D) as the cross drops and aim up or down to clear.',
   'On corners, aim up or down for a runner. Tap Lob for a high cross or hold for a lower one. Aim right to lead or left to play behind.',
   'Tap Shoot anytime during a cross to hit it first time. Ball height and position decide the finish.',
   'The offender runs to the dugout for 5 seconds of play, then 10 on repeat fouls.',
@@ -113,6 +115,8 @@ function hud(g: Match, ball = { left: 0.5, top: 0.5 }, x = 0, z = 0) {
     if (g.wall && g.delay) return 'Wall forming…';
     if (g.phase === 'freeKick') return attack ? 'Turn with stick · Pass, lob or shoot' : 'Orange free kick';
     if (g.owner === 0) return 'Keeper · Move, pass or lob';
+    if (g.corner?.challenge && !attack && g.corner.challenge.id === g.selected)
+      return g.corner.timed ? 'Heading clear' : g.flight && g.flight.duration * rules.headerFraction - g.flight.age <= rules.headerWindow ? 'Tap Tackle (D) to head clear' : 'Watch the cross';
     if (g.attempt) return g.attempt.kind;
     if (attack && canFinish(g)) return 'Shoot for a first-time finish';
     if (g.notice) return g.message;
@@ -176,6 +180,7 @@ export default function Football() {
     h = height - insets.top - insets.bottom;
   const field = useMemo(() => layout(width, height), [width, height]);
   const camera = useRef(openingCamera());
+  const [cast] = useState(() => shuffled(tableCast));
   const [view] = useState(() => ({
     x: new Animated.Value(0),
     y: new Animated.Value(0),
@@ -192,8 +197,7 @@ export default function Football() {
   const [look, setLook] = useState<Look>(),
     [gl, setGL] = useState<ExpoWebGLRenderingContext>();
   const [error, setError] = useState(false),
-    [focused, focus] = useState(false),
-    [visible, show] = useState(true);
+    [focused, focus] = useState(false);
   const [swapped] = useJoystick();
   const [game] = useState(() => start(Date.now(), 'Normal', training.ratings));
   const [picking, setPicking] = useState(false);
@@ -228,7 +232,7 @@ export default function Football() {
   const ended = board.phase === 'over',
     goal = board.phase === 'goal';
   const menu = useGameMenu(!ended && !error);
-  const paused = picking || (!loaded && !failed) || !ready || error || !focused || !visible || menu.paused;
+  const paused = picking || (!loaded && !failed) || !ready || error || !focused || menu.paused;
   useCompletedGame('football', true, ended ? { won: board.won } : undefined);
   useFocusEffect(
     useCallback(() => {
@@ -258,10 +262,8 @@ export default function Football() {
       }
       setLook(readLook(raw));
     });
-    const sub = AppState.addEventListener('change', (s) => show(s === 'active'));
     return () => {
       active = false;
-      sub.remove();
     };
   }, [store, game]);
   useEffect(() => {
@@ -376,7 +378,7 @@ export default function Football() {
   useEffect(() => {
     if (!gl || !look || (!loaded && !failed)) return;
     try {
-      canvas.current = scene(gl, look, gear.kit);
+      canvas.current = scene(gl, look, gear.kit, cast);
     } catch {
       setError(true);
     }
@@ -388,35 +390,32 @@ export default function Football() {
   useEffect(() => {
     const draw = canvas.current;
     if (!draw || paused || ended) return;
-    let last = 0,
-      acc = 0,
-      frame = 0,
+    let acc = 0,
       drawn = false,
       lastSprint = false,
       previous = '',
       event = game.event,
       goals = game.goals;
-    const tick = (now: number) => {
-      const elapsed = last ? Math.min(0.1, (now - last) / 1000) : 0;
+    const tick = (elapsed: number, away: boolean) => {
+      if (away) reset();
       const held =
         game.charging || game.passHold ? (performance.now() - holdStart.current) / 1000 : undefined;
       game.sprint =
         (game.phase === 'play' || game.phase === 'kickoff') &&
         (input.fast || input.keys.has('ShiftLeft') || input.keys.has('ShiftRight'));
       acc += elapsed;
-      last = now;
       while (acc >= rules.step) {
-        step(game, axis(), depth(), held);
+        step(game, away ? 0 : axis(), away ? 0 : depth(), held);
         acc -= rules.step;
       }
       if (event !== game.event) {
         event = game.event;
-        cue('piece');
+        if (!away) cue('piece');
       }
       if (goals !== game.goals) {
         goals = game.goals;
         reset();
-        cue('chip');
+        if (!away) cue('chip');
       }
       const ball = follow(camera.current, game, elapsed, reducedMotion.current, axis());
       if (!drawn || game.phase !== 'kickoff' || game.goals) {
@@ -440,15 +439,13 @@ export default function Football() {
             : Math.min(entranceDuration, entrance.current + elapsed);
       }
       if (entering || !drawn || game.phase !== 'kickoff' || game.goals || game.sprint !== lastSprint) {
-        draw.draw(game, field, axis(), depth(), preview.current, entrance.current, reducedMotion.current);
+        if (!away) draw.draw(game, field, axis(), depth(), preview.current, entrance.current, reducedMotion.current);
         drawn = true;
         lastSprint = game.sprint;
       }
       if (!game.charging) preview.current = undefined;
-      frame = requestAnimationFrame(tick);
     };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    return runMatchClock(tick);
   }, [
     paused,
     ended,
@@ -613,7 +610,7 @@ export default function Football() {
                     ? 'You win!'
                     : 'Orange wins'
                   : game.last >= 0 && game.last !== rules.striker && game.players[game.last]?.side !== game.kickoff
-                    ? footballCast(game.last, rules.teamSize).label + ' scores!'
+                    ? cast[game.last].label + ' scores!'
                   : game.kickoff === 1
                     ? 'GOAL!'
                     : 'Orange scores!'}

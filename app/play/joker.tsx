@@ -1,3 +1,4 @@
+import { useComputerTimer } from '@/src/hooks/matchClock';
 import { useAvatars } from '@/src/components/AvatarProfile';
 import { DeckStage } from '@/src/components/DeckStage';
 import { useDealer } from '@/src/components/DeckPrep';
@@ -169,9 +170,10 @@ export default function JokerScreen() {
     setBotError('');
   }, [cancelDrawDrag, cue, play, short]);
 
+  const computerTimer = useComputerTimer(Boolean(botTurn) && !menu.paused);
   useFocusEffect(useCallback(() => {
     if (menu.paused || !game || !botTurn || playback || botError) return;
-    const timer = setTimeout(() => {
+    const timer = computerTimer(() => {
       try { acceptDraw(game, playJokerComputer(game), false); }
       catch (error) { setBotError((error as Error).message); }
     }, 650);

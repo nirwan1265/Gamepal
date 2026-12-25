@@ -1,3 +1,4 @@
+import { useComputerTimer } from '@/src/hooks/matchClock';
 import { useAvatars } from '@/src/components/AvatarProfile';
 import { GameSetup, SetupPlayers, SetupDifficulty, SetupOptions } from '@/src/components/GameSetup';
 import { useGameMenu } from '@/src/components/useGameMenu';
@@ -38,9 +39,10 @@ export default function LudoScreen() {
     setGame(current => current === before ? after : current);
   }, []);
   const { accept, frame, lastFace, playing, resetDie } = useLudoPlayback(onSettled);
+  const computerTimer = useComputerTimer(Boolean(bot) && !menu.paused);
   useFocusEffect(useCallback(()=>{
     if(!bot || !game || error || menu.paused || playing) return;
-    const timer=setTimeout(()=>{
+    const timer = computerTimer(()=>{
       try { accept(game, game.die === undefined ? undefined : chooseToken(game, difficulty)); }
       catch(e) { setError(e instanceof Error ? e.message : 'Computer turn failed.'); }
     },300);

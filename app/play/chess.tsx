@@ -1,3 +1,4 @@
+import { useComputerTimer } from '@/src/hooks/matchClock';
 import { useAvatars } from '@/src/components/AvatarProfile';
 import { useFriendMatch, type OnlineMatch } from '@/src/account/useFriendMatch';
 import { GameSetup, SetupDifficulty, SetupOptions, setupStyles } from '@/src/components/GameSetup';
@@ -84,10 +85,11 @@ function ChessTable({ online }: { online?: OnlineMatch }) {
     setPromotion(undefined);
   }, [cue, online]);
 
+  const computerTimer = useComputerTimer(Boolean(botTurn) && !menu.paused);
   useFocusEffect(useCallback(() => {
     if (!game || !botTurn || menu.paused || botFailed) return;
     const controller = new AbortController();
-    const timer = setTimeout(async () => {
+    const timer = computerTimer(async () => {
       try {
         const move = await chooseChessMove(game, difficulty, controller.signal);
         if (controller.signal.aborted) return;

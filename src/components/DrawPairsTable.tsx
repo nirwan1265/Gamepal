@@ -1,3 +1,4 @@
+import { useComputerTimer } from '@/src/hooks/matchClock';
 import { useAvatars } from '@/src/components/AvatarProfile';
 import { DeckStage } from '@/src/components/DeckStage';
 import { useDealer } from '@/src/components/DeckPrep';
@@ -151,9 +152,10 @@ export function DrawPairsTable({ mode }: { mode: Mode }) {
     setPlayback(accepted);
   }, [cancelDraw, cue, playerName]);
 
+  const computerTimer = useComputerTimer(Boolean(botTurn) && !menu.paused);
   useFocusEffect(useCallback(() => {
     if (!game || !botTurn || dealing || playback || menu.paused || error) return;
-    const timer = setTimeout(() => {
+    const timer = computerTimer(() => {
       try { accept(game, chooseAction(observe(game), difficulty), false); }
       catch (failure) { setError((failure as Error).message); }
     }, 650);

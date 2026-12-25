@@ -23,8 +23,10 @@ const footballSkills = {
     'Through balls',
     'Lead runners more accurately and reduce overhit ground and lofted through balls.',
   ],
-  pace: ['Pace', 'Sprint', 'Increase your top speed when sprinting with or without the ball.'],
-  finishing: ['Finishing', 'Accurate shot', 'Reduce shot error, especially from long range.'],
+  pace: ['Speed', 'Running speed', 'Run faster with or without the ball. Sprinting improves more than jogging.'],
+  slideDistance: ['Slide distance', 'Slide distance', 'Travel farther on a slide tackle. Standing tackles stay short.'],
+  shotPower: ['Shot power', 'Shot power', 'Drive shots, volleys and headers faster without changing your aim.'],
+  finishing: ['Shot accuracy', 'Shot accuracy', 'Reduce shot error, especially from long range.'],
   endurance: ['Stamina', 'Endurance', 'Sprint longer before you need to rest.'],
 } as const;
 export const skills = { ...volleyballSkills, ...footballSkills };

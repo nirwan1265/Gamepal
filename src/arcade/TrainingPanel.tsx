@@ -143,6 +143,7 @@ export function TrainingPanel({
           Can’t save progress. Upgrades are paused.
         </Text>
       )}
+      {football && <Text style={s.copy}>Team skills · Upgrade once for every player on your team.</Text>}
       <View style={[s.box, { gap: 6 }]}>
         <View style={s.line}>
           <View style={{ flex: 1 }}>

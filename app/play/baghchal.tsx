@@ -1,3 +1,5 @@
+import { useMatchHidden } from '@/src/hooks/matchClock';
+import { useComputerTimer } from '@/src/hooks/matchClock';
 import { useAvatars } from '@/src/components/AvatarProfile';
 import { useWallet } from '@/src/arcade/WalletProvider';
 import { finishes } from '@/src/arcade/shop';
@@ -126,8 +128,10 @@ export default function BaghchalScreen() {
     if (activePlayback.current) settle(activePlayback.current);
   }, [cancel, settle]));
 
+  const background = useMatchHidden();
   useFocusEffect(useCallback(() => {
     if (!playback || !animating || activePlayback.current !== playback) return;
+    if (background) { settle(playback); return; }
     const duration = animating.from === null ? 300 : animating.capturedAt === undefined ? 280 : 540;
     let focused = true;
     const animation = Animated.timing(playback.progress, {
@@ -144,13 +148,14 @@ export default function BaghchalScreen() {
       focused = false;
       animation.stop();
     };
-  }, [animating, playback, settle]));
+  }, [background, animating, playback, settle]));
 
+  const computerTimer = useComputerTimer(Boolean(computerTurn) && !menu.paused);
   useFocusEffect(useCallback(() => {
     if (!game || !computerTurn || menu.paused || playback) return;
     const controller = new AbortController();
     setBotFailed(false);
-    const timer = setTimeout(() => {
+    const timer = computerTimer(() => {
       chooseComputerMove(game, difficulty, controller.signal).then(choice => {
         if (controller.signal.aborted || !choice) return;
         acceptMove(game, choice.move);

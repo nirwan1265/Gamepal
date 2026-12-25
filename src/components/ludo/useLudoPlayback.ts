@@ -1,3 +1,4 @@
+import { useMatchHidden } from '@/src/hooks/matchClock';
 import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -59,9 +60,11 @@ export function useLudoPlayback(onSettled: (before: Ludo, after: Ludo) => void) 
     if (active.current) settle(active.current);
   }, [settle]));
 
+  const background = useMatchHidden();
   useFocusEffect(useCallback(() => {
     if (!action || active.current !== action) return;
     const accepted = action;
+    if (background) { settle(accepted); return; }
     let cancelled = false;
     let stop: (() => void) | undefined;
     let visible: LudoFrame = { note: accepted.before.message };
@@ -126,7 +129,7 @@ export function useLudoPlayback(onSettled: (before: Ludo, after: Ludo) => void) 
       cancelled = true;
       stop?.();
     };
-  }, [action, settle]));
+  }, [background, action, settle]));
 
   function resetDie() {
     setLastFace(undefined);

@@ -1,3 +1,4 @@
+import { useMatchHidden } from '@/src/hooks/matchClock';
 import { SkipDeal } from './CardDealMotion';
 import { usePickupRefs } from './DeckStage';
 import { CardBackArt } from '@/src/components/CardBackArt';
@@ -93,8 +94,10 @@ export function InBetweenFelt({ navigationTools, posts, seats, viewer, seatId, b
     if (landed + 1 === POST_DEALS.length) finishDeal();
   }, [cue, deal, landed, finishDeal]);
 
+  const background = useMatchHidden();
   useEffect(() => {
     if (!wager) return;
+    if (background) { setFaceUp(true); setPaying(true); return; }
     let revealed = false;
     let hold: ReturnType<typeof setTimeout> | undefined;
     const listener = flip.addListener(({ value }) => {
@@ -114,7 +117,7 @@ export function InBetweenFelt({ navigationTools, posts, seats, viewer, seatId, b
       turn.stop();
       if (hold !== undefined) clearTimeout(hold);
     };
-  }, [cue, flip, wager]);
+  }, [background, cue, flip, wager]);
 
   const ownTurn = viewer === seatId;
   const player = seats[seatId].name;
@@ -232,7 +235,9 @@ function WagerChips({ root, from, to, onComplete }: {
   const [progress] = useState(() => new Animated.Value(0));
   const [path, setPath] = useState<{ x: number; y: number; dx: number; dy: number }>();
 
+  const background = useMatchHidden();
   useEffect(() => {
+    if (background) { onComplete(); return; }
     let cancelled = false;
     let animation: Animated.CompositeAnimation | undefined;
 
@@ -258,7 +263,7 @@ function WagerChips({ root, from, to, onComplete }: {
     }
     void send();
     return () => { cancelled = true; animation?.stop(); };
-  }, [cue, from, onComplete, progress, root, to]);
+  }, [background, cue, from, onComplete, progress, root, to]);
 
   if (!path) return null;
   return <View pointerEvents="none" style={s.chipLayer}>

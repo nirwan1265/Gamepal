@@ -1,3 +1,4 @@
+import { useComputerTimer } from '@/src/hooks/matchClock';
 import { useAvatars } from '@/src/components/AvatarProfile';
 import { DeckStage } from '@/src/components/DeckStage';
 import { useDealer } from '@/src/components/DeckPrep';
@@ -93,9 +94,10 @@ export default function InBetween() {
 
   useFocusEffect(useCallback(() => () => completeWager(), [completeWager]));
 
+  const computerTimer = useComputerTimer(Boolean(botTurn) && !menu.paused);
   useFocusEffect(useCallback(() => {
     if (awaitingShuffle || dealerPrep.screen || menu.paused || !table || !botTurn || !dealt || playback || error) return;
-    const timer = setTimeout(() => {
+    const timer = computerTimer(() => {
       try {
         if (table.result) nextTurn(table);
         else acceptWager(table, chooseInBetweenWager(observeInBetween(table), difficulty));

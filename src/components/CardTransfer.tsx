@@ -1,3 +1,4 @@
+import { useMatchHidden } from '@/src/hooks/matchClock';
 import { useCardSizes } from '@/src/components/TableScenery';
 import { useEffect, useState, type ComponentRef } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -39,8 +40,10 @@ export function CardTransfer<T extends CardMotion>({ transfer, anchors, onComple
   const fallbackW = dimensions.width;
   const fallbackH = dimensions.height;
 
+  const background = useMatchHidden();
   useEffect(() => {
     let cancelled = false;
+    if (background) { onComplete(transfer); return; }
     let animation: Animated.CompositeAnimation | undefined;
     async function go() {
       const keys = new Set(['table', ...transfer.flights.flatMap(flight => [flight.from, flight.to])]);
@@ -84,7 +87,7 @@ export function CardTransfer<T extends CardMotion>({ transfer, anchors, onComple
 
     void go();
     return () => { cancelled = true; animation?.stop(); };
-  }, [transfer, anchors, progress, onComplete, fallbackW, fallbackH, dense, sizes]);
+  }, [background, transfer, anchors, progress, onComplete, fallbackW, fallbackH, dense, sizes]);
 
   const groupSize = transfer.flightGroupSize ?? 1;
   const groups = Math.ceil(paths.length / groupSize);

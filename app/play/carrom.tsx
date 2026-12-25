@@ -1,3 +1,4 @@
+import { useComputerTimer } from '@/src/hooks/matchClock';
 import { useAvatars } from '@/src/components/AvatarProfile';
 import { nameBadge, playerHighlight } from '@/src/components/playerHighlight';
 import { GameSetup, SetupPlayers, SetupDifficulty, SetupOptions, setupStyles } from '@/src/components/GameSetup';
@@ -95,10 +96,11 @@ export default function CarromScreen() {
     if(bot || menu.paused || p<.02)return;
     fireShot({offset,angle,power:p});
   }
+  const computerTimer = useComputerTimer(Boolean(bot) && !menu.paused);
   useFocusEffect(useCallback(()=>{
     if(!bot || !game || busy || error || menu.paused)return;
     let cancelled=false;
-    const timer=setTimeout(async()=>{
+    const timer = computerTimer(async()=>{
       try {
         const shot=await chooseShot(game,difficulty,Math.random,()=>new Promise(resolve=>setTimeout(resolve,0)),()=>cancelled);
         if(cancelled)return;

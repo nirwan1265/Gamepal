@@ -1,3 +1,4 @@
+import { useMatchHidden } from '@/src/hooks/matchClock';
 import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -65,9 +66,11 @@ export function useTurnPlayback(
     if (active.current) finish(active.current);
   }, [finish]));
 
+  const background = useMatchHidden();
   useFocusEffect(useCallback(() => {
     if (!playback || active.current !== playback) return;
     const accepted = playback;
+    if (background && !accepted.manual) { finish(accepted); return; }
     const { before, die, turn } = accepted;
     const seat = before.current;
     const name = before.names[seat];
@@ -179,7 +182,7 @@ export function useTurnPlayback(
       cancelled = true;
       stop?.();
     };
-  }, [playback, finish, follow]));
+  }, [background, playback, finish, follow]));
 
   return { frame, playing: playback !== null, roll, moveToken };
 }

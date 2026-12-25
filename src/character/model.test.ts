@@ -65,6 +65,44 @@ describe('character studio', () => {
       hatTrim: 'Original',
     });
   });
+  it('folds the topi down the middle with small raised ends above the hair', () => {
+    for (const compact of [false, true]) {
+      const m = new Model();
+      m.compact = compact;
+      headwear(m, { ...presets[0].look, hat: 'Dhaka Topi' }, .74);
+      const points = Array.from({ length: m.vertices.length / 11 }, (_, i) =>
+        m.vertices.slice(i * 11, i * 11 + 3));
+      const highest = (filter: (p: number[]) => boolean) =>
+        Math.max(...points.filter(filter).map(([, y]) => y));
+      const crease = highest(([x,,z]) => Math.abs(x) < .01 && Math.abs(z) < .05);
+      const sides = highest(([x,,z]) => Math.abs(x) > .25 && Math.abs(z) < .05);
+      expect(crease).toBeGreaterThan(1.065);
+      expect(sides - crease).toBeGreaterThan(.15);
+      for (const sign of [-1, 1]) {
+        const end = highest(([, , z]) => sign * z > .66);
+        expect(end - sides).toBeGreaterThan(.01);
+        expect(end - sides).toBeLessThan(.1);
+      }
+    }
+  });
+  it('keeps Dhaka weaves on the folded crown and uses vertex colors in matches', () => {
+    for (const hat of ['Dhaka Topi', 'Dhaka Peaks', 'Dhaka Bands'] as const) {
+      const look = { ...presets[0].look, hat };
+      expect(readLook(JSON.stringify(look)).hat).toBe(hat);
+      const m = new Model();
+      headwear(m, look, .74);
+      const { start, coords, pixels, size } = m.fabric!;
+      expect(pixels.length).toBe(size * size * 4);
+      expect(start + coords.length / 2).toBe(m.vertices.length / 11);
+      expect(m.strandCoordinates().slice(start * 2)).toEqual(coords);
+      expect(new Set(m.vertices.slice(start * 11).filter((_, i) => i % 11 === 6)).size).toBeGreaterThan(3);
+      const compact = new Model();
+      compact.compact = true;
+      headwear(compact, look, .74);
+      expect(compact.fabric).toBeUndefined();
+      expect(new Set(compact.vertices.filter((_, i) => i % 11 === 6)).size).toBeGreaterThan(3);
+    }
+  });
   it('fits each accessory into a finite studio and sports mesh on the chosen side', () => {
     for (const compact of [false, true]) {
       for (const hat of choices.hat.slice(1)) {

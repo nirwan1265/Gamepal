@@ -1,3 +1,4 @@
+import { useMatchHidden } from '@/src/hooks/matchClock';
 import { useGameFeedback } from './GameFeedback';
 import { CardBackArt } from '@/src/components/CardBackArt';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -35,8 +36,9 @@ export function CardDealMotion({ deal, seats, targets, hand }: {
     completed.current = true;
     onComplete();
   }, [onComplete]);
+  const background = useMatchHidden();
   const { skipDeal } = useGameFeedback();
-  useEffect(() => { if (skipDeal) finish(); }, [skipDeal, finish]);
+  useEffect(() => { if (skipDeal || background) finish(); }, [skipDeal, background, finish]);
   const count = deal.totalCards ?? seats * Math.ceil(deal.cardsPerSeat / packetSize);
   const interval = Math.min(155, Math.floor(3180 / count));
   const duration = (count - 1) * interval + flight + 150;

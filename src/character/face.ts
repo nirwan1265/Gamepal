@@ -152,7 +152,7 @@ export function sculptFace(m: Model, l: Look, rows: Ring[], eyeX: number, mouthY
   };
   const blush = l.blush === 'None' ? null : rgb(l.blush);
   const shadow = l.shadow === 'None' ? null : rgb(l.shadow);
-  const short = l.hair === 'Buzz' || l.hat === 'Topi';
+  const short = l.hair === 'Buzz' || l.hat === 'Topi' || l.hat.startsWith('Dhaka ');
   const levels: Ring[] = [];
   for (let i = 1; i < rows.length; i++) {
     const y = rows[i - 1][0],

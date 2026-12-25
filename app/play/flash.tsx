@@ -1,3 +1,4 @@
+import { useComputerTimer } from '@/src/hooks/matchClock';
 import { useAvatars } from '@/src/components/AvatarProfile';
 import { DeckStage } from '@/src/components/DeckStage';
 import { useDealer } from '@/src/components/DeckPrep';
@@ -139,9 +140,10 @@ export default function FlashPlayScreen() {
     }
   }, [cancelChipDrag, commit, sequenceRule, cue, solo]);
 
+  const computerTimer = useComputerTimer(Boolean(botTurn) && !menu.paused);
   useFocusEffect(useCallback(()=>{
     if (menu.paused || !round||!botTurn||dealing||moving||botError||sideReview)return;
-    const timer=setTimeout(()=>{try{
+    const timer = computerTimer(()=>{try{
       accept(round, chooseFlashAction(observeFlash(round,sequenceRule),difficulty));
     }catch(e){setBotError((e as Error).message);}},650);
     return ()=>clearTimeout(timer);

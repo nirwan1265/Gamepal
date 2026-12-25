@@ -15,6 +15,12 @@ function corner(formation: Formation = '2-2-2', direction = 1, wing = 1) {
   expect(g.phase).toBe('corner');
   return g;
 }
+// This delivery draws a late jump, leaving the receiver a first touch.
+function missedChallenge() {
+  const g = corner();
+  g.seed = 1972;
+  return g;
+}
 function advance(g: Match, seconds: number) {
   for (let i = 0; i < Math.ceil(seconds / rules.step); i++) step(g);
 }
@@ -50,7 +56,7 @@ it.each([
   [1, 0, 'Diving header'],
   [-1, 0, 'Bicycle kick'],
 ] as const)('turns a corner with aim %i and hold %f into a %s', (x, hold, kind) => {
-  const g = corner();
+  const g = missedChallenge();
   press(g, 'lob', x, 0);
   setHoldTime(g, hold);
   release(g, 'lob');
@@ -67,7 +73,7 @@ it.each([
   expect(g.flight?.startY).toBeCloseTo(rules.radius + flight.rise!);
 });
 it('does not finish an unreachable cross or turn a touchline exit into a corner', () => {
-  const g = corner();
+  const g = missedChallenge();
   press(g, 'lob');
   release(g, 'lob');
   advance(g, g.flight!.duration - 0.25);
@@ -191,7 +197,7 @@ it('allows a first-time finish from a live cross away from the corner flag', () 
 });
 
 it.each([0, 0.4, 1.03])('buffers Shoot at %f of a high cross, including the final drop', (fraction) => {
-  const g = corner();
+  const g = missedChallenge();
   press(g, 'lob');
   release(g, 'lob');
   const flight = g.flight!;
@@ -210,7 +216,7 @@ it.each([0, 0.4, 1.03])('buffers Shoot at %f of a high cross, including the fina
   expect(g.finish?.kind).toBe('Header');
 });
 it('hits a low pass across goal without a settling touch', () => {
-  const g = corner();
+  const g = missedChallenge();
   press(g, 'pass');
   release(g, 'pass');
   const pass = g.flight!;
@@ -222,7 +228,7 @@ it('hits a low pass across goal without a settling touch', () => {
   expect(g.owner).toBe(-1);
 });
 it('still controls the cross when Shoot is not pressed', () => {
-  const g = corner();
+  const g = missedChallenge();
   press(g, 'lob');
   release(g, 'lob');
   const target = g.target;
@@ -291,4 +297,37 @@ it('offers a longer, higher option with Lob', () => {
   expect(g.flight?.kind).toBe('lob');
   expect(g.flight!.end.z).toBeLessThan(rules.width);
   expect(g.flight!.lift).toBeGreaterThan(1);
+});
+
+it('lets a tight marker head an attacking corner away before the striker finishes', () => {
+  const g = corner();
+  press(g, 'lob');
+  release(g, 'lob');
+  const marker = g.corner!.challenge!.id;
+  const delivery = g.flight!;
+  press(g, 'shoot');
+  advance(g, delivery.duration);
+  expect(g.last).toBe(marker);
+  expect(g.finish?.kind).toBe('Header');
+  expect(g.flight!.end.x).toBeLessThan(g.flight!.start.x);
+  expect(g.attempt).toBeNull();
+  expect(g.corner).toBeNull();
+});
+
+it.each([-1, 1])('selects the marker and lets D clear a dropping corner from wing %i', wing => {
+  const g = corner('2-2-2', -1, wing);
+  g.seed = 1; // High service
+  advance(g, rules.freeKickDelay + 0.1);
+  const f = g.flight!;
+  const mark = g.corner!.challenge!;
+  expect(g.selected).toBe(mark.id);
+  advance(g, f.duration - f.age - 0.26);
+  press(g, 'shoot', 0, -wing);
+  release(g, 'shoot');
+  expect(g.corner?.timed).toBe(true);
+  advance(g, 0.27);
+  expect(g.last).toBe(mark.id);
+  expect(g.finish?.kind).toBe('Header');
+  expect(g.flight!.end.x).toBeGreaterThan(g.flight!.start.x);
+  expect(Math.sign(g.flight!.end.z - g.flight!.start.z)).toBe(-wing);
 });

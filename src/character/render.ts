@@ -77,12 +77,24 @@ export function renderer(gl: ExpoWebGLRenderingContext) {
   const hostPose = gl.getUniformLocation(program, 'hostPose');
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(0, 0, 0, 0);
+  const fabric = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, fabric);
+  gl.uniform1i(gl.getUniformLocation(program, 'fabric'), 0);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255,255,255,255]));
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   let count = 0,
     head = 0,
     bodyScale = 1,
     headScale = 1;
   return {
     upload(m: Model) {
+      if (m.fabric) {
+        const {size, pixels} = m.fabric;
+        gl.bindTexture(gl.TEXTURE_2D, fabric);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        gl.generateMipmap(gl.TEXTURE_2D);
+      }
       const sides = new Float32Array(m.vertices.length / 11);
       for (const limb of m.limbs) if (limb.arm) sides.fill(limb.side, limb.first, limb.end);
       gl.bindBuffer(gl.ARRAY_BUFFER, arms);
@@ -90,7 +102,16 @@ export function renderer(gl: ExpoWebGLRenderingContext) {
       gl.bindBuffer(gl.ARRAY_BUFFER, strands);
       gl.bufferData(gl.ARRAY_BUFFER, m.strandCoordinates(), gl.STATIC_DRAW);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.vertices), gl.STATIC_DRAW);
+      const vertices = new Float32Array(m.vertices);
+      // Studio fabric supplies its own color. Keep just the baked fold shadow.
+      if (m.fabric) {
+        const { start, shadows } = m.fabric;
+        for (let i = 0; i < shadows.length; i++) {
+          const color = (start + i) * 11 + 6;
+          vertices.fill(shadows[i], color, color + 3);
+        }
+      }
+      gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(m.indices), gl.STATIC_DRAW);
       count = m.indices.length;
       head = m.offset;
@@ -132,6 +153,7 @@ export function renderer(gl: ExpoWebGLRenderingContext) {
       gl.endFrameEXP?.();
     },
     dispose() {
+      gl.deleteTexture(fabric);
       gl.deleteBuffer(arms);
       gl.deleteBuffer(strands);
       gl.deleteBuffer(buffer);

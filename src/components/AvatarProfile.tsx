@@ -1,5 +1,7 @@
 import { useSaveStore } from '@/src/account/AccountProvider';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useRoute } from 'expo-router';
+import { seatOrder } from '@/src/character/roster';
 import { tableCast } from '@/src/character/tableCast';
 
 const previousNames: Record<string, string> = { Dipesh: 'Gaurav', Srijana: 'Sudikshya', Suman: 'Subhash', Hari: 'Sujan', Prakriti: 'Ramita' };
@@ -51,5 +53,12 @@ export function AvatarProvider({ children }: { children: ReactNode }) {
 export function useAvatars() {
   const context = useContext(AvatarContext);
   if (!context) throw new Error('AvatarProvider must wrap game routes.');
-  return context;
+  const route = useRoute();
+  const local = (route.params as {mode?: string} | undefined)?.mode === 'local';
+  const solo = route.name.startsWith('play/') && !local;
+  const order = useMemo(() => seatOrder(avatars, route.key), [route.key]);
+  const avatarForSeat = useCallback((seat: number) =>
+    solo && seat > 0 ? order[(seat - 1) % order.length] : context.avatarForSeat(seat),
+    [solo, order, context.avatarForSeat]);
+  return { ...context, avatarForSeat };
 }
