@@ -1,6 +1,6 @@
 import Svg, { Path, Rect } from 'react-native-svg';
 import { games } from '../data/games';
-import { usePathname, useNavigation, usePreventRemove, useRouter } from 'expo-router';
+import { useLocalSearchParams, usePathname, useNavigation, usePreventRemove, useRouter } from 'expo-router';
 import { useCallback, useLayoutEffect, useState, type ReactNode } from 'react';
 import { BackHandler, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,6 +14,7 @@ export function useGameMenu(active: boolean) {
   const kind = games.find(game => game.slug === slug)?.kind;
   const navigation = useNavigation();
   const router = useRouter();
+  const casino = useLocalSearchParams<{ from?: string }>().from === 'casino';
   const [panel, setPanel] = useState<Panel>();
   const [leaving, setLeaving] = useState(false);
   const close = useCallback(() => setPanel(undefined), []);
@@ -32,7 +33,7 @@ export function useGameMenu(active: boolean) {
     setLeaving(true);
     close();
     disablePrevention();
-    router.dismissTo('/');
+    router.dismissTo(casino ? '/casino' : '/');
   }
 
   const headerLeft = useCallback(() => <HomeButton request={active ? back : undefined} />, [active, back]);
@@ -67,20 +68,20 @@ export function useGameMenu(active: boolean) {
           </Pressable>
           {extras}
         </GameSettings>
-      </SafeAreaView> : <QuitPrompt close={close} confirm={confirm} />}
+      </SafeAreaView> : <QuitPrompt casino={casino} close={close} confirm={confirm} />}
     </Modal>;
   }
 
   return { requestHome: active ? back : undefined, paused: !!panel, close, dialog, tools: <>{headerLeft()}{headerRight()}</> };
 }
 
-function QuitPrompt({ close, confirm }: { close: () => void; confirm: () => void }) {
+function QuitPrompt({ close, confirm, casino }: { casino: boolean; close: () => void; confirm: () => void }) {
   return <View style={s.scrim}>
         <View style={s.prompt} accessibilityViewIsModal>
-          <Text accessibilityRole="header" style={s.title}>Quit and return home?</Text>
+          <Text accessibilityRole="header" style={s.title}>{casino ? 'Return to the casino floor?' : 'Quit and return home?'}</Text>
           <View style={s.row}>
             <Pressable accessibilityRole="button" style={[s.button, s.choice]} onPress={close}><Text style={s.label}>Keep playing</Text></Pressable>
-            <Pressable accessibilityRole="button" style={[s.button, s.choice, s.quit]} onPress={confirm}><Text style={s.label}>Go home</Text></Pressable>
+            <Pressable accessibilityRole="button" style={[s.button, s.choice, s.quit]} onPress={confirm}><Text style={s.label}>{casino ? 'Leave table' : 'Go home'}</Text></Pressable>
           </View>
         </View>
       </View>;
@@ -89,6 +90,7 @@ function QuitPrompt({ close, confirm }: { close: () => void; confirm: () => void
 export function HomeButton({ request }: { request?: () => void }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
+  const casino = useLocalSearchParams<{ from?: string }>().from === 'casino';
   return <>
     <Pressable accessibilityRole="button" accessibilityLabel="Home" onPress={request ?? (() => setOpen(true))}
       style={{ width: 46, height: 46, alignItems: 'center', justifyContent: 'center' }}>
@@ -103,7 +105,7 @@ export function HomeButton({ request }: { request?: () => void }) {
     </Pressable>
     {open && <Modal transparent animationType="fade" onRequestClose={() => setOpen(false)}
       supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}>
-      <QuitPrompt close={() => setOpen(false)} confirm={() => { setOpen(false); router.dismissTo('/'); }} />
+      <QuitPrompt casino={casino} close={() => setOpen(false)} confirm={() => { setOpen(false); router.dismissTo(casino ? '/casino' : '/'); }} />
     </Modal>}
   </>;
 }

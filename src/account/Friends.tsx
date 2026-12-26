@@ -129,6 +129,7 @@ export function Friends() {
                       {(!f.match || f.match.game.result) && button('invite', 'Invite to Chess')}
                     </>
                   )}
+                  <Button label="Visit farm" onPress={()=>router.push({pathname:'/nepville',params:{friend:f.id}})}/>
                   <Button label="Remove" onPress={() => setRemove(f.id)} />
                 </>
               )}

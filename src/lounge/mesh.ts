@@ -23,7 +23,9 @@ export function villageMesh(lightweight=false) {
   function branch(a:V,b:V,r:number,s:number,color:string){
     // Orthogonal cross sections allow the limbs to fork in any direction.
     const dir=b.map((v,i)=>v-a[i]),len=Math.hypot(...dir),axis=dir.map(n=>n/len);
-    const u=[axis[1],-axis[0],0],ul=Math.hypot(...u)||1;for(let i=0;i<3;i++)u[i]/=ul;
+    // A horizontal biyo can lie exactly along Z. Use a different reference
+    // axis there so its cross section never collapses to a line.
+    const u=Math.abs(axis[2])>.9999?[axis[2],0,-axis[0]]:[axis[1],-axis[0],0],ul=Math.hypot(...u)||1;for(let i=0;i<3;i++)u[i]/=ul;
     const v=[axis[1]*u[2]-axis[2]*u[1],axis[2]*u[0]-axis[0]*u[2],axis[0]*u[1]-axis[1]*u[0]];
     const pt=(p:V,rad:number,i:number)=>p.map((n,j)=>n+rad*(Math.cos(i*tau/9)*u[j]+Math.sin(i*tau/9)*v[j])) as V;
     for(let i=0;i<9;i++)quad(pt(a,r,i),pt(a,r,i+1),pt(b,s,i+1),pt(b,s,i),color);
@@ -37,6 +39,6 @@ export function villageMesh(lightweight=false) {
     };
     for(let j=0;j<rows;j++)for(let i=0;i<segments;i++)quad(vertex(j,i),vertex(j,i+1),vertex(j+1,i+1),vertex(j+1,i),col);
   }
-  return {box,branch,crown,tri,quad,vertices:()=>new Float32Array(data)};
+  return {box,branch,crown,tri,quad,get length(){return data.length;},vertices:()=>new Float32Array(data)};
 }
 export type VillageMesh = ReturnType<typeof villageMesh>;

@@ -232,7 +232,7 @@ export default function Football() {
     goal = board.phase === 'goal';
   const menu = useGameMenu(!ended && !error);
   const paused = picking || (!loaded && !failed) || !ready || error || !focused || menu.paused;
-  useCompletedGame('football', true, ended ? { won: board.won } : undefined);
+  useCompletedGame('football', true, ended ? { won: board.won, seconds } : undefined);
   useFocusEffect(
     useCallback(() => {
       focus(true);

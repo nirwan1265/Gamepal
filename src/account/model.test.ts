@@ -14,8 +14,8 @@ describe('player profile', () => {
       wins: 4,
       solo: 4,
       favorite: 'chess',
-      xp: 110,
-      level: 2,
+      xp: 235,
+      level: 3,
       rate: 100,
     });
   });
@@ -27,4 +27,11 @@ describe('player profile', () => {
       'Maya',
     );
   });
+});
+
+it('rewards longer football settings and weights completed games across categories',()=>{
+  const play=(slug:string,seconds?:number)=>totals(recordGame(initialProgress,{slug,seconds,day:'2026-12-25',solo:true,won:false})).xp;
+  expect([90,180,300,420].map(n=>play('football',n))).toEqual([10,15,25,35]);
+  expect(play('call-break')).toBeGreaterThan(play('flash'));
+  expect(play('chess')).toBeGreaterThan(play('table-tennis'));
 });

@@ -1,9 +1,14 @@
+import { elevation, farmers } from './highlands';
+import { fishers } from './pier';
+import { lanePlayers } from './playLane';
 import { busAt, clamp01, swingAt, type Gesture, type Point } from './life';
 import { villageMesh, type V } from './mesh';
 
 type Resident=Point & {y:number;yaw:number;stride:number;slot:number;size:number;gesture?:Gesture};
-export const residentCount=9;
-export function residents(clock:number,rain:number){
+export const laneStart=9;
+export const farmerStart=laneStart+lanePlayers;
+export const residentCount=farmerStart+farmers.length+fishers.length;
+export function residents(clock:number,rain:number,bus=busAt(clock)){
   const people:Resident[]=[];
   function add(slot:number,x:number,z:number,yaw:number,gesture?:Gesture,size=.36,y=0,stride=0){
     people.push({slot,x,z,yaw,gesture,size,y,stride});
@@ -11,7 +16,6 @@ export function residents(clock:number,rain:number){
   add(0,-14.19,16.32,.54,'Tea');
   add(1,-10.1,16.32,-.6,'Tea');
   add(2,-12.2,14,0,'Wave');
-  const bus=busAt(clock);
   for(let i=0;i<2;i++){
     const t=clamp01((bus.time-9.3-i*1.4)/5);
     if(t===0)continue;
@@ -23,7 +27,7 @@ export function residents(clock:number,rain:number){
   const shelter=clamp01(rain);
   for(let i=0;i<4;i++){
     const x=[16.38,17.68,9,20][i], z=[15,15,14,13][i];
-    add(5+i,x+(22+i*.94-x)*shelter,z+(15-z)*shelter,i===0?1.57:i===1?-1.57:0,
+    add(5+i,x+(22+i*.94-x)*shelter,z+(12.99-z)*shelter,i===0?1.57:i===1?-1.57:0,
       shelter>0 && shelter<1?undefined:i<2?'Sit':'Wave',.26,0,shelter>0 && shelter<1?Math.sin(clock*11):0);
   }
   return people;
@@ -33,7 +37,7 @@ export function animalState(){
   return {dog:{x:-7,z:8},fright:Array(9).fill(-10) as number[]};
 }
 
-export function motionMesh(clock:number,dt:number,viewer:Point,state:ReturnType<typeof animalState>,rain:number,tea:boolean){
+export function motionMesh(clock:number,dt:number,viewer:Point,state:ReturnType<typeof animalState>,rain:number,tea:boolean,bus=busAt(clock)){
   const m=villageMesh(true),{box,crown,branch,tri}=m;
   const swing=swingAt(clock);
   box(13,swing.y-.09,swing.z,1.04,.09,.47,'#914928');
@@ -54,8 +58,7 @@ export function motionMesh(clock:number,dt:number,viewer:Point,state:ReturnType<
     box(x,.86,16.79,.14,.17,.14,'#e7d3ae');
     box(x,1.031,16.79,.114,.01,.114,'#94543a');
   }
-  const bus=busAt(clock);
-  if(!bus.open && bus.x>-60 && bus.x<52)box(bus.x+1.3,.56,bus.z+1.23,.92,2.42,.05,'#348a91');
+  if(!bus.open && bus.x>-60 && bus.visible)box(bus.x+1.3,.56,bus.z+1.23,.92,2.42,.05,'#348a91');
   for(let i=0;i<9;i++){
     const bird=i>=4, homeX=bird?2+(i-6)*.57:-8+i*.68,homeZ=bird?5+i%2:9+i%2;
     if(Math.hypot(viewer.x-homeX,viewer.z-homeZ)<2 && clock-state.fright[i]>5)state.fright[i]=clock;
@@ -98,9 +101,9 @@ export function motionMesh(clock:number,dt:number,viewer:Point,state:ReturnType<
   for(let i=0;i<240*rain;i++){
     const x=viewer.x+((i*31.81)%22)-11;
     const z=viewer.z+((i*23.53)%24)-12;
-    const y=8-((clock*8+i*5.39)%8);
+    const y=elevation(z)+8-((clock*8+i*5.39)%8);
     if(y<3 && ((Math.abs(x+12)<3 && Math.abs(z-14)<2) ||
-       (Math.abs(x-23.4)<2.5 && Math.abs(z-15)<1.6)))continue;
+       (Math.abs(x-23.4)<3.65 && Math.abs(z-14.55)<2.09)))continue;
     tri([x,y,z],[x+.016,y,z],[x-.065,y+.34,z+.028],'#d4e6ed');
   }
   return m.vertices();

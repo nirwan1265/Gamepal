@@ -14,7 +14,7 @@ export const circles: Circle[] = (['football','volleyball','table-tennis'] as co
   const count = sport === 'football' ? 6 : sport === 'volleyball' ? 4 : 2;
   const first = nextPlayer;
   nextPlayer += count;
-  return { sport, count, first, x: house.x - 3.15, z: houseFront(house) + 3.25 };
+  return { sport, count, first, x: house.x - 2.55, z: houseFront(house) + 3.42 };
 });
 export const crowdSize = nextPlayer;
 export const tennis = circles.find(c => c.sport === 'table-tennis')!;

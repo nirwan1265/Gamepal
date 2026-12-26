@@ -1,4 +1,5 @@
 // Loopback-only emulator referee. Never accept unsigned emulator tokens on a public host.
+import { newFarm,validFarm } from '../../src/nepville/farm';
 import { createServer } from 'node:http';
 import { randomInt, randomUUID } from 'node:crypto';
 import { initializeApp } from 'firebase-admin/app';
@@ -105,6 +106,15 @@ async function account(uid: string, body: AccountRequest) {
       return {};
     }
     check(!edge.request);
+    if(action==='visitFarm'){
+      const peer=(await tx.get(ids.doc(other))).get('uid');
+      const player=(await tx.get(users.doc(peer))).data() as Player;
+      const saved=JSON.parse(player.data['gamepal.wallet.v1']??'{}').farm??newFarm();
+      check(validFarm(saved),'Farm unavailable.');
+      const {beds,yard,xp,locations,fence,barnLevel}=saved;
+      const plant=(p:{id:number;readyAt:number}|null)=>p&&({id:p.id,readyAt:p.readyAt});
+      return {name:profileName(player.data),farm:{...newFarm(),beds:beds.map(plant),yard:yard.map(plant),xp,locations,fence,barnLevel}};
+    }
     if (action === 'invite') {
       check(!edge.invite && (!edge.match || edge.match.game.result));
       tx.update(link, { invite: me.id });

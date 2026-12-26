@@ -1,3 +1,6 @@
+import { onTrailBridge, lakeRadius, hillside } from './highlands';
+import { onPier } from './pier';
+import { road, overWater, plankHeight } from './east';
 import { bridgeHeight, river } from './life';
 import { stationHeight } from './station';
 import { atTennisTable } from './sportsCircles';
@@ -27,7 +30,10 @@ export function terrainHeight(x: number, z: number) {
   return clamp(Math.ceil((stair.front - z) / stair.tread), 0, stair.count) * stair.rise;
 }
 export function floorHeight(x: number, z: number) {
-  return bridgeHeight(z) + stationHeight(x,z) + terrainHeight(x, z) + platformHeight(x,z) + (porchAt(x, z) ? porch.rise : 0);
+  if(z>=46)return hillside(x,z);
+  if(z>=24 && onTrailBridge(x))return 0;
+  if(onPier(x,z))return .06;
+  return (z>=24 || Math.abs(z-road.z)<road.half?0:plankHeight(x)) + bridgeHeight(z) + stationHeight(x,z) + terrainHeight(x, z) + platformHeight(x,z) + (porchAt(x, z) ? porch.rise : 0);
 }
 
 export function travel(from: GroundPoint, dx: number, dz: number) {
@@ -35,7 +41,9 @@ export function travel(from: GroundPoint, dx: number, dz: number) {
   let bumped = false;
   function attempt(nx:number,nz:number) {
     nx=clamp(nx,bounds.west,bounds.east); nz=clamp(nz,bounds.north,bounds.south);
-    if (nz>river.near && nz<river.far && Math.abs(nx)>river.width/2-.24) return;
+    if (overWater(nx,nz) || (nz>237 && lakeRadius(nx,nz)<1.01)) return;
+    if (nz< -2.17 && nz>terraceEdge && nx>52.1 && nx<65.9) return;
+    if (nz>river.near && nz<river.far && !onTrailBridge(nx) && !onPier(nx,nz) && Math.abs(nx)>river.width/2-.24) return;
     if (Math.hypot(nx-babaSeat.x,nz-babaSeat.z)<.8) return;
     if (onBuilding(nx,nz,.24) || atGathering(nx,nz) || atTennisTable(nx,nz)) return;
     if (Math.hypot(nx-tree.x,nz-tree.z)<tree.radius+.26) { bumped=true; return; }

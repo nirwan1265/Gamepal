@@ -1,6 +1,9 @@
+import { rentalShop } from './cycles';
+import { laneGround } from './playLane';
+import { eastBank, sportsStand } from './east';
 import { riverside } from './riverside';
 import { drawStation } from './station';
-import { bounds, houses, houseDepth, doorway, porch, houseFront, signHeight, shrine, type VillageHouse } from './village';
+import { bounds, houses, houseDepth, doorway, porch, facing, signHeight, shrine, type VillageHouse } from './village';
 import { platform, floorHeight, stair, stairways, terraceEdge, tree } from './terrain';
 import { villageMesh, type V } from './mesh';
 import { dressSports } from './sportsProps';
@@ -13,7 +16,7 @@ export function courtyard() {
   let seed=35409;
   const rand=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
   // Successive rice benches and distant ridges frame the playable court.
-  box(0,-3,-8,220,2,180,'#768c49');
+  box(0,-3,-8,300,2,180,'#768c49');
   for(let k=0;k<12;k++){
     const z=-23-k*1.8;
     for(let i=-12;i<12;i++){
@@ -57,8 +60,8 @@ export function courtyard() {
   // The valley continues around the court when the player turns the camera.
   for(let i=0;i<54;i++){
     const a=i*tau/54,r=66+rand()*11,h=5+rand()*8;
-    const at=(angle:number,radius:number,y:number):V=>[Math.sin(angle)*radius,y,Math.cos(angle)*radius];
-    if(Math.cos(a)<-.7)continue;
+    const at=(angle:number,radius:number,y:number):V=>[Math.sin(angle)*radius*(Math.sin(angle)>0?2:1),y,Math.cos(angle)*radius];
+    if(Math.cos(a)<-.7 || Math.cos(a)>.12)continue;
     const peak=at(a,r,h),foot=at(a,r-9,-1.5);
     tri(at(a-.15,r,-1.5),foot,peak,'#659084');
     tri(foot,at(a+.15,r,-1.5),peak,'#739b8e');
@@ -78,13 +81,20 @@ export function courtyard() {
       }
     }
   }
-  const west = bounds.west-1, east = bounds.east+1;
-  box((east+west)/2,-.27,9.5,east-west+8,.26,29,'#98a364');
+  const west = bounds.west-1, east = 53;
+  box((east+west)/2,-.27,9.5,east-west,.26,29,'#98a364');
+  box(89,-.27,9.5,48,.26,29,'#92AA61');
+  eastBank(mesh);
+  laneGround(mesh);
+  paving(65,110,10.2,7.62,0);
+  paving(48,53,10.2,8,0);
   paving(west,east,8,4.2,0);
-  paving(-11.5,10.5,12,8,0);
+  paving(-11.5,30,12,8,0);
+  paving(9,30,4.2,2.62,0);
+  paving(-20,20,38,33,0);
   paving(-11.5,10.5,4.2,terraceEdge,0);
   const back=bounds.north-1;
-  box((east+west)/2,0,(back+terraceEdge)/2,east-west,stair.count*stair.rise,terraceEdge-back,'#93896e','#b1af79');
+  box((bounds.east+west+1)/2,0,(back+terraceEdge)/2,bounds.east+1-west,stair.count*stair.rise,terraceEdge-back,'#93896e','#b1af79');
   paving(west,east,-5,-9.5,stair.count*stair.rise+.004);
   for(const flight of stairways)for(let i=0;i<stair.count;i++){
     const z=stair.front-(i+.5)*stair.tread,h=(i+1)*stair.rise;
@@ -105,7 +115,10 @@ export function courtyard() {
   }
   function villageHouse(h: VillageHouse) {
     const { x, z, width, style } = h;
-    const y = floorHeight(x, z), front = houseFront(h);
+    const y = floorHeight(x, z), front = z+houseDepth/2;
+    // Mirror the openings and porch together. The gable and roof are symmetric.
+    const worldZ=(local:number)=>z+(local-z)*facing(h);
+    const box:typeof mesh.box=(bx,by,bz,...rest)=>mesh.box(bx,by,worldZ(bz),...rest);
     const plaster = ['#eee4ce', '#d6ad67', '#eee2c4', '#c68963'][style % 4];
     const trim = ['#376f78', '#624b37', '#4d7376', '#6a4331'][style % 4];
     const slate = ['#616372', '#725e56', '#586775', '#74564a'][style % 4];
@@ -152,7 +165,7 @@ export function courtyard() {
     }
     box(x,eaves+rise-.02,z,2*w,.11,.13,'#756d68');
     const canopy=y+3.0, lip=front+porch.depth;
-    quad([x-w,canopy,lip],[x+w,canopy,lip],[x+w,canopy+.32,front-.06],[x-w,canopy+.32,front-.06],slate);
+    quad([x-w,canopy,worldZ(lip)],[x+w,canopy,worldZ(lip)],[x+w,canopy+.32,worldZ(front-.06)],[x-w,canopy+.32,worldZ(front-.06)],slate);
     box(x,canopy-.11,lip,2*w,.14,.14,'#654836');
     // Brass hangers secure the illustrated nameboard to the porch fascia.
     box(x,y+signHeight-.22,lip+.035,2.4,.47,.10,'#71492c');
@@ -161,7 +174,7 @@ export function courtyard() {
       box(x+width*fraction,y+.16,lip-.10,.105,canopy-y-.23,.105,'#79553b');
     }
   }
-  houses.forEach(villageHouse);
+  houses.forEach(h=>h.game.kind==='Outdoor'?sportsStand(mesh,h.x,h.z,h.width,h.game.slug):villageHouse(h));
 
   // A squat white stone chorten on the ridge, with a stepped plinth and gilt spire.
   const sy=floorHeight(shrine.x,shrine.z);
@@ -245,8 +258,7 @@ export function courtyard() {
   }
   for(const table of gatherings)dressTable(mesh,table);
   riverside(mesh);
-  box(23.4,2.15,15,5,.17,3.3,'#984731');
-  for(const x of [21.2,25.6])for(const z of [13.7,16.3])box(x,0,z,.15,2.15,.15,'#63402c');
+  rentalShop(mesh);
   drawStation(mesh);
   dressSports(mesh);
   return mesh.vertices();

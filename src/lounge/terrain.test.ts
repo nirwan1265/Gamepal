@@ -1,7 +1,7 @@
 import { station, stationView, officers } from './station';
 import { atGathering, gatherings, tableTurn } from './gatherings';
 import { games } from '../data/games';
-import { houses, houseFront, enteredHouse, porch, doorway } from './village';
+import { facing, houses, houseFront, enteredHouse, porch, doorway } from './village';
 import { expect, it } from 'vitest';
 import { freeSpot, moveWalkers, avatarDiameter } from './walking';
 import { platform, floorHeight, stair, travel, tree } from './terrain';
@@ -23,20 +23,20 @@ it('places every catalog game at a distinct house with a reachable front lane', 
   expect(houses.map(h => h.game.slug).sort()).toEqual(games.map(g => g.slug).sort());
   expect(new Set(houses.map(h => [h.x,h.z].join(','))).size).toBe(games.length);
   for(const h of houses){
-    const lane = h.z + 5.7;
-    // The upper lane is reached by the main staircase. Both streets run east-west.
+    const dir=facing(h), lane = h.z + dir*5.7;
+    // Approach Board Garden from the bridge and the upper street from the stairs.
     const street = h.game.kind === 'Card' ? -4.2 : 8.9;
-    let p = travel({x:5,z:5.8},0,street-5.8);
+    let p = h.game.kind==='Board' ? travel({x:0,z:20},0,13.5) : travel({x:5,z:5.8},0,street-5.8);
     p = travel(p,h.x-p.x,0);
     p = travel(p,0,lane-p.z);
     expect(p.x).toBeCloseTo(h.x);
     expect(p.z).toBeCloseTo(lane);
-    const inside = travel(p,0,-6);
+    const inside = travel(p,0,-6*dir);
     expect(enteredHouse(h.x,p.z,inside.z)).toBe(h);
-    expect(inside.z).toBeGreaterThan(houseFront(h)-doorway.recess);
+    expect((inside.z-houseFront(h))*dir).toBeGreaterThan(-doorway.recess);
     expect(enteredHouse(h.x,inside.z,p.z)).toBeUndefined();
-    const besideDoor = travel({x:h.x+1.6,z:lane},0,-6);
-    expect(besideDoor.z).toBeGreaterThan(houseFront(h));
+    const besideDoor = travel({x:h.x+1.6,z:lane},0,-6*dir);
+    expect((besideDoor.z-houseFront(h))*dir).toBeGreaterThan(0);
     expect(floorHeight(besideDoor.x,besideDoor.z)-floorHeight(p.x,p.z)).toBeCloseTo(porch.rise);
   }
 });
@@ -82,9 +82,9 @@ it('reaches the brick platform from the square and blocks the tall front wall',(
   expect(travel({x:tree.x-1,z:front+1},0,-2).z).toBeGreaterThanOrEqual(front);
 });
 
-it('reaches the station steps from Table Tennis and can pass the van on grass',()=>{
-  const tennis=houses.find(h=>h.game.slug==='table-tennis')!;
-  const lawn=travel({x:tennis.x,z:tennis.z+9.4},0,6);
+it('reaches the station steps from the Chungi lane and can pass the van on grass',()=>{
+  const laneStart={x:-38,z:11.4};
+  const lawn=travel(laneStart,0,6);
   const pastVan=travel(lawn,station.x-lawn.x,0);
   expect(pastVan.x).toBeCloseTo(station.x);
   expect(travel(pastVan,0,-8).z).toBeGreaterThan(station.z+8);

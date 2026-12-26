@@ -2,6 +2,130 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-25T11:28:53-05:00 — Codex
+
+- Added the walkable Fishing pier opposite Volleyball, rod and basket fishers, paid 10-second rod casts and free 60-second spear rounds. See src/lounge/fishing.ts and docs/GAME_RULES.md for local odds and scoring. Pending casts persist in the play wallet.
+- Typecheck, 705 tests and web export passed. Checked the pier, rod settlement and a complete spear round in landscape Chrome. Next, check timing, fish hit areas and frame rate on physical phones.
+
+### 2026-12-25T10:50:06-05:00 — Codex
+
+- Chautari street v2 adds first-person Dandi Biyo flicks and local two-player distance duels, a longer Guchha lane and two-thumb Chungi with tire loops and lateral recovery. The versioned records are separate from v1. Triple lanterns line the village streets.
+- Typecheck, 700 tests and web export passed. Checked all three in landscape Chrome, including the Dandi Biyo handoff. Next, playtest simultaneous movement and kick timing on physical phones.
+
+### 2026-12-25T09:43:10-05:00 — Codex
+
+- Chautari now opens facing Clothing, Jewellery and Sports shop on the square. Market shortcuts lead Places. All five Board Garden houses and tables face the suspension bridge on the far bank.
+- Typecheck, 696 tests and web export passed. Checked desktop and phone-sized Chrome views and walked into the Sports shop and Ludo. Next, check sign readability and touch targets on physical phones.
+
+### 2026-12-25T09:30:46-05:00 — Codex
+
+- Chautari’s west lane hosts Dandi Biyo, Guchha and Chungi as walk-up challenges with device-local records. See src/lounge/challenges.ts and docs/GAME_RULES.md for the arcade targets. The three sports now use stadium entrances across Falls bridge to the east.
+- Typecheck, 695 tests and web export passed. Played all three in Chrome, checked scores after reload and inspected the new grounds. Tested the final gold strike window in Vitest. Next, tune touch timing and flick sensitivity on physical phones.
+
+### 2026-12-25T09:09:30-05:00 — Codex
+
+- Chautari trials Himalayan Dusk with floating profile and game controls, temporary movement tips, local speech bubbles and full-height right-side chat. Hiding chat restores the full village with an unread badge. On narrow screens chat covers the village.
+- Typecheck, 689 tests and web export passed. Checked chat, sending and collapsing in Chrome at desktop and phone sizes. Next, test keyboard clearance on physical phones and review the palette before broader use.
+
+### 2026-12-24T23:49:15-05:00 — Codex
+
+- Chautari adds tea gifts, bus passengers, animals, weather and lighting, playground activities, daily Baba blessings, emotes and selfie previews, shops, a river crossing and police patrols. Guests remain local. The bus is scenery and sports powers remain unlocked.
+- Typecheck, 689 tests and web export passed. Checked the bridge, shops, bus, tea, blessing, swing and selfie preview in Chrome. Next, test performance and camera capture on physical phones. Inter-village travel remains open.
+
+### 2026-12-24T23:08:52-05:00 — Codex
+
+- Added a police station exterior beyond Table Tennis, five officers, a parked van and walkable grass. The village directory offers a shortcut. Station layout and collisions live in src/lounge/station.ts.
+- Verified the directory view in landscape Chrome, typecheck, 686 tests and web export. Next, check the walk from the sports lane on a phone.
+
+### 2026-12-24T22:57:44-05:00 — Codex
+
+- Rebuilt the tree platform in brick with a short east stair. Bishnu now has modeled crossed legs, bare feet and hands resting in his lap.
+- Checked the scene in landscape Chrome. Typecheck, 685 tests and web export passed. Next, check the stair approach and pose on a phone.
+
+### 2026-12-24T22:54:00-05:00 — Codex
+
+- The central tree now has three walkable stone tiers. Bishnu occupies a fixed cross-legged seat in the shade and is excluded from the wandering guest pool.
+- Typecheck, 684 tests and the web export passed. Checked the tree from the starting square in landscape Chrome. Physical-phone framing remains to playtest.
+
+### 2026-12-24T22:19:49-05:00 — Codex
+
+- Renamed the village Chautari. Every card, board and sports gathering draws distinct outfits per visit. The sports houses host a five-on-one rondo with shoe goalposts, a four-person volleyball circle with missed-ball retrieval, and a two-player table tennis rally. Shared choreography lives in `src/lounge/sportsCircles.ts`.
+- Typecheck, all 684 tests and the web export passed. Visited all three houses in landscape Chrome. Next, check crowd rendering speed and ball visibility on a physical phone.
+
+### 2026-12-24T22:07:46-05:00 — Codex
+
+- Fourteen card and board houses have ambient 3D games outside. Studio-randomized locals sit or stand, take turns and celebrate. gatherings.ts sets seating and movement clearance, and tabletop.ts builds the boards, cards and pieces. These scenes run independently of playable matches.
+- Verified typecheck, 680 tests and web export. Visited Ludo, Carrom and Marriage in desktop Chrome. Next, check crowd rendering speed and readability on physical phones.
+
+### 2026-12-24T21:37:23-05:00 — Codex
+
+- The app opens in Valley Lounge. Game list opens the catalog. Illustrated porch signs host invitations and walking through a doorway opens the game menu. Larger houses use raised porches for avatar footing. Movement uses the football sprint stick and shared player contact solver.
+- Verified typecheck, 679 tests and web export. In desktop Chrome opened the catalog, hosted from the Football sign, sprinted into its options menu and returned to the porch. Next, playtest analog sprint and doorway clearance on physical phones.
+
+### 2026-12-24T21:19:27-05:00 — Codex
+
+- All 17 games have permanent houses on three streets in the expanded Valley Lounge. Marriage faces the starting square. Find a game house visits the selected porch. Locations, building footprints and districts live in src/lounge/village.ts. The upper terrace includes a small chorten and three stairways.
+- Verified typecheck, 678 tests, web export, and desktop Chrome travel and host prompts for Marriage, Chess and Football. Next, playtest street navigation and house labels on phones.
+
+### 2026-12-24T21:13:15-05:00 — Codex
+
+- Valley Lounge now renders a walkable 3D courtyard. The shared stick, WASD/arrows and ground taps move the studio avatar. Drag to turn the camera. The terrace stairs, retaining wall and leaf-shedding tree use the terrain in src/lounge/terrain.ts.
+- Verified typecheck, 677 tests and web export. In desktop Chrome, walked into the tree, confirmed falling leaves, climbed to the upper terrace and turned the camera. Next, check two-thumb controls and frame pacing on physical phones.
+
+### 2026-12-24T20:41:16-05:00 — Codex
+
+- The catalog opens Valley Lounge at /lounge. All 17 doors offer local invitations. Simulated cast members join the party, and a full party opens solo game setup with guest IDs and seat count. Lounge chat is device-local and lasts for the visit.
+- Typecheck, 675 tests and web export passed. Verified hosting Chess through chat and accepting a Volleyball invitation at a host in landscape Chrome. Next, check walking, reading chat and selecting doors on a phone.
+
+### 2026-12-24T20:15:09-05:00 — Codex
+
+- Sports and Carrom use elapsed time across tab switches and mobile suspension. Card and board games schedule computer turns against deadlines. Hidden tables can settle card transfers and board moves without drawing their animations. Human choices still require input.
+- Typecheck, 673 tests and web export passed. The clock test covers suspension, bounded catch-up and cancellation. Next, playtest app switching on physical phones.
+
+### 2026-12-24T19:41:42-05:00 — Codex
+
+- Reshaped the topi with two low points and a recessed, shaded lengthwise fold. Refreshed hat thumbnails and cast portraits.
+- Typecheck, 672 tests and web export passed. Inspected front, side and elevated model renders. Next, check the crease on a physical phone.
+
+### 2026-12-24T19:39:49-05:00 — Codex
+
+- Added three Dhaka topi designs to Gear → Hats and updated the cast and picker portraits. The folded mesh uses woven textures in the studio and vertex colors in sports. Plain Topi remains available.
+- Typecheck, 671 tests and web export passed. Checked selection and rotation in Chrome. Next, check fabric detail on phones during sports.
+
+### 2026-12-24T19:28:01-05:00 — Codex
+
+- Expanded the cast to 16 with nine new portraits and matching outfits. Solo cards, boards and sports randomize computer seats outside the simulation. Football draws distinct players across both teams.
+- Typecheck, 670 tests and web export passed. Checked Football, Marriage and two solo Ludo lineups in landscape Chrome. Next, check costume detail and team visibility on physical phones.
+
+### 2026-12-24T17:46:02-05:00 — Codex
+
+- Football v24 adds tighter corner marking and defensive headers on high crosses. Timed Tackle (D) extends clearance reach and distance.
+- Typecheck, 668 tests and web export passed. Next, check the timing cue and jump animation on phones.
+
+### 2026-12-24T12:16:23-05:00 — Codex
+
+- Football v23 adds Slide distance and Shot power, labels Pace and Finishing as Speed and Shot accuracy, and applies Speed to supporting runs. Existing profiles retain levels.
+- Typecheck, 665 tests and web export passed. Next, playtest high-level slide distances and shot speeds on phones.
+
+### 2026-12-24T11:20:48-05:00 — Codex
+
+- Football v22 gives defense and pass 25 seconds each. Shot shares a 30-second timer with special finishes from Shoot for each team. Boosts inherit the equipped direction’s timer.
+- Typecheck, 664 tests and web export passed. Next, playtest the longer waits in 90-second matches.
+
+### 2026-12-24T11:09:16-05:00 — Codex
+
+- Football v21 replaces pickups and the top Skills button with a saved Power picker. Swipe left, up or right (Q/W/E) for defense, pass or shot. All 22 choices are unlocked with independent 10 or 15 second timers per direction. Updated the illustrated guide.
+- Typecheck, 662 tests and web export passed. Checked the picker, E, Tornado swipe and countdown in landscape Chrome. Next, test two-thumb gestures on phones. Shop pricing remains open.
+
+### 2026-12-24T10:54:02-05:00 — Codex
+
+- Football v20 adds three rotating boxes, two team slots (W/X), 22 weighted items, computer item use and animated effects. Skills moves to F. See docs/FOOTBALL_RULESET.md.
+- Typecheck, 660 tests and web export passed. Checked pickups and both joystick layouts in phone-sized Chrome. Next, playtest item frequency, touch aiming and effect readability on physical phones.
+
+### 2026-12-24T09:35:00-05:00 — Codex
+
+- All 17 menus have a separate picture tutorial with real gameplay screenshots, focus boxes and tap-to-zoom. Marriage and Flash include worked card examples. Verified typecheck, 634 tests, web export and Marriage navigation in phone-sized Chrome. Next, check readability on physical phones.
+
 ### 2026-12-24T08:59:00-05:00 — Codex
 
 - How to play in each of the 17 game menus now opens a self-paced tutorial with sample controls, outcomes and access to the full rules. Football reuses its live action icons. Typecheck, 634 tests and web export passed. Next, playtest the walkthrough with a first-time player on a phone.

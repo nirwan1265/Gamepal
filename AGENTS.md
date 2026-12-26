@@ -83,101 +83,97 @@ Game-rule claims need a link in `docs/GAME_RULES.md`. Prefer established rules a
 
 ## Handoff log
 
-### 2026-12-24T23:49:15-05:00 — Codex
+### 2026-12-26T01:03:40-05:00 — Codex
 
-- Chautari adds tea gifts, bus passengers, animals, weather and lighting, playground activities, daily Baba blessings, emotes and selfie previews, shops, a river crossing and police patrols. Guests remain local. The bus is scenery and sports powers remain unlocked.
-- Typecheck, 689 tests and web export passed. Checked the bridge, shops, bus, tea, blessing, swing and selfie preview in Chrome. Next, test performance and camera capture on physical phones. Inter-village travel remains open.
+- Soltini uses a nested stack in app/casino for full-screen games and a per-visit practice balance. Five slot themes have illustrated reels, a draggable lever, Spin, payouts and winning-line highlights. Tables use full-screen felt, chips and game-specific controls. The walkable floor adds a fountain, glass flowers, arched galleries, curved slot banks, side salons and a floor plan on larger screens.
+- Typecheck, 757 tests and web export passed. Verified all 128 destinations by path search. Checked short and full pulls, payout carryover, table games, Marriage return and landscape layouts in Chrome. House payouts remain provisional. Next, test lever feel and GL performance on phones.
 
-### 2026-12-24T23:08:52-05:00 — Codex
+### 2026-12-26T00:39:47-05:00 — Codex
 
-- Added a police station exterior beyond Table Tennis, five officers, a parked van and walkable grass. The village directory offers a shortcut. Station layout and collisions live in src/lounge/station.ts.
-- Verified the directory view in landscape Chrome, typecheck, 686 tests and web export. Next, check the walk from the sports lane on a phone.
+- Chautari buses offer a Soltini stop. Kathmandu links both bus stops, guides walkers and riders to Soltini, and opens the floor at the door or through Enter casino. Chautari, Kathmandu and the casino share the profile, coin and cash balances and header shortcuts. Kathmandu reuses the six-hour rentals and excludes riding from walking totals. Stairs and casino entry dismount the rider.
+- Verified typecheck, 755 tests and web export. Checked both bus routes, manual door entry, Royal Enfield travel, exiting and remounting without a second charge, and a small landscape layout in Chrome. Next, check riding and touch controls on phones.
 
-### 2026-12-24T22:57:44-05:00 — Codex
+### 2026-12-26T00:20:16-05:00 — Codex
 
-- Rebuilt the tree platform in brick with a short east stair. Bishnu now has modeled crossed legs, bare feet and hands resting in his lap.
-- Checked the scene in landscape Chrome. Typecheck, 685 tests and web export passed. Next, check the stair approach and pose on a phone.
+- Soltini Casino on Durbar Marg opens a separate walkable floor with 30 slots, six terminals, 91 numbered tables, roaming servers and Sky Bar. Each Gamepal card game has five tables that open existing solo play. The new arcade games share 500 local practice chips per visit, separate from the wallet. See src/casino and docs/GAME_RULES.md.
+- Typecheck, 753 tests and web export passed. Checked hotel entry and exit, slot spin, roulette, blackjack, Marriage return, drinks and a narrow landscape layout in Chrome. House payouts remain provisional. Next, check crowd performance and touch targets on physical phones.
 
-### 2026-12-24T22:54:00-05:00 — Codex
+### 2026-12-25T23:55:41-05:00 — Codex
 
-- The central tree now has three walkable stone tiers. Bishnu occupies a fixed cross-legged seat in the shade and is excluded from the wandering guest pool.
-- Typecheck, 684 tests and the web export passed. Checked the tree from the starting square in landscape Chrome. Physical-phone framing remains to playtest.
+- Extended Durbar Marg to 160 m between King Mahendra’s roundabout and the palace gate. Eight new destinations in src/kathmandu/retail.ts have display exteriors. The shopping street has black marble paving and tree boxes, arched median fencing, and open zebra crossings.
+- Typecheck, 744 tests and web export passed. Checked guided walks, both malls, the café guitar, day and night lighting, and the scrolling directory at phone width in Chrome. Next, check frame pacing on physical phones. Store interiors and purchases remain deferred.
 
-### 2026-12-24T22:19:49-05:00 — Codex
+### 2026-12-25T23:38:46-05:00 — Codex
 
-- Renamed the village Chautari. Every card, board and sports gathering draws distinct outfits per visit. The sports houses host a five-on-one rondo with shoe goalposts, a four-person volleyball circle with missed-ball retrieval, and a two-player table tennis rally. Shared choreography lives in `src/lounge/sportsCircles.ts`.
-- Typecheck, all 684 tests and the web export passed. Visited all three houses in landscape Chrome. Next, check crowd rendering speed and ball visibility on a physical phone.
+- Kathmandu now connects Swayambhu to King Mahendra’s roundabout, Durbar Marg, Narayanhiti gardens and Soltini’s pool courtyard. Walking routes and collision boundaries live in `src/kathmandu/avenue.ts`. The four Gamepal boutiques and casino are display exteriors. Purchases and casino gameplay remain deferred.
+- Typecheck, 742 tests and web export passed. Checked the guided run, statue, night lighting, clothing and shoe displays, hotel courtyard and palace garden in desktop Chrome. Next, verify rendering speed and touch navigation on phones.
 
-### 2026-12-24T22:07:46-05:00 — Codex
+### 2026-12-25T19:34:09-05:00 — Codex
 
-- Fourteen card and board houses have ambient 3D games outside. Studio-randomized locals sit or stand, take turns and celebrate. gatherings.ts sets seating and movement clearance, and tabletop.ts builds the boards, cards and pieces. These scenes run independently of playable matches.
-- Verified typecheck, 680 tests and web export. Visited Ludo, Carrom and Marriage in desktop Chrome. Next, check crowd rendering speed and readability on physical phones.
+- Kathmandu opens by bus from Chautari and Nepville. Swayambhunath has a walkable eastern approach with 365 steps, an optional guided climb and descent, a clockwise path with proximity-driven wheels, and a rotating hilltop view. The surrounding skyline is scenery. Site references include the [Nepal Tourism Board](https://ntb.gov.np/swayambhunath) and [eastern stair guide](https://www.thelongestwayhome.com/travel-guides/nepal/swayambhunath-monkey-temple.html).
+- Typecheck, 737 tests and web export passed. Checked both bus connections, the stairs, hilltop view and wheel circuit in Chrome. Next, test frame pacing and joystick control on physical phones.
 
-### 2026-12-24T21:37:23-05:00 — Codex
+### 2026-12-25T18:53:00-05:00 — Codex
 
-- The app opens in Valley Lounge. Game list opens the catalog. Illustrated porch signs host invitations and walking through a doorway opens the game menu. Larger houses use raised porches for avatar footing. Movement uses the football sprint stick and shared player contact solver.
-- Verified typecheck, 679 tests and web export. In desktop Chrome opened the catalog, hosted from the Football sign, sprinted into its options menu and returned to the porch. Next, playtest analog sprint and doorway clearance on physical phones.
+- Starting a race at the stables opens the separate two-lap Highland Derby oval with three local opponents, inside jumps, outside bypasses, earned bursts and a device-local best ghost.
+- Verified typecheck, engine tests and Expo web export. Touch controls and difficulty need phone playtesting.
 
-### 2026-12-24T21:19:27-05:00 — Codex
+### 2026-12-25T18:28:56-05:00 — Codex
 
-- All 17 games have permanent houses on three streets in the expanded Valley Lounge. Marriage faces the starting square. Find a game house visits the selected porch. Locations, building footprints and districts live in src/lounge/village.ts. The upper terrace includes a small chorten and three stairways.
-- Verified typecheck, 678 tests, web export, and desktop Chrome travel and host prompts for Marriage, Chess and Football. Next, playtest street navigation and house labels on phones.
+- The falls descend from a snowy mountain stream into the river. Three horses idle in separate roofed stalls beside the starting gate.
+- Checked both scenes in Chrome. Typecheck, 733 tests and web export passed. The circuit design awaits owner feedback.
 
-### 2026-12-24T21:13:15-05:00 — Codex
+### 2026-12-25T18:18:49-05:00 — Codex
 
-- Valley Lounge now renders a walkable 3D courtyard. The shared stick, WASD/arrows and ground taps move the studio avatar. Drag to turn the camera. The terrace stairs, retaining wall and leaf-shedding tree use the terrain in src/lounge/terrain.ts.
-- Verified typecheck, 677 tests and web export. In desktop Chrome, walked into the tree, confirmed falling leaves, climbed to the upper terrace and turned the camera. Next, check two-thumb controls and frame pacing on physical phones.
+- Chungi uses single swipes through randomized concentric rings while the character juggles automatically. Targets shrink and expire sooner with each point. Typecheck, 733 tests and web export passed. Verified a mouse swipe, the next target, timeout and saved score in Chrome. Next, playtest touch difficulty on phones.
 
-### 2026-12-24T20:41:16-05:00 — Codex
+### 2026-12-25T18:09:30-05:00 — Codex
 
-- The catalog opens Valley Lounge at /lounge. All 17 doors offer local invitations. Simulated cast members join the party, and a full party opens solo game setup with guest IDs and seat count. Lounge chat is device-local and lasts for the visit.
-- Typecheck, 675 tests and web export passed. Verified hosting Chess through chat and accepting a Volleyball invitation at a host in landscape Chrome. Next, check walking, reading chat and selecting doors on a phone.
+- The Nepville bus uses two lanes beyond the west fence and turns back toward the tunnel. Soil patches are 25% narrower and shorter. The bottom panels use model thumbnails for fences and two processing buildings. The grinder accepts wheat and rice. Fence purchases persist. Typecheck, 732 tests and web export passed. Checked the road, zoom, fence purchase and building panel in Chrome. Next, playtest on phones.
 
-### 2026-12-24T20:15:09-05:00 — Codex
+### 2026-12-25T17:33:58-05:00 — Codex
 
-- Sports and Carrom use elapsed time across tab switches and mobile suspension. Card and board games schedule computer turns against deadlines. Hidden tables can settle card transfers and board moves without drawing their animations. Human choices still require input.
-- Typecheck, 673 tests and web export passed. The clock test covers suspension, bounded catch-up and cancellation. Next, playtest app switching on physical phones.
+- Nepville soil patches join at the edges. Tapping soil opens planting. The farm has selectable fences, three processors, four storage house tiers and a bus stop. Profiles open farms and the local account pilot supports read-only visits between accepted friends. Checked planting, fences, mills, upgrading and the bus return in Chrome. Typecheck, 731 tests and web export passed. Next, exercise friend visits with two emulator accounts and playtest on phones.
 
-### 2026-12-24T19:41:42-05:00 — Codex
+### 2026-12-25T16:46:18-05:00 — Codex
 
-- Reshaped the topi with two low points and a recessed, shaded lengthwise fold. Refreshed hat thumbnails and cast portraits.
-- Typecheck, 672 tests and web export passed. Inspected front, side and elevated model renders. Next, check the crease on a physical phone.
+- Nepville stores individual bed sites, routes farmers through aisles, and opens more land at levels 5, 15 and 30. Level 10 opens the fishing bank. Existing saves retain their bed order. Typecheck, 731 tests and web export passed. Verified boarding and individual placement in Chrome. Next, playtest dragging on a phone.
 
-### 2026-12-24T19:39:49-05:00 — Codex
+### 2026-12-25T16:21:59-05:00 — Codex
 
-- Added three Dhaka topi designs to Gear → Hats and updated the cast and picker portraits. The folded mesh uses woven textures in the studio and vertex colors in sports. Plain Topi remains available.
-- Typecheck, 671 tests and web export passed. Checked selection and rotation in Chrome. Next, check fabric detail on phones during sports.
+- Nepville travel now uses the Chautari bus stop. The bus waits during boarding and destination selection. The village lighting cycle has ten daylight minutes and two nighttime minutes. The station sign reads Police. Typecheck, 730 tests and web export passed. Next, playtest boarding on a phone.
 
-### 2026-12-24T19:28:01-05:00 — Codex
+### 2026-12-25T16:01:53-05:00 — Codex
 
-- Expanded the cast to 16 with nine new portraits and matching outfits. Solo cards, boards and sports randomize computer seats outside the simulation. Football draws distinct players across both teams.
-- Typecheck, 670 tests and web export passed. Checked Football, Marriage and two solo Ludo lineups in landscape Chrome. Next, check costume detail and team visibility on physical phones.
+- Replaced Nepville’s painted field with a walkable Expo GL farm. Chautari and Nepville share worldVertex.ts, the character rig and livestock models. All 25 crops grow in the soil through four stages derived from existing harvest deadlines. See src/nepville/plot.ts for bed positions, camera and picking.
+- Typecheck, 730 tests and web export passed. Verified planting, all four stages, harvest, sale, zoom, walking and 25-bed expansion in Chrome. Next, check frame rate and touch targeting on physical phones. Growth timing remains open to tuning.
 
-### 2026-12-24T17:46:02-05:00 — Codex
+### 2026-12-25T15:49:06-05:00 — Codex
 
-- Football v24 adds tighter corner marking and defensive headers on high crosses. Timed Tackle (D) extends clearance reach and distance.
-- Typecheck, 668 tests and web export passed. Next, check the timing cue and jump animation on phones.
+- The western road beside the police station and Places open Nepville. Each local wallet saves its expandable farm, stock, timers and XP. The farm adds 25 crops, four fruit trees, four animals and seven recipes. See [rules](docs/GAME_RULES.md) and [art](docs/NEPVILLE_ART.md). Cow, goat and yak pastures have larger sloping pens. Uphill travel slows walkers and riders. The fishing tail rotates around an inline SVG pivot.
+- Typecheck, 726 tests and web export passed. Checked rod fishing, the gate on foot, pastures, planting, sales, returning, livestock and full expansion in Chrome. Next, test touch and sprite performance on physical phones and tune prices and timers after playtesting. Farms remain local.
 
-### 2026-12-24T12:16:23-05:00 — Codex
+### 2026-12-25T14:43:15-05:00 — Codex
 
-- Football v23 adds Slide distance and Shot power, labels Pace and Finishing as Speed and Shot accuracy, and applies Speed to supporting runs. Existing profiles retain levels.
-- Typecheck, 665 tests and web export passed. Next, playtest high-level slide distances and shot speeds on phones.
+- Expanded Chautari to five times its previous bounding area with two farm bridges, nine Highland stops, working fields, herds, a temple, a sandstone pass and a lake picnic. Free riding and the two-opponent sprint start at Horse race. See src/lounge/highlands.ts, gallop.ts and docs/GAME_RULES.md.
+- Typecheck, 718 tests and web export passed. Checked the stops, picnic, riding, race results, replay and exit in landscape Chrome. The picnic basket lasts one visit. Race bests are device-local. Next, test frame pacing and hurdle timing on physical phones.
 
-### 2026-12-24T11:20:48-05:00 — Codex
+### 2026-12-25T12:25:09-05:00 — Codex
 
-- Football v22 gives defense and pass 25 seconds each. Shot shares a 30-second timer with special finishes from Shoot for each team. Boosts inherit the equipped direction’s timer.
-- Typecheck, 664 tests and web export passed. Next, playtest the longer waits in 90-second matches.
+- Replaced the roadside shelter with a covered cycle rental stand. One six-hour rental per wallet, three bicycles and two motorbikes. The cycle shortcut mounts or dismounts and riding is excluded from walking totals. See src/lounge/rentals.ts and cycles.ts.
+- Typecheck, 714 tests and web export passed. Tried Royal Enfield and mountain bike rentals, movement, dismount and reload in landscape Chrome. Next, check thumb steering and wheel clearance on phones. Racing is deferred.
 
-### 2026-12-24T11:09:16-05:00 — Codex
+### 2026-12-25T12:07:13-05:00 — Codex
 
-- Football v21 replaces pickups and the top Skills button with a saved Power picker. Swipe left, up or right (Q/W/E) for defense, pass or shot. All 22 choices are unlocked with independent 10 or 15 second timers per direction. Updated the illustrated guide.
-- Typecheck, 662 tests and web export passed. Checked the picker, E, Tornado swipe and countdown in landscape Chrome. Next, test two-thumb gestures on phones. Shop pricing remains open.
+- Added pier zebra stripes and independent bus timing. The driver brakes for walkers, waits with periodic horn cues and resumes when clear. Fishing SVGs now use standard scale transforms on web and native.
+- Typecheck, 711 tests and web export passed. Verified the stop, visible horn cue, departure and rod SVG attributes in a Chrome fixture. Next, listen to horn volume and check braking on phones.
 
-### 2026-12-24T10:54:02-05:00 — Codex
+### 2026-12-25T11:57:42-05:00 — Codex
 
-- Football v20 adds three rotating boxes, two team slots (W/X), 22 weighted items, computer item use and animated effects. Skills moves to F. See docs/FOOTBALL_RULESET.md.
-- Typecheck, 660 tests and web export passed. Checked pickups and both joystick layouts in phone-sized Chrome. Next, playtest item frequency, touch aiming and effect readability on physical phones.
+- Added a 16-variety rod and spear collection, featured catch, full-body profile, ranked game categories, weighted XP, start tracking, walking distance and local simulated friends. Real friend requests remain in the account pilot. The bus crosses a walkable road bridge to a hillside tunnel. Lanterns cast warm pools of light at night.
+- Typecheck, 709 tests and web export passed. Inspected profiles, filters, adding a villager and the bridge in Chrome, including a fixed-night preview. Older saves lack exact start dates and finished fishing history. Next, check profile layout and lamp performance on phones.
 
-### 2026-12-24T09:35:00-05:00 — Codex
+### 2026-12-25T11:37:52-05:00 — Codex
 
-- All 17 menus have a separate picture tutorial with real gameplay screenshots, focus boxes and tap-to-zoom. Marriage and Flash include worked card examples. Verified typecheck, 634 tests, web export and Marriage navigation in phone-sized Chrome. Next, check readability on physical phones.
+- Rod fishing v2 charges five play coins for five minutes. Flick up at bubbles, then down on a bite. Silver and gold pay 5 and 25. Wallet saves the session, five-second cooldown and winnings. See docs/GAME_RULES.md.
+- Typecheck, 706 tests and web export passed. Checked casting and reeling for a five-coin payout in landscape Chrome. Next, tune flick distance and rare fish timing on physical phones.

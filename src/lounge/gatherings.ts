@@ -1,4 +1,4 @@
-import { houseFront, houses } from './village';
+import { facing, houseFront, houses } from './village';
 
 export type Gathering = typeof gatherings[number];
 export const boardColors = ['#d84c42','#368654','#f7bd38','#427ec1'];
@@ -8,7 +8,7 @@ let nextSeat = 0;
 export const gatherings = houses.filter(h => h.game.kind !== 'Outdoor').map((h,index) => {
   const slug=h.game.slug;
   const count=fourSeats.has(slug)?4:h.game.kind==='Card'?3:2;
-  const x=h.x-h.width*.36, z=houseFront(h)+2.75;
+  const x=h.x-h.width*.36, z=houseFront(h)+facing(h)*2.75;
   const seats=Array.from({length:count},(_,i)=>{
     const angle=count===2?i*Math.PI:count===3?(.5+i*2/3)*Math.PI:(.25+i*.5)*Math.PI;
     const dx=Math.cos(angle), dz=Math.sin(angle);

@@ -1,10 +1,17 @@
 import { starter, readTraining, skillKeys, reward, type Training } from './training';
 import { games } from '../data/games';
 
-export type Result = { won: boolean; change?: number; wagered?: number };
+export type Result = { won: boolean; seconds?: number; change?: number; wagered?: number };
 export type Completion = Result & { slug: string; solo: boolean; day: string };
 export const emptyStats = { played: 0, solo: 0, wins: 0, spent: 0, net: 0, wagered: 0 };
 export type Progress = {
+  started?: string;
+  estimatedStart?: boolean;
+  metres?: number;
+  spearBook?: import('../lounge/fishing').CatchBook;
+  villageFriends?: string[];
+  featuredFish?: number;
+  timeXP?: number;
   training: Training;
   creditedStars?: number;
   stats: Record<string, typeof emptyStats>;
@@ -20,7 +27,7 @@ export function localDay(date = new Date()) {
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()].join('-');
 }
 
-export function recordGame(state: Progress, { slug, solo, won, day, change = 0, wagered = 0 }: Completion): Progress {
+export function recordGame(state: Progress, { slug, solo, won, day, seconds, change = 0, wagered = 0 }: Completion): Progress {
   const old = state.stats[slug] ?? emptyStats;
   const today = state.day === day ? state.today : {};
   const week = weekStart(day);
@@ -36,6 +43,7 @@ export function recordGame(state: Progress, { slug, solo, won, day, change = 0, 
   const sports = solo && (slug === 'volleyball' || slug === 'table-tennis' || slug === 'football');
   const next = {
     ...state,
+    timeXP: (state.timeXP??0) + (slug==='football' ? footballBonus(seconds) : 0),
     training: sports ? { ...state.training, stars: state.training.stars + reward(won) } : state.training,
     day, today: { ...today, [slug]: (today[slug] ?? 0) + 1 },
     week, weekly: { ...weekly, [slug]: (weekly[slug] ?? 0) + 1 },
@@ -99,4 +107,16 @@ export function creditStars(state: Progress, purchased: number): Progress {
   const delta = purchased - (state.creditedStars ?? 0);
   if (delta <= 0) return state;
   return { ...state, creditedStars: purchased, training: { ...state.training, stars: state.training.stars + delta } };
+}
+
+// Chautari XP v1, based on typical completion length. Football also has a selectable timer.
+const baseXP:Record<string,number>={
+  marriage:45, 'call-break':50, 'twenty-nine':40, flash:10, joker:15,
+  kitti:15, 'in-between':15, dhumbal:20, jutpatti:10, chess:35,
+  baghchal:25, ludo:30, carrom:30, 'snakes-and-ladders':20,
+  football:10, volleyball:15, 'table-tennis':10,
+};
+export const gameXP=(slug:string)=>baseXP[slug]??10;
+export function footballBonus(seconds=90){
+  return seconds===420?25:seconds===300?15:seconds===180?5:0;
 }

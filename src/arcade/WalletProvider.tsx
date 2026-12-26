@@ -1,10 +1,16 @@
+import { farmMove, type FarmAction } from '../nepville/farm';
+import { rentVehicle,type Vehicle } from '../lounge/rentals';
+import type { RodAction } from '../lounge/fishing';
 import { useProgress } from './ProgressProvider';
 import { useSaveStore } from '@/src/account/AccountProvider';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { villagePurchase, defaults, dealerTip, type Gear, exchangeStars, type Currency, type Wallet, equip, withRewards, initialWallet, readWallet, type SkinId } from './shop';
+import { fishingWallet, villagePurchase, defaults, dealerTip, type Gear, exchangeStars, type Currency, type Wallet, equip, withRewards, initialWallet, readWallet, type SkinId } from './shop';
 
 const key = 'gamepal.wallet.v1';
 const WalletContext = createContext({
+  farm: async (_action:FarmAction)=>false,
+  rent: async (_model:Vehicle)=>false,
+  fish: async (_action:RodAction):Promise<boolean>=>false,
   visit: async (_kind:'tea'|'blessing'):Promise<number|'already'|null>=>null,
   tip: async (): Promise<false | 'thanks' | 'bonus'> => false,
   gear: defaults, wear: async (_change: Partial<Gear>) => false,
@@ -62,11 +68,14 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     if(!await save(next))return null;
     return next.coins-wallet.coins;
   }
+  const farm=(action:FarmAction)=>save(farmMove(wallet,action,Date.now()));
+  const rent=(model:Vehicle)=>save(rentVehicle(wallet,model,Date.now()));
+  const fish=(action:RodAction)=>save(fishingWallet(wallet,action,Date.now(),Math.random));
   const gear = wallet.gear ?? defaults;
   const wear = (change: Partial<Gear>) => save({ ...wallet, gear: { ...gear, ...change } });
   const select = (id: SkinId) => save(equip(wallet, id));
   const exchange = async (currency: Currency, stars: number) =>
     !saveFailed && save(exchangeStars(wallet, currency, stars));
-  return <WalletContext.Provider value={{ wallet, gear, wear, ready, busy, failed, select, exchange, tip, visit }}>{children}</WalletContext.Provider>;
+  return <WalletContext.Provider value={{ wallet, gear, wear, ready, busy, failed, select, exchange, tip, visit, fish, farm, rent }}>{children}</WalletContext.Provider>;
 }
 export const useWallet = () => useContext(WalletContext);

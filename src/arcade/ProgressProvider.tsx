@@ -1,10 +1,11 @@
+import { addFish } from '../lounge/fishing';
 import { upgrade, type Skill } from './training';
 import { useSaveStore } from '@/src/account/AccountProvider';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { creditStars, initialProgress, localDay, recordGame, restoreProgress, type Completion, type Progress, type Result } from './progress';
 
 const key = 'gamepal.progress.v1';
-const ProgressContext = createContext({ data: initialProgress, credit: (_total: number) => {}, train: (_skill: Skill) => {}, ready: false, saveFailed: false });
+const ProgressContext = createContext({ data: initialProgress, walk: (_m:number)=>{}, collect: (_id:number)=>{}, feature: (_id:number)=>{}, friendship: (_name:string)=>{}, credit: (_total: number) => {}, train: (_skill: Skill) => {}, ready: false, saveFailed: false });
 const RecordContext = createContext((_event: Completion) => {});
 
 export function ProgressProvider({ children }: { children: ReactNode }) {
@@ -29,7 +30,8 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     }).then(saved => {
       if (!active) return;
       original.current = upgraded ? undefined : saved;
-      setData((pending.current ?? []).reduce(recordGame, saved));
+      const started=saved.started || saved.day || localDay();
+      setData((pending.current ?? []).reduce(recordGame, saved.started?saved:{...saved,started,estimatedStart:!!saved.day}));
       pending.current = null;
     });
     return () => { active = false; };
@@ -47,6 +49,17 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     else setData(old => recordGame(old ?? initialProgress, event));
   }, []);
 
+  const walk=useCallback((m:number)=>{
+    if(m>0&&Number.isFinite(m))setData(old=>old && {...old,metres:(old.metres??0)+m});
+  },[]);
+  const collect=(id:number)=>setData(old=>old && {...old,spearBook:addFish(old.spearBook,id)});
+  const feature=(id:number)=>setData(old=>old && {...old,featuredFish:id});
+  const friendship=(name:string)=>setData(old=>{
+    if(!old)return old;
+    const ids=old.villageFriends??[];
+    return {...old,villageFriends:ids.includes(name)?ids.filter(n=>n!==name):[...ids,name]};
+  });
+
   const credit = useCallback((total: number) => {
     setData(old => old && creditStars(old, total));
   }, []);
@@ -59,7 +72,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     });
   };
   return <RecordContext.Provider value={record}>
-    <ProgressContext.Provider value={{ data: data ?? initialProgress, credit, train, ready, saveFailed }}>
+    <ProgressContext.Provider value={{ data: data ?? initialProgress, walk, collect, feature, friendship, credit, train, ready, saveFailed }}>
       {children}
     </ProgressContext.Provider>
   </RecordContext.Provider>;

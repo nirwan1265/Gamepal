@@ -1,6 +1,6 @@
 # Gamepal account and Chess pilot
 
-The regular build works offline. Tap the portrait beside Gamepal to edit a guest profile and see XP, achievements, play currency and skins. A guest ID is local to the installation and cannot restore lost data. No purchase, cloud billing, live sign-in or public multiplayer is enabled.
+The regular build works offline. Profile → Friends lets you save simulated Chautari villagers and view their illustrated sample records. Profile → Fish features one collected variety. Neither feature publishes personal stats to other accounts. Walking records Chautari movement in world metres, excluding map shortcuts. Existing saves use the last saved play day as a reference date when available. New profiles track the first launch. Tap the portrait beside Gamepal to edit a guest profile and see XP, achievements, play currency and skins. A guest ID is local to the installation and cannot restore lost data. No purchase, cloud billing, live sign-in or public multiplayer is enabled.
 
 ## Try two players on one computer
 
@@ -23,7 +23,7 @@ Use fictional details only. Emulator accounts and messages are readable locally.
 ## Data and rules
 
 - A new account copies guest progress once. Returning accounts load their own save. Guest data stays on the device. Profile, completed-game stats, quests, play wallet, skins, seat portraits, table preferences and Ludo appearance use a per-account snapshot. Audio and haptics stay device preferences. Ordinary in-progress local games remain in memory.
-- Each local completion earns 10 XP, plus 15 for a solo win. Each 100 XP advances a level. Local achievements derive from saved stats. The pilot counts online wins separately so reopening a result never grants extra local rewards.
+- Local completions earn 10–50 XP based on typical game length, plus 15 for a solo win. See [XP rates](../src/arcade/progress.ts). Saved games count retroactively at base rates. New 3, 5 and 7 minute Football completions add 5, 15 and 25 XP respectively. Each 100 XP advances a level. Local achievements derive from saved stats. The pilot counts online wins separately so reopening a result never grants extra local rewards.
 - The public player ID supports finding friends. Only verified email or simulated social authentication opens an account. Cloud Firestore client access is denied. The loopback server uses the Admin SDK, checks friendship and invite direction, and validates moves with the [existing Chess engine](CHESS_RULESET.md). Match ID and ply protect against stale moves. The lobby polls every 3.5 seconds and the board every 1.5 seconds while focused.
 - The client caches unsent saves by Auth UID. A stale revision cannot replace newer server data. Choose either **Restore server save** or **Keep this device’s save** after reviewing a conflict. This replaces an entire snapshot. The local wallet and quests are client supplied and have no monetary value.
 

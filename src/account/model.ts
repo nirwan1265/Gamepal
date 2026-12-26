@@ -1,6 +1,6 @@
 import { characterKey } from '../character/catalog';
 import type { ChessGame, ChessMove } from '../games/chess/engine';
-import type { Progress } from '../arcade/progress';
+import { gameXP, type Progress } from '../arcade/progress';
 
 export const profileKey = 'gamepal.profile.v1';
 export const saveKeys = [
@@ -41,6 +41,7 @@ export type AccountRequest =
   | ({ action: 'save' } & Save)
   | { action: 'load' }
   | { action: 'delete' }
+  | { action: 'visitFarm'; other:string }
   | { action: 'friends' };
 export function profileName(data: Snapshot) {
   try {
@@ -51,13 +52,15 @@ export function profileName(data: Snapshot) {
   }
   return 'Player';
 }
-export function totals(progress: Progress) {
+export function totals(progress: Progress, farmXP=0) {
+  let xp=(progress.timeXP??0)+farmXP;
   let played = 0,
     wins = 0,
     solo = 0,
     favorite = '',
     most = 0;
   for (const [slug, stats] of Object.entries(progress.stats)) {
+    xp+=gameXP(slug)*stats.played;
     played += stats.played;
     wins += stats.wins;
     solo += stats.solo;
@@ -66,7 +69,7 @@ export function totals(progress: Progress) {
       favorite = slug;
     }
   }
-  const xp = 10 * played + 15 * wins;
+  xp += 15 * wins;
   return {
     played,
     wins,

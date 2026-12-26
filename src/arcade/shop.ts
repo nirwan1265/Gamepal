@@ -1,3 +1,5 @@
+import { validFarm, type Farm } from '../nepville/farm';
+import { addFish, type CatchBook, earnings, fishing, remaining, rodMove, type Cast, type RodAction } from '../lounge/fishing';
 import { kits, shots, type Shot } from '../games/football/shots';
 import { spikes, type Spike } from '../games/volleyball/spikes';
 
@@ -34,6 +36,10 @@ export const boards = {
 export const skins = { ...backs, ...boards };
 export type SkinId = keyof typeof skins;
 export type Wallet = {
+  farm?: Farm;
+  rental?: import('../lounge/rentals').Rental;
+  cast?: Cast;
+  rodBook?: CatchBook;
   blessingDay?: string;
   tipRemaining?: number;
   gear?: Gear;
@@ -54,13 +60,25 @@ export const initialWallet: Wallet = {
 export function readWallet(raw: string | null): Wallet {
   if (raw === null) return initialWallet;
   const w = JSON.parse(raw);
-  if (!Number.isSafeInteger(w?.coins) || w.coins < 0 || !Number.isSafeInteger(w.cash) || w.cash < 0 ||
+  if ((w?.farm !== undefined && !validFarm(w.farm)) || !Number.isSafeInteger(w?.coins) || w.coins < 0 || !Number.isSafeInteger(w.cash) || w.cash < 0 ||
       (w.tipRemaining !== undefined && (!Number.isSafeInteger(w.tipRemaining) || w.tipRemaining < 10 || w.tipRemaining > 100000 || w.tipRemaining % 10 !== 0)) ||
       (w.purchasedStars !== undefined && (!Number.isSafeInteger(w.purchasedStars) || w.purchasedStars < 0)) ||
       (w.credited !== undefined && (!Number.isSafeInteger(w.credited) || w.credited < 0)) ||
       !Array.isArray(w.owned) || !w.owned.every((id: unknown) => typeof id === 'string' && Object.hasOwn(skins, id)) ||
       !Object.hasOwn(backs, w.back) || !Object.hasOwn(boards, w.board) ||
       !w.owned.includes(w.back) || !w.owned.includes(w.board)) throw Error('Invalid wallet');
+  // Refund a paid, unfinished v1 cast once when it is migrated to v2.
+  if(w.cast && typeof w.cast.roll==='number' && Number.isSafeInteger(w.cast.end)){
+    w.coins+=fishing.cost;
+    delete w.cast;
+  }
+  if(w.cast){
+    const {start,seed,silver,gold,line}=w.cast;
+    if(![start,seed,silver,gold].every(n=>Number.isSafeInteger(n)&&n>=0)||silver+gold>60||
+       (line&&(!Number.isSafeInteger(line.time)||!Number.isFinite(line.x)||!Number.isFinite(line.y)||![0,5,25].includes(line.value))))delete w.cast;
+  }
+  // A v2 save can still have an open session from before the collection.
+  if(w.cast && !w.rodBook)w.rodBook={0:w.cast.silver,12:w.cast.gold};
   if (w.gear) {
     const gear = { ...defaults };
     for (const [key, options] of Object.entries({ spike: spikes, shot: shots, kit: kits, snakes: { Classic:1, Midnight:1, Lagoon:1 }, ...finishes })) {
@@ -111,4 +129,19 @@ export function villagePurchase(wallet:Wallet,kind:'tea'|'blessing',date=new Dat
   const day=date.getFullYear()*10000+(date.getMonth()+1)*100+date.getDate();
   if(Number(wallet.blessingDay)>=day)return wallet;
   return {...wallet,blessingDay:String(day),coins:wallet.coins+(random()<.25?25:0)};
+}
+
+export function fishingWallet(wallet:Wallet,action:RodAction,now:number,random:()=>number):Wallet{
+  const r=wallet.cast;
+  if(action==='start'){
+    if(r||wallet.coins<fishing.cost)return wallet;
+    return {...wallet,coins:wallet.coins-fishing.cost,rodBook:wallet.rodBook??{},cast:{start:now,seed:Math.floor(random()*4294967296),silver:0,gold:0}};
+  }
+  if(!r)return wallet;
+  if(action==='finish')return remaining(r,now)?wallet:{...wallet,cast:undefined};
+  const next=rodMove(r,action,now);
+  if(next===r)return wallet;
+  const gain=earnings(next)-earnings(r);
+  const rodBook=gain?addFish(wallet.rodBook,next.line?.species??(gain===25?12:0)):wallet.rodBook;
+  return {...wallet,cast:next,rodBook,coins:wallet.coins+gain};
 }

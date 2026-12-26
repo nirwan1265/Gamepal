@@ -1,3 +1,5 @@
+import { onTrailBridge, lakeRadius } from './highlands';
+import { overWater } from './east';
 import { river } from './life';
 import { atTennisTable } from './sportsCircles';
 import { blockPaths } from '../games/playerContact';
@@ -32,7 +34,8 @@ export function freeSpot(home: GroundPoint, occupied: GroundPoint[]): GroundPoin
       const angle = 2 * Math.PI * i / points;
       const x = clamp(home.x + ring * Math.cos(angle), bounds.west, bounds.east);
       const z = clamp(home.z + ring * Math.sin(angle), bounds.north, bounds.south);
-      if (z>river.near && z<river.far && Math.abs(x)>river.width/2-.24)continue;
+      if(overWater(x,z) || lakeRadius(x,z)<1.01)continue;
+      if (z>river.near && z<river.far && !onTrailBridge(x) && Math.abs(x)>river.width/2-.24)continue;
       if (Math.hypot(x-babaSeat.x,z-babaSeat.z)>.8 && !atTennisTable(x,z) && !atGathering(x,z) && !onBuilding(x,z,.3) && Math.hypot(x-tree.x,z-tree.z) > tree.radius+.3 &&
           Math.abs(floorHeight(x,z)-floorHeight(home.x,home.z)) < .21 &&
           occupied.every(p => Math.hypot(x-p.x,z-p.z) >= avatarDiameter+.04)) return { x,z };

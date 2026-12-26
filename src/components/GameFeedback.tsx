@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
-type Cue = 'card' | 'chip' | 'dice' | 'piece' | 'spike';
+type Cue = 'horn' | 'card' | 'chip' | 'dice' | 'piece' | 'spike';
 type Preference = 'sound' | 'vibration' | 'autoShuffle' | 'skipDeal' | 'hints';
 
 const storageKeys = { hints: 'gamepal.cards.hints', autoShuffle: 'gamepal.cards.autoShuffle', skipDeal: 'gamepal.cards.skipDeal', sound: 'gamepal.feedback.sound', vibration: 'gamepal.feedback.vibration' };
@@ -26,6 +26,7 @@ export function GameFeedback({ children }: { children: ReactNode }) {
   const [sound, setSound] = useState(false);
   const [vibration, setVibration] = useState(false);
   const [ready, setReady] = useState(false);
+  const horn = useAudioPlayer(require('../../assets/sounds/horn.wav'));
   const card = useAudioPlayer(require('../../assets/sounds/card.wav'));
   const chip = useAudioPlayer(require('../../assets/sounds/chip.wav'));
   const dice = useAudioPlayer(require('../../assets/sounds/dice.wav'));
@@ -57,18 +58,18 @@ export function GameFeedback({ children }: { children: ReactNode }) {
 
   const cue = useCallback((event: Cue) => {
     if (sound) {
-      const player = { card, chip, dice, piece, spike }[event];
+      const player = { horn, card, chip, dice, piece, spike }[event];
       // Reset before each one-shot cue. Keep web play in the gesture when one is present.
       void player.seekTo(0).catch(() => {});
       player.play();
     }
-    if (vibration) {
+    if (vibration && event !== 'horn') {
       const pulse = Platform.OS === 'android'
         ? Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Segment_Tick)
         : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       void pulse.catch(() => {});
     }
-  }, [card, chip, dice, piece, spike, sound, vibration]);
+  }, [horn, card, chip, dice, piece, spike, sound, vibration]);
 
   return <FeedbackContext.Provider value={{ hints, autoShuffle, skipDeal, sound, vibration, ready, setPreference, cue }}>
     {children}

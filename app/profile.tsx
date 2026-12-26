@@ -1,4 +1,6 @@
-import { useRouter } from 'expo-router';
+import {Activity,FishBoard,VillageFriends,villageRecord} from '@/src/account/Activity';
+import {tableCast} from '@/src/character/tableCast';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Portrait } from '@/src/character/Stage';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -14,12 +16,12 @@ import { useProgress } from '@/src/arcade/ProgressProvider';
 import { useWallet } from '@/src/arcade/WalletProvider';
 import { skins } from '@/src/arcade/shop';
 import { icons } from '@/src/arcade/shopArt';
-import { games } from '@/src/data/games';
+
 
 function Overview() {
   const { data } = useProgress();
   const { wallet } = useWallet();
-  const { played, wins, rate, favorite } = totals(data);
+  const { played, wins } = totals(data);
   const badges = [
     ['First game', played >= 1],
     ['Solo winner', wins >= 1],
@@ -28,25 +30,7 @@ function Overview() {
   ] as const;
   return (
     <>
-      <View style={ui.card}>
-        <Text style={ui.title}>My record</Text>
-        <View style={ui.row}>
-          {[
-            [played, 'Played'],
-            [wins, 'Solo wins'],
-            [rate + '%', 'Solo win rate'],
-          ].map(([value, label]) => (
-            <View key={label} style={styles.stat}>
-              <Text style={[ui.title, styles.yellow]}>{value}</Text>
-              <Text style={ui.text}>{label}</Text>
-            </View>
-          ))}
-        </View>
-        <Text style={ui.text}>
-          Most played · {games.find((g) => g.slug === favorite)?.name ?? 'No games yet'}
-        </Text>
-        <Text style={ui.text}>Earn 10 XP per local game and 15 more for a solo win.</Text>
-      </View>
+      <Activity data={data} farmXP={wallet.farm?.xp}/>
       <View style={ui.card}>
         <Text style={ui.title}>Achievements</Text>
         <View style={ui.row}>
@@ -80,7 +64,13 @@ export default function PlayerProfile() {
   const store = useSaveStore();
   const router = useRouter();
   const { session, status } = useAccount();
-  const { xp, level } = totals(useProgress().data);
+  const {guest}=useLocalSearchParams<{guest?:string}>();
+  const person=tableCast.find(p=>p.id===guest);
+  const progress=useProgress();
+  const {wallet}=useWallet();
+  const data=person?villageRecord(tableCast.indexOf(person)):progress.data;
+  const { xp, level } = totals(data,person?0:wallet.farm?.xp);
+  const added=person&&progress.data.villageFriends?.includes(person.id);
   const [profile, setProfile] = useState<Profile>();
   const [draft, setDraft] = useState<Profile>();
   const [tab, setTab] = useState('Overview');
@@ -120,35 +110,42 @@ export default function PlayerProfile() {
   return (
     <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: '#191439' }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-        <View style={[ui.card, styles.hero]}>
+        <View style={ui.row}>
+          {['Overview', 'Fish', ...(!person?['Friends','Account']:[])].map(name=>
+            <Button key={name} label={name} primary={tab===name} onPress={()=>setTab(name)}/>)}
+        </View>
+        {(tab==='Overview'||tab==='Fish')&&<View style={[ui.card, styles.hero]}>
           <View style={ui.row}>
-            <Pressable
+            {person?<Image source={person.image} style={styles.portrait}/>:<Pressable
               accessibilityRole="button"
               accessibilityLabel="Edit 3D character"
               style={styles.portrait}
               onPress={() => router.push('/character')}
             >
-              <Portrait />
-            </Pressable>
+              <Portrait focus="Full" />
+            </Pressable>}
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={ui.note}>
-                {session ? 'Test account' : 'Guest · This device only'}
+                {person?'Simulated villager':session ? 'Test account' : 'Guest · This device only'}
                 {session ? ' · ' + status : ''}
               </Text>
-              <Text style={[ui.title, { fontSize: 26 }]}>{profile?.name ?? '…'}</Text>
-              {!!profile?.country && <Text style={ui.text}>{profile.country}</Text>}
-              <Text selectable style={ui.text}>
+              <Text style={[ui.title, { fontSize: 26 }]}>{person?.id??profile?.name ?? '…'}</Text>
+              {!person&&!!profile?.country && <Text style={ui.text}>{profile.country}</Text>}
+              {person?<Button label={added?'Remove friend':'Add friend'} onPress={()=>progress.friendship(person.id)}/>:<Text selectable style={ui.text}>
                 ID · {id}
-              </Text>
+              </Text>}
             </View>
           </View>
           <View style={[ui.row, { justifyContent: 'space-between' }]}>
-            <Text style={ui.bold}>Level {level}</Text>
+            <Text style={ui.bold}>Level {level} · {xp} XP</Text>
             <Text style={ui.note}>{xp % 100} / 100 XP</Text>
           </View>
           <View style={styles.track}>
             <View style={{ height: 10, backgroundColor: '#ffce49', width: `${xp % 100}%` }} />
           </View>
+          {tab==='Overview'&&<Button label={person?'Visit '+person.id+'’s farm':'Visit my farm'} onPress={()=>router.push({pathname:'/nepville',params:person?{guest:person.id}:{}})}/>}
+          {tab==='Overview'&&<FishBoard data={data} mine={!person} rod={person?{}:wallet.rodBook} preview={()=>setTab('Fish')}/>}
+          {!person&&tab==='Overview'&&<>
           <View style={ui.row}>
             <Button
               label={draft ? 'Cancel edits' : 'Edit profile'}
@@ -198,13 +195,11 @@ export default function PlayerProfile() {
               />
             </>
           )}
-        </View>
-        <View style={ui.row}>
-          {['Overview', 'Account', ...(session ? ['Friends'] : [])].map((name) => (
-            <Button key={name} label={name} primary={tab === name} onPress={() => setTab(name)} />
-          ))}
-        </View>
-        {tab === 'Account' ? <SignIn /> : tab === 'Friends' ? <Friends /> : <Overview />}
+          </>}
+        </View>}
+        {tab==='Fish'?<FishBoard data={data} mine={!person} rod={person?{}:wallet.rodBook}/>:
+          tab==='Account'?<SignIn/>:tab==='Friends'?<>{session&&<Friends/>}<VillageFriends/></>:
+          person?<Activity data={data}/>:<Overview/>}
       </ScrollView>
     </SafeAreaView>
   );
@@ -213,7 +208,7 @@ export default function PlayerProfile() {
 const styles = StyleSheet.create({
   content: { width: '100%', alignSelf: 'center', maxWidth: 640, padding: 14, gap: 12, paddingBottom: 36 },
   hero: { backgroundColor: '#493394', borderColor: '#8166de' },
-  portrait: { overflow: 'hidden', backgroundColor: '#6362c4', height: 84, width: 84, borderWidth: 3, borderRadius: 44, borderColor: '#ffd551' },
+  portrait: { overflow: 'hidden', backgroundColor: '#6362c4', height: 156, width: 126, borderWidth: 2, borderRadius: 24, borderColor: '#ffd551' },
   track: { backgroundColor: '#21184b', borderRadius: 8, overflow: 'hidden' },
   yellow: { color: '#ffe188' },
   stat: {
