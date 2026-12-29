@@ -1,20 +1,29 @@
 // The player's phone: a simple handset with a home screen of apps.
 // Step 1 apps: Taxi (ride anywhere in Kathmandu for coins), Camera and Gallery.
-import { useEffect, useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { download, type Photo } from './photos';
-import { fare, walkable, type TaxiKey } from './taxi';
+import { useEffect, useState } from "react";
+import {
+  Image,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
+import Svg, { Circle, Path, Rect } from "react-native-svg";
+import { download, type Photo } from "./photos";
+import { fare, walkable, type TaxiKey } from "./taxi";
 
-const ink = '#15142c',
-  paper = '#fff9ed',
-  gold = '#ffc552',
-  mint = '#85f8cf';
+const ink = "#15142c",
+  paper = "#fff9ed",
+  gold = "#ffc552",
+  mint = "#85f8cf";
 
-type App = 'home' | 'taxi' | 'gallery';
+type App = "home" | "taxi" | "gallery";
 export type TaxiOption = { key: TaxiKey; name: string; metres: number };
 
-const icons: Record<'taxi' | 'camera' | 'gallery', React.ReactNode> = {
+const icons: Record<"taxi" | "camera" | "gallery", React.ReactNode> = {
   taxi: (
     <>
       <Rect x={0} y={0} width={48} height={48} rx={12} fill="#ffcf3a" />
@@ -29,7 +38,10 @@ const icons: Record<'taxi' | 'camera' | 'gallery', React.ReactNode> = {
   camera: (
     <>
       <Rect x={0} y={0} width={48} height={48} rx={12} fill="#3a3a48" />
-      <Path d="M8 17Q8 14 11 14H16L19 10H29L32 14H37Q40 14 40 17V34Q40 37 37 37H11Q8 37 8 34Z" fill="#e8e8ee" />
+      <Path
+        d="M8 17Q8 14 11 14H16L19 10H29L32 14H37Q40 14 40 17V34Q40 37 37 37H11Q8 37 8 34Z"
+        fill="#e8e8ee"
+      />
       <Circle cx={24} cy={25} r={8} fill={ink} />
       <Circle cx={24} cy={25} r={4.5} fill="#7b8cff" />
     </>
@@ -37,8 +49,13 @@ const icons: Record<'taxi' | 'camera' | 'gallery', React.ReactNode> = {
   gallery: (
     <>
       <Rect x={0} y={0} width={48} height={48} rx={12} fill={paper} />
-      {['#ff6576', gold, mint, '#7b8cff', '#c38bff', '#ff9f43'].map((c, i) => (
-        <Path key={c} d="M24 24L24 9A15 15 0 0 1 37 16.5Z" fill={c} transform={`rotate(${i * 60} 24 24)`} />
+      {["#ff6576", gold, mint, "#7b8cff", "#c38bff", "#ff9f43"].map((c, i) => (
+        <Path
+          key={c}
+          d="M24 24L24 9A15 15 0 0 1 37 16.5Z"
+          fill={c}
+          transform={`rotate(${i * 60} 24 24)`}
+        />
       ))}
     </>
   ),
@@ -51,7 +68,7 @@ function useClock() {
     const t = setInterval(() => setNow(new Date()), 20000);
     return () => clearInterval(t);
   }, []);
-  return now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
 export function Phone({
@@ -74,12 +91,12 @@ export function Phone({
   remove: (at: number) => void;
 }) {
   const { width, height } = useWindowDimensions();
-  const [app, setApp] = useState<App>('home');
+  const [app, setApp] = useState<App>("home");
   const [viewing, setViewing] = useState<Photo | undefined>();
   const clock = useClock();
   const w = Math.min(330, width - 24),
     h = Math.min(640, height - 24, w * 2.05);
-  const title = { home: '', taxi: 'Taxi', gallery: 'Gallery' }[app];
+  const title = { home: "", taxi: "Taxi", gallery: "Gallery" }[app];
 
   const home = (
     <View style={s.home}>
@@ -87,12 +104,18 @@ export function Phone({
       <View style={s.grid}>
         {(
           [
-            ['taxi', 'Taxi', () => setApp('taxi')],
-            ['camera', 'Camera', camera],
-            ['gallery', 'Gallery', () => setApp('gallery')],
+            ["taxi", "Taxi", () => setApp("taxi")],
+            ["camera", "Camera", camera],
+            ["gallery", "Gallery", () => setApp("gallery")],
           ] as const
         ).map(([icon, label, open]) => (
-          <Pressable key={icon} accessibilityRole="button" accessibilityLabel={label} onPress={open} style={({ pressed }) => [s.app, pressed && s.down]}>
+          <Pressable
+            key={icon}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            onPress={open}
+            style={({ pressed }) => [s.app, pressed && s.down]}
+          >
             <Svg width={58} height={58} viewBox="0 0 48 48">
               {icons[icon]}
             </Svg>
@@ -106,7 +129,9 @@ export function Phone({
 
   const taxi = (
     <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 12 }}>
-      <Text style={s.hint}>Choose where to go. The fare grows with distance; the bus is cheaper.</Text>
+      <Text style={s.hint}>
+        Choose where to go. The fare grows with distance; the bus is cheaper.
+      </Text>
       {taxis.map((t) => {
         const cost = fare(t.metres),
           here = walkable(t.metres),
@@ -115,16 +140,28 @@ export function Phone({
           <Pressable
             key={t.key}
             accessibilityRole="button"
-            accessibilityLabel={`${t.name}, ${here ? 'you are here' : cost + ' coins'}`}
+            accessibilityLabel={`${t.name}, ${here ? "you are here" : cost + " coins"}`}
             disabled={here || short}
             onPress={() => book(t.key, cost)}
-            style={({ pressed }) => [s.ride, (here || short) && { opacity: 0.45 }, pressed && s.down]}
+            style={({ pressed }) => [
+              s.ride,
+              (here || short) && { opacity: 0.45 },
+              pressed && s.down,
+            ]}
           >
             <View style={{ flex: 1 }}>
               <Text style={s.rideName}>{t.name}</Text>
-              <Text style={s.rideInfo}>{here ? 'You are here' : `${(t.metres / 1000).toFixed(1)} km · about ${Math.max(1, Math.round(t.metres / 120))} min`}</Text>
+              <Text style={s.rideInfo}>
+                {here
+                  ? "You are here"
+                  : `${(t.metres / 1000).toFixed(1)} km · about ${Math.max(1, Math.round(t.metres / 120))} min`}
+              </Text>
             </View>
-            {!here && <Text style={[s.fare, short && { backgroundColor: '#5a3a44' }]}>{cost} coins</Text>}
+            {!here && (
+              <Text style={[s.fare, short && { backgroundColor: "#5a3a44" }]}>
+                {cost} coins
+              </Text>
+            )}
           </Pressable>
         );
       })}
@@ -133,14 +170,25 @@ export function Phone({
 
   const gallery = viewing ? (
     <View style={{ flex: 1, gap: 8 }}>
-      <Image accessibilityLabel={'Photo at ' + viewing.place} source={{ uri: viewing.uri }} resizeMode="contain" style={{ flex: 1, borderRadius: 10, backgroundColor: '#000' }} />
+      <Image
+        accessibilityLabel={"Photo at " + viewing.place}
+        source={{ uri: viewing.uri }}
+        resizeMode="contain"
+        style={{ flex: 1, borderRadius: 10, backgroundColor: "#000" }}
+      />
       <Text style={s.rideInfo}>
-        {viewing.place} · {new Date(viewing.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+        {viewing.place} ·{" "}
+        {new Date(viewing.at).toLocaleString([], {
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        })}
       </Text>
       <View style={s.row}>
-        {chip('Back', () => setViewing(undefined))}
-        {Platform.OS === 'web' && chip('Download', () => download(viewing))}
-        {chip('Delete', () => {
+        {chip("Back", () => setViewing(undefined))}
+        {Platform.OS === "web" && chip("Download", () => download(viewing))}
+        {chip("Delete", () => {
           remove(viewing.at);
           setViewing(undefined);
         })}
@@ -149,8 +197,22 @@ export function Phone({
   ) : photos.length ? (
     <ScrollView contentContainerStyle={s.thumbs}>
       {photos.map((p) => (
-        <Pressable key={p.at} accessibilityRole="button" accessibilityLabel={'Open photo at ' + p.place} onPress={() => setViewing(p)} style={({ pressed }) => [pressed && s.down]}>
-          <Image source={{ uri: p.uri }} style={{ width: (w - 60) / 3, height: (w - 60) / 3, borderRadius: 8, backgroundColor: '#000' }} />
+        <Pressable
+          key={p.at}
+          accessibilityRole="button"
+          accessibilityLabel={"Open photo at " + p.place}
+          onPress={() => setViewing(p)}
+          style={({ pressed }) => [pressed && s.down]}
+        >
+          <Image
+            source={{ uri: p.uri }}
+            style={{
+              width: (w - 60) / 3,
+              height: (w - 60) / 3,
+              borderRadius: 8,
+              backgroundColor: "#000",
+            }}
+          />
         </Pressable>
       ))}
     </ScrollView>
@@ -160,25 +222,47 @@ export function Phone({
 
   return (
     <View accessibilityViewIsModal style={s.shade}>
-      <Pressable accessibilityLabel="Put the phone away" style={StyleSheet.absoluteFill} onPress={close} />
+      <Pressable
+        accessibilityLabel="Put the phone away"
+        style={StyleSheet.absoluteFill}
+        onPress={close}
+      />
       <View style={[s.body, { width: w, height: h }]}>
         <View style={s.screen}>
           <View style={s.status}>
             <Text style={s.statusText}>{clock}</Text>
             <View style={s.island} />
-            <Text style={[s.statusText, { color: gold }]}>{coins.toLocaleString()} ◉</Text>
+            <Text style={[s.statusText, { color: gold }]}>
+              {coins.toLocaleString()} ◉
+            </Text>
           </View>
-          {app !== 'home' && (
+          {app !== "home" && (
             <View style={s.bar}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Back to home screen" onPress={() => (viewing ? setViewing(undefined) : setApp('home'))} hitSlop={10}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Back to home screen"
+                onPress={() =>
+                  viewing ? setViewing(undefined) : setApp("home")
+                }
+                hitSlop={10}
+              >
                 <Text style={s.back}>‹ Back</Text>
               </Pressable>
               <Text style={s.title}>{title}</Text>
               <View style={{ width: 50 }} />
             </View>
           )}
-          <View style={{ flex: 1, paddingHorizontal: 12 }}>{app === 'home' ? home : app === 'taxi' ? taxi : gallery}</View>
-          <Pressable accessibilityRole="button" accessibilityLabel={app === 'home' ? 'Put the phone away' : 'Home'} onPress={() => (app === 'home' ? close() : (setViewing(undefined), setApp('home')))} style={s.homeBar}>
+          <View style={{ flex: 1, paddingHorizontal: 12 }}>
+            {app === "home" ? home : app === "taxi" ? taxi : gallery}
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={app === "home" ? "Put the phone away" : "Home"}
+            onPress={() =>
+              app === "home" ? close() : (setViewing(undefined), setApp("home"))
+            }
+            style={s.homeBar}
+          >
             <View style={s.homeLine} />
           </Pressable>
         </View>
@@ -189,27 +273,66 @@ export function Phone({
 
 function chip(label: string, onPress: () => void) {
   return (
-    <Pressable key={label} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.chip, pressed && s.down]}>
+    <Pressable
+      key={label}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [s.chip, pressed && s.down]}
+    >
       <Text style={s.chipText}>{label}</Text>
     </Pressable>
   );
 }
 
 /** The taxi ride between pressing a destination and arriving: a car crossing the screen and a running meter. */
-export function TaxiRide({ name, cost, ms }: { name: string; cost: number; ms: number }) {
+export function TaxiRide({
+  name,
+  cost,
+  ms,
+}: {
+  name: string;
+  cost: number;
+  ms: number;
+}) {
   const [t, setT] = useState(0);
   useEffect(() => {
     const start = Date.now();
-    const id = setInterval(() => setT(Math.min(1, (Date.now() - start) / ms)), 50);
+    const id = setInterval(
+      () => setT(Math.min(1, (Date.now() - start) / ms)),
+      50,
+    );
     return () => clearInterval(id);
   }, [ms]);
   return (
-    <View accessibilityViewIsModal accessibilityLiveRegion="polite" style={[s.shade, { backgroundColor: '#0c0b1fdd' }]}>
-      <View style={[s.ride, { flexDirection: 'column', width: 300, gap: 10, paddingVertical: 18 }]}>
+    <View
+      accessibilityViewIsModal
+      accessibilityLiveRegion="polite"
+      style={[s.shade, { backgroundColor: "#0c0b1fdd" }]}
+    >
+      <View
+        style={[
+          s.ride,
+          { flexDirection: "column", width: 300, gap: 10, paddingVertical: 18 },
+        ]}
+      >
         <Text style={s.title}>Taxi to {name}</Text>
-        <View style={{ width: 260, height: 50, overflow: 'hidden' }}>
-          <View style={{ position: 'absolute', left: 0, right: 0, top: 40, height: 3, backgroundColor: '#5a5880' }} />
-          <Svg width={70} height={44} viewBox="0 0 48 30" style={{ position: 'absolute', left: t * 200, top: 0 }}>
+        <View style={{ width: 260, height: 50, overflow: "hidden" }}>
+          <View
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              top: 40,
+              height: 3,
+              backgroundColor: "#5a5880",
+            }}
+          />
+          <Svg
+            width={70}
+            height={44}
+            viewBox="0 0 48 30"
+            style={{ position: "absolute", left: t * 200, top: 0 }}
+          >
             <Path d="M2 24V17L7 8H35L42 17L46 19V24Z" fill="#ffcf3a" />
             <Path d="M10 10H33L38 17H6Z" fill="#9fd8ff" />
             <Rect x={17} y={4} width={10} height={4} rx={1} fill={ink} />
@@ -217,38 +340,112 @@ export function TaxiRide({ name, cost, ms }: { name: string; cost: number; ms: n
             <Circle cx={36} cy={25} r={4.5} fill="#222" />
           </Svg>
         </View>
-        <Text style={[s.fare, { alignSelf: 'center', fontSize: 18 }]}>{Math.round(cost * t)} coins</Text>
+        <Text style={[s.fare, { alignSelf: "center", fontSize: 18 }]}>
+          {Math.round(cost * t)} coins
+        </Text>
       </View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  shade: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#0c0b1f99', alignItems: 'center', justifyContent: 'center' },
-  body: { backgroundColor: '#0d0d12', borderRadius: 44, padding: 9, borderWidth: 2, borderColor: '#4a4a58', boxShadow: '0px 10px 30px #000a' },
-  screen: { flex: 1, borderRadius: 36, overflow: 'hidden', backgroundColor: '#24224a' },
-  status: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 22, paddingTop: 12, height: 40 },
-  statusText: { color: paper, fontWeight: '800', fontSize: 13 },
-  island: { width: 84, height: 24, borderRadius: 12, backgroundColor: '#000' },
+  shade: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "#0c0b1f99",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  body: {
+    backgroundColor: "#0d0d12",
+    borderRadius: 44,
+    padding: 9,
+    borderWidth: 2,
+    borderColor: "#4a4a58",
+    boxShadow: "0px 10px 30px #000a",
+  },
+  screen: {
+    flex: 1,
+    borderRadius: 36,
+    overflow: "hidden",
+    backgroundColor: "#24224a",
+  },
+  status: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 22,
+    paddingTop: 12,
+    height: 40,
+  },
+  statusText: { color: paper, fontWeight: "800", fontSize: 13 },
+  island: { width: 84, height: 24, borderRadius: 12, backgroundColor: "#000" },
   home: { flex: 1, paddingTop: 18, gap: 18 },
-  place: { color: paper, fontSize: 22, fontWeight: '900', textAlign: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 18 },
-  app: { alignItems: 'center', gap: 5, minWidth: 64, minHeight: 64 },
-  appLabel: { color: paper, fontSize: 12, fontWeight: '700' },
-  soon: { color: '#b9b4e6', fontSize: 12, textAlign: 'center', marginTop: 'auto', marginBottom: 8 },
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 8 },
-  back: { color: gold, fontWeight: '800', fontSize: 15, width: 50 },
-  title: { color: paper, fontWeight: '900', fontSize: 17, textAlign: 'center' },
-  hint: { color: '#d8d4f6', fontSize: 13, textAlign: 'center', marginVertical: 6 },
-  ride: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#33306a', borderRadius: 14, padding: 12, minHeight: 56 },
-  rideName: { color: paper, fontWeight: '800', fontSize: 15 },
-  rideInfo: { color: '#c9c4f0', fontSize: 12, textAlign: 'center' },
-  fare: { color: ink, backgroundColor: gold, fontWeight: '900', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, overflow: 'hidden' },
-  thumbs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 12 },
-  row: { flexDirection: 'row', gap: 8, justifyContent: 'center' },
-  chip: { backgroundColor: gold, borderRadius: 12, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center' },
-  chipText: { color: ink, fontWeight: '900' },
-  homeBar: { height: 26, alignItems: 'center', justifyContent: 'center' },
+  place: { color: paper, fontSize: 22, fontWeight: "900", textAlign: "center" },
+  grid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: 18,
+  },
+  app: { alignItems: "center", gap: 5, minWidth: 64, minHeight: 64 },
+  appLabel: { color: paper, fontSize: 12, fontWeight: "700" },
+  soon: {
+    color: "#b9b4e6",
+    fontSize: 12,
+    textAlign: "center",
+    marginTop: "auto",
+    marginBottom: 8,
+  },
+  bar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  back: { color: gold, fontWeight: "800", fontSize: 15, width: 50 },
+  title: { color: paper, fontWeight: "900", fontSize: 17, textAlign: "center" },
+  hint: {
+    color: "#d8d4f6",
+    fontSize: 13,
+    textAlign: "center",
+    marginVertical: 6,
+  },
+  ride: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#33306a",
+    borderRadius: 14,
+    padding: 12,
+    minHeight: 56,
+  },
+  rideName: { color: paper, fontWeight: "800", fontSize: 15 },
+  rideInfo: { color: "#c9c4f0", fontSize: 12, textAlign: "center" },
+  fare: {
+    color: ink,
+    backgroundColor: gold,
+    fontWeight: "900",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    overflow: "hidden",
+  },
+  thumbs: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingBottom: 12 },
+  row: { flexDirection: "row", gap: 8, justifyContent: "center" },
+  chip: {
+    backgroundColor: gold,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    minHeight: 44,
+    justifyContent: "center",
+  },
+  chipText: { color: ink, fontWeight: "900" },
+  homeBar: { height: 26, alignItems: "center", justifyContent: "center" },
   homeLine: { width: 120, height: 5, borderRadius: 3, backgroundColor: paper },
   down: { transform: [{ scale: 0.96 }], opacity: 0.85 },
 });
