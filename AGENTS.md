@@ -63,8 +63,8 @@ Add one newest-first entry per substantial session: ISO timestamp, what changed,
 
 ### 2026-12-29T12:10:00-05:00 — Claude
 
-- Kathmandu has a phone (top bar, beside Settings) with three apps. **Taxi** rides to ten drop-offs for 50 to 300 coins depending on distance, with a short ride screen. **Camera** is a button-free photo mode with a selfie flip. **Gallery** keeps the last 12 photos with their place and date, with delete and download on web. It replaces the old Take photo button. Code is in `src/phone/`; see [Kathmandu handoff](docs/KATHMANDU_HANDOFF.md#phone).
-- Typecheck, lint, 1,038 tests and web export passed. In Chrome: opened the phone, took a taxi from the bus park to Gamepal Clothing (coins charged), took a normal photo and a selfie, and opened both in the Gallery. Open decisions: whether taxis should cost cash rather than coins, and the fare scale. Next steps: friends and requests (step 2, needs networking approval).
+- Kathmandu has a phone (top bar, beside Settings) with three apps. **Taxi** rides to ten drop-offs for a flat 100 coins, with a short ride screen. **Camera** is a button-free photo mode with a selfie flip. **Gallery** keeps the last 12 photos with their place and date, with delete and download on web. It replaces the old Take photo button. Code is in `src/phone/`; see [Kathmandu handoff](docs/KATHMANDU_HANDOFF.md#phone).
+- Typecheck, lint, 1,038 tests and web export passed. In Chrome: opened the phone, took a taxi from the bus park to Gamepal Clothing (coins charged), took a normal photo and a selfie, and opened both in the Gallery. Open decisions: whether taxis should cost cash rather than coins. Next steps: friends and requests (step 2, needs networking approval).
 
 ### 2026-12-28T22:44:40-05:00 — Claude
 

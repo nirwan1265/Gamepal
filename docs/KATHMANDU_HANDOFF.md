@@ -75,7 +75,7 @@ Local (x, z) in metres, north toward decreasing x. When looking down the lane to
 The **Phone** button sits in the top bar beside Settings (`WorldHeader openPhone` in `src/lounge/Dusk.tsx`). Code is in `src/phone/`:
 
 - `Phone.tsx`: the handset (clock, coins, home screen), the Taxi and Gallery apps, and the `TaxiRide` overlay.
-- `taxi.ts`: drop-off list, `fare(m)` (40 coins plus 25 per 100 m, 50 to 300), `walkable` (under 30 m hides the fare) and `rideTime`. `app/kathmandu.tsx` `taxiSpot()` turns each key into a position and view: the bus park, the temple top beside the monkey, or a `marketViews` site. Booking calls the wallet's `spend(coins)`, plays the ride, then teleports like `travelByBus`.
+- `taxi.ts`: drop-off list, `fare()` (a flat 100 coins), `walkable` (under 30 m hides the fare) and `rideTime`. `app/kathmandu.tsx` `taxiSpot()` turns each key into a position and view: the bus park, the temple top beside the monkey, or a `marketViews` site. Booking calls the wallet's `spend(coins)`, plays the ride, then teleports like `travelByBus`.
 - `PhotoMode.tsx` + `photos.ts`: camera mode hides the HUD, keeps drag-to-frame, flips to a selfie (camera swung in front of the player) and saves up to 12 JPEGs (720 px wide) in `gamepal.photos.v1` with the place name. The Gallery opens, deletes and (on web) downloads them. This replaced the old one-off "Take photo" preview.
 
 Friends, requests and group calls are later steps and need the owner's approval for networking.

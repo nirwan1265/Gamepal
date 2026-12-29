@@ -1,4 +1,4 @@
-// Kathmandu taxis: a short list of drop-offs and a fare that grows with distance.
+// Kathmandu taxis: a short list of drop-offs and a flat fare.
 // The bus stays the cheap way round; a taxi is quicker and goes to more places.
 
 /** Where a taxi can take you. Each key is resolved to a spot and a view in the Kathmandu screen. */
@@ -16,12 +16,10 @@ export const taxiStops = [
 ] as const;
 export type TaxiKey = (typeof taxiStops)[number]["key"];
 
-/** Flag fall of 40 coins plus 25 coins per 100 game metres, 50 to 300 coins. */
-export function fare(metres: number) {
-  return Math.min(
-    300,
-    Math.max(50, Math.round((40 + metres * 0.25) / 10) * 10),
-  );
+/** Every taxi ride costs the same flat fare. */
+export const taxiFare = 100;
+export function fare(_metres: number) {
+  return taxiFare;
 }
 /** Too close to bother with a taxi. */
 export const walkable = (metres: number) => metres < 30;

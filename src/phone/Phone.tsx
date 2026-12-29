@@ -130,7 +130,7 @@ export function Phone({
   const taxi = (
     <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 12 }}>
       <Text style={s.hint}>
-        Choose where to go. The fare grows with distance; the bus is cheaper.
+        Choose where to go. Every ride is 100 coins; the bus is cheaper.
       </Text>
       {taxis.map((t) => {
         const cost = fare(t.metres),
