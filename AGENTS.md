@@ -61,6 +61,11 @@ Each ruleset doc ends with "Agent notes": code locations and owner decisions tha
 
 Add one newest-first entry per substantial session: ISO timestamp, what changed, verification, open decisions, next action. Keep only the three newest here and move older entries to the top of [docs/AGENT_HISTORY.md](docs/AGENT_HISTORY.md).
 
+### 2026-12-29T12:10:00-05:00 — Claude
+
+- Kathmandu has a phone (top bar, beside Settings) with three apps. **Taxi** rides to ten drop-offs for 50 to 300 coins depending on distance, with a short ride screen. **Camera** is a button-free photo mode with a selfie flip. **Gallery** keeps the last 12 photos with their place and date, with delete and download on web. It replaces the old Take photo button. Code is in `src/phone/`; see [Kathmandu handoff](docs/KATHMANDU_HANDOFF.md#phone).
+- Typecheck, lint, 1,038 tests and web export passed. In Chrome: opened the phone, took a taxi from the bus park to Gamepal Clothing (coins charged), took a normal photo and a selfie, and opened both in the Gallery. Open decisions: whether taxis should cost cash rather than coins, and the fare scale. Next steps: friends and requests (step 2, needs networking approval).
+
 ### 2026-12-28T22:44:40-05:00 — Claude
 
 - Gamepal Clothing gained a cash collection: ten formal sets (five women's, five men's, 50 to 500 cash, provisional within the owner's range) in lit glass cases along the back wall, women on the floor row and men raised behind. The reception moved beside the entrance, facing into the shop. New `stole()` builds whole shawls (front, over the shoulder, back, closed edges) and `cape()` full capes. Roulette has a rolling ball; Big Six lands on the drawn slice. See [PAHIRAN](docs/PAHIRAN.md).
@@ -70,8 +75,3 @@ Add one newest-first entry per substantial session: ISO timestamp, what changed,
 
 - Kathmandu Dash now starts at the monkey at the top of the Swayambhu steps (PLAY sign, **Play Kathmandu Dash** button). The angry-monkey message shows at the summit, the monkey chases you down the steps, the run starts at their foot, and when you trip the monkey climbs on, flips and claims victory before a score card (distance, cleared, turns, session best). Every run ends back beside the monkey. The monkey hides during the run and appears when you trip, which now happens just short of the obstacle with a side camera; ↓ in mid-air drops into a slide and ↑ mid-slide jumps. Removed the old Dash button elsewhere and a stale "Browse jewellery" button at the jewellery shop. See [Kathmandu handoff](docs/KATHMANDU_HANDOFF.md).
 - Typecheck, lint, 1,031 tests and web export passed. In Chrome: played the whole story from the message to the score card and back to the temple. Next, playtest the chase timing and the victory camera on a phone.
-
-### 2026-12-28T19:28:15-05:00 — Claude
-
-- Filled Gamepal Jewellery's wall cases: eleven earring pairs on velvet bars (left) and eight bracelets on velvet wrist forms (right), 850 to 12,000 coins in the order of the owner's photos. Each is a detailed mesh in `src/character/jewels.ts` and is worn through `Look.earJewel` (both lobes) and `Look.wristJewel` (left wrist), replacing studio earrings and bangles. The studio lists owned pieces under the earrings and bangles tabs. See [PAHIRAN](docs/PAHIRAN.md).
-- Typecheck, lint, 1,030 tests and web export passed. In Chrome: rendered every piece on its display and several on the avatar, and bought the Ember Seed Coil. Next, playtest on a phone, especially long earrings against hair and bracelet stacks while walking.

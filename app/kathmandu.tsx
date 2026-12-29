@@ -115,6 +115,11 @@ import {
 import { dashMonkey, dashReturn } from '@/src/kathmandu/playSigns';
 import { cityRenderer } from '@/src/kathmandu/render';
 import { dashCamera } from '@/src/kathmandu/renderDash';
+import { Phone, TaxiRide } from '@/src/phone/Phone';
+import { PhotoMode } from '@/src/phone/PhotoMode';
+import { capture as snap, usePhotos } from '@/src/phone/photos';
+import { rideTime, taxiStops, type TaxiKey } from '@/src/phone/taxi';
+import { useWallet } from '@/src/arcade/WalletProvider';
 
 const controls = [
   'KeyW',
@@ -278,8 +283,18 @@ export default function Kathmandu() {
   const [renting, showRentals] = useState(false);
   const [emotes, showEmotes] = useState(false);
   const gesture = useRef<{ name: string; start?: number } | undefined>(undefined);
+  // The phone: taxi rides, the camera (a button-free photo mode) and the gallery.
   const capture = useRef(false);
-  const [photo, setPhoto] = useState('');
+  const [phone, showPhone] = useState(false);
+  const [camera, setCamera] = useState(false);
+  const [selfie, setSelfie] = useState(false);
+  const [flash, setFlash] = useState(0);
+  const [taxiRide, setTaxiRide] = useState<{ name: string; cost: number; ms: number } | undefined>();
+  const gallery = usePhotos();
+  const keepPhoto = useRef(gallery.add);
+  keepPhoto.current = gallery.add;
+  const { wallet, spend } = useWallet();
+  const placeName = useRef('Kathmandu');
   const [views, showViews] = useState(false);
   const [mounted, mount] = useState(false);
   const sampleSpeed = useSpeed();
@@ -379,7 +394,7 @@ export default function Kathmandu() {
   const path = useRef<WalkPoint[]>([]);
   const paused = useRef(false);
   const entering = useRef(false);
-  const modalOpen = boarding || directory || renting || shop || views || emotes || !!photo;
+  const modalOpen = boarding || directory || renting || shop || views || emotes || phone || !!taxiRide;
   const [running, setRunning] = useState<Runner | null>(() => arrival === 'run' ? runner(Date.now()) : null);
   const dash = useRef(running);
   const skate = useRef<Rider | null>(null);
@@ -478,6 +493,34 @@ export default function Kathmandu() {
     });
     Object.assign(view.current, { angle, tilt });
     board(false);
+  }
+  /** Where a taxi drops you, and which way you face. */
+  function taxiSpot(key: TaxiKey) {
+    if (key === 'park') return { x: busPark.x, z: busPark.z, angle: parkAngle, tilt: 0 };
+    if (key === 'summit') return { x: dashReturn.x, z: dashReturn.z, angle: dashReturn.yaw - Math.PI, tilt: -0.078 };
+    const { site, tilt } = marketViews.find((v) => v.key === key)!;
+    const look = site as { lookX?: number; lookZ?: number };
+    const angle = look.lookX === undefined ? 0 : Math.atan2(site.x - look.lookX, site.z - (look.lookZ ?? site.z));
+    return { x: site.x, z: site.z, angle, tilt };
+  }
+  async function bookTaxi(key: TaxiKey, cost: number) {
+    const spot = taxiSpot(key);
+    const name = taxiStops.find((t) => t.key === key)!.name;
+    if (!(await spend(cost))) return;
+    showPhone(false);
+    stop();
+    move(0, 0);
+    const ms = rideTime(Math.hypot(spot.x - player.current.x, spot.z - player.current.z));
+    setTaxiRide({ name, cost, ms });
+    setTimeout(() => {
+      mount(false);
+      riding.current = undefined;
+      setOverview(false);
+      setEyeLevel(false);
+      Object.assign(player.current, { x: spot.x, z: spot.z, deck: false, yaw: spot.angle + Math.PI, stride: 0, travel: 0 });
+      Object.assign(view.current, { angle: spot.angle, tilt: spot.tilt });
+      setTaxiRide(undefined);
+    }, ms);
   }
   function goTo(destination: WalkPoint & { name: string }) {
     setOverview(false);
@@ -882,6 +925,7 @@ export default function Kathmandu() {
       const key = [step, bus, spun, road, place, soltini, rideable, footpath, monkey].join('/');
       if (previousStatus !== key) {
         setStatus({ step, bus, spun, road, place, soltini, rideable, footpath, monkey });
+        placeName.current = place || 'Kathmandu';
         previousStatus = key;
       }
       cameraY += (ground(p.z, p.x, p.deck) - cameraY) * (1 - Math.exp(-dt * 28));
@@ -1024,18 +1068,13 @@ export default function Kathmandu() {
         lighting.current,
       );
       if (capture.current) {
+        // Read the frame just drawn, before the browser clears it.
         capture.current = false;
-        if (Platform.OS === 'web') {
-          try {
-            setPhoto((gl!.canvas as HTMLCanvasElement).toDataURL('image/jpeg', 0.92));
-          } catch {
-            setPhoto('failed');
-          }
-        } else {
-          GLView.takeSnapshotAsync(gl!, { format: 'jpeg' })
-            .then((result) => setPhoto(typeof result.uri === 'string' ? result.uri : 'failed'))
-            .catch(() => setPhoto('failed'));
-        }
+        const place = placeName.current;
+        snap(gl!).then((uri) => {
+          if (uri) keepPhoto.current({ uri, place, at: Date.now() });
+        });
+        setFlash(Date.now());
       }
       if (!frame) setReady(true);
       frame = requestAnimationFrame(tick);
@@ -1185,7 +1224,25 @@ export default function Kathmandu() {
             v.dragY = pageY;
           }}
         />
-        {running ? <RunHud r={running} exit={() => changeRun(false)} /> : skating ? (
+        {camera ? (
+          <PhotoMode
+            shoot={() => (capture.current = true)}
+            flip={() => {
+              // Selfie: swing the camera round in front of you; back again on the way out.
+              view.current.angle = player.current.yaw + (selfie ? Math.PI : 0);
+              view.current.tilt = 0;
+              setSelfie(!selfie);
+            }}
+            selfie={selfie}
+            close={() => {
+              if (selfie) view.current.angle = player.current.yaw + Math.PI;
+              setSelfie(false);
+              setCamera(false);
+            }}
+            last={gallery.photos[0]}
+            flash={flash}
+          />
+        ) : running ? <RunHud r={running} exit={() => changeRun(false)} /> : skating ? (
           <SkateHud
             r={skating}
             left={left}
@@ -1209,7 +1266,15 @@ export default function Kathmandu() {
                 top: inset.top + 10,
               }}
             >
-              <WorldHeader width={room} openShop={() => showShop(true)}>
+              <WorldHeader
+                width={room}
+                openShop={() => showShop(true)}
+                openPhone={() => {
+                  stop();
+                  move(0, 0);
+                  showPhone(true);
+                }}
+              >
                 {location}
               </WorldHeader>
               {bike && vehicles[bike].motor && <Speedometer sample={sampleSpeed} />}
@@ -1319,13 +1384,6 @@ export default function Kathmandu() {
                         showEmotes(true);
                       }}
                     />
-                    <Shortcut
-                      icon="camera"
-                      label="Take photo"
-                      onPress={() => {
-                        capture.current = true;
-                      }}
-                    />
                     {!guide &&
                       status.place === lakeViews[5].name &&
                       button('Enter Rosie', () => enterVenue('/rosie'), true)}
@@ -1367,21 +1425,25 @@ export default function Kathmandu() {
           </View>
         </View>
       )}
-      {!!photo && (
-        <View accessibilityViewIsModal style={styles.modal}>
-          {photo === 'failed' ? (
-            <Text style={styles.copy}>Couldn’t capture this view</Text>
-          ) : (
-            <Image
-              accessibilityLabel="Kathmandu photo"
-              source={{ uri: photo }}
-              resizeMode="contain"
-              style={{ width: '100%', flex: 1 }}
-            />
-          )}
-          {button('Close photo', () => setPhoto(''), true)}
-        </View>
+      {phone && (
+        <Phone
+          close={() => showPhone(false)}
+          coins={wallet.coins}
+          place={status.place || 'Kathmandu'}
+          taxis={taxiStops.map((t) => {
+            const spot = taxiSpot(t.key);
+            return { ...t, metres: Math.round(Math.hypot(spot.x - player.current.x, spot.z - player.current.z)) };
+          })}
+          book={bookTaxi}
+          camera={() => {
+            showPhone(false);
+            setCamera(true);
+          }}
+          photos={gallery.photos}
+          remove={gallery.remove}
+        />
       )}
+      {taxiRide && <TaxiRide {...taxiRide} />}
       {views && (
         <View accessibilityViewIsModal style={styles.modal}>
           <View style={[styles.card, { maxHeight: '95%' }]}>

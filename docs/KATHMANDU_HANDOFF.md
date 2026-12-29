@@ -70,6 +70,16 @@ Local (x, z) in metres, north toward decreasing x. When looking down the lane to
 | Northern approach | Lane z 125, Great Bell (25.6, 133.5), chaitya (11, 117), royal pillar (16, 118), octagon (1, 135) between brick temples (16, 136) and (−14, 136) |
 | Shrine | Kal Bhairav wall (4, 115) faces −X, viewed from (−4, 115). Triple portal temple (12, 103), Taleju backdrop (−26, 114) |
 
+## Phone
+
+The **Phone** button sits in the top bar beside Settings (`WorldHeader openPhone` in `src/lounge/Dusk.tsx`). Code is in `src/phone/`:
+
+- `Phone.tsx`: the handset (clock, coins, home screen), the Taxi and Gallery apps, and the `TaxiRide` overlay.
+- `taxi.ts`: drop-off list, `fare(m)` (40 coins plus 25 per 100 m, 50 to 300), `walkable` (under 30 m hides the fare) and `rideTime`. `app/kathmandu.tsx` `taxiSpot()` turns each key into a position and view: the bus park, the temple top beside the monkey, or a `marketViews` site. Booking calls the wallet's `spend(coins)`, plays the ride, then teleports like `travelByBus`.
+- `PhotoMode.tsx` + `photos.ts`: camera mode hides the HUD, keeps drag-to-frame, flips to a selfie (camera swung in front of the player) and saves up to 12 JPEGs (720 px wide) in `gamepal.photos.v1` with the place name. The Gallery opens, deletes and (on web) downloads them. This replaced the old one-off "Take photo" preview.
+
+Friends, requests and group calls are later steps and need the owner's approval for networking.
+
 ## Where to edit
 
 - The renderer is split by place and by feature. Each place has a draw file in src/kathmandu: drawSwayambhu.ts (stairs, base, summit court and monkeys), drawBusPark.ts, drawDallu.ts (Dallu road to the Bishnumati bridge and Yatkha), drawBasantapur.ts (lane, Durbar Square and houses), drawNewRoad.ts (New Road and the Ganga Path right-hand market), drawBazaar.ts (the sukraScene chain: Sukra Path, Indra Chowk, Janbahal, Ason, Jamal and lakeside) and drawDurbarMarg.ts. Features that cross places have render files: renderTraffic.ts, renderPeople.ts, renderSkate.ts and renderDash.ts. cityShader.ts holds the fragment shader (paving, shadows, warm night light, street lamps). render.ts (`cityRenderer`) builds the shared meshes, creates each renderer and calls them in a fixed order each frame. scene.ts defines `Scene`, `Frame` and the shared mesh `kit`. To add a place, follow [Add a new place](#add-a-new-place).

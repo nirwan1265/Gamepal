@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-28T19:28:15-05:00 — Claude
+
+- Filled Gamepal Jewellery's wall cases: eleven earring pairs on velvet bars (left) and eight bracelets on velvet wrist forms (right), 850 to 12,000 coins in the order of the owner's photos. Each is a detailed mesh in `src/character/jewels.ts` and is worn through `Look.earJewel` (both lobes) and `Look.wristJewel` (left wrist), replacing studio earrings and bangles. The studio lists owned pieces under the earrings and bangles tabs. See [PAHIRAN](docs/PAHIRAN.md).
+- Typecheck, lint, 1,030 tests and web export passed. In Chrome: rendered every piece on its display and several on the avatar, and bought the Ember Seed Coil. Next, playtest on a phone, especially long earrings against hair and bracelet stacks while walking.
+
 ### 2026-12-28T19:00:36-05:00 — Claude
 
 - Opened Gamepal Jewellery on Durbar Marg beside Gamepal Clothing: the same boutique in the shop's green, with a glass centre island holding twelve necklaces on velvet busts (1,000 to 15,000 coins, in the order of the owner's photos) and empty wall cases left and right for the coming earrings and bracelets. Necklaces are detailed meshes (cut stones, chains, beads) in `src/character/jewels.ts`, worn over any outfit through `Look.jewel`, and sparkle in the shop. Durbar Marg boutique doors are now one list (`boutiqueDoors`). Kept the original Kathmandu renderer in `old_files/`. See [PAHIRAN](docs/PAHIRAN.md).

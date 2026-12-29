@@ -164,6 +164,12 @@ export function fishingWallet(wallet:Wallet,action:RodAction,now:number,random:(
   return {...wallet,cast:next,rodBook,coins:wallet.coins+gain};
 }
 
+/** Pay a fare or fee in play coins. Unchanged if the wallet can't cover it. */
+export function spendCoins(wallet: Wallet, amount: number): Wallet {
+  if (!Number.isInteger(amount) || amount <= 0 || wallet.coins < amount) return wallet;
+  return { ...wallet, coins: wallet.coins - amount };
+}
+
 /** Buy a shop item with play coins, or cash for glass-case sets. Unchanged if owned or unaffordable. */
 export function buyItem(wallet: Wallet, name: ItemName): Wallet {
   const owned = wallet.wardrobe ?? [];

@@ -18,6 +18,7 @@ const symbols = {
   map: <><Path fill={paper} d="M2 8L11 4L21 8L30 4V25L21 29L11 25L2 29Z"/><Path fill="#C2A7FF" d="M11 4L21 8V29L11 25Z"/><Path fill={coral} stroke={ink} strokeWidth={1.4} d="M17 22Q9 14 9 10A8 8 0 0 1 25 10Q25 14 17 22Z"/><Circle cx={17} cy={10} r={3} fill={paper}/></>,
   emote: <><Circle cx={16} cy={16} r={13} fill={gold}/><Path d="M9 17Q16 20 23 17Q22 25 16 25Q10 25 9 17" fill={ink}/><Path d="M9 14Q11 9 13 14M19 14Q21 9 23 14" fill="none" stroke={ink} strokeWidth={2.4} strokeLinecap="round"/></>,
   camera: <><Path fill={paper} d="M2 12Q2 9 5 9H10L12 5H20L22 9H27Q30 9 30 12V24Q30 27 27 27H5Q2 27 2 24Z"/><Circle cx={16} cy={18} r={7} fill={ink}/><Circle cx={16} cy={18} r={4} fill="#B6A3FF"/><Circle cx={26} cy={13} r={1.7} fill={coral}/></>,
+  phone: <><Rect x={8} y={2} width={16} height={28} rx={4} fill={paper}/><Rect x={10} y={6} width={12} height={19} rx={1.5} fill={ink}/><Rect x={13} y={3.4} width={6} height={1.4} rx={0.7} fill={ink}/><Circle cx={16} cy={27.4} r={1.3} fill={ink}/><Rect x={12} y={9} width={3.5} height={3.5} rx={1} fill={gold}/><Rect x={16.5} y={9} width={3.5} height={3.5} rx={1} fill={coral}/><Rect x={12} y={14} width={3.5} height={3.5} rx={1} fill="#85f8cf"/></>,
   settings: <><Path fill={paper} d="M13 2H19L20 6L23 7L27 6L30 11L27 14V18L30 21L27 26L23 25L20 26L19 30H13L12 26L9 25L5 26L2 21L5 18V14L2 11L5 6L9 7L12 6Z"/><Circle cx={16} cy={16} r={7} fill={ink}/><Circle cx={16} cy={16} r={4} fill={gold}/></>,
   send: <Path fill={gold} d="M3 3L30 16L3 29L6 18L20 16L6 14Z"/>,
   close: <Rect x={6} y={15} width={20} height={3} rx={1.5} fill={gold}/>,
@@ -33,8 +34,8 @@ export function Shortcut({icon,label,onPress,onLongPress,count=0,caption}:{
     {count>0 && <View style={s.badge}><Text style={{color:ink,fontWeight:'900'}}>{count}</Text></View>}
   </Pressable>;
 }
-export function WorldHeader({width, openShop, children}:{
-  width:number; openShop:()=>void; children?:React.ReactNode;
+export function WorldHeader({width, openShop, openPhone, children}:{
+  width:number; openShop:()=>void; openPhone?:()=>void; children?:React.ReactNode;
 }){
   const router=useRouter();
   return <View pointerEvents="box-none" style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6}}>
@@ -42,6 +43,7 @@ export function WorldHeader({width, openShop, children}:{
     {children}
     <View style={{flexDirection:'row',alignItems:'center',gap:width<400?4:8}}>
       <Shortcut icon="shop" label="Shop" onPress={openShop}/>
+      {openPhone && <Shortcut icon="phone" label="Phone" onPress={openPhone}/>}
       <Shortcut icon="settings" label="Settings" onPress={()=>router.push('/settings')}/>
       <Shortcut icon="games" caption={width>510?'Game list':undefined} label="Game list" onPress={()=>router.push('/catalog')}/>
     </View>
