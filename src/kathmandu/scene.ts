@@ -43,7 +43,7 @@ export type Scene = {
   u: Uniforms;
   look: Look;
   draw: Draw;
-  upload: (data: Float32Array) => Part;
+  upload: (data: Float32Array, indices?: Uint16Array) => Part;
   bikeMesh: (kind: Vehicle) => Part;
   trim: (motor: boolean, x: number, y: number, z: number, size: number, yaw: number) => void;
   contact: StreetContact;

@@ -13,7 +13,7 @@ const parapet = (index: number) => (index === flights.length - 1 ? 0.67 : 2.52);
 
 export const guardians = [
   { index: 1, kind: 'snow', scale: 0.91 },
-  { index: 2, kind: 'buddha', scale: 0.87 },
+  { index: 2, kind: 'buddha', scale: 0.92 },
   { index: 27, kind: 'lion', scale: 1.04 },
   { index: 28, kind: 'elephant', scale: 1.1 },
   { index: 30, kind: 'garuda', scale: 1.08 },
@@ -22,12 +22,15 @@ export const guardians = [
 export const pedestals = guardians.flatMap(({ index, kind, scale }) => {
   const f = flights[index];
   const d = (f.end + f.next) / 2;
-  const width = kind === 'buddha' ? 3.6 : 2.04;
+  // The Buddha's back panel needs a broad, deep plinth.
+  const width = kind === 'buddha' ? 5.2 : 2.04,
+    depth = kind === 'buddha' ? 3.1 : 2.48;
   return sides.map((side) => ({
     x: f.x + f.shift + side * (f.width + width / 2 + 0.25),
     y: (f.first + f.count) * rise + (kind === 'buddha' ? 0.58 : 0.89),
     z: -d,
     width,
+    depth,
     side,
     scale,
     kind,
@@ -141,8 +144,8 @@ export function masonry() {
     }
   }
   for (const p of pedestals) {
-    m.box(p.x, p.y - 3.6, p.z, p.width, 3.47, 2.48, stone);
-    m.box(p.x, p.y - 0.13, p.z, p.width + 0.14, 0.13, 2.6, stone, cap);
+    m.box(p.x, p.y - 3.6, p.z, p.width, 3.47, p.depth, stone);
+    m.box(p.x, p.y - 0.13, p.z, p.width + 0.14, 0.13, p.depth + 0.12, stone, cap);
   }
   for (const f of [altar, niche]) {
     m.box(
@@ -243,13 +246,15 @@ export function fittings() {
 }
 
 export const canopies = [2, 6, 10, 14, 18, 22, 25, 28, 30].map((i) => flights[i]);
+// Half the distance between a canopy's poles. The third landing's stand outside the Buddhas.
+export const poleSpan = (f: (typeof flights)[number]) => f.width + (f.index === 2 ? 5.9 : 1.85);
 export function bunting() {
   const m = villageMesh(true);
   for (const f of canopies) {
     const d = (f.end + f.next) / 2;
     const y = (f.first + f.count) * rise;
     const x = stairAt(d).x;
-    const span = f.width + (f.index === 2 ? 3.95 : 1.85);
+    const span = poleSpan(f);
     for (const s of sides) {
       m.branch([x + s * span, y - 2, -d], [x + s * span, y + 6.9, -d], 0.081, 0.056, '#654330');
       m.crown(x + s * span, y + 6.94, -d, 0.114, gold);

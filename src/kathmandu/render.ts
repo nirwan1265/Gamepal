@@ -35,7 +35,8 @@ center,
 ground,run
 } from './hill';
 import { pigeon } from './courtLife';
-import { buddha,macaque } from './statues';
+import { buddha } from './buddha';
+import { macaque } from './statues';
 import { chaitya } from './temple';
 
 import { fragment } from './cityShader';
@@ -95,11 +96,17 @@ export function cityRenderer(gl: GL, look: Look) {
     ].map((k) => [k, shader.loc(k)]),
   );
   const parts: Part[] = [];
-  function upload(data: Float32Array) {
+  function upload(data: Float32Array, indices?: Uint16Array) {
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-    const part = { buffer, count: data.length / 11 };
+    const part: Part = { buffer, count: data.length / 11 };
+    if (indices) {
+      part.elements = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, part.elements);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+      part.count = indices.length;
+    }
     parts.push(part);
     return part;
   }
@@ -128,7 +135,8 @@ export function cityRenderer(gl: GL, look: Look) {
   const jacaranda = upload(broadleaf(3, false));
   const flying = Array.from({ length: 7 }, (_, i) => upload(pigeon(false, false, -1.12 + i * 0.37)));
   const pigeons = [false, true].map((white) => [upload(pigeon(white, false)), upload(pigeon(white, true))]);
-  const statue = upload(buddha()),
+  const figure = buddha(),
+    statue = upload(figure.vertices, figure.indices),
     shrine = upload(chaitya());
   const guardians = {
     buddha: statue,

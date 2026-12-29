@@ -79,7 +79,7 @@ export function swayambhuRenderer({ gl, u, draw, upload, kit: { woodland, jacara
           draw(guardians[q.kind], q.x, q.y, q.z, q.scale, angle);
         }
         if (Math.abs(p.z + altar.end) < 82) {
-          draw(statue, niche.x, nicheTop, -niche.end + 1.02, 0.86);
+          draw(statue, niche.x, nicheTop, -niche.end + 0.72, 0.6);
           draw(shrine, altar.x, altarTop, -altar.start - 2.37, 0.91);
         }
         if (cam.z < -112) draw(rooftops, 0, 0, 0);

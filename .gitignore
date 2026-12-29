@@ -19,3 +19,4 @@ yarn-error.log*
 # Firebase emulator logs
 *-debug.log*
 .firebase/
+.idea
