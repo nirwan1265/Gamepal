@@ -3,12 +3,9 @@ import { fare, rideTime, taxiStops, walkable } from "./taxi";
 import { spendCoins } from "../arcade/shop";
 
 describe("taxi", () => {
-  it("charges 50 to 300 coins, rising with distance", () => {
-    expect(fare(0)).toBe(50);
-    expect(fare(200)).toBe(90);
-    expect(fare(5000)).toBe(300);
-    for (let m = 0; m < 1000; m += 37)
-      expect(fare(m + 37)).toBeGreaterThanOrEqual(fare(m));
+  it("charges a flat 100 coins wherever you go", () => {
+    expect(fare(10)).toBe(100);
+    expect(fare(5000)).toBe(100);
   });
   it("skips spots in walking distance and caps the ride time", () => {
     expect(walkable(10)).toBe(true);
