@@ -14,7 +14,7 @@ import {
   rider,
   type Rider,
 } from '@/src/games/skate/engine';
-import { inside, skateStop, onApron } from '@/src/games/skate/park';
+import { inside, skateStop } from '@/src/games/skate/park';
 import { atPark, busPark, parkAngle, stairApproach, jamalShelter } from '@/src/kathmandu/transit';
 import { bridgeCameraBlocked, pond } from '@/src/kathmandu/lakesidePath';
 import { tailorStop } from '@/src/kathmandu/janbahalPath';
@@ -28,6 +28,7 @@ import { streetStops, streetAt } from '@/src/kathmandu/dallu';
 import {
   bridgeStep,
   inOldTown,
+  eastOfHill,
   inSquare,
   onSukraPath,
   squareX,
@@ -174,8 +175,9 @@ function route(mode: Guide, p: Point, returnToPark = true): WalkPoint[] {
         ...stairPath(0, side, true),
         sameSide(entrance),
       ];
-    const path = p.z >= 0 ? streetRoute(p, sameSide(stairApproach), canWalk) : [];
-    return [...path, ...(p.z < 0 ? [lane] : []), ...stairPath(p.z, side, true), sameSide(entrance)];
+    const onHill = p.z < 0 && !eastOfHill(p.x);
+    const path = !onHill ? streetRoute(p, sameSide(stairApproach), canWalk) : [];
+    return [...path, ...(onHill ? [lane] : []), ...stairPath(p.z, side, true), sameSide(entrance)];
   }
   // The last tread is level with the courtyard but still between the handrails.
   if (p.z > -run) {
@@ -236,6 +238,11 @@ const marketViews = [
   })),
   ...margViews,
   { key: 'sukra', site: heritageStops.find((s) => s.name === 'Sukra Path')!, tilt: 0 },
+  ...(['newroad', 'bishal', 'pipal', 'gate'] as const).map((key, i) => ({
+    key,
+    site: heritageStops.find((s) => s.name === ['New Road', 'Bishal Bazar', 'Pipal Bot', 'New Road Gate'][i])!,
+    tilt: [-0.06, -0.2, -0.24, -0.12][i],
+  })),
   { key: 'janbahal', site: janbahal, tilt: -0.23 },
   { key: 'balkumari', site: balkumariView, tilt: -0.055 },
   { key: 'ason', site: ason, tilt: -0.18 },
@@ -489,6 +496,7 @@ export default function Kathmandu() {
   function taxiSpot(key: TaxiKey) {
     if (key === 'park') return { x: busPark.x, z: busPark.z, angle: parkAngle, tilt: 0 };
     if (key === 'summit') return { x: dashReturn.x, z: dashReturn.z, angle: dashReturn.yaw - Math.PI, tilt: -0.078 };
+    if (key === 'skate') return { x: skateStop.x, z: skateStop.z, angle: -Math.PI / 2, tilt: -0.1 };
     const { site, tilt } = marketViews.find((v) => v.key === key)!;
     const look = site as { lookX?: number; lookZ?: number };
     const angle = look.lookX === undefined ? 0 : Math.atan2(site.x - look.lookX, site.z - (look.lookZ ?? site.z));
@@ -517,7 +525,7 @@ export default function Kathmandu() {
     setOverview(false);
     showDirectory(false);
     const p = player.current;
-    const descent = p.z < 0 && !inside(p.x, p.z) ? route('Descend', p, false) : [];
+    const descent = p.z < 0 && !eastOfHill(p.x) && !inside(p.x, p.z) ? route('Descend', p, false) : [];
     const start = descent.at(-1) ?? p;
     const end = destination.name === 'Durbar Mall' ? mallApproach : destination;
     path.current = [...descent, ...streetRoute(start, end, canWalk)];
@@ -760,7 +768,7 @@ export default function Kathmandu() {
               ? p.z > squareZ + 158 && p.x > squareX + 70
                 ? 1.58
                 : 3.49
-              : p.z <= -run
+              : p.z <= -run && !eastOfHill(p.x)
                 ? 3.65
                 : p.z > 8 || goal.z > 8
                   ? sprintSpeed
@@ -770,7 +778,7 @@ export default function Kathmandu() {
           dx /= d;
           dz /= d;
         }
-        if (!inside(p.x, p.z) && p.z < 0 && p.z > -run && Math.abs(goal.z - p.z) > 0.05) {
+        if (!inside(p.x, p.z) && !eastOfHill(p.x) && p.z < 0 && p.z > -run && Math.abs(goal.z - p.z) > 0.05) {
           const direction = Math.sign(p.z - goal.z);
           const offset = stairAt(-p.z + direction * 6).x - stairAt(-p.z).x;
           const turn = Math.atan2(-offset, direction * 6) - v.angle;
@@ -789,7 +797,7 @@ export default function Kathmandu() {
           const t = clamp((-p.x - entrance.x) / 4, 0, 1);
           v.angle = -Math.PI + t * (Math.PI - 1.11);
           v.tilt = t * 0.12;
-        } else if (d > 0.08 && (inOldTown(p.x, p.z) || inMarg(p) || p.x < -8) && goal.z > 0) {
+        } else if (d > 0.08 && (inOldTown(p.x, p.z) || inMarg(p) || p.x < -8) && (goal.z > 0 || eastOfHill(goal.x))) {
           // Look beyond the current waypoint, especially at the narrow galli turns.
           const next = path.current[1] ?? goal;
           const mix = clamp((4 - d) / Math.max(0.1, Math.hypot(next.x - goal.x, next.z - goal.z)), 0, 1);
@@ -801,7 +809,7 @@ export default function Kathmandu() {
         } else if (goal.z === entrance.z && goal.z < p.z) {
           v.angle = 0;
           v.tilt = 0;
-        } else if (goal.z === stairApproach.z && p.z < 0) {
+        } else if (goal.z === stairApproach.z && p.z < 0 && !eastOfHill(p.x)) {
           v.angle = Math.PI;
         } else if (Math.hypot(goal.x, goal.z - center) < 12) {
           v.angle = Math.atan2(p.x, p.z - center) + 0.89;
@@ -848,7 +856,7 @@ export default function Kathmandu() {
         if (zLevel !== undefined && permitsMotor(p.x, nextZ, zLevel) && (goal || scene.contact.allows(p,p.x,nextZ))) {
           p.deck = zLevel;
           p.z = nextZ;
-        } else if (zLevel === undefined && !inside(p.x, p.z) && nextZ < 0 && nextZ > -run) {
+        } else if (zLevel === undefined && !inside(p.x, p.z) && !eastOfHill(p.x) && nextZ < 0 && nextZ > -run) {
           const aligned = p.x + stairAt(-nextZ).x - stairAt(-p.z).x;
           if (canWalk(aligned, nextZ) && permitsMotor(aligned, nextZ, false)) {
             p.x = aligned;
@@ -893,11 +901,11 @@ export default function Kathmandu() {
         speeds[i] = Math.max(0, speed - 4.6 * dt);
       });
       const atSkate = inside(p.x, p.z) || Math.hypot(p.x - skateStop.x, p.z - skateStop.z) < 5.1;
-      const step = atSkate ? 0 : stepAt(p.z);
+      const step = atSkate || eastOfHill(p.x) ? 0 : stepAt(p.z);
       const bus = boardingAt(p);
       const spun = time < spinningUntil;
       const road =
-        !atSkate && !onApron(p.x, p.z) && ((p.z >= 14 && !(p.x < -13.35 && p.z < 34)) || inOldTown(p.x, p.z));
+        !atSkate && ((p.z >= 14 && !(p.x < -13.35 && p.z < 34)) || inOldTown(p.x, p.z));
       const place = atSkate
         ? skateStop.name
         : p.deck
@@ -933,7 +941,9 @@ export default function Kathmandu() {
           const cx = p.x + r * sin;
           const blocked = p.deck
             ? bridgeCameraBlocked(cx - squareX, cz - squareZ)
-            : (cz >= 14 || inSquare({ x: cx, z: cz })) && !inside(cx, cz) && !onApron(cx, cz)
+            : eastOfHill(cx) && cz < 14
+              ? !inside(cx, cz) && (!inSquare({ x: cx, z: cz }) || cameraBlocked(cx, cz))
+              : (cz >= 14 || inSquare({ x: cx, z: cz })) && !inside(cx, cz)
               ? cameraBlocked(cx, cz)
               : cz <= -run
                 ? !summitClear(cx, cz, true)
@@ -941,7 +951,7 @@ export default function Kathmandu() {
                   ? !canWalk(cx, cz)
                   : p.z > -run && stairCameraBlocked(cx, cz);
           if (blocked) {
-            range = Math.max(p.z <= -run ? 0.31 : 1.1, r - 0.24);
+            range = Math.max(p.z <= -run && !eastOfHill(p.x) ? 0.31 : 1.1, r - 0.24);
             break;
           }
         }
@@ -1368,7 +1378,7 @@ export default function Kathmandu() {
                           button('Market walk', () => seeTemples('Market walk'), true)}
                         {status.soltini && button('Enter casino', () => enterVenue('/casino'), true)}
                         {status.monkey && button('Play Kathmandu Dash', () => changeRun(true), true)}
-                        {!status.step && !status.road && button('Skate park', () => goTo(skateStop))}
+                        {['New Road', 'Bishal Bazar', 'Pipal Bot'].includes(status.place) && button('Skate park', () => goTo(skateStop))}
                         {!summit && !status.road && button('Climb stairs', () => guideWalk('Climb'))}
                         {status.place.startsWith('Mayalu') && button('Durbar Marg', () => goTo(statue), true)}
                         {!status.step && !status.road && button('Basantapur', () => goTo(maru), true)}

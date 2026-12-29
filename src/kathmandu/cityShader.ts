@@ -40,7 +40,7 @@ void main(){
     float seam=1.-.21*smoothstep(.494,.5,max(grid.x,grid.y));
     c*=seam*(.94+.07*noise(floor(world.xz*71.))+.045*mottling(world.xz*1.5));
     c*=.68+.32*smoothstep(-2.9,0.,world.y);
-    c*=1.-.15*(1.-smoothstep(0.,1.7,min(min(world.x-14.,62.-world.x),min(${court.front.toFixed(1)}-world.z,world.z+42.))));
+    c*=1.-.15*(1.-smoothstep(0.,1.7,min(min(world.x-${court.left.toFixed(1)},${court.right.toFixed(1)}-world.x),min(${court.front.toFixed(1)}-world.z,world.z-(${court.back.toFixed(1)})))));
     if(world.y<-.06&&world.y>-.27)c=mix(c,vec3(.07,.23,.33),.55);
     c*=1.-.43*(1.-smoothstep(.15,.69,length((world.xz-walker.xz)*vec2(1.,.86))));
     float d=min(min(distance(world.xz,bowlRiders.xy),distance(world.xz,bowlRiders.zw)),
@@ -49,9 +49,9 @@ void main(){
     c*=mix(vec3(1.),vec3(.53,.61,.74),night);
     gl_FragColor=vec4(c,1.);return;
   }
-  if(surface==11. && dist<5.1 && world.y>1.1 && walker.x>14. && walker.z<${(court.front+.5).toFixed(1)})discard;
+  if(surface==11. && dist<5.1 && world.y>1.1 && walker.x>${court.left.toFixed(1)} && walker.z<${(court.front+.5).toFixed(1)} && walker.z>${(court.back-.5).toFixed(1)})discard;
   if(surface==11.){gl_FragColor=vec4(col*(1.08-.23*night),1.);return;}
-  if((surface==-3.||surface==2.)&&world.x>=14.&&world.x<=62.&&world.z>=-42.&&world.z<=${court.front.toFixed(1)}&&origin.x==0.&&origin.z==0.)discard;
+  if((surface==-3.||surface==2.)&&world.x>=${court.left.toFixed(1)}&&world.x<=${court.right.toFixed(1)}&&world.z>=${court.back.toFixed(1)}&&world.z<=${court.front.toFixed(1)}&&origin.x==0.&&origin.z==0.)discard;
   if(surface>3.5){
     float wave=.5+.5*sin(17.*world.y+12.*showTime+world.z*21.);
     vec3 water=mix(vec3(.55,.75,.8),vec3(.88,.64,.38),night);

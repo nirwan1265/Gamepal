@@ -62,6 +62,11 @@ Each ruleset doc ends with "Agent notes": code locations and owner decisions tha
 
 Add one newest-first entry per substantial session: ISO timestamp, what changed, verification, open decisions, next action. Keep only the three newest here and move older entries to the top of [docs/AGENT_HISTORY.md](docs/AGENT_HISTORY.md).
 
+### 2026-12-29T18:30:00-05:00 — Claude
+
+- New Road continues from the Juddha Shamsher statue to the New Road Gate, from the owner's street photos: Bishal Bazar's gate, the bank and jewellers, Pipal Bot with its sacred fig and shikhara, the glass tower, shop rows, the pink Newari house, Gate Market and the white gate with towers, lion faces and relief niches. Both kerbs have the red railings, with zebra crossings, lamps and cables; traffic keeps left and rounds the statue; a one-way stub beyond the gate waits to join Bhotahiti and Jamal. The skate park moved there as **New Skate Park**; Swayambhu got its Dallu shop row back and a corner house on the old lot. See [Kathmandu handoff](docs/KATHMANDU_HANDOFF.md). The hill rule for world z < 0 now applies only west of world x 300.
+- Typecheck, lint, 1,045 tests and web export passed. In Chrome: viewed every New Road stop, walked through the gate, checked the skate park gate and the old Swayambhu lot, with no page errors. Next: playtest frame rate on a phone and connect the gate street to Bhotahiti and Jamal.
+
 ### 2026-12-29T13:40:00-05:00 — Claude
 
 - Every world now gets its controls from one hook, `useWorld` (`src/world/`): the top bar (profile, shop, phone, settings, game list), the dock (places, bike, emotes, camera) and their popups. Chautari, Kathmandu, the showroom, Soltini Casino and the shops use all of it; Rosie and Nepville gained the top bar and phone. The phone works everywhere (Taxi only in Kathmandu) and looks less like an iPhone: purple case, a round front camera and a close button. Every photo goes to the Gallery. Old versions of `Dusk.tsx` and `IndoorControls.tsx` are in `old_files/lounge/`. How to add a world: [WORLDS](docs/WORLDS.md).
@@ -71,8 +76,3 @@ Add one newest-first entry per substantial session: ISO timestamp, what changed,
 
 - Kathmandu has a phone (top bar, beside Settings) with three apps. **Taxi** rides to ten drop-offs for a flat 100 coins, with a short ride screen. **Camera** is a button-free photo mode with a selfie flip. **Gallery** keeps the last 12 photos with their place and date, with delete and download on web. It replaces the old Take photo button. Code is in `src/phone/`; see [Kathmandu handoff](docs/KATHMANDU_HANDOFF.md#phone).
 - Typecheck, lint, 1,038 tests and web export passed. In Chrome: opened the phone, took a taxi from the bus park to Gamepal Clothing (coins charged), took a normal photo and a selfie, and opened both in the Gallery. Open decisions: whether taxis should cost cash rather than coins. Next steps: friends and requests (step 2, needs networking approval).
-
-### 2026-12-29T15:16:24+05:45 — Claude
-
-- Replaced the three Buddhas on the Swayambhu stairs with a model made in Blender from supplied photos: the pair on the third landing and the copy in the upper niche. The third landing's plinths are now 5.2 m wide and 3.1 m deep, and its prayer flag poles stand outside them. The source and exporter are in `tools/blender/`; the game reads `src/kathmandu/buddhaMesh.ts`. The old code-built statue is in `old_files/`. See [Swayambhu Buddha](docs/VISUAL_ASSETS.md#swayambhu-buddha).
-- Typecheck, 1,038 tests and web export passed; lint was not run. In the browser: checked all three statues from the front, the pair from behind and the upper one from the side. Next, check frame rate on a phone (34,692 triangles per statue, was 10,426).

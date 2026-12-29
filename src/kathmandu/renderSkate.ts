@@ -1,10 +1,11 @@
 import { concrete,skateboard,skatePark } from './skateMesh';
-import { height as skateHeight,pitch as skatePitch } from '../games/skate/park';
+import { height as skateHeight,pitch as skatePitch,shift } from '../games/skate/park';
 import { skatePose } from '../games/skate/pose';
 import { inCameraPath } from './jamalPath';
 import type { Frame,Part,Player,Scene } from './scene';
 
-/** Monkey Skate Park: the park, its four local skaters and the skating player. */
+/** New Skate Park on New Road: the park, its four local skaters and the skating player.
+ * The meshes are built in the park's plan metres and drawn at park.shift. */
 export function skateRenderer(
   { gl, u, draw, upload, look, cast: { player, residents } }: Scene,
   { woodland, monkey }: { woodland: { near: Part; far: Part }[]; monkey: Part },
@@ -34,7 +35,8 @@ export function skateRenderer(
   }
   return {
     park({ cam, p, time }: Frame) {
-      if (Math.hypot(cam.x - 38, cam.z + 6) < 94) {
+      const { x: sx, z: sz } = shift;
+      if (Math.hypot(cam.x - 38 - sx, cam.z + 6 - sz) < 94) {
         const locals = [
           [22, -22, 5.3, 5.1],
           [37, -21, 6.6, 3.4],
@@ -42,25 +44,27 @@ export function skateRenderer(
           [26, 18, 2.8, 6.45],
         ].map(([cx, cz, rx, rz], i) => {
           const a = time * (1.05 - i * 0.09) + i;
-          const x = cx + rx * Math.sin(a),
-            z = cz + rz * Math.cos(a);
+          const x = sx + cx + rx * Math.sin(a),
+            z = sz + cz + rz * Math.cos(a);
           const hidden = Math.hypot(x - p.x, z - p.z) < 1.1 || inCameraPath(cam, p, x, z, 0.74);
           return { x: hidden ? -100 : x, z, rx, rz, a };
         });
         gl.uniform4f(u.bowlRiders, locals[0].x, locals[0].z, locals[1].x, locals[1].z);
         gl.uniform4f(u.streetRiders, locals[2].x, locals[2].z, locals[3].x, locals[3].z);
         gl.uniform1f(u.surface, 10);
-        draw(slab, 0, 0, 0);
+        draw(slab, sx, 0, sz);
         gl.uniform1f(u.surface, 11);
-        draw(skateProps, 0, 0, 0);
+        draw(skateProps, sx, 0, sz);
         gl.uniform1f(u.surface, 0);
+        // Trees behind the far fence and along the corner by the statue.
         for (let i = 0; i < 28; i++) {
-          const x = i < 13 ? 66 + (i % 2) * 2 : 16 + 6.4 * ((i-13)%8);
-          const z = i < 13 ? 29 - 5.8 * i : i<21 ? -47 : 35+(i%2)*2;
+          if (i >= 13 && i < 21) continue;
+          const x = sx + (i < 13 ? 66 + (i % 2) * 2 : 16 + 6.4 * ((i-13)%8));
+          const z = sz + (i < 13 ? 29 - 5.8 * i : 35+(i%2)*2);
           draw(woodland[i % 3].far, x, 0, z, 1.25 + 0.2 * (i % 3), i);
         }
         for (const [i, z] of [0, 6].entries()) {
-          draw(monkey, 14, 5.64, z, 0.65, i ? -0.5 : 0.5);
+          draw(monkey, sx + 14, 5.64, sz + z, 0.65, i ? -0.5 : 0.5);
         }
         for (const [i, { x, z, rx, rz, a }] of locals.entries()) {
           if (x < 0) continue;

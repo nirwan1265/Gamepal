@@ -90,7 +90,6 @@ const counts = rows.map(() => [0, 0]);
 runs.forEach(({ a }, i) => {
   if (a.district === 3) return;
   sides.forEach((side, j) => {
-    if (i === 0 && side > 0) return; // open plaza facing the skate park
     const l = inset(i, side),
       r = inset(i + 1, side);
     const dx = r.x - l.x,

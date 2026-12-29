@@ -37,16 +37,7 @@ export function newRoadRenderer({ gl, u, draw, upload, bikeMesh, kit: { woodland
         }
         if (facing(squareX + 120, squareZ - 47, 67)) {
           draw(lodges, squareX, 0.075, squareZ);
-          for (let i = 0; i < 7; i++) {
-            draw(
-              i % 3 === 1 ? jacaranda : woodland[i % 3].near,
-              squareX + 123 + 2 * (i % 2),
-              0.075,
-              squareZ - 69 - i * 6.6,
-              0.83 + 0.07 * (i % 3),
-              i,
-            );
-          }
+          // The old tree line past the corner gave way to New Skate Park.
         }
         gl.uniform1f(u.frontage, shopWidth);
         for (const shop of rightShops) {

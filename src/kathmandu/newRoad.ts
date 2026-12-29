@@ -21,7 +21,6 @@ const rows: [number, number, ShopKind[]][] = [
   [-9.4, 103.86, ['mobile', 'bowls', 'hardware', 'optics', 'shutter', 'gold', 'fabric']],
   [18.4, 103.86, ['bakery', 'travel', 'cycle', 'hardware']],
   [32, 103.86, ['photo', 'fruit', 'dress', 'mobile', 'sweet', 'shoes']],
-  [74, 101.9, ['tea', 'lokta', 'book', 'medicine', 'fabric', 'gold']],
 ];
 export const newRoadShops = rows.flatMap(([a, x, kinds]) =>
   kinds.map((kind, i) => ({ x, z: -a - (i + 0.5) * pitch, kind })),
@@ -376,32 +375,7 @@ function utilities(m: VillageMesh) {
 
 function junctionBackdrop(m: VillageMesh) {
   // The cafe and mall on the Sukra Path corners are drawn separately.
-  house(m, 74, 80.8, 3, '#ddd9cf', 'mint', 102.04);
-  house(m, 80.8, 94.4, 3, '#d9b481', 'glass', 102.04);
-  for (const h of [3.31, 5.89, 8.47, 11.05]) {
-    m.box(99.46, h, -73.89, 5.47, 0.158, 0.342, '#88443a');
-    m.box(102.16, h, -77.4, 0.237, 0.158, 6.8, '#88443a');
-    if (h < 10) {
-      for (const x of [98.29, 100.7]) {
-        m.box(x, h + 0.63, -73.972, 1.43, 1.42, 0.213, '#924337');
-        for (const s of signs) m.box(x + s * 0.309, h + 0.704, -73.832, 0.564, 1.24, 0.066, '#274538');
-      }
-    }
-  }
-  for (let i = 0; i < 17; i++) m.box(97.06 + i * 0.304, 10.921, -73.787, 0.156, 0.128, 0.173, ivory);
-  m.box(99.46, 11.13, -73.82, 5.62, 0.217, 0.483, ivory);
-  m.box(99.42, 0, -74.06, 5.24, 11.05, 0.185, '#d7d4cc');
-  m.box(99.42, 0.18, -73.935, 3.64, 2.727, 0.168, wood);
-  m.box(99.42, 2.776, -73.771, 4.08, 0.599, 0.3, ivory);
-  letters(m, 'DAIRY', 2.912, -73.61, 0.286, '#335578', 99.42);
-  for (let j = 0; j < 6; j++) {
-    const z = -98.41 - 8 * j,
-      h = 8 + (j % 3) * 2.6;
-    m.box(97.4, 0, z, 9, h, 8, [lime, brick, '#a7b0aa'][j % 3]);
-    for (let k = 1; k < h - 1; k += 2.62)
-      for (const s of signs) m.box(101.94, k, z + s * 1.89, 0.128, 1.395, 2.27, '#494046');
-  }
-  m.box(110, -0.61, -108, 22, 0.59, 70, '#7e7470');
+  // New Road itself continues past the junction (newRoadPath.ts, newRoadStreet.ts).
   for (const [x, z] of cornerTrees) {
     turn(
       m,

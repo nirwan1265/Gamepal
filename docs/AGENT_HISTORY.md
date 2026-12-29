@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-29T15:16:24+05:45 — Claude
+
+- Replaced the three Buddhas on the Swayambhu stairs with a model made in Blender from supplied photos: the pair on the third landing and the copy in the upper niche. The third landing's plinths are now 5.2 m wide and 3.1 m deep, and its prayer flag poles stand outside them. The source and exporter are in `tools/blender/`; the game reads `src/kathmandu/buddhaMesh.ts`. The old code-built statue is in `old_files/`. See [Swayambhu Buddha](docs/VISUAL_ASSETS.md#swayambhu-buddha).
+- Typecheck, 1,038 tests and web export passed; lint was not run. In the browser: checked all three statues from the front, the pair from behind and the upper one from the side. Next, check frame rate on a phone (34,692 triangles per statue, was 10,426).
+
 ### 2026-12-28T22:44:40-05:00 — Claude
 
 - Gamepal Clothing gained a cash collection: ten formal sets (five women's, five men's, 50 to 500 cash, provisional within the owner's range) in lit glass cases along the back wall, women on the floor row and men raised behind. The reception moved beside the entrance, facing into the shop. New `stole()` builds whole shawls (front, over the shoulder, back, closed edges) and `cape()` full capes. Roulette has a rolling ball; Big Six lands on the drawn slice. See [PAHIRAN](docs/PAHIRAN.md).

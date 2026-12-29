@@ -2,6 +2,7 @@ import { inCameraPath,lakeTraffic,trafficLengths,van } from './jamalPath';
 import { sukraVehicles,sukraRicks,sukraBikes } from './sukraPath';
 import { trafficAt,trafficLength } from './dallu';
 import { squareX,squareZ } from './oldTown';
+import { newRoadLoop,throughLoop,hiddenStretch } from './newRoadPath';
 import type { Camera,Frame,Part,Scene } from './scene';
 
 export type Fleet = {
@@ -14,7 +15,7 @@ export type Fleet = {
   cab: Part;
 };
 
-/** Moving and parked vehicles on the Dallu road, Jamal's lake lanes and Sukra Path. */
+/** Moving and parked vehicles on the Dallu road, Jamal's lake lanes, Sukra Path and New Road. */
 export function trafficRenderer(
   { gl, u, draw, bikeMesh, trim, contact, cast: { people } }: Scene,
   { minivan, taxi, taxiAt, cars, closeCars, bus, cab }: Fleet,
@@ -78,6 +79,26 @@ export function trafficRenderer(
             if (isBus) draw(bus, x, 0.08, z, 0.97, q.yaw - Math.PI / 2);
             else if (isBike) rider(cam, x, z, q.yaw, q.clock, i);
             else draw(i === 3 ? minivan : (Math.hypot(cam.x-x,cam.z-z)<19?closeCars:cars)[(i + lane) % cars.length], x, 0.08, z, 0.97, q.yaw);
+          }
+        }
+      }
+      // New Road keeps left: in through the gate, round the statue and out again,
+      // with through traffic passing the gate on the far lane.
+      if (cam.x > squareX + 20 && cam.z < squareZ - 40) {
+        for (const [name, loop, speed] of [['newroad', newRoadLoop, 5.4], ['gatestreet', throughLoop, 6.2]] as const) {
+          const count = Math.floor(loop.length / 15);
+          for (let i = 0; i < count; i++) {
+            const isBike = i % 3 !== 0;
+            const at = (t: number) => {
+              const q = loop.at(t * speed + (loop.length * i) / count);
+              return { x: q.x + squareX, z: q.z + squareZ, yaw: q.yaw };
+            };
+            const q = contact.traffic(name, i, count, loop.length, speed, at, isBike ? 0.45 : 0.97, isBike ? 0.57 : 1.25);
+            if (hiddenStretch(q.x - squareX) || !nearby(q.x, q.z, 90)) continue;
+            if (isBike) rider(cam, q.x, q.z, q.yaw, q.clock, i + 1);
+            else
+              draw(i % 4 === 3 ? minivan : i % 2 ? taxiAt(Math.hypot(cam.x - q.x, cam.z - q.z))
+                : (Math.hypot(cam.x - q.x, cam.z - q.z) < 19 ? closeCars : cars)[i % cars.length], q.x, 0.08, q.z, i % 4 === 3 ? 0.86 : 0.95, q.yaw);
           }
         }
       }

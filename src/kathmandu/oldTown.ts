@@ -36,6 +36,7 @@ import {
 } from './jamalPath';
 import { annapurnaStop, asonBlocked, asonBounds, asonStop, balkumariStop } from './asonPath';
 import { janbahalBlocked, janbahalBounds, janbahalStop, tailorStop } from './janbahalPath';
+import { newRoadBlocked, newRoadBounds, newRoadLabel, newRoadLevel, newRoadStops, street as newRoad } from './newRoadPath';
 import type { Point } from './hill';
 
 // +X is south, +Z east. Distances are compressed for the existing Durbar Marg block.
@@ -77,19 +78,22 @@ const sites = [
   ...jamalStops,
   ...lakeStops,
   { name: 'Sukra Path', local: 'शुक्रपथ', x: 63, z: -63, lookX: 20, lookZ: -63 },
+  ...newRoadStops,
 ];
 // The existing square keeps its own coordinates for its models and steps.
 export const squareX = yatkhaEnd - 34,
   squareZ = 90;
 export const plaza = [33, 113, 109, 192];
 const pavedCourts = [plaza, northBounds, ...gangaBounds];
-const courts = [...pavedCourts, ...janbahalBounds, ...asonBounds, ...jamalBounds, ...lakeBounds];
+const courts = [...pavedCourts, ...janbahalBounds, ...asonBounds, ...jamalBounds, ...lakeBounds, ...newRoadBounds];
 export const inSquare = ({ x, z }: Point) =>
   courts.some(([a, b, c, d]) => x >= squareX + a && x <= squareX + c && z >= squareZ + b && z <= squareZ + d);
 export const onSukraPath = (p: Point) =>
   p.x < squareX + 96 && (p.z < squareZ - 52 || p.x < squareX - 282) && inSquare(p);
+// East of world x 300 nothing belongs to the Swayambhu hill, so New Road can run past world z 0.
+export const eastOfHill = (x: number) => x > 300;
 export const inOldTown = (x: number, z: number) =>
-  z >= 0 && (inSquare({ x, z }) || (z >= 14 && !!streetAt(x, z)));
+  (z >= 0 || eastOfHill(x)) && (inSquare({ x, z }) || (z >= 14 && !!streetAt(x, z)));
 const worldBlock = ([a, b, c, d]: number[]) => [a + squareX, b + squareZ, c + squareX, d + squareZ];
 // Janbahal and Ason have their own continuous paving mesh. Only add its outline to the map.
 export const pavedBlocks = pavedCourts.map(worldBlock);
@@ -99,6 +103,7 @@ export const streetBlocks = [
   ...asonBounds.map(worldBlock),
   ...jamalBounds.map(worldBlock),
   ...lakeBounds.map(worldBlock),
+  ...newRoadBounds.map(worldBlock),
 ];
 export const heritageStops = sites.map((s) => ({
   ...s,
@@ -161,6 +166,7 @@ export function oldTownWalk(x: number, z: number, camera=false) {
   z -= squareZ;
   for (const [u, v, w, d] of solidWalls)
     if (Math.abs(x - u) < w / 2 + 0.42 && Math.abs(z - v) < d / 2 + 0.42) return false;
+  if (z < newRoad.start && x > 30) return !newRoadBlocked(x, z);
   if (x < -282) return !jamalBlocked(x, z, camera) && !lakeBlocked(x, z, camera);
   if (x < -184) return !asonBlocked(x, z, camera);
   if (x < -101) return !janbahalBlocked(x, z);
@@ -180,6 +186,7 @@ export function oldTownGround(x: number, z: number, deck = false) {
   }
   x -= squareX;
   z -= squareZ;
+  if (z < newRoad.start && x > 30) return 0.075 + newRoadLevel(x, z);
   if (x < -282) return 0.075 + pondLevel(x,z) + (deck ? upperLevel(x, z) : 0) + bridgeLevel(x, z, deck);
   const level = courtLevel(x, z) ?? northLevel(x, z);
   if (level !== undefined && level >= 0) return 0.075 + level;
@@ -189,6 +196,7 @@ export function oldTownLabel(p: Point) {
   if (!inSquare(p)) return streetAt(p.x, p.z)?.name ?? 'Swayambhu Marg';
   const x = p.x - squareX,
     z = p.z - squareZ;
+  if (z < newRoad.start && x > 30) return newRoadLabel(x, z);
   if (shortcut(x, z) || (x < -384 && (!onSpan(x, z) || underSpan(x)))) return lakeLabel(x, z);
   if (z < -52 && x < 96) {
     if (x < -282) return jamalLabel(x, z);

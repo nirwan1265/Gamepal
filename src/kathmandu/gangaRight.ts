@@ -410,14 +410,10 @@ export function rightLodge() {
   const m = villageMesh(true);
   lodgeRow(m);
   cables(m);
-  // Beyond the junction, keep the view open between trees and distant houses.
-  m.box(133, -0.31, -87, 25, 0.265, 69, '#86855f');
-  for (let i = 0; i < 6; i++) {
-    const z = -65 - 10 * i,
-      h = 9 + 2 * (i % 3);
-    m.box(142, 0, z, 9, h, 10, [brick, cream, '#b5b8b2'][i % 3]);
-    for (let j = 1; j < h - 1; j += 2.79)
-      for (const k of [-3, 0, 3]) m.box(137.46, j, z + k, 0.158, 1.31, 1.77, '#504044');
-  }
+  // Beyond the junction corner; New Skate Park and New Road continue past z -80.
+  m.box(133, -0.31, -66.25, 25, 0.265, 27.5, '#86855f');
+  m.box(142, 0, -65, 9, 9, 10, brick);
+  for (let j = 1; j < 8; j += 2.79)
+    for (const k of [-3, 0, 3]) m.box(137.46, j, -65 + k, 0.158, 1.31, 1.77, '#504044');
   return m.vertices();
 }

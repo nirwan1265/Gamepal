@@ -1,5 +1,8 @@
 import { villageMesh, type V } from '../lounge/mesh';
-import { court, height, outline, pools, rails } from '../games/skate/park';
+import { outline, plan } from '../games/skate/park';
+
+// Built in the park's plan metres; renderSkate.ts draws these at park.shift.
+const { court, height, pools, rails } = plan;
 import { letters } from './shops';
 
 const iron = '#243040',
@@ -163,7 +166,7 @@ export function skatePark() {
   for (const y of [3.73, 5.51]) m.box(13.85, y, 3, 0.05, 0.08, 8.17, gold);
   const at = ([u, y, v]: V): V => [14 - v, y, 3 + u];
   const sign = { ...m, quad: (a: V, b: V, c: V, d: V, t: string) => m.quad(at(a), at(b), at(c), at(d), t) };
-  letters(sign, 'MONKEY', 4.64, 0.18, 0.75, cream);
+  letters(sign, 'NEW', 4.64, 0.18, 0.75, cream);
   letters(sign, 'SKATE PARK', 3.94, 0.18, 0.5, gold);
   for (const z of [-0.15, 6.15]) {
     for (const s of [-1, 1]) m.crown(13.79, 4.69, z + s * 0.48, 0.23, coral);
@@ -181,8 +184,6 @@ export function skatePark() {
     }
   }
   for (const [x, z] of [
-    [11, -6],
-    [12, -19],
     [26, -45],
     [44, -45],
     [64, -15],

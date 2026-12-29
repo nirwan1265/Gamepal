@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { buttons, combos, directions } from './controls';
-import { advance, press, pressSpecial, release, rider, setDirection, shortcut, type Rider } from './engine';
-import { height } from './park';
+import { advance, press, pressSpecial, release, rider as worldRider, setDirection, shortcut, type Rider } from './engine';
+import { height, shift } from './park';
+
+// Plan metres, moved to the park on New Road.
+const rider = (x = 22, z = 3) => worldRider(x + shift.x, z + shift.z);
 import { skatePose } from './pose';
 import { airMoves, darkslide, handstand } from './specials';
 
@@ -126,7 +129,7 @@ describe('Monkey Jam specials', () => {
   });
   it('can land a full 900 from the gate by releasing forward on the first bowl wall', () => {
     const r = charged();
-    for (let i = 0; i < 550 && shortcut(r)?.name !== 'The 900'; i++) advance(r, 0.01, 0, r.z > -26 ? 1 : 0);
+    for (let i = 0; i < 550 && shortcut(r)?.name !== 'The 900'; i++) advance(r, 0.01, 0, r.z > -26 + shift.z ? 1 : 0);
     expect(r.locked).toBe(true);
     advance(r, 0.16, 0, 0);
     pressSpecial(r);

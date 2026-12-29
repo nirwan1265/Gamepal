@@ -2,6 +2,7 @@ import { dashMonkey } from './playSigns';
 import { altar,altarTop,niche,nicheTop,brickwork,bunting,fittings,masonry,pedestals,perches } from './stairway';
 import { grove,hillside,valleyRoofs } from './grove';
 import { approach,courtyard } from './district';
+import { houses } from './sukraShops';
 import { market,marketBrick } from './hillMarket';
 import { banners,courtBrick,courtTimber,pavingDetails,prayerCloth } from './templeCourt';
 import { shikhara,votiveMesh } from './chaityas';
@@ -18,6 +19,8 @@ import type { Frame, Scene } from './scene';
 
 /** Swayambhu: the eastern stairs and base, the summit court around the stupa, and its monkeys. */
 export function swayambhuRenderer({ gl, u, draw, upload, kit: { woodland, jacaranda, pigeons, monkey, statue, shrine, guardians } }: Scene) {
+  // The house on the lot the skate park left when it moved to New Road. Fronts face -X.
+  const lotHouse = upload(houses(['MONKEY CAFE', 'HIMALAYAN TEA'], 6, 4));
   const plaza = upload(approach()),
     stairs = upload(masonry()),
     earth = upload(hillside()),
@@ -57,6 +60,7 @@ export function swayambhuRenderer({ gl, u, draw, upload, kit: { woodland, jacara
     wheel = upload(prayerWheel());
   return {
     approach({ cam, p }: Frame) {
+      if (Math.hypot(cam.x - 18, cam.z - 3) < 160 && cam.x < 300) draw(lotHouse, 14.2, 0, 3, 1, -Math.PI / 2);
       if (p.z < 160 && cam.x < 96) {
         draw(plaza, 0, 0, 0);
         draw(square, 0, top, center);
@@ -95,7 +99,7 @@ export function swayambhuRenderer({ gl, u, draw, upload, kit: { woodland, jacara
       }
     },
     summit({ cam, p, time, angles }: Frame) {
-      if (p.z < -run + 63) {
+      if (p.z < -run + 63 && p.x < 300) {
         gl.uniform1f(u.surface, 1);
         draw(offerings, 0, top, center);
         gl.uniform1f(u.surface, -2);
@@ -259,7 +263,7 @@ export function swayambhuRenderer({ gl, u, draw, upload, kit: { woodland, jacara
           draw(monkey, q.x, q.y, q.z, q.size, -q.side * 1.32 + glance);
         }
       });
-      if (p.z < -run + 24) {
+      if (p.z < -run + 24 && p.x < 300) {
         draw(monkey, -23.91, top, center + 19.43, 0.67, 0.62);
         if (cam.z < center + 26 || Math.abs(cam.x + 6.3) > 3 || cam.y > top + 4) {
           draw(monkey, dashMonkey.x, dashMonkey.y, dashMonkey.z, 1.12, 1.2 + Math.sin(time) * 0.4);

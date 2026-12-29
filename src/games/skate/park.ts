@@ -1,6 +1,16 @@
-// World metres. The gate faces the foot of the Swayambhu steps.
-export const skateStop = { name: 'Monkey Skate Park', local: 'मङ्की स्केट पार्क', x: 9, z: 3 };
-export const court = { left: 14, right: 62, front: 30, back: -42 };
+// The park is laid out in its own plan metres (as first built at the foot of the
+// Swayambhu steps) and moved to New Road, beside the Juddha Shamsher statue, by
+// `shift`. Exports below are world metres; `plan` keeps the original layout for
+// the meshes, which are drawn at the shift.
+export const shift = { x: 946.5, z: -20 };
+const planCourt = { left: 14, right: 62, front: 30, back: -42 };
+export const skateStop = { name: 'New Skate Park', local: 'न्यू स्केट पार्क', x: 9 + shift.x, z: 3 + shift.z };
+export const court = {
+  left: planCourt.left + shift.x,
+  right: planCourt.right + shift.x,
+  front: planCourt.front + shift.z,
+  back: planCourt.back + shift.z,
+};
 export const inside = (x: number, z: number) =>
   x >= court.left && x <= court.right && z >= court.back && z <= court.front;
 export const courtyard = (x: number, z: number) =>
@@ -11,9 +21,7 @@ export function parkWalkable(x: number, z: number) {
   if (rails.some((r) => Math.abs(x - r.x) < 0.39 && z > r.a - 0.35 && z < r.b + 0.35)) return false;
   return x < court.right - 0.35 && z > court.back + 0.35 && z < court.front - 0.35;
 }
-// The paved apron replaces the old shop row on the first block of Dallu.
-export const onApron = (x: number, z: number) => x >= 5 && x < court.left - 1 && z >= 8 && z < 31.5;
-export const rails = [
+const planRails = [
   { x: 22, a: -10, b: -4, h: 0.48 },
   { x: 30, a: -12, b: -6, h: 0.64 },
   { x: 40, a: -12, b: 3, h: 0.8 },
@@ -21,12 +29,14 @@ export const rails = [
   { x: 18, a: 12, b: 20, h: 0.42 },
   { x: 34, a: -38, b: -31, h: 0.53 },
 ];
-export const pools = [
+const planPools = [
   { x: 22, z: -22, rx: 6.5, rz: 6, depth: 2.45, lobes: 0, accent: '#248e94' },
   { x: 37, z: -21, rx: 6.35, rz: 6.45, depth: 2.95, lobes: 2, accent: '#ee653c' },
   { x: 48, z: 16, rx: 9, rz: 8.5, depth: 3.65, lobes: 4, accent: '#e7a323' },
   { x: 53, z: -20, rx: 7, rz: 7, depth: 3.4, lobes: 3, accent: '#4959a3' },
 ];
+export const rails = planRails.map((r) => ({ ...r, x: r.x + shift.x, a: r.a + shift.z, b: r.b + shift.z }));
+export const pools = planPools.map((b) => ({ ...b, x: b.x + shift.x, z: b.z + shift.z }));
 export function outline(lobes: number, angle: number) {
   if (lobes === 4) return 1 - 0.16 * Math.cos(2 * angle) + 0.1 * Math.sin(3 * angle);
   if (lobes === 2)
@@ -38,13 +48,16 @@ export function outline(lobes: number, angle: number) {
     );
   return lobes === 3 ? 1 + 0.19 * Math.cos(3 * angle + 0.6) : 1;
 }
-export function radius(b: (typeof pools)[number], x: number, z: number) {
+export function radius(b: (typeof planPools)[number], x: number, z: number) {
   const u = (x - b.x) / b.rx,
     v = (z - b.z) / b.rz;
   return Math.hypot(u, v) / outline(b.lobes, Math.atan2(v, u));
 }
 export function height(x: number, z: number) {
-  for (const b of pools) {
+  return planHeight(x - shift.x, z - shift.z);
+}
+function planHeight(x: number, z: number) {
+  for (const b of planPools) {
     if (Math.abs(x - b.x) > b.rx * 1.32 || Math.abs(z - b.z) > b.rz * 1.32) continue;
     const r = radius(b, x, z);
     if (r < 1) {
@@ -64,11 +77,16 @@ export function height(x: number, z: number) {
     Math.max(0, (x - 57) / 4.6) ** 2 * Math.max(0, Math.min(1, (5.6 - Math.abs(z + 3)) * 0.5)) * 3.2;
   const bank =
     Math.max(0, 1 - Math.abs(z + 34) / 3) * Math.max(0, Math.min(1, (5 - Math.abs(x - 45)) * 0.6)) * 1.2;
-  return Math.max(box, spine, kicker, steps, quarter, bank, miniRamp(x, z));
+  return Math.max(box, spine, kicker, steps, quarter, bank, planRamp(x, z));
 }
 
 // Opposing transitions with flat decks, bevelled sides and sloped roll-ins.
 export function miniRamp(x: number, z: number) {
+  return planRamp(x - shift.x, z - shift.z);
+}
+/** World z of the middle of the mini ramp. */
+export const rampZ = 18 + shift.z;
+function planRamp(x: number, z: number) {
   const across = Math.abs(x - 26);
   const along = Math.abs(z - 18);
   const lip = 2.55 * Math.min(1, Math.max(0, (along - 3) / 3.5)) ** 2;
@@ -79,3 +97,6 @@ export function pitch(x: number, z: number, yaw: number) {
     v = Math.cos(yaw) * 0.14;
   return Math.atan2(height(x + u, z + v) - height(x - u, z - v), 0.28);
 }
+
+/** The original layout, for meshes drawn at `shift`. */
+export const plan = { court: planCourt, pools: planPools, rails: planRails, height: planHeight };

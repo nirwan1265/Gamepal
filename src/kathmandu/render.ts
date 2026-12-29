@@ -1,4 +1,4 @@
-import { skateStop } from '../games/skate/park';
+import { court, skateStop } from '../games/skate/park';
 import { playSigns,playSignMesh } from './playSigns';
 import { rightShops } from './gangaRight';
 import { newRoadShops } from './newRoad';
@@ -250,7 +250,8 @@ export function cityRenderer(gl: GL, look: Look) {
       gl.uniform1f(u.surface, 2);
       draw(city, 0, 0, 0);
       marg.street(frame);
-      if (p.z > -60 && cam.x > -90) {
+      // New Road runs past world z 0 east of the hill.
+      if ((p.z > -60 || p.x > 300) && cam.x > -90) {
         basantapur.lane(frame);
         bazaar.streets(frame);
         newRoad.street(frame);
@@ -277,7 +278,7 @@ export function cityRenderer(gl: GL, look: Look) {
         crowd.lanes(frame);
         traffic.dallu(frame);
       }
-      if (!p.race && (nearMarg || (Math.abs(cam.z - squareZ + 29) < 139 && cam.x > squareX - 625))) {
+      if (!p.race && (nearMarg || (Math.abs(cam.z - squareZ + 29) < 139 && cam.x > squareX - 625) || (cam.x > squareX + 20 && cam.z < squareZ - 60))) {
         crowd.sukra(frame);
         traffic.jamal(frame);
         bazaar.birds(frame);
@@ -318,7 +319,7 @@ export function cityRenderer(gl: GL, look: Look) {
       for (const sign of playSigns) {
         const distance = Math.hypot(cam.x - sign.x, cam.z - sign.z);
         if (
-          (sign.z === skateStop.z && (p.skate || p.x > 14)) ||
+          (sign.z === skateStop.z && (p.skate || p.x > court.left)) ||
           distance > sign.reach ||
           distance < 1 ||
           cam.y > sign.y + 6.5

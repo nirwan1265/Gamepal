@@ -4,7 +4,7 @@ import {
   release,
   advance,
   pending,
-  rider,
+  rider as worldRider,
   rules,
   tricks,
   setDirection,
@@ -14,10 +14,10 @@ import {
 } from './engine';
 import { combos, directions, type Direction, type Button } from './controls';
 import { skatePose } from './pose';
-import { pools, rails, height, inside, skateStop } from './park';
-import { canRide, streetRoute } from '../../kathmandu/avenue';
+import { pools, rails, height, inside, skateStop, court, shift } from './park';
+import { streetRoute } from '../../kathmandu/avenue';
+import { heritageStops } from '../../kathmandu/oldTown';
 import { canWalk, ground } from '../../kathmandu/hill';
-import { busPark } from '../../kathmandu/transit';
 
 const tap = (r: Rider, b: Button) => {
   press(r, b);
@@ -29,26 +29,20 @@ function axes(d: Direction) {
     Number(d.includes('↑')) - Number(d.includes('↓')),
   ] as const;
 }
-describe('Monkey Skate Park', () => {
-  it('connects the bus park through the opening, keeping the fence solid and bikes outside', () => {
-    expect(streetRoute(busPark, skateStop, canWalk).at(-1)).toEqual(skateStop);
-    for (let x = 2; x < 22; x += 0.1) expect(canWalk(x, 3)).toBe(true);
-    expect(canWalk(14, -4)).toBe(false);
-    // No division at the old road or the former row of houses.
-    for (let z = 3; z < 29; z += 0.2) {
-      expect(canWalk(25, z)).toBe(true);
-      expect(canRide(z, 25)).toBe(false);
-    }
-    expect(canWalk(25, 30)).toBe(false);
-    expect(canWalk(14, 17)).toBe(false);
-    expect(canWalk(10, 17)).toBe(true);
-    expect(ground(11.5, 26)).toBeGreaterThan(2.5);
-    expect(ground(16, 48)).toBeLessThan(-3);
-    expect(canRide(3, 22)).toBe(false);
+// Positions below are in the park's plan metres; `rider` and `at` move them to New Road.
+const rider = (x = 22, z = 3, contest = false) => worldRider(x + shift.x, z + shift.z, contest);
+describe('New Skate Park', () => {
+  it('opens onto New Road through the gate, keeping the fence solid', () => {
+    const newRoad = heritageStops.find((s) => s.name === 'New Road')!;
+    expect(streetRoute(newRoad, skateStop, canWalk).at(-1)).toEqual(skateStop);
+    for (let x = court.left - 4; x < court.left + 6; x += 0.1) expect(canWalk(x, skateStop.z)).toBe(true);
+    expect(canWalk(court.left, skateStop.z - 4)).toBe(false);
+    expect(canWalk(court.left, skateStop.z + 6)).toBe(false);
+    expect(canWalk(court.left + 11, court.front)).toBe(false);
     for (const { x, z } of pools) {
       expect(ground(z, x)).toBeLessThan(-2);
-      const path = streetRoute({ x, z }, busPark, canWalk);
-      expect(path.at(-1)).toEqual(busPark);
+      const path = streetRoute({ x, z }, newRoad, canWalk);
+      expect(path.at(-1)).toEqual(newRoad);
     }
   });
   it('rides over the old road and onto the new mini ramp in one run', () => {
@@ -60,7 +54,7 @@ describe('Monkey Skate Park', () => {
       advance(r, 1 / 60, 0, 1);
       high = Math.max(high, r.y);
     }
-    expect(r.z).toBeGreaterThan(13);
+    expect(r.z).toBeGreaterThan(13 + shift.z);
     expect(high).toBeGreaterThan(2);
   });
   it('reflects off the new back wall and rewards an airborne bounce', () => {
@@ -113,7 +107,7 @@ describe('Monkey Skate Park', () => {
       expect(r.uses[combos[d][1]]).toBe(1);
     });
     it('auto-grinds ' + combos[d][2] + ' with a balance grace period', () => {
-      const r = rider(rails[0].x, -1);
+      const r = worldRider(rails[0].x, shift.z - 1);
       r.speed = 9;
       tap(r, 'Jump');
       advance(r, 0.39, 0, 0);
@@ -299,7 +293,7 @@ describe('Monkey Skate Park', () => {
     }
   });
   it('snaps on descent and allows an exit pop just past the end of the rail', () => {
-    const r = rider(rails[0].x, -1);
+    const r = worldRider(rails[0].x, shift.z - 1);
     r.speed = 9;
     tap(r, 'Jump');
     advance(r, 0.24, 0, 0);

@@ -10,7 +10,7 @@ import {
   type Manual,
 } from './controls';
 import { airMoves, darkslide, handstand, meter, type AirMove } from './specials';
-import { height, pitch, rails, court, miniRamp } from './park';
+import { height, pitch, rails, court, miniRamp, rampZ, shift } from './park';
 
 export const rules = {
   id: 'monkey-jam-v4',
@@ -40,7 +40,7 @@ const doubles: Partial<Record<Trick, Trick>> = {
   Heelflip: 'Double Heelflip',
   'Varial Kickflip': 'Tre Flip',
 };
-export function rider(x = 22, z = 3, contest = false) {
+export function rider(x = 22 + shift.x, z = 3 + shift.z, contest = false) {
   return {
     x,
     z,
@@ -535,14 +535,14 @@ function step(r: Rider, dt: number, steer: number, push: number) {
   }
   const after = pitch(r.x, r.z, r.yaw);
   // Only a climb from the flat bottom can lock into a vertical return.
-  const onLip = (r.z - 18) * Math.cos(r.yaw) > 5 && miniRamp(r.x, r.z) > 1.9 && slope > 0.78;
+  const onLip = (r.z - rampZ) * Math.cos(r.yaw) > 5 && miniRamp(r.x, r.z) > 1.9 && slope > 0.78;
   const vert =
-    (onLip || (r.y < -0.15 && slope > 0.84 && floor > -0.43) || (r.x > 61.18 && slope > 0.76)) && r.speed > 4;
+    (onLip || (r.y < -0.15 && slope > 0.84 && floor > -0.43) || (r.x > court.right - 0.82 && slope > 0.76)) && r.speed > 4;
   if (vert || (slope > 0.14 && after < slope - 0.045 && r.speed > 3)) {
-    r.locked = vert && (push < 0.9 || r.x > 61.18);
+    r.locked = vert && (push < 0.9 || r.x > court.right - 0.82);
     // A released push redirects momentum straight up off the coping.
     // Holding forward on a bowl still carries the rider over the lip.
-    const pump = clip(r.speed - (r.x > 61.18 ? 6.5 : 8.5), 0, 3);
+    const pump = clip(r.speed - (r.x > court.right - 0.82 ? 6.5 : 8.5), 0, 3);
     const vy = r.locked ? Math.min(14.5, 1.06 * r.speed + pump * 1.25) : r.speed * Math.sin(slope);
     r.y = Math.max(r.y, floor);
     launch(r, Math.max(0, vy), vert);

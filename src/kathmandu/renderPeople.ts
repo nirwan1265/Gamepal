@@ -28,7 +28,7 @@ export function peopleRenderer(
   }
   return {
     court({ p }: Frame) {
-      if (p.z <= -run) {
+      if (p.z <= -run && p.x < 300) {
         for (let i = 0; i < promenades.length; i++) {
           const q=contact.follow('court'+i,t=>{
             const person=stroller(i,t);
@@ -38,7 +38,7 @@ export function peopleRenderer(
           draw(people[i % people.length], q.x, top, q.z, 0.32 + (i % 3) * 0.014, q.yaw, q.waiting?0:q.stride);
         }
       }
-      if (p.z < -run + 45)
+      if (p.z < -run + 45 && p.x < 300)
         pilgrims.forEach((part, i) => {
           const q=contact.follow('pilgrim'+i,t=>{
             const a=.82-t*.129+i*.062;
@@ -220,7 +220,7 @@ export function peopleRenderer(
               promenade('marg'+mid+'-'+i,part,shopX,mid,0,radius,i*2.1+angle,.083,.33);
           }
         }
-        if (p.z < -run + 45){
+        if (p.z < -run + 45 && p.x < 300){
           const q=contact.follow('ring'+i,t=>{
             const a=i*1.71-t*.129;
             return {x:14*Math.sin(a),z:center+14*Math.cos(a),yaw:a-Math.PI/2};

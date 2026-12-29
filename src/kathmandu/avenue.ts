@@ -1,4 +1,4 @@
-import { inside, onApron } from '../games/skate/park';
+import { inside } from '../games/skate/park';
 import { busPark, parkWalk } from './transit';
 import { schoolFenceX, shortcut, lakeLine, guideIndex, upperLevel, flyoverExit } from './lakesidePath';
 import { bridgeLevel, forkLine, onSpan, underSpan, foot, bridgeZ } from './jamalPath';
@@ -401,7 +401,7 @@ export function streetRoute(
   // centre through bends instead of cutting through the Durbar Marg links.
   function anchor(p: Point) {
     if (inSquare(p)) return { d: roadLength, point: along(roadLength), endpoint: true };
-    if (p.z <= 14 || inside(p.x,p.z) || onApron(p.x,p.z) || (p.x < -13 && p.z < 34)) return { d: 0, point: along(0), endpoint: true };
+    if (p.z <= 14 || inside(p.x,p.z) || (p.x < -13 && p.z < 34)) return { d: 0, point: along(0), endpoint: true };
     const q = streetAt(p.x, p.z);
     if (q) return { d: q.distance, point: along(q.distance), endpoint: false };
   }
@@ -490,7 +490,7 @@ function searchGrid(from: Point, to: Point, clear: (x: number, z: number) => boo
     }
   }
   queue.sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z));
-  const key = (x: number, z: number) => z * 1024 + x;
+  const key = (x: number, z: number) => z * 4096 + x;
   const seen = new Set(queue.map((p) => key(p.x, p.z)));
   const forward = to.z > from.z ? 1 : -1;
   const directions = [
@@ -515,7 +515,7 @@ function searchGrid(from: Point, to: Point, clear: (x: number, z: number) => boo
       const x = node.x + dx,
         z = node.z + dz,
         id = key(x, z);
-      if ((z < 0 && !inside(x, z)) || seen.has(id) || !clear(x, z) || !clear(x - dx * 0.5, z - dz * 0.5))
+      if ((z < 0 && x < 300 && !inside(x, z)) || seen.has(id) || !clear(x, z) || !clear(x - dx * 0.5, z - dz * 0.5))
         continue;
       seen.add(id);
       queue.push({ x, z, parent: i });

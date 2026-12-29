@@ -192,8 +192,9 @@ export function landscape() {
   for (let i = 0; i < 2080; i++) {
     const x = seed(i + 12) * 368 - 184,
       z = seed(i + 2004) * 380 - 265;
-    // Leave room for the shop houses behind Annapurna and the Janbahal lane.
-    if (x > 10 && x < 68 && z > -47 && z < 35) continue;
+    // Houses fill the lot where the skate park stood before it moved to New Road,
+    // behind the corner house facing the steps.
+    if (x > 10 && x < 27 && z > -9 && z < 35) continue;
     if (x > 0 && z + 3.04 > (x > 66 ? -48 : 13)) continue;
     if (Math.abs(x) < 46 && z > center - 43) continue;
     const h = 5 + seed(i + 802) * 15;

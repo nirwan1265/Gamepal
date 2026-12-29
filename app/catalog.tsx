@@ -12,7 +12,7 @@ import { localDay, questsFor, type Period } from '@/src/arcade/progress';
 import { games } from '@/src/data/games';
 
 const worldGames = [
-  { name: 'Monkey Skate Park', place: 'Swayambhu', icon: '🛹', color: '#057a7f', path: '/kathmandu?arrival=skate' },
+  { name: 'New Skate Park', place: 'New Road', icon: '🛹', color: '#057a7f', path: '/kathmandu?arrival=skate' },
   { name: 'Pool', place: 'Rosie', icon: '🎱', color: '#1d68b0', path: '/play/cue?game=pool&table=1' },
   { name: 'Snooker', place: 'Rosie', icon: '🔴', color: '#158457', path: '/play/cue?game=snooker&table=1' },
   { name: 'Darts', place: 'Rosie', icon: '🎯', color: '#b83156', path: '/play/darts?board=1' },
