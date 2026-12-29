@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { GLView, type ExpoWebGLRenderingContext as GL } from 'expo-gl';
-import { Image, Platform, Text, View } from 'react-native';
+import { type ExpoWebGLRenderingContext as GL } from 'expo-gl';
+import { Image, Text, View } from 'react-native';
+import { useWallet } from '../arcade/WalletProvider';
+import { Phone } from '../phone/Phone';
+import { capture as snap, usePhotos } from '../phone/photos';
 import { Button, ui } from '../casino/controls';
 import { useCameraLock } from '../components/CameraLock';
 import { WorldZoom } from '../components/WorldZoom';
@@ -10,12 +13,15 @@ import { useRental } from './useRental';
 import { vehicles } from './rentals';
 import { indoorStep, type IndoorPose } from './indoor';
 
-export function useIndoor(pos: RefObject<IndoorPose>, tilt: number) {
+/** `place` labels the phone and photos taken here. */
+export function useIndoor(pos: RefObject<IndoorPose>, tilt: number, place = 'Gamepal') {
   const lock = useCameraLock(),
     zoom = useRef(1);
   const { rental, remaining } = useRental();
   const [mounted, mount] = useState(false);
-  const [panel, open] = useState<'rent' | 'emote' | 'photo'>();
+  const [panel, open] = useState<'rent' | 'emote' | 'photo' | 'phone'>();
+  const gallery = usePhotos();
+  const { wallet } = useWallet();
   const [photo, setPhoto] = useState('');
   const capture = useRef(false);
   const bike = mounted && rental && !vehicles[rental.model].motor ? rental.model : undefined;
@@ -40,20 +46,12 @@ export function useIndoor(pos: RefObject<IndoorPose>, tilt: number) {
   function captureFrame(gl: GL) {
     if (!capture.current) return;
     capture.current = false;
-    const done = (uri: string) => {
-      setPhoto(uri);
+    // Every photo also goes to the phone's Gallery.
+    snap(gl).then((uri) => {
+      if (uri) gallery.add({ uri, place, at: Date.now() });
+      setPhoto(uri ?? '');
       open('photo');
-    };
-    if (Platform.OS === 'web') {
-      try {
-        done((gl.canvas as HTMLCanvasElement).toDataURL('image/jpeg', 0.92));
-      } catch {
-        done('');
-      }
-    } else
-      GLView.takeSnapshotAsync(gl, { format: 'jpeg' })
-        .then((r) => done(typeof r.uri === 'string' ? r.uri : ''))
-        .catch(() => done(''));
+    });
   }
   const close = () => {
     setPhoto('');
@@ -84,7 +82,20 @@ export function useIndoor(pos: RefObject<IndoorPose>, tilt: number) {
       />
     </View>
   );
-  const overlay = panel && (
+  const openPhone = () => open('phone');
+  const overlay = panel === 'phone' ? (
+    <Phone
+      close={close}
+      coins={wallet.coins}
+      place={place}
+      camera={() => {
+        close();
+        capture.current = true;
+      }}
+      photos={gallery.photos}
+      remove={gallery.remove}
+    />
+  ) : panel && (
     <View style={ui.cover}>
       <View style={[ui.panel, panel === 'photo' && { height: '100%' }]} accessibilityViewIsModal>
         <View style={ui.head}>
@@ -107,7 +118,10 @@ export function useIndoor(pos: RefObject<IndoorPose>, tilt: number) {
           />
         ) : panel === 'photo' ? (
           photo ? (
-            <Image source={{ uri: photo }} resizeMode="contain" style={{ flex: 1 }} />
+            <>
+              <Image source={{ uri: photo }} resizeMode="contain" style={{ flex: 1 }} />
+              <Text style={ui.sub}>Saved to your phone’s Gallery</Text>
+            </>
           ) : (
             <Text style={ui.text}>Couldn’t capture this view</Text>
           )
@@ -145,5 +159,5 @@ export function useIndoor(pos: RefObject<IndoorPose>, tilt: number) {
   const release = () => {
     lock.dragging.current = false;
   };
-  return { step, lock, controls, overlay, camera, capture, captureFrame, release };
+  return { step, lock, controls, overlay, camera, capture, captureFrame, release, openPhone };
 }

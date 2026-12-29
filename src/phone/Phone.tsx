@@ -84,8 +84,9 @@ export function Phone({
   close: () => void;
   coins: number;
   place: string;
-  taxis: TaxiOption[];
-  book: (key: TaxiKey, fare: number) => void;
+  /** Taxi stops; leave out where there are no taxis (outside Kathmandu). */
+  taxis?: TaxiOption[];
+  book?: (key: TaxiKey, fare: number) => void;
   camera: () => void;
   photos: Photo[];
   remove: (at: number) => void;
@@ -104,7 +105,9 @@ export function Phone({
       <View style={s.grid}>
         {(
           [
-            ["taxi", "Taxi", () => setApp("taxi")],
+            ...(taxis
+              ? ([["taxi", "Taxi", () => setApp("taxi")]] as const)
+              : []),
             ["camera", "Camera", camera],
             ["gallery", "Gallery", () => setApp("gallery")],
           ] as const
@@ -132,7 +135,7 @@ export function Phone({
       <Text style={s.hint}>
         Choose where to go. Every ride is 100 coins; the bus is cheaper.
       </Text>
-      {taxis.map((t) => {
+      {(taxis ?? []).map((t) => {
         const cost = fare(t.metres),
           here = walkable(t.metres),
           short = coins < cost;
@@ -142,7 +145,7 @@ export function Phone({
             accessibilityRole="button"
             accessibilityLabel={`${t.name}, ${here ? "you are here" : cost + " coins"}`}
             disabled={here || short}
-            onPress={() => book(t.key, cost)}
+            onPress={() => book?.(t.key, cost)}
             style={({ pressed }) => [
               s.ride,
               (here || short) && { opacity: 0.45 },

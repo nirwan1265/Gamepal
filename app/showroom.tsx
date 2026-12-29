@@ -53,7 +53,7 @@ export default function Showroom() {
     interior: false,
     zoom: 1,
   });
-  const indoor = useIndoor(pos, 0.17);
+  const indoor = useIndoor(pos, 0.17, 'Showroom');
   const [lift, showLift] = useState(false);
   const [level, setLevel] = useState<Level>(0),
     [interior, setInterior] = useState(false);
@@ -256,7 +256,7 @@ export default function Showroom() {
       <SafeAreaView style={s.content} pointerEvents="box-none">
         <View style={{ width: '100%', gap: 7 }} pointerEvents="box-none">
           {!model && (
-            <WorldHeader width={width - 24} openShop={() => showShop(true)}>
+            <WorldHeader width={width - 24} openShop={() => showShop(true)} openPhone={indoor.openPhone}>
               {!compact && title}
             </WorldHeader>
           )}

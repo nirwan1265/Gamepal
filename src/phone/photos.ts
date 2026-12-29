@@ -52,6 +52,26 @@ export async function capture(
   }
 }
 
+/** Shrink a full-size web photo (a data URL) to the gallery's 720 px JPEG. Native photos pass through. */
+export function shrink(uri: string): Promise<string> {
+  if (Platform.OS !== "web" || !uri.startsWith("data:"))
+    return Promise.resolve(uri);
+  return new Promise((done) => {
+    const image = new window.Image();
+    image.onload = () => {
+      const width = Math.min(720, image.width),
+        height = Math.round((image.height * width) / image.width);
+      const small = document.createElement("canvas");
+      small.width = width;
+      small.height = height;
+      small.getContext("2d")?.drawImage(image, 0, 0, width, height);
+      done(small.toDataURL("image/jpeg", 0.8));
+    };
+    image.onerror = () => done(uri);
+    image.src = uri;
+  });
+}
+
 /** The saved gallery, newest first. */
 export function usePhotos() {
   const store = useSaveStore();

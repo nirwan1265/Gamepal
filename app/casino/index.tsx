@@ -137,7 +137,7 @@ export default function Casino() {
     axis = useRef({ x: 0, z: 0, fast: false }),
     drag = useRef({ x: 0, y: 0 }),
     paused = useRef(false);
-  const indoor = useIndoor(pos, start.tilt);
+  const indoor = useIndoor(pos, start.tilt, 'Soltini Casino');
   paused.current = guide || !!active || shop || !!indoor.overlay;
   const move = useCallback((x: number, z: number, fast = false) => {
     axis.current = { x, z, fast };
@@ -311,7 +311,7 @@ export default function Casino() {
         <View style={{ flex: 1, margin: 10 }} pointerEvents="box-none">
           {!paused.current && (
             <>
-              <WorldHeader width={room} openShop={() => showShop(true)}>
+              <WorldHeader width={room} openShop={() => showShop(true)} openPhone={indoor.openPhone}>
                 {room > 850 && (
                   <View style={ui.badge}>
                     <Text style={ui.text}>Soltini · {balance.toLocaleString('en-US')} play chips</Text>

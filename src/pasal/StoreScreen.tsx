@@ -53,7 +53,7 @@ export function StoreScreen({ store }: { store: Store }) {
   const { width } = useWindowDimensions();
   const compact = width < 740;
   const pos = useRef<Pose>({ ...spawn, angle: 0, tilt: 0.2, stride: 0, focus: -1, trying: false, zoom: 1 });
-  const indoor = useIndoor(pos, 0.2);
+  const indoor = useIndoor(pos, 0.2, store.title);
   const scene = useRef<ReturnType<typeof pahiran>>(undefined);
   const wearing = useRef<Look | undefined>(undefined);
   wearing.current = look;
@@ -255,7 +255,7 @@ export function StoreScreen({ store }: { store: Store }) {
       {!target && !paused.current && indoor.camera}
       <SafeAreaView style={s.content} pointerEvents="box-none">
         <View style={{ width: '100%', gap: 7 }} pointerEvents="box-none">
-          {!target && <WorldHeader width={width - 24} openShop={() => showShop(true)}>{!compact && title}</WorldHeader>}
+          {!target && <WorldHeader width={width - 24} openShop={() => showShop(true)} openPhone={indoor.openPhone}>{!compact && title}</WorldHeader>}
           <View style={[s.row, !compact && !target && { justifyContent: 'flex-end' }]} pointerEvents="box-none">
             {(target || compact) && title}
             <View style={s.controls}>

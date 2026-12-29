@@ -13,6 +13,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WorldHeader, Shortcut, dusk } from '@/src/lounge/Dusk';
+import { Phone } from '@/src/phone/Phone';
+import { shrink, usePhotos } from '@/src/phone/photos';
 import { art } from '@/src/arcade/art';
 import { useJoystick } from '@/src/hooks/useJoystick';
 import { useLocalSearchParams,useIsFocused, useRouter } from 'expo-router';
@@ -78,6 +80,9 @@ export default function Lounge() {
   const [panel,setPanel]=useState<Place|'Emotes'>();
   const [action,setAction]=useState<Action>();
   const [photo,setPhoto]=useState('');
+  // The phone: Camera takes a group selfie, and every photo is kept in the Gallery.
+  const [phone,showPhone]=useState(false);
+  const gallery=usePhotos();
   const [notice,setNotice]=useState('');
   const [shop,setShop]=useState<Game | 'all'>();
   const account=useWallet();
@@ -103,7 +108,7 @@ export default function Lounge() {
   const board=useLaneRecords();
   const [records,setRecords]=useState(false);
   const [turn,setTurn]=useState<{round:Round;id:number}>();
-  const interacting=!!race || !!turn || records || !!panel || !!photo || !!shop;
+  const interacting=!!race || !!turn || records || !!panel || !!photo || !!shop || phone;
   useEffect(()=>{
     if(!notice)return;
     const timeout=setTimeout(()=>setNotice(''),4300);
@@ -212,14 +217,14 @@ export default function Lounge() {
   const partyLabel=party ? nameOf(findGame(party.slug))+' · '+party.members.length+'/'+party.capacity : '';
   return <View style={s.screen}>
     <View style={[s.grow,{marginRight:chat&&!cover?chatWidth:0}]}>
-        <ValleyStage sampleSpeed={sampleSpeed} holdBus={panel==='Bus stop'} onBusDoors={setDoors} horse={horse} bike={bike} round={turn?.round} speech={speech} left={left} teaGuests={locals.slice(-2)} action={action} onNear={setNear} onGame={setPlayHere} onPlace={openPlace} onPhoto={uri=>uri?setPhoto(uri):setNotice('Photo unavailable')} active={focused && !race} onEnter={game=>router.push(`/game/${game.slug}`)} guests={visible} members={party?.members || []} host={host} partyLabel={partyLabel} visit={visit}
+        <ValleyStage sampleSpeed={sampleSpeed} holdBus={panel==='Bus stop'} onBusDoors={setDoors} horse={horse} bike={bike} round={turn?.round} speech={speech} left={left} teaGuests={locals.slice(-2)} action={action} onNear={setNear} onGame={setPlayHere} onPlace={openPlace} onPhoto={uri=>{if(!uri){setNotice('Photo unavailable');return;}setPhoto(uri);shrink(uri).then(small=>gallery.add({uri:small,place:'Chautari',at:Date.now()}));}} active={focused && !race} onEnter={game=>router.push(`/game/${game.slug}`)} guests={visible} members={party?.members || []} host={host} partyLabel={partyLabel} visit={visit}
           paused={!focused || interacting || directory || !!inspect || invitation || (cover && chat)} onDoor={game=>router.push(`/game/${game.slug}`)} onPerson={name=>{
             if(name===host || (name==='You' && joined)){setInspect(null);showInvitation(true);}
             else if(name!=='You')say(name,'Namaste! See you in the village.');
           }}/>
     {!turn && !race && <>
     {(!cover || !chat) && <View pointerEvents="box-none" style={[s.top,{top:insets.top+10,left:insets.left+10,right:insets.right+10}]}>
-      <WorldHeader width={worldWidth} openShop={()=>setShop('all')}/>
+      <WorldHeader width={worldWidth} openShop={()=>setShop('all')} openPhone={()=>showPhone(true)}/>
       {bike && vehicles[bike].motor && <Speedometer sample={sampleSpeed}/> }
     </View>}
     {(!chat || !cover) && <View style={[s.row,dock,{position:'absolute',bottom}]}>
@@ -267,7 +272,10 @@ export default function Lounge() {
     {!!notice && <Text pointerEvents="none" style={s.notice}>{notice}</Text>}
     {shop && <Shop initial="games" game={shop==='all'?undefined:shop} close={()=>setShop(undefined)}/>}
     {!!photo && <View style={overlay}><Image source={{uri:photo}} style={{flex:1}} resizeMode="contain"/>
+      <Text style={s.notice}>Saved to your phone’s Gallery</Text>
       <Button label="Close photo" onPress={()=>setPhoto('')}/></View>}
+    {phone && <Phone close={()=>showPhone(false)} coins={account.wallet.coins} place="Chautari" photos={gallery.photos} remove={gallery.remove}
+      camera={()=>{showPhone(false);pose('Group selfie');}}/>}
     {panel && <View style={overlay}><ScrollView contentContainerStyle={s.modalWrap}><View style={[s.panel,panel==='Cycle rental'&&{maxWidth:870}]}>
       <Text style={s.heading}>{panel}</Text>
       {panel==='Cycle rental' && <RentalPanel rental={rental} remaining={remaining} riding={!!bike} mount={toggleRide}/>}
