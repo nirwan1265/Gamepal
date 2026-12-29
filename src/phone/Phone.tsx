@@ -231,10 +231,24 @@ export function Phone({
         onPress={close}
       />
       <View style={[s.body, { width: w, height: h }]}>
+        {/* Front camera: a big round lens in the top bezel. */}
+        <View style={s.lens}>
+          <View style={s.glass}>
+            <View style={s.shine} />
+          </View>
+        </View>
         <View style={s.screen}>
           <View style={s.status}>
             <Text style={s.statusText}>{clock}</Text>
-            <View style={s.island} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Put the phone away"
+              onPress={close}
+              hitSlop={8}
+              style={({ pressed }) => [s.close, pressed && s.down]}
+            >
+              <Text style={s.closeText}>✕</Text>
+            </Pressable>
             <Text style={[s.statusText, { color: gold }]}>
               {coins.toLocaleString()} ◉
             </Text>
@@ -258,16 +272,6 @@ export function Phone({
           <View style={{ flex: 1, paddingHorizontal: 12 }}>
             {app === "home" ? home : app === "taxi" ? taxi : gallery}
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={app === "home" ? "Put the phone away" : "Home"}
-            onPress={() =>
-              app === "home" ? close() : (setViewing(undefined), setApp("home"))
-            }
-            style={s.homeBar}
-          >
-            <View style={s.homeLine} />
-          </Pressable>
         </View>
       </View>
     </View>
@@ -363,16 +367,18 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   body: {
-    backgroundColor: "#0d0d12",
-    borderRadius: 44,
-    padding: 9,
-    borderWidth: 2,
-    borderColor: "#4a4a58",
+    backgroundColor: "#3a2f78",
+    borderRadius: 26,
+    paddingHorizontal: 10,
+    paddingTop: 8,
+    paddingBottom: 22,
+    borderWidth: 3,
+    borderColor: gold,
     boxShadow: "0px 10px 30px #000a",
   },
   screen: {
     flex: 1,
-    borderRadius: 36,
+    borderRadius: 12,
     overflow: "hidden",
     backgroundColor: "#24224a",
   },
@@ -385,7 +391,44 @@ const s = StyleSheet.create({
     height: 40,
   },
   statusText: { color: paper, fontWeight: "800", fontSize: 13 },
-  island: { width: 84, height: 24, borderRadius: 12, backgroundColor: "#000" },
+  lens: {
+    alignSelf: "center",
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "#22222c",
+    borderWidth: 2,
+    borderColor: "#555566",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 6,
+  },
+  glass: {
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: "#2b4fa8",
+    borderWidth: 1.5,
+    borderColor: "#0a0a12",
+  },
+  shine: {
+    position: "absolute",
+    top: 1,
+    left: 2,
+    width: 3,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: "#cfe0ff",
+  },
+  close: {
+    minWidth: 44,
+    minHeight: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#ffffff1f",
+  },
+  closeText: { color: paper, fontWeight: "900", fontSize: 15 },
   home: { flex: 1, paddingTop: 18, gap: 18 },
   place: { color: paper, fontSize: 22, fontWeight: "900", textAlign: "center" },
   grid: {
@@ -448,7 +491,5 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   chipText: { color: ink, fontWeight: "900" },
-  homeBar: { height: 26, alignItems: "center", justifyContent: "center" },
-  homeLine: { width: 120, height: 5, borderRadius: 3, backgroundColor: paper },
   down: { transform: [{ scale: 0.96 }], opacity: 0.85 },
 });
