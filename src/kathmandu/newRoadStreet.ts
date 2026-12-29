@@ -63,13 +63,36 @@ function windows(
       m.box(u, v + h / 2, z + 0.06, 0.05, h * 0.92, 0.06, frame);
     }
 }
-/** Dark shop opening with lit displays and a fascia sign. */
+/** A shopfront set just proud of the wall, so nothing shares a plane with it:
+ * a closed rolling shutter, a glass shop with its door, or closed wooden doors. */
 function shopfront(m: VillageMesh, x: number, w: number, name: string, paint: string, txt: string, i: number) {
-  m.box(x, 0, -1.2, w - 0.2, 3.3, 2.4, ink);
-  m.box(x, 0.45, -0.25, w - 0.8, 1.9, 0.08, i % 3 === 1 ? '#e9e2c6' : lit);
-  for (let k = 0; k < 3; k++) m.box(x - (w - 1.4) / 2 + k * ((w - 1.4) / 2), 0.9, -0.1, 0.9, 0.06, 0.22, gold);
-  m.box(x, 0, 0.05, w - 0.6, 0.45, 0.2, '#6b5c58');
-  board(m, name, x, 2.65, 0.12, w - 0.1, paint, txt);
+  const inner = w - 0.5;
+  m.box(x, 0, 0.04, w - 0.1, 2.62, 0.1, '#4a3f3c');
+  const kind = i % 3;
+  if (kind === 0) {
+    m.box(x, 0.06, 0.12, inner, 2.46, 0.04, '#a7acae');
+    for (let r = 0; r < 17; r++) m.box(x, 0.16 + r * 0.14, 0.145, inner, 0.03, 0.02, '#858b8e');
+    m.box(x, 0.12, 0.16, 0.5, 0.07, 0.05, '#5b6063');
+  } else if (kind === 1) {
+    const door = 1.05,
+      pane = inner - door - 0.1;
+    m.box(x - (door + 0.1) / 2, 0.5, 0.12, pane, 1.95, 0.04, '#33424d');
+    m.box(x - (door + 0.1) / 2, 0.06, 0.12, pane, 0.44, 0.05, '#cfc3b0');
+    for (let k = 0; k < 3; k++) {
+      const u = x - (door + 0.1) / 2 - pane / 2 + (k + 0.5) * (pane / 3);
+      m.box(u, 0.9 + (k % 2) * 0.35, 0.15, pane / 3 - 0.35, 0.5, 0.03, k % 2 ? gold : lit);
+    }
+    m.box(x + inner / 2 - door / 2, 0.06, 0.12, door, 2.36, 0.04, '#2c3a44');
+    m.box(x + inner / 2 - door / 2 - 0.36, 1.1, 0.16, 0.05, 0.3, 0.04, '#d8d2c4');
+  } else {
+    for (const s2 of signs) {
+      m.box(x + s2 * inner * 0.25, 0.06, 0.12, inner * 0.48, 2.46, 0.04, '#6b3b2a');
+      for (const y of [0.4, 1.4]) m.box(x + s2 * inner * 0.25, y, 0.15, inner * 0.36, 0.75, 0.02, '#7d4a37');
+    }
+    m.box(x, 2.0, 0.15, inner, 0.08, 0.02, '#5a3325');
+  }
+  m.box(x, 0, 0.32, w - 0.4, 0.1, 0.42, '#8a7f78');
+  board(m, name, x, 2.62, 0.17, w - 0.1, paint, txt);
 }
 function aircon(m: VillageMesh, x: number, y: number, z: number) {
   m.box(x, y, z + 0.2, 0.82, 0.56, 0.4, '#e6e8e4');
@@ -332,14 +355,14 @@ function modernBlock(w: number, floors: number, wall: string, names: string[], a
 export function redJeweller() {
   const m = villageMesh(true);
   m.box(0, 0, -6, 8, 16, 12, '#ebe6dc');
-  m.box(0, 0, -1.5, 7, 4.6, 3, '#f8e9c9');
+  m.box(0, 0.02, 0.04, 7, 4.6, 0.06, '#f8e9c9');
   for (const s of signs) m.box(s * 3.75, 0, 0.3, 0.7, 6.2, 0.9, '#d8261e');
   m.box(0, 4.9, 0.3, 8.2, 1.5, 0.9, '#d8261e');
   board(m, 'NARAYANI GOLD', 0, 5.12, 0.78, 7, '#d8261e', ivory, 1);
   label(m, 'सुन चाँदी', 0, 4.68, 0.78, 0.32, gold);
   for (let k = 0; k < 4; k++) {
-    m.box(-2.4 + k * 1.6, 0.9, -0.6, 1.1, 0.06, 0.6, gold);
-    m.box(-2.4 + k * 1.6, 1.6, -0.6, 1.1, 0.06, 0.6, gold);
+    m.box(-2.4 + k * 1.6, 0.9, 0.3, 1.1, 0.06, 0.4, gold);
+    m.box(-2.4 + k * 1.6, 1.6, 0.3, 1.1, 0.06, 0.4, gold);
   }
   windows(m, 0, 7, 0.02, 3, 3, 1.7, 1.9, 2.3, 2.9, '#c5c0b5');
   return m.vertices();
@@ -401,7 +424,7 @@ export function gateMarket() {
   for (let i = 0; i <= 8; i++) m.branch([-w / 2 + i * 3.25, 0, 3.2], [-w / 2 + i * 3.25, 2.75, 3.2], 0.06, 0.06, '#5d6a74');
   ['SNACKS', 'TEA', 'CARDS', 'TOYS', 'BAGS', 'SHOES', 'TOYS', 'TEA'].forEach((name, i) => {
     const x = -w / 2 + 1.6 + i * 3.25;
-    m.box(x, 0, -0.8, 2.9, 2.6, 1.6, ink);
+    m.box(x, 0, 0.05, 2.9, 2.6, 0.08, ink);
     m.box(x, 0.7, 0.5, 2.6, 0.9, 1, ['#e8b04a', '#c9403a', '#4f8ab0', '#e3d8c1'][i % 4]);
     board(m, name, x, 2.15, 0.12, 2.8, i % 2 ? red : '#24479a', ivory, 0.5);
   });
