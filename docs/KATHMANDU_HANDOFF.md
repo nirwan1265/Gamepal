@@ -72,7 +72,7 @@ Local (x, z) in metres, north toward decreasing x. When looking down the lane to
 
 ## Phone
 
-The **Phone** button sits in the top bar beside Settings (`WorldHeader openPhone` in `src/lounge/Dusk.tsx`). Code is in `src/phone/`:
+The **Phone** button sits in the top bar beside Settings in every world (shared controls: [WORLDS](WORLDS.md)). Code is in `src/phone/`:
 
 - `Phone.tsx`: the handset (clock, coins, home screen), the Taxi and Gallery apps, and the `TaxiRide` overlay.
 - `taxi.ts`: drop-off list, `fare()` (a flat 100 coins), `walkable` (under 30 m hides the fare) and `rideTime`. `app/kathmandu.tsx` `taxiSpot()` turns each key into a position and view: the bus park, the temple top beside the monkey, or a `marketViews` site. Booking calls the wallet's `spend(coins)`, plays the ride, then teleports like `travelByBus`.

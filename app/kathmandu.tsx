@@ -51,7 +51,6 @@ import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppState,
-  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -69,11 +68,10 @@ import { CameraLock, useCameraLock } from '@/src/components/CameraLock';
 import { follow, steer } from '@/src/games/followCamera';
 import { Stick } from '@/src/components/sports/Stick';
 import { useJoystick } from '@/src/hooks/useJoystick';
-import { dusk, Shortcut, WorldHeader } from '@/src/lounge/Dusk';
-import { RentalPanel } from '@/src/lounge/RentalPanel';
+import { dusk } from '@/src/lounge/Dusk';
+import { useWorld } from '@/src/world/useWorld';
 import { useRental } from '@/src/lounge/useRental';
 import { vehicles } from '@/src/lounge/rentals';
-import { Shop } from '@/src/arcade/ShopModal';
 import {
   canWalk,
   leftCourt,
@@ -115,9 +113,9 @@ import {
 import { dashMonkey, dashReturn } from '@/src/kathmandu/playSigns';
 import { cityRenderer } from '@/src/kathmandu/render';
 import { dashCamera } from '@/src/kathmandu/renderDash';
-import { Phone, TaxiRide } from '@/src/phone/Phone';
+import { TaxiRide } from '@/src/phone/Phone';
 import { PhotoMode } from '@/src/phone/PhotoMode';
-import { capture as snap, usePhotos } from '@/src/phone/photos';
+import { capture as snap } from '@/src/phone/photos';
 import { rideTime, taxiStops, type TaxiKey } from '@/src/phone/taxi';
 import { useWallet } from '@/src/arcade/WalletProvider';
 
@@ -279,21 +277,16 @@ export default function Kathmandu() {
     }, 2600);
   }, []);
   useEffect(() => () => clearTimeout(noticeTimer.current), []);
-  const [shop, showShop] = useState(false);
-  const [renting, showRentals] = useState(false);
-  const [emotes, showEmotes] = useState(false);
   const gesture = useRef<{ name: string; start?: number } | undefined>(undefined);
   // The phone: taxi rides, the camera (a button-free photo mode) and the gallery.
   const capture = useRef(false);
-  const [phone, showPhone] = useState(false);
   const [camera, setCamera] = useState(false);
   const [selfie, setSelfie] = useState(false);
   const [flash, setFlash] = useState(0);
   const [taxiRide, setTaxiRide] = useState<{ name: string; cost: number; ms: number } | undefined>();
-  const gallery = usePhotos();
-  const keepPhoto = useRef(gallery.add);
-  keepPhoto.current = gallery.add;
-  const { wallet, spend } = useWallet();
+  // The shared world controls keep photos; the tick loop reaches them through this ref.
+  const keepPhoto = useRef<(uri: string) => void>(() => {});
+  const { spend } = useWallet();
   const placeName = useRef('Kathmandu');
   const [views, showViews] = useState(false);
   const [mounted, mount] = useState(false);
@@ -394,13 +387,11 @@ export default function Kathmandu() {
   const path = useRef<WalkPoint[]>([]);
   const paused = useRef(false);
   const entering = useRef(false);
-  const modalOpen = boarding || directory || renting || shop || views || emotes || phone || !!taxiRide;
   const [running, setRunning] = useState<Runner | null>(() => arrival === 'run' ? runner(Date.now()) : null);
   const dash = useRef(running);
   const skate = useRef<Rider | null>(null);
   const [skating, setSkating] = useState<Rider | null>(null);
   const [breakTime, setBreakTime] = useState(false);
-  paused.current = modalOpen || breakTime;
   const enterVenue = useCallback(
     (venue: '/casino' | '/rosie' | '/showroom' | BoutiqueRoute) => {
       if (entering.current) return;
@@ -507,7 +498,7 @@ export default function Kathmandu() {
     const spot = taxiSpot(key);
     const name = taxiStops.find((t) => t.key === key)!.name;
     if (!(await spend(cost))) return;
-    showPhone(false);
+    world.close();
     stop();
     move(0, 0);
     const ms = rideTime(Math.hypot(spot.x - player.current.x, spot.z - player.current.z));
@@ -1070,9 +1061,8 @@ export default function Kathmandu() {
       if (capture.current) {
         // Read the frame just drawn, before the browser clears it.
         capture.current = false;
-        const place = placeName.current;
         snap(gl!).then((uri) => {
-          if (uri) keepPhoto.current({ uri, place, at: Date.now() });
+          if (uri) keepPhoto.current(uri);
         });
         setFlash(Date.now());
       }
@@ -1144,9 +1134,42 @@ export default function Kathmandu() {
     if (on && motor && !allowed) warnMotorbike(canRide(p.z, p.x, p.deck));
     mount(on && allowed);
     setOverview(false);
-    showRentals(false);
   };
   const motorRestricted = rental && vehicles[rental.model].motor && status.footpath;
+  const world = useWorld({
+    place: placeName.current,
+    pause: () => {
+      stop();
+      move(0, 0);
+    },
+    places: { open: places },
+    emote: (name) => {
+      toggleRide(false);
+      setEyeLevel(false);
+      gesture.current = { name };
+    },
+    ride: {
+      riding: !!bike,
+      can: !!status.rideable && !motorRestricted,
+      footpath: status.footpath || !canRide(player.current.z, player.current.x, player.current.deck, true),
+      blocked: status.rideable ? undefined : 'Walk back to the street to rent or ride a bike.',
+      toggle: toggleRide,
+    },
+    // The camera button opens camera mode; photos taken there go straight to the Gallery.
+    snap: () => {
+      stop();
+      move(0, 0);
+      setCamera(true);
+    },
+    taxis: taxiStops.map((t) => {
+      const spot = taxiSpot(t.key);
+      return { ...t, metres: Math.round(Math.hypot(spot.x - player.current.x, spot.z - player.current.z)) };
+    }),
+    book: bookTaxi,
+  });
+  keepPhoto.current = (uri) => world.photo(uri, true);
+  const modalOpen = boarding || directory || views || world.busy || !!taxiRide;
+  paused.current = modalOpen || breakTime;
   const location = (
     <View
       pointerEvents="none"
@@ -1239,7 +1262,7 @@ export default function Kathmandu() {
               setSelfie(false);
               setCamera(false);
             }}
-            last={gallery.photos[0]}
+            last={world.photos[0]}
             flash={flash}
           />
         ) : running ? <RunHud r={running} exit={() => changeRun(false)} /> : skating ? (
@@ -1266,17 +1289,7 @@ export default function Kathmandu() {
                 top: inset.top + 10,
               }}
             >
-              <WorldHeader
-                width={room}
-                openShop={() => showShop(true)}
-                openPhone={() => {
-                  stop();
-                  move(0, 0);
-                  showPhone(true);
-                }}
-              >
-                {location}
-              </WorldHeader>
+              {world.top(location, room)}
               {bike && vehicles[bike].motor && <Speedometer sample={sampleSpeed} />}
             </View>
             <View
@@ -1367,23 +1380,7 @@ export default function Kathmandu() {
                     )}
                   </View>
                   <View style={[styles.row, { maxWidth: room - 133 }]}>
-                    <Shortcut icon="map" label="Places" onPress={places} />
-                    <Shortcut
-                      icon="cycle" onLongPress={() => showRentals(true)}
-                      label={
-                        bike ? 'Dismount' : rental ? 'Ride ' + vehicles[rental.model].name : 'Cycle rental'
-                      }
-                      onPress={() => (rental && status.rideable && !motorRestricted ? toggleRide(!bike) : showRentals(true))}
-                    />
-                    <Shortcut
-                      icon="emote"
-                      label="Emotes"
-                      onPress={() => {
-                        stop();
-                        move(0, 0);
-                        showEmotes(true);
-                      }}
-                    />
+                    {world.dock()}
                     {!guide &&
                       status.place === lakeViews[5].name &&
                       button('Enter Rosie', () => enterVenue('/rosie'), true)}
@@ -1405,44 +1402,6 @@ export default function Kathmandu() {
           </>
         )}
       </View>
-      {emotes && (
-        <View accessibilityViewIsModal style={styles.modal}>
-          <View style={styles.card}>
-            <Text style={styles.title}>Emotes</Text>
-            <View style={styles.row}>
-              {['Namaste', 'Wave', 'Salute', 'Dance'].map((name) => (
-                <View key={name}>
-                  {button(name, () => {
-                    toggleRide(false);
-                    setEyeLevel(false);
-                    gesture.current = { name };
-                    showEmotes(false);
-                  })}
-                </View>
-              ))}
-            </View>
-            {button('Close', () => showEmotes(false), true)}
-          </View>
-        </View>
-      )}
-      {phone && (
-        <Phone
-          close={() => showPhone(false)}
-          coins={wallet.coins}
-          place={status.place || 'Kathmandu'}
-          taxis={taxiStops.map((t) => {
-            const spot = taxiSpot(t.key);
-            return { ...t, metres: Math.round(Math.hypot(spot.x - player.current.x, spot.z - player.current.z)) };
-          })}
-          book={bookTaxi}
-          camera={() => {
-            showPhone(false);
-            setCamera(true);
-          }}
-          photos={gallery.photos}
-          remove={gallery.remove}
-        />
-      )}
       {taxiRide && <TaxiRide {...taxiRide} />}
       {views && (
         <View accessibilityViewIsModal style={styles.modal}>
@@ -1535,22 +1494,7 @@ export default function Kathmandu() {
           </View>
         </View>
       )}
-      {shop && <Shop initial="games" close={() => showShop(false)} />}
-      {renting && (
-        <View accessibilityViewIsModal style={styles.modal}>
-          <View style={[styles.card, { width: '94%', maxWidth: 870, maxHeight: '95%' }]}>
-            <View style={[styles.row, { justifyContent: 'space-between' }]}>
-              <Text style={styles.title}>Cycle rental</Text>
-              {button('Close', () => showRentals(false))}
-            </View>
-            {status.rideable ? (
-              <RentalPanel scroll footpath={status.footpath || !canRide(player.current.z,player.current.x,player.current.deck,true)} rental={rental} remaining={remaining} riding={!!bike} mount={toggleRide} />
-            ) : (
-              <Text style={styles.copy}>Walk back to the street to rent or ride a bike.</Text>
-            )}
-          </View>
-        </View>
-      )}
+      {world.overlays}
       {directory && (
         <View accessibilityViewIsModal style={styles.modal}>
           <CityMap

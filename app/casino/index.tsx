@@ -6,8 +6,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSaveStore } from '@/src/account/AccountProvider';
-import { WorldHeader } from '@/src/lounge/Dusk';
-import { Shop } from '@/src/arcade/ShopModal';
 import { useProgress } from '@/src/arcade/ProgressProvider';
 import { characterKey, readLook } from '@/src/character/catalog';
 import { useIndoor } from '@/src/lounge/IndoorControls';
@@ -124,7 +122,6 @@ export default function Casino() {
   const [guide, showGuide] = useState(false),
     [near, setNear] = useState<Station>(),
     [active, join] = useState<Station>();
-  const [shop, showShop] = useState(false);
   const inset = useSafeAreaInsets();
   const { balance } = useCasino();
   const [drink, serve] = useState(''),
@@ -137,8 +134,8 @@ export default function Casino() {
     axis = useRef({ x: 0, z: 0, fast: false }),
     drag = useRef({ x: 0, y: 0 }),
     paused = useRef(false);
-  const indoor = useIndoor(pos, start.tilt, 'Soltini Casino');
-  paused.current = guide || !!active || shop || !!indoor.overlay;
+  const indoor = useIndoor(pos, start.tilt, { place: 'Soltini Casino', places: { label: 'Open floor map', open: () => showGuide(true) } });
+  paused.current = guide || !!active || indoor.busy;
   const move = useCallback((x: number, z: number, fast = false) => {
     axis.current = { x, z, fast };
   }, []);
@@ -311,13 +308,14 @@ export default function Casino() {
         <View style={{ flex: 1, margin: 10 }} pointerEvents="box-none">
           {!paused.current && (
             <>
-              <WorldHeader width={room} openShop={() => showShop(true)} openPhone={indoor.openPhone}>
-                {room > 850 && (
+              {indoor.top(
+                room > 850 && (
                   <View style={ui.badge}>
                     <Text style={ui.text}>Soltini · {balance.toLocaleString('en-US')} play chips</Text>
                   </View>
-                )}
-              </WorldHeader>
+                ),
+                room,
+              )}
               <View
                 style={[ui.head, { marginTop: 7, justifyContent: room > 850 ? 'flex-end' : 'space-between' }]}
                 pointerEvents="box-none"
@@ -376,12 +374,11 @@ export default function Casino() {
                     </Text>
                   </View>
                 ) : null}
-                {ready && indoor.controls('Open floor map', () => showGuide(true))}
+                {ready && indoor.controls()}
               </View>
             </>
           )}
           {indoor.overlay}
-          {shop && <Shop initial="games" close={() => showShop(false)} />}
           {guide && <Guide player={pos.current} onClose={() => showGuide(false)} visit={visit} />}
           {active?.kind === 'Lobby' && (
             <Desk

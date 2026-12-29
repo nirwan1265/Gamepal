@@ -1,13 +1,6 @@
-import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { useIsFocused, useRouter } from 'expo-router';
-import { profileKey, totals } from '@/src/account/model';
-import { useSaveStore } from '@/src/account/AccountProvider';
-import { useWallet } from '@/src/arcade/WalletProvider';
-import { useProgress } from '@/src/arcade/ProgressProvider';
-import { icons, shopIcon } from '@/src/arcade/shopArt';
-import { Portrait } from '@/src/character/Stage';
+import { shopIcon } from '@/src/arcade/shopArt';
 
 export const dusk = { ink:'#191838', plum:'#38316C', gold:'#FFC552', coral:'#FF6576', paper:'#FFF9ED' };
 const {ink,plum,gold,coral,paper}=dusk;
@@ -34,59 +27,11 @@ export function Shortcut({icon,label,onPress,onLongPress,count=0,caption}:{
     {count>0 && <View style={s.badge}><Text style={{color:ink,fontWeight:'900'}}>{count}</Text></View>}
   </Pressable>;
 }
-export function WorldHeader({width, openShop, openPhone, children}:{
-  width:number; openShop:()=>void; openPhone?:()=>void; children?:React.ReactNode;
-}){
-  const router=useRouter();
-  return <View pointerEvents="box-none" style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6}}>
-    <PlayerBadge tiny={width<425}/>
-    {children}
-    <View style={{flexDirection:'row',alignItems:'center',gap:width<400?4:8}}>
-      <Shortcut icon="shop" label="Shop" onPress={openShop}/>
-      {openPhone && <Shortcut icon="phone" label="Phone" onPress={openPhone}/>}
-      <Shortcut icon="settings" label="Settings" onPress={()=>router.push('/settings')}/>
-      <Shortcut icon="games" caption={width>510?'Game list':undefined} label="Game list" onPress={()=>router.push('/catalog')}/>
-    </View>
-  </View>;
-}
-
-function PlayerBadge({tiny}:{tiny:boolean}){
-  const {wallet:{coins,cash,farm}}=useWallet();
-  const store=useSaveStore(),router=useRouter(),focused=useIsFocused();
-  const [name,setName]=useState('Player');
-  const {level}=totals(useProgress().data,farm?.xp);
-  useEffect(()=>{
-    if(!focused)return;
-    let active=true;
-    store.getItem(profileKey).then(raw=>{
-      const value=raw && JSON.parse(raw)?.name;
-      if(active)setName(typeof value==='string'&&value?value:'Player');
-    }).catch(()=>{if(active)setName('Player');});
-    return ()=>{active=false;};
-  },[store,focused]);
-  return <Pressable accessibilityRole="button" accessibilityLabel={'Profile, '+name+', level '+level+', '+coins+' coins, '+cash+' cash'}
-    style={({pressed})=>[s.player,pressed&&s.down]} onPress={()=>router.push('/profile')}>
-    <View style={s.face}><Portrait still/></View>
-    <View style={{flexShrink:1}}>
-      {!tiny && <Text numberOfLines={1} style={[s.title,{maxWidth:132}]}>{name} · Lv {level}</Text>}
-      <View style={{flexDirection:tiny?'column':'row',gap:tiny?1:9}}>
-        {(['coins','cash'] as const).map(kind=><View key={kind} style={{flexDirection:'row',alignItems:'center',gap:3}}>
-          <Image source={icons[kind]} style={{width:17,height:17}}/>
-          <Text numberOfLines={1} style={{fontWeight:'900',color:kind==='coins'?gold:'#85f8cf',fontSize:13}}>
-            {(kind==='coins'?coins:cash).toLocaleString()}
-          </Text>
-        </View>)}
-      </View>
-    </View>
-  </Pressable>;
-}
-const plate={backgroundColor:'#191838f2',borderWidth:1.5,borderColor:'#988BD6',boxShadow:'0px 3px 0px #100F2C, 0px 5px 9px #16123144'};
+export const plate={backgroundColor:'#191838f2',borderWidth:1.5,borderColor:'#988BD6',boxShadow:'0px 3px 0px #100F2C, 0px 5px 9px #16123144'};
 const s=StyleSheet.create({
   key:{...plate,minHeight:46,minWidth:46,paddingHorizontal:7,borderRadius:16,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6},
   flat:{borderWidth:0,backgroundColor:'transparent',boxShadow:'none'},
   down:{transform:[{scale:.93}],backgroundColor:plum},
   title:{fontFamily:'Lilita',color:paper,fontSize:17},
-  player:{...plate,borderRadius:27,padding:3,paddingRight:10,gap:8,flexShrink:1,flexDirection:'row',alignItems:'center'},
-  face:{width:44,height:44,backgroundColor:plum,borderRadius:22,overflow:'hidden',borderWidth:2,borderColor:gold},
   badge:{position:'absolute',top:-7,right:-6,minWidth:22,height:22,paddingHorizontal:3,borderRadius:12,borderWidth:1.5,borderColor:ink,backgroundColor:coral,alignItems:'center',justifyContent:'center'},
 });

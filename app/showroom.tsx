@@ -5,8 +5,6 @@ import { View, Text, StyleSheet, Platform, Pressable, useWindowDimensions } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSaveStore } from '@/src/account/AccountProvider';
 import { characterKey, readLook } from '@/src/character/catalog';
-import { Shop } from '@/src/arcade/ShopModal';
-import { WorldHeader } from '@/src/lounge/Dusk';
 import { useIndoor } from '@/src/lounge/IndoorControls';
 import { CameraLock } from '@/src/components/CameraLock';
 import { Stick } from '@/src/components/sports/Stick';
@@ -40,7 +38,6 @@ export default function Showroom() {
     [seller, setSeller] = useState(-1);
   const { width } = useWindowDimensions();
   const compact = width < 740;
-  const [shop, showShop] = useState(false);
   const pos = useRef<Pose>({
     x: 0,
     z: -0.39,
@@ -53,7 +50,7 @@ export default function Showroom() {
     interior: false,
     zoom: 1,
   });
-  const indoor = useIndoor(pos, 0.17, 'Showroom');
+  const indoor = useIndoor(pos, 0.17, { place: 'Showroom', places: { label: 'Gallery floors', open: () => showLift(true) } });
   const [lift, showLift] = useState(false);
   const [level, setLevel] = useState<Level>(0),
     [interior, setInterior] = useState(false);
@@ -62,7 +59,7 @@ export default function Showroom() {
   const noun = level === 0 ? 'outfit' : level === 3 ? 'watch' : 'vehicle';
   const tag = level === 0 ? 'FREE TRY-ON' : level === 3 ? 'ON DISPLAY' : 'FOR SALE';
   const paused = useRef(false);
-  paused.current = shop || lift || !!indoor.overlay;
+  paused.current = lift || indoor.busy;
   function arrive(upstairs: Level) {
     Object.assign(pos.current, {
       level: upstairs,
@@ -256,9 +253,7 @@ export default function Showroom() {
       <SafeAreaView style={s.content} pointerEvents="box-none">
         <View style={{ width: '100%', gap: 7 }} pointerEvents="box-none">
           {!model && (
-            <WorldHeader width={width - 24} openShop={() => showShop(true)} openPhone={indoor.openPhone}>
-              {!compact && title}
-            </WorldHeader>
+            indoor.top(!compact && title, width - 24)
           )}
           <View
             style={[s.row, !compact && !model && { justifyContent: 'flex-end' }]}
@@ -354,7 +349,7 @@ export default function Showroom() {
                   Walk up to {level === 0 ? 'an' : 'a'} {noun} · Drag to look
                 </Text>
               )}
-              {ready && indoor.controls('Gallery floors', () => showLift(true))}
+              {ready && indoor.controls()}
             </View>
             <View>
               <CameraLock {...indoor.lock} />
@@ -362,7 +357,6 @@ export default function Showroom() {
             </View>
           </View>
         )}
-        {shop && <Shop initial="games" close={() => showShop(false)} />}
         {indoor.overlay}
         {lift && (
           <View style={ui.cover}>

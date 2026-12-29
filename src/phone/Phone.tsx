@@ -87,7 +87,8 @@ export function Phone({
   /** Taxi stops; leave out where there are no taxis (outside Kathmandu). */
   taxis?: TaxiOption[];
   book?: (key: TaxiKey, fare: number) => void;
-  camera: () => void;
+  /** Opens the camera; leave out where a world has none. */
+  camera?: () => void;
   photos: Photo[];
   remove: (at: number) => void;
 }) {
@@ -108,7 +109,7 @@ export function Phone({
             ...(taxis
               ? ([["taxi", "Taxi", () => setApp("taxi")]] as const)
               : []),
-            ["camera", "Camera", camera],
+            ...(camera ? ([["camera", "Camera", camera]] as const) : []),
             ["gallery", "Gallery", () => setApp("gallery")],
           ] as const
         ).map(([icon, label, open]) => (

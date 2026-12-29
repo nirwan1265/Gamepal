@@ -6,8 +6,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSaveStore } from '@/src/account/AccountProvider';
 import { characterKey, readLook, type Look } from '@/src/character/catalog';
 import { useWallet } from '@/src/arcade/WalletProvider';
-import { Shop } from '@/src/arcade/ShopModal';
-import { WorldHeader } from '@/src/lounge/Dusk';
 import { useIndoor } from '@/src/lounge/IndoorControls';
 import { CameraLock } from '@/src/components/CameraLock';
 import { Stick } from '@/src/components/sports/Stick';
@@ -49,16 +47,15 @@ export function StoreScreen({ store }: { store: Store }) {
     [trying, setTrying] = useState(false),
     [notice, setNotice] = useState('');
   const [look, setLook] = useState<Look>();
-  const [shop, showShop] = useState(false);
   const { width } = useWindowDimensions();
   const compact = width < 740;
   const pos = useRef<Pose>({ ...spawn, angle: 0, tilt: 0.2, stride: 0, focus: -1, trying: false, zoom: 1 });
-  const indoor = useIndoor(pos, 0.2, store.title);
+  const indoor = useIndoor(pos, 0.2, { place: store.title, places: { label: store.title, open: () => inspect(0) } });
   const scene = useRef<ReturnType<typeof pahiran>>(undefined);
   const wearing = useRef<Look | undefined>(undefined);
   wearing.current = look;
   const paused = useRef(false);
-  paused.current = shop || !!indoor.overlay;
+  paused.current = indoor.busy;
   const view = useRef({ angle: 0, tilt: 0.2 }),
     axis = useRef({ x: 0, z: 0 }),
     drag = useRef({ x: 0, y: 0 });
@@ -255,7 +252,7 @@ export function StoreScreen({ store }: { store: Store }) {
       {!target && !paused.current && indoor.camera}
       <SafeAreaView style={s.content} pointerEvents="box-none">
         <View style={{ width: '100%', gap: 7 }} pointerEvents="box-none">
-          {!target && <WorldHeader width={width - 24} openShop={() => showShop(true)} openPhone={indoor.openPhone}>{!compact && title}</WorldHeader>}
+          {!target && indoor.top(!compact && title, width - 24)}
           <View style={[s.row, !compact && !target && { justifyContent: 'flex-end' }]} pointerEvents="box-none">
             {(target || compact) && title}
             <View style={s.controls}>
@@ -319,7 +316,7 @@ export function StoreScreen({ store }: { store: Store }) {
                   {store.hint}
                 </Text>
               )}
-              {ready && indoor.controls(store.title, () => inspect(0))}
+              {ready && indoor.controls()}
             </View>
             <View>
               <CameraLock {...indoor.lock} />
@@ -327,7 +324,6 @@ export function StoreScreen({ store }: { store: Store }) {
             </View>
           </View>
         )}
-        {shop && <Shop initial="games" close={() => showShop(false)} />}
         {indoor.overlay}
       </SafeAreaView>
     </View>

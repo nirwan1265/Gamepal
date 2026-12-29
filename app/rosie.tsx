@@ -23,6 +23,7 @@ import {
 } from '@/src/rosie/room';
 import { roomRenderer } from '@/src/rosie/renderer';
 import { Button, Panel, ui } from '@/src/rosie/controls';
+import { useWorld } from '@/src/world/useWorld';
 
 export default function Rosie() {
   const router = useRouter(),
@@ -160,6 +161,8 @@ export default function Rosie() {
     setMenu(false);
   }
   const directory = menu || failed;
+  // Shared top bar: profile, shop, phone, settings and game list.
+  const world = useWorld({ place: 'Rosie' });
   return (
     <SafeAreaView style={ui.screen}>
       {!failed && <GLView onContextCreate={setGL} style={StyleSheet.absoluteFill} pointerEvents="none" />}
@@ -181,13 +184,17 @@ export default function Rosie() {
         }}
       />
       <View pointerEvents="box-none" style={{ flex: 1, padding: 10, justifyContent: 'space-between' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Button title="‹ Jamal" onPress={leave} />
-          <View style={{ backgroundColor: '#161015d9', borderRadius: 12, padding: 9 }}>
-            <Text style={ui.eyebrow}>ROSIE</Text>
-            <Text style={ui.bold}>Snooker · Pool · Darts</Text>
+        <View pointerEvents="box-none" style={{ gap: 8 }}>
+          {world.top(
+            <View style={{ backgroundColor: '#161015d9', borderRadius: 12, padding: 9 }}>
+              <Text style={ui.eyebrow}>ROSIE</Text>
+              <Text style={ui.bold}>Snooker · Pool · Darts</Text>
+            </View>,
+          )}
+          <View pointerEvents="box-none" style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Button title="‹ Jamal" onPress={leave} />
+            <Button title="Tables" onPress={() => setMenu(true)} />
           </View>
-          <Button title="Tables" onPress={() => setMenu(true)} />
         </View>
         <View
           style={{
@@ -197,7 +204,7 @@ export default function Rosie() {
             gap: 10,
           }}
         >
-          <Stick size={94} onMove={move} disabled={!focused || directory} />
+          <Stick size={94} onMove={move} disabled={!focused || directory || world.busy} />
           {exit ? (
             <Button title="Exit to Jamal" active onPress={leave} />
           ) : near ? (
@@ -271,6 +278,7 @@ export default function Rosie() {
           </View>
         </Panel>
       )}
+      {world.overlays}
     </SafeAreaView>
   );
 }

@@ -6,15 +6,13 @@ import { RentalPanel } from '@/src/lounge/RentalPanel';
 
 import { ChallengeHud, RecordBoard, useLaneRecords } from '@/src/lounge/ChallengeHud';
 import { challenges, isChallenge, makeRound, type Round } from '@/src/lounge/challenges';
-import { Shop } from '@/src/arcade/ShopModal';
 import { useWallet } from '@/src/arcade/WalletProvider';
 import { gestures, placeNames, stores, type Action, type Gesture, type Place } from '@/src/lounge/life';
 import { useEffect, useRef, useState } from 'react';
 import { Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { WorldHeader, Shortcut, dusk } from '@/src/lounge/Dusk';
-import { Phone } from '@/src/phone/Phone';
-import { shrink, usePhotos } from '@/src/phone/photos';
+import { Shortcut, dusk } from '@/src/lounge/Dusk';
+import { useWorld } from '@/src/world/useWorld';
 import { art } from '@/src/arcade/art';
 import { useJoystick } from '@/src/hooks/useJoystick';
 import { useLocalSearchParams,useIsFocused, useRouter } from 'expo-router';
@@ -77,14 +75,9 @@ export default function Lounge() {
   const [near,setNear]=useState<Place>();
   const [doors,setDoors]=useState(false);
   const [boarded,setBoarded]=useState(false);
-  const [panel,setPanel]=useState<Place|'Emotes'>();
+  const [panel,setPanel]=useState<Place>();
   const [action,setAction]=useState<Action>();
-  const [photo,setPhoto]=useState('');
-  // The phone: Camera takes a group selfie, and every photo is kept in the Gallery.
-  const [phone,showPhone]=useState(false);
-  const gallery=usePhotos();
   const [notice,setNotice]=useState('');
-  const [shop,setShop]=useState<Game | 'all'>();
   const account=useWallet();
   const [playHere,setPlayHere]=useState<Game>();
   const [horse,saddle]=useState(false);
@@ -108,7 +101,16 @@ export default function Lounge() {
   const board=useLaneRecords();
   const [records,setRecords]=useState(false);
   const [turn,setTurn]=useState<{round:Round;id:number}>();
-  const interacting=!!race || !!turn || records || !!panel || !!photo || !!shop || phone;
+  // Shared world controls: top bar, phone, shop, bike, emotes and the camera (a group selfie).
+  const world=useWorld({
+    place:'Chautari',
+    places:{open:()=>setDirectory(true)},
+    emote:name=>pose(name as Gesture),
+    emotes:gestures,
+    ride:horse?undefined:{riding:!!bike,toggle:toggleRide},
+    snap:()=>pose('Group selfie'),
+  });
+  const interacting=!!race || !!turn || records || !!panel || world.busy;
   useEffect(()=>{
     if(!notice)return;
     const timeout=setTimeout(()=>setNotice(''),4300);
@@ -217,22 +219,18 @@ export default function Lounge() {
   const partyLabel=party ? nameOf(findGame(party.slug))+' · '+party.members.length+'/'+party.capacity : '';
   return <View style={s.screen}>
     <View style={[s.grow,{marginRight:chat&&!cover?chatWidth:0}]}>
-        <ValleyStage sampleSpeed={sampleSpeed} holdBus={panel==='Bus stop'} onBusDoors={setDoors} horse={horse} bike={bike} round={turn?.round} speech={speech} left={left} teaGuests={locals.slice(-2)} action={action} onNear={setNear} onGame={setPlayHere} onPlace={openPlace} onPhoto={uri=>{if(!uri){setNotice('Photo unavailable');return;}setPhoto(uri);shrink(uri).then(small=>gallery.add({uri:small,place:'Chautari',at:Date.now()}));}} active={focused && !race} onEnter={game=>router.push(`/game/${game.slug}`)} guests={visible} members={party?.members || []} host={host} partyLabel={partyLabel} visit={visit}
+        <ValleyStage sampleSpeed={sampleSpeed} holdBus={panel==='Bus stop'} onBusDoors={setDoors} horse={horse} bike={bike} round={turn?.round} speech={speech} left={left} teaGuests={locals.slice(-2)} action={action} onNear={setNear} onGame={setPlayHere} onPlace={openPlace} onPhoto={uri=>world.photo(uri)} active={focused && !race} onEnter={game=>router.push(`/game/${game.slug}`)} guests={visible} members={party?.members || []} host={host} partyLabel={partyLabel} visit={visit}
           paused={!focused || interacting || directory || !!inspect || invitation || (cover && chat)} onDoor={game=>router.push(`/game/${game.slug}`)} onPerson={name=>{
             if(name===host || (name==='You' && joined)){setInspect(null);showInvitation(true);}
             else if(name!=='You')say(name,'Namaste! See you in the village.');
           }}/>
     {!turn && !race && <>
     {(!cover || !chat) && <View pointerEvents="box-none" style={[s.top,{top:insets.top+10,left:insets.left+10,right:insets.right+10}]}>
-      <WorldHeader width={worldWidth} openShop={()=>setShop('all')} openPhone={()=>showPhone(true)}/>
+      {world.top(undefined,worldWidth)}
       {bike && vehicles[bike].motor && <Speedometer sample={sampleSpeed}/> }
     </View>}
     {(!chat || !cover) && <View style={[s.row,dock,{position:'absolute',bottom}]}>
-      <Shortcut icon="map" label="Places" onPress={()=>setDirectory(true)}/>
-      {horse?<Button label="Dismount" onPress={()=>saddle(false)}/>:<Shortcut icon="cycle" onLongPress={()=>setPanel('Cycle rental')} label={rental?(bike?'Dismount':'Ride '+vehicles[rental.model].name):'Cycle rental'}
-        onPress={()=>rental?toggleRide(!mounted):setPanel('Cycle rental')}/> }
-      <Shortcut icon="emote" label="Emotes" onPress={()=>setPanel('Emotes')}/>
-      {worldWidth>350 && <Shortcut icon="camera" label="Group selfie" onPress={()=>pose('Group selfie')}/>}
+      {world.dock(horse && <Button label="Dismount" onPress={()=>saddle(false)}/>)}
     </View>}
     {(near||playHere) && (!cover || !chat) && <View style={{position:'absolute',bottom:worldWidth<640?bottom+65:bottom,alignSelf:'center'}}>
       {playHere?<Button gold label={'Play '+nameOf(playHere)} onPress={()=>router.push(('/game/'+playHere.slug) as `/game/${Game['slug']}`)}/>:near&&<Button gold label={near==='Mountain gate'?'Turn around':isChallenge(near)?'Play '+near:near} onPress={()=>openPlace(near)}/>}
@@ -270,17 +268,11 @@ export default function Lounge() {
         <TextInput accessibilityLabel="Chat message" placeholder="Message Chautari" placeholderTextColor="#C6BFE5" value={draft} maxLength={240} onChangeText={setDraft} onSubmitEditing={send} returnKeyType="send" style={s.input}/><Shortcut icon="send" label="Send" onPress={send}/></View>
     </View>}
     {!!notice && <Text pointerEvents="none" style={s.notice}>{notice}</Text>}
-    {shop && <Shop initial="games" game={shop==='all'?undefined:shop} close={()=>setShop(undefined)}/>}
-    {!!photo && <View style={overlay}><Image source={{uri:photo}} style={{flex:1}} resizeMode="contain"/>
-      <Text style={s.notice}>Saved to your phone’s Gallery</Text>
-      <Button label="Close photo" onPress={()=>setPhoto('')}/></View>}
-    {phone && <Phone close={()=>showPhone(false)} coins={account.wallet.coins} place="Chautari" photos={gallery.photos} remove={gallery.remove}
-      camera={()=>{showPhone(false);pose('Group selfie');}}/>}
+    {world.overlays}
     {panel && <View style={overlay}><ScrollView contentContainerStyle={s.modalWrap}><View style={[s.panel,panel==='Cycle rental'&&{maxWidth:870}]}>
       <Text style={s.heading}>{panel}</Text>
       {panel==='Cycle rental' && <RentalPanel rental={rental} remaining={remaining} riding={!!bike} mount={toggleRide}/>}
       {panel==='Health centre' && <Button label="Greet the team" onPress={()=>pose('Namaste')}/>}
-      {panel==='Emotes' && <View style={s.houseList}>{gestures.map(name=><Button key={name} label={name} onPress={()=>pose(name)}/>)}</View>}
       {panel==='Chiya Pasal' && <>
         <Button label="Sit together" onPress={()=>pose('Tea')}/>
         <Text style={s.copy}>Buy a guest tea · {account.wallet.coins} coins left</Text>

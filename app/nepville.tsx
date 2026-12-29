@@ -10,6 +10,7 @@ import { FishingPier } from '@/src/lounge/FishingPier';
 import {sites,requiredLevel,level,layout,bedPrice} from '@/src/nepville/land';
 import {previews} from '@/src/nepville/previews';
 import { FarmStage } from '@/src/nepville/FarmStage';
+import { useWorld } from '@/src/world/useWorld';
 import { growth, stageNames } from '@/src/nepville/plot';
 import { Sprite, timeLabel, produceSprite } from '@/src/nepville/Field';
 
@@ -76,6 +77,8 @@ export default function Nepville(){
   const {width,height}=useWindowDimensions();
   const inset=useSafeAreaInsets();
   const w=width-inset.left-inset.right-16, h=height-inset.top-inset.bottom;
+  // Shared top bar: profile, shop, phone, settings and game list.
+  const world=useWorld({place:'Nepville'});
   const narrow=w<630;
   const short=h<410;
   const [watch,watchBed]=useState<number>();
@@ -133,15 +136,14 @@ export default function Nepville(){
   const exit=()=>router.canGoBack()?router.back():router.replace('/lounge');
   if(friend&&!visit)return <View style={[s.screen,{justifyContent:"center",alignItems:"center"}]}><Text style={s.title}>{visitError||"Visiting farm…"}</Text><Button title="Back" action={exit}/></View>;
   return <View style={s.screen}>
-    <FarmStage preview={preview} choose={choose} fish={()=>!guest&&setFishing(true)} data={data} seed={seed} onTap={tap} open={p=>{if(!guest||p==='Bus')open(p);}} paused={!!panel||fishing||!ready}/>
-    <View pointerEvents="box-none" style={[s.bar,{width:w,top:inset.top+7,left:inset.left+8}]}>
-          <Button title={guest?'Leave visit':'Bus stop'} action={()=>guest?exit():open('Bus')}/>
-          <View style={[s.panel,short&&s.row]}>
+    <FarmStage preview={preview} choose={choose} fish={()=>!guest&&setFishing(true)} data={data} seed={seed} onTap={tap} open={p=>{if(!guest||p==='Bus')open(p);}} paused={!!panel||fishing||!ready||world.busy}/>
+    <View pointerEvents="box-none" style={[s.bar,{width:w,top:inset.top+7,left:inset.left+8,flexDirection:'column',alignItems:'stretch',gap:6}]}>
+          {world.top(<View style={[s.panel,short&&s.row]}>
             <Text style={s.title}>{guest?guest+'’s farm':'Nepville'}</Text>
             <Text style={s.xp}>Lv {1+Math.floor(data.xp/100)} · {data.xp} XP</Text>
             {!short&&<View style={s.track}><View style={{width:(data.xp%100)+'%' as `${number}%`,height:4,backgroundColor:gold}}/></View>}
-          </View>
-          <View style={s.panel}><Coin amount={wallet.coins}/></View>
+          </View>,w)}
+          <View pointerEvents="box-none" style={{flexDirection:'row'}}><Button title={guest?'Leave visit':'Bus stop'} action={()=>guest?exit():open('Bus')}/></View>
         </View>
     {!guest&&<View style={{position:'absolute',bottom:inset.bottom+6,alignSelf:'center',maxWidth:narrow?w:w-190,alignItems:'center'}}>
       {watched&&<Pressable accessibilityRole="button" accessibilityLabel="Dismiss growth details" onPress={()=>watchBed(undefined)} style={s.stage}>
@@ -222,6 +224,7 @@ export default function Nepville(){
     <Animated.View pointerEvents="none" style={[s.toast,{opacity:!ready||failed?1:fade,top:panel?'44%':'21%'}]}>
       <Text accessibilityLiveRegion="polite" style={s.buttonText}>{failed?'Farm save unavailable':!ready?'Opening farm…':notice}</Text>
     </Animated.View>
+    {world.overlays}
   </View>;
 }
 const s=StyleSheet.create({

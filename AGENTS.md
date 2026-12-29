@@ -43,6 +43,7 @@ Guest profiles are device-local. The loopback-only Firebase account and Chess pi
 | Shuffle, cut and deal | | [DECK_PREPARATION](docs/DECK_PREPARATION.md) |
 | Card tables, catalog, shop, wallet, settings, orientation | | [SHARED_UI](docs/SHARED_UI.md) |
 | Pahiran, Gamepal Clothing and Jewellery shops, special outfits, jewellery | | [PAHIRAN](docs/PAHIRAN.md) |
+| Shared world controls (top bar, phone, dock), adding a world | | [WORLDS](docs/WORLDS.md) |
 | Kathmandu, Dash, skate park, Soltini | | [KATHMANDU_HANDOFF](docs/KATHMANDU_HANDOFF.md), [MAPS](docs/MAPS.md) |
 | Adding a Kathmandu place | | [Add a new place](docs/KATHMANDU_HANDOFF.md#add-a-new-place) |
 | Rosie snooker, pool, darts | | [ROSIE](docs/ROSIE.md) |
@@ -61,6 +62,11 @@ Each ruleset doc ends with "Agent notes": code locations and owner decisions tha
 
 Add one newest-first entry per substantial session: ISO timestamp, what changed, verification, open decisions, next action. Keep only the three newest here and move older entries to the top of [docs/AGENT_HISTORY.md](docs/AGENT_HISTORY.md).
 
+### 2026-12-29T13:40:00-05:00 — Claude
+
+- Every world now gets its controls from one hook, `useWorld` (`src/world/`): the top bar (profile, shop, phone, settings, game list), the dock (places, bike, emotes, camera) and their popups. Chautari, Kathmandu, the showroom, Soltini Casino and the shops use all of it; Rosie and Nepville gained the top bar and phone. The phone works everywhere (Taxi only in Kathmandu) and looks less like an iPhone: purple case, a round front camera and a close button. Every photo goes to the Gallery. Old versions of `Dusk.tsx` and `IndoorControls.tsx` are in `old_files/lounge/`. How to add a world: [WORLDS](docs/WORLDS.md).
+- Typecheck, lint, 1,041 tests and web export passed. In Chrome: opened all seven worlds and checked the top bar, dock, phone apps and emotes in each, with no page errors. Next: playtest on a phone.
+
 ### 2026-12-29T12:10:00-05:00 — Claude
 
 - Kathmandu has a phone (top bar, beside Settings) with three apps. **Taxi** rides to ten drop-offs for a flat 100 coins, with a short ride screen. **Camera** is a button-free photo mode with a selfie flip. **Gallery** keeps the last 12 photos with their place and date, with delete and download on web. It replaces the old Take photo button. Code is in `src/phone/`; see [Kathmandu handoff](docs/KATHMANDU_HANDOFF.md#phone).
@@ -70,8 +76,3 @@ Add one newest-first entry per substantial session: ISO timestamp, what changed,
 
 - Replaced the three Buddhas on the Swayambhu stairs with a model made in Blender from supplied photos: the pair on the third landing and the copy in the upper niche. The third landing's plinths are now 5.2 m wide and 3.1 m deep, and its prayer flag poles stand outside them. The source and exporter are in `tools/blender/`; the game reads `src/kathmandu/buddhaMesh.ts`. The old code-built statue is in `old_files/`. See [Swayambhu Buddha](docs/VISUAL_ASSETS.md#swayambhu-buddha).
 - Typecheck, 1,038 tests and web export passed; lint was not run. In the browser: checked all three statues from the front, the pair from behind and the upper one from the side. Next, check frame rate on a phone (34,692 triangles per statue, was 10,426).
-
-### 2026-12-28T22:44:40-05:00 — Claude
-
-- Gamepal Clothing gained a cash collection: ten formal sets (five women's, five men's, 50 to 500 cash, provisional within the owner's range) in lit glass cases along the back wall, women on the floor row and men raised behind. The reception moved beside the entrance, facing into the shop. New `stole()` builds whole shawls (front, over the shoulder, back, closed edges) and `cape()` full capes. Roulette has a rolling ball; Big Six lands on the drawn slice. See [PAHIRAN](docs/PAHIRAN.md).
-- Typecheck, lint, 1,035 tests and web export passed. In Chrome: rendered all ten sets front and back, walked the new layout, and bought the Tiered Black Gown with cash. Next, confirm each price with the owner and playtest browsing the raised row on a phone.

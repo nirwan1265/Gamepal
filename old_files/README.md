@@ -4,3 +4,4 @@ Copies of code from before it was split up, kept for reference. The game does no
 
 - `kathmandu/render.ts.txt`: the original single-file Kathmandu renderer (1,992 lines) from before it was split into `src/kathmandu/render.ts`, the `render*.ts` modules and the per-place `draw*.ts` files. Saved as `.txt` so the build and typecheck ignore it.
 - `kathmandu/buddha.ts.txt`: the Swayambhu Buddha built in code, before the Blender model in `tools/blender/` replaced it.
+- `lounge/Dusk.tsx.txt`, `lounge/IndoorControls.tsx.txt`: the top bar and indoor controls before they moved into the shared `src/world/` controls.
