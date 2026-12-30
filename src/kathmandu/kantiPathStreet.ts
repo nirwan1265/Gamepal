@@ -6,122 +6,18 @@
 import { villageMesh, type V, type VillageMesh } from '../lounge/mesh';
 import { houses } from './sukraShops';
 import { board, shopfront, streetLamp, tree, windows, type Put } from './newRoadStreet';
-import {
-  gateRails,
-  gateRoad,
-  island,
-  kanti,
-  kantiCrossings,
-  kantiLamps,
-  kantiRails,
-  lanes,
-  redLane,
-  templeSteps,
-} from './kantiPath';
+import { addKantiBend } from './kantiBend';
+import { archedGrille, balustrade, bigTree, column, palm, pediment, prayerFlags, shade, stone } from './kantiKit';
+import { gateRails, gateRoad, island, kanti, kantiCrossings, kantiLamps, kantiRails, redLane, redLaneZ } from './kantiPath';
+import { addMahankal } from './mahankal';
 
 const ink = '#211b26',
   ivory = '#fff2d6',
   gold = '#e7b04a',
   paving = '#c8baa5',
   asphalt = '#4b4c51',
-  stone = '#e9e3d8',
-  shade = '#d8cfbf',
   green = '#3f7b5c';
 const signs = [-1, 1];
-
-// ---------------------------------------------------------------------------
-// Small shared pieces.
-function balustrade(m: VillageMesh, x0: number, x1: number, y: number, z: number, h = 0.95, colour = stone) {
-  m.box((x0 + x1) / 2, y, z, x1 - x0, 0.12, 0.34, colour);
-  m.box((x0 + x1) / 2, y + h - 0.12, z, x1 - x0 + 0.1, 0.14, 0.4, colour);
-  for (let x = x0 + 0.18; x < x1 - 0.1; x += 0.3) {
-    m.box(x, y + 0.12, z, 0.12, h - 0.24, 0.12, colour);
-    m.box(x, y + 0.36, z, 0.18, 0.18, 0.18, shade);
-  }
-}
-function column(m: VillageMesh, x: number, y0: number, y1: number, z: number, r = 0.32, colour = stone) {
-  m.box(x, y0, z, r * 2.8, 0.32, r * 2.8, shade);
-  m.branch([x, y0 + 0.32, z], [x, y1 - 0.36, z], r, r * 0.88, colour);
-  m.box(x, y1 - 0.36, z, r * 2.5, 0.18, r * 2.5, shade);
-  m.box(x, y1 - 0.18, z, r * 3, 0.18, r * 3, colour);
-}
-/** A pediment facing +Z with its cornice and roof slopes. */
-function pediment(m: VillageMesh, x: number, y: number, z: number, w: number, h: number, depth: number, colour = stone) {
-  m.box(x, y - 0.3, z - depth / 2, w + 0.5, 0.3, depth + 0.4, shade);
-  m.tri([x - w / 2, y, z + 0.18], [x + w / 2, y, z + 0.18], [x, y + h, z + 0.18], colour);
-  for (const s of signs)
-    m.quad([x + (s * w) / 2 + s * 0.25, y, z + 0.3], [x, y + h + 0.2, z + 0.3], [x, y + h + 0.2, z - depth], [x + (s * w) / 2 + s * 0.25, y, z - depth], shade);
-  m.crown(x, y + h * 0.4, z + 0.25, h * 0.2, '#cdbfa8');
-}
-/** Arched iron grille between two pillars, facing +Z. */
-function archedGrille(m: VillageMesh, x0: number, x1: number, y: number, h: number, z: number, colour = '#262c2d') {
-  const w = x1 - x0,
-    mid = (x0 + x1) / 2;
-  for (let x = x0 + 0.12; x < x1; x += 0.16) {
-    const t = (x - mid) / (w / 2);
-    m.box(x, y, z, 0.03, h * (0.78 + 0.22 * Math.sqrt(Math.max(0, 1 - t * t))), 0.03, colour);
-  }
-  m.box(mid, y + 0.2, z, w, 0.05, 0.05, colour);
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI,
-      b = ((i + 1) / 12) * Math.PI;
-    m.branch([mid - (w / 2) * Math.cos(a), y + h * 0.78 + h * 0.22 * Math.sin(a), z], [mid - (w / 2) * Math.cos(b), y + h * 0.78 + h * 0.22 * Math.sin(b), z], 0.03, 0.03, colour);
-  }
-}
-/** A palm with a ringed trunk and drooping fronds. */
-function palm(m: VillageMesh, x: number, y: number, z: number, h: number, lean = 0.4) {
-  const top: V = [x + lean, y + h, z];
-  m.branch([x, y, z], top, 0.17, 0.13, '#7b6a52');
-  for (let k = 1; k < 7; k++) m.box(x + (lean * k) / 7, y + (h * k) / 7, z, 0.36, 0.06, 0.36, '#6a5a45');
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2;
-    const tip: V = [top[0] + 2.1 * Math.cos(a), top[1] - 0.9, top[2] + 2.1 * Math.sin(a)];
-    const side: V = [-Math.sin(a) * 0.32, 0, Math.cos(a) * 0.32];
-    const mid: V = [top[0] + 1.2 * Math.cos(a), top[1] + 0.35, top[2] + 1.2 * Math.sin(a)];
-    const col = i % 2 ? '#4c8a3a' : '#3d7533';
-    m.tri(top, [mid[0] + side[0], mid[1], mid[2] + side[2]], mid, col);
-    m.tri(top, mid, [mid[0] - side[0], mid[1], mid[2] - side[2]], col);
-    m.tri([mid[0] + side[0], mid[1], mid[2] + side[2]], tip, mid, col);
-    m.tri(mid, tip, [mid[0] - side[0], mid[1], mid[2] - side[2]], col);
-  }
-}
-/** A broad old shade tree with spreading limbs. */
-function bigTree(m: VillageMesh, x: number, y: number, z: number, scale = 1) {
-  const bark = '#5d4a3b',
-    leaves = ['#2f5a2f', '#3e6c35', '#4f7d3c', '#2b4b2c'];
-  m.branch([x, y, z], [x, y + 4.5 * scale, z], 0.75 * scale, 0.55 * scale, bark);
-  for (let i = 0; i < 6; i++) {
-    const a = i * 1.05 + 0.3,
-      r = (3.2 + (i % 2)) * scale;
-    const end: V = [x + r * Math.cos(a), y + (7.5 + (i % 3)) * scale, z + r * Math.sin(a)];
-    m.branch([x, y + 4.2 * scale, z], end, 0.34 * scale, 0.14 * scale, bark);
-    m.crown(end[0], end[1] + 1 * scale, end[2], (2.4 + (i % 3) * 0.4) * scale, leaves[i % 4]);
-  }
-  for (let i = 0; i < 8; i++) {
-    const a = i * 0.79;
-    m.crown(x + 2.4 * scale * Math.cos(a), y + (10 + (i % 3) * 0.6) * scale, z + 2.4 * scale * Math.sin(a), 2.6 * scale, leaves[(i + 1) % 4]);
-  }
-  m.crown(x, y + 11.8 * scale, z, 2.8 * scale, leaves[2]);
-}
-/** Strings of prayer flags between two points, sagging in the middle. */
-function prayerFlags(m: VillageMesh, a: V, b: V, sag: number, count: number) {
-  const colours = ['#2c5fb8', '#f4f1e6', '#c8282c', '#2f8f4e', '#e8c23a'];
-  for (let i = 0; i < count; i++) {
-    const t = (i + 0.5) / count;
-    const x = a[0] + (b[0] - a[0]) * t,
-      z = a[2] + (b[2] - a[2]) * t,
-      y = a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t);
-    const dx = (b[0] - a[0]) / count,
-      dz = (b[2] - a[2]) / count;
-    m.quad([x - dx * 0.4, y, z - dz * 0.4], [x + dx * 0.4, y, z + dz * 0.4], [x + dx * 0.4, y - 0.42, z + dz * 0.4], [x - dx * 0.4, y - 0.42, z - dz * 0.4], colours[i % 5]);
-  }
-  for (let i = 0; i < 8; i++) {
-    const t0 = i / 8,
-      t1 = (i + 1) / 8;
-    const p = (t: number): V => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t) + 0.02, a[2] + (b[2] - a[2]) * t];
-    m.branch(p(t0), p(t1), 0.012, 0.012, '#3a3a3a');
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Vehicles waiting in the red lane. Each faces +Z.
@@ -146,7 +42,16 @@ export function tempo() {
     m.box(s * 0.75, 0.9, 1.25, 0.08, 0.06, 0.16, '#222222');
   }
   m.box(0, 0.32, 1.3, 0.14, 0.42, 0.42, '#1d1d20');
-  m.box(0, 0.55, -1.71, 1.2, 1.25, 0.03, '#2b2b2f');
+  // Open back: a dark cabin with benches, a step, a rail and tail lamps.
+  m.box(0, 0.6, -1.71, 1.2, 1.2, 0.03, '#2b2b2f');
+  for (const s of signs) {
+    m.box(s * 0.42, 0.85, -1.73, 0.3, 0.12, 0.03, '#7b3a2c');
+    m.box(s * 0.6, 0.6, -1.74, 0.05, 1.2, 0.05, '#c9ccc8');
+    m.box(s * 0.63, 0.46, -1.73, 0.12, 0.12, 0.04, '#c8282c');
+    m.box(s * 0.44, 0.72, 1.56, 0.17, 0.17, 0.04, '#fff4c9');
+  }
+  m.box(0, 0.3, -1.85, 1.1, 0.06, 0.3, '#55595c');
+  m.box(0, 1.98, 0.9, 0.9, 0.22, 0.08, band);
   m.box(0, 0.62, 1.56, 0.48, 0.2, 0.03, band);
   m.box(0, 0.8, 1.56, 0.9, 0.08, 0.03, '#f6e7a6');
   return m.vertices();
@@ -168,7 +73,17 @@ export function microvan(stripe = '#2b5fb0') {
     }
     m.box(0, 0.7, 2.4, 1.5, 0.12, 0.04, '#d8d8d2');
     for (const s of signs) m.box(s * 0.62, 0.9, 2.41, 0.28, 0.14, 0.03, '#fff4bf');
-    m.box(0, 0.55, -2.26, 1.4, 0.95, 0.03, '#2f3b44');
+    // Rear door with its window, lamps, number plate and bumper.
+    m.box(0, 1.22, -2.26, 1.42, 0.6, 0.03, '#2f3b44');
+    m.box(0, 0.62, -2.27, 0.5, 0.15, 0.03, '#f2c53d');
+    m.box(0, 0.32, -2.3, 1.7, 0.16, 0.12, '#4a4d50');
+    m.box(0, 0.32, 2.42, 1.7, 0.16, 0.12, '#4a4d50');
+    m.box(0, 1.92, 1.5, 0.9, 0.2, 0.1, stripe);
+    for (const s of signs) {
+      m.box(s * 0.76, 0.72, -2.27, 0.16, 0.42, 0.04, '#c8282c');
+      m.box(s * 1.0, 1.3, 1.95, 0.16, 0.22, 0.08, '#26292c');
+      for (let k = 0; k < 3; k++) m.box(s * 0.88, 1.24, -1.35 + k * 1.05, 0.02, 0.6, 0.07, white);
+    }
     return m.vertices();
   };
 }
@@ -188,12 +103,9 @@ export function taxiCab() {
 }
 
 // ---------------------------------------------------------------------------
-// Paving: the gate road and Kanti Path with kerbs, markings, the red lane and crossings.
-export function kantiPaving() {
+// The gate road's paving. Kanti Path's own surface is in kantiBend.ts.
+export function gateRoadPaving() {
   const m = villageMesh(true);
-  const { drawWest: w0, drawEast: w1 } = kanti;
-  const len = w1 - w0,
-    mid = (w0 + w1) / 2;
   const [gl, gr] = gateRoad.kerbs;
   // Gate road.
   m.box(110, -0.2, (gateRoad.from + kanti.kerbN) / 2, gr - gl, 0.2, gateRoad.from - kanti.kerbN, asphalt);
@@ -208,40 +120,13 @@ export function kantiPaving() {
     for (let z = gateRoad.from; z > kanti.kerbN + 0.5; z -= 1)
       m.box(x + (x < 110 ? 0.11 : -0.11), -0.05, z - 0.5, 0.22, 0.2, 1, Math.round(z) % 2 ? '#2f2f33' : '#e9e6df');
   for (let z = gateRoad.from - 4; z > kanti.kerbN + 4; z -= 6) m.box(110, 0, z, 0.16, 0.012, 3, '#f1efe6');
-  // Kanti Path carriageways, the red lane and both pavements.
-  m.box(mid, -0.2, (kanti.kerbN + kanti.redN) / 2, len, 0.2, kanti.kerbN - kanti.redN, asphalt);
-  m.box(mid, -0.18, (kanti.redN + kanti.kerbS) / 2, len, 0.2, kanti.redN - kanti.kerbS, '#b8685b');
-  for (let x = w0 + 2; x < w1; x += 3.4) m.box(x, 0.02, (kanti.redN + kanti.kerbS) / 2, 0.06, 0.004, kanti.redN - kanti.kerbS - 0.3, '#a45a4f');
-  const pavements: [number, number, number, number][] = [
-    [w0, gateRoad.left, kanti.north, kanti.kerbN],
-    [gateRoad.right, w1, kanti.north, kanti.kerbN],
-    [gateRoad.left, gl, kanti.north, kanti.kerbN],
-    [gr, gateRoad.right, kanti.north, kanti.kerbN],
-    [w0, w1, kanti.kerbS, kanti.south],
-  ];
-  for (const [a, b, n, s2] of pavements) {
-    m.box((a + b) / 2, -0.2, (n + s2) / 2, b - a, 0.34, n - s2, paving);
-    for (let x = a + 1.2; x < b; x += 1.2) m.box(x, 0.14, (n + s2) / 2, 0.035, 0.004, n - s2, '#ad9f8b');
-  }
-  // Black and white kerbs.
-  for (const [z, d] of [
-    [kanti.kerbN, -1],
-    [kanti.kerbS, 1],
-  ] as const)
-    for (let x = w0; x < w1; x++) {
-      if (z === kanti.kerbN && x > gl - 1 && x < gr) continue;
-      m.box(x + 0.5, -0.05, z + d * 0.11, 1, 0.2, 0.22, x % 2 ? '#2f2f33' : '#e9e6df');
-    }
-  // Lane lines: dashed between lanes, solid by the divider and along the red lane.
-  for (const z of [-374.2, -383.8]) for (let x = w0 + 2; x < w1; x += 6) m.box(x, 0, z, 3, 0.012, 0.14, '#f1efe6');
-  for (const z of [kanti.medianN - 0.35, kanti.medianS + 0.35, kanti.redN + 0.08]) m.box(mid, 0, z, len, 0.012, 0.13, '#f1efe6');
-  m.box(mid, 0, kanti.kerbN - 0.4, len, 0.012, 0.12, '#e2bd3a');
-  for (const c of kantiCrossings) {
-    for (let z = kanti.kerbN - 0.7; z > kanti.redN; z -= 1.1) m.box(c, 0, z, 4.4, 0.014, 0.55, '#f1efe6');
-    for (const s of signs) m.box(c + s * 3.2, 0, (kanti.kerbN + kanti.redN) / 2, 0.3, 0.012, kanti.kerbN - kanti.redN - 0.6, '#f1efe6');
-  }
+  for (const [a, b] of [
+    [gateRoad.left, gl],
+    [gr, gateRoad.right],
+  ])
+    m.box((a + b) / 2, -0.2, (kanti.north + kanti.kerbN) / 2, b - a, 0.33, kanti.north - kanti.kerbN, paving);
   // Ground beyond the south side, out to the end of the city ground.
-  m.box(mid, -0.3, -421, len, 0.3, 51, '#7b8c52');
+  m.box(60, -0.3, -421, 370, 0.3, 51, '#7b8c52');
   return m.vertices();
 }
 
@@ -252,8 +137,8 @@ export function kantiDivider() {
     soil = '#5b4435',
     flowers = ['#d8263a', '#f2c33b', '#ef8fb8', '#ffffff', '#e86a2a'];
   const runs: [number, number, number, number][] = [];
-  let x = kanti.drawWest;
-  const stops = [...kantiCrossings.map((c) => [c - 2.4, c + 2.4]), [island.from, island.to]].sort((a, b) => a[0] - b[0]);
+  let x: number = kanti.medianEnd;
+  const stops = [...kantiCrossings.filter((c) => c > kanti.medianEnd).map((c) => [c - 2.4, c + 2.4]), [island.from, island.to]].sort((a, b) => a[0] - b[0]);
   for (const [a, b] of stops) {
     if (a > x) runs.push([x, a, kanti.medianN, kanti.medianS]);
     if (b - a > 6) runs.push([a, b, island.north, island.south]);
@@ -274,8 +159,9 @@ export function kantiDivider() {
     }
     for (let k = a + 7; k < b - 4; k += 15) palm(m, k, 0.5, (n + s) / 2, 4.5 + 1.2 * Math.sin(k), 0.3 * Math.sin(k * 1.3));
   }
-  bigTree(m, -46, 0.5, (island.north + island.south) / 2, 1.15);
-  for (const px of [-66, -28]) palm(m, px, 0.5, (island.north + island.south) / 2, 6.5, 0.6);
+  // The old tree stands at the hospital end so that the pagoda stays in view.
+  bigTree(m, -25, 0.5, (island.north + island.south) / 2, 1.05);
+  for (const px of [-68, -38]) palm(m, px, 0.5, (island.north + island.south) / 2, 6.5, 0.6);
   return m.vertices();
 }
 
@@ -554,224 +440,29 @@ export function templeRow() {
   return m.vertices();
 }
 
-/** Mahankal temple: the white compound wall with a carved window and iron fence, the red
- * gate up its steps with golden lions, a little brick shrine, the three-roofed pagoda with
- * its gilded finial and banner, prayer flags and the overhanging tree. Faces +Z, local x
- * -30..30, centred on world x -44. */
-export function mahankal() {
+const bigTreeMesh = () => {
   const m = villageMesh(true);
-  const wall = '#e7e0d4',
-    wood = '#4a2a1e',
-    red = '#a8342b',
-    copper = '#8b5a3c',
-    trim = '#d8a338';
-  const gx = templeSteps.x + 44; // gate centre in local x
-  // Neighbouring white houses at both ends, with balustraded roof terraces.
-  for (const [x0, x1] of [
-    [-30, -18],
-    [20, 30],
-  ]) {
-    const cx = (x0 + x1) / 2,
-      w = x1 - x0;
-    m.box(cx, 0, -6, w, 6.8, 12, '#ece6dc');
-    for (let k = 0; k < Math.floor(w / 3.6); k++) {
-      const x = x0 + 1.8 + k * 3.6;
-      m.box(x, 0, 0.05, 1.4, 2.4, 0.1, '#5a3426');
-      m.box(x, 3.6, 0.05, 1.5, 1.8, 0.1, '#3f2a22');
-      for (let q = 0; q < 4; q++) m.box(x - 0.5 + q * 0.33, 3.7, 0.12, 0.04, 1.6, 0.04, '#6b4a3e');
-    }
-    balustrade(m, x0, x1, 6.8, 0.1, 1, '#ece6dc');
-  }
-  // Compound wall with its carved Newari window and an iron fence along the top.
-  m.box(-6.5, 0, -0.4, 23, 3.1, 0.8, wall);
-  m.box(-6.5, 3.1, -0.4, 23.2, 0.18, 0.9, shade);
-  m.box(gx + 6, 0, -0.4, 9, 3.1, 0.8, wall);
-  m.box(gx + 6, 3.1, -0.4, 9.2, 0.18, 0.9, shade);
-  // Carved window: a stepped wooden frame with a panelled shutter.
-  const wx = -13.5;
-  m.box(wx, 1.0, 0.05, 2.6, 2.4, 0.14, wood);
-  m.box(wx, 0.8, 0.12, 3.4, 0.25, 0.18, wood);
-  m.box(wx, 3.35, 0.12, 3.4, 0.3, 0.18, wood);
-  for (const s of signs) m.box(wx + s * 1.55, 0.8, 0.12, 0.25, 2.85, 0.18, wood);
-  for (let k = 0; k < 4; k++) m.box(wx, 1.25 + k * 0.5, 0.2, 1.9, 0.05, 0.03, '#6b4a3e');
-  m.box(wx, 1.15, 0.2, 0.05, 2.1, 0.03, '#6b4a3e');
-  for (let k = 0; k < 9; k++) m.box(wx - 1.6 + k * 0.4, 3.65, 0.2, 0.12, 0.14 + (k % 2) * 0.12, 0.1, '#6b4a3e');
-  // Wall niches with stone deities.
-  for (const x of [-20, -3]) {
-    m.box(x, 0.2, 0.03, 0.9, 1.3, 0.04, '#cfc6b8');
-    m.box(x, 0.3, 0.06, 0.7, 1.05, 0.04, '#57514c');
-    m.crown(x, 0.75, 0.12, 0.22, '#7a746c');
-  }
-  // Iron fence on top of the wall.
-  for (let x = -12; x < gx - 2.3; x += 0.18) {
-    m.box(x, 3.28, -0.4, 0.035, 1.4, 0.035, '#2d3b33');
-    if (Math.round(x / 0.18) % 4 === 0) m.crown(x, 4.72, -0.4, 0.06, '#2d3b33');
-  }
-  for (const y of [3.45, 4.4]) m.box((gx - 14.3) / 2, y, -0.4, gx + 9.7, 0.05, 0.05, '#2d3b33');
-  for (let x = -12; x < gx - 2.3; x += 1.2) {
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      m.box(x + 0.6 + 0.32 * Math.cos(a), 3.92 + 0.32 * Math.sin(a), -0.4, 0.06, 0.06, 0.04, '#2d3b33');
-    }
-  }
-  // The little brick shrine at the foot of the wall.
-  const sx = -6;
-  m.box(sx, 0, 0.6, 1.3, 1.1, 1.1, '#9b4632');
-  m.box(sx, 0.25, 1.16, 0.6, 0.65, 0.04, '#3a2a24');
-  m.crown(sx, 0.55, 1.2, 0.15, '#e08a2e');
-  m.tri([sx - 0.8, 1.1, 1.25], [sx + 0.8, 1.1, 1.25], [sx, 1.75, 0.6], '#b0503a');
-  m.tri([sx + 0.8, 1.1, -0.05], [sx - 0.8, 1.1, -0.05], [sx, 1.75, 0.6], '#b0503a');
-  m.quad([sx - 0.8, 1.1, 1.25], [sx, 1.75, 0.6], [sx, 1.75, 0.6], [sx - 0.8, 1.1, -0.05], '#8f3d2c');
-  m.quad([sx + 0.8, 1.1, -0.05], [sx, 1.75, 0.6], [sx, 1.75, 0.6], [sx + 0.8, 1.1, 1.25], '#8f3d2c');
-  // Steps from the pavement up to the gate, with red railings.
-  for (let i = 0; i < 5; i++) m.box(gx, -0.2 + i * 0.15, 0.95 - i * 0.32, templeSteps.width, 0.34, 0.34, '#9c958c');
-  m.box(gx, 0.55, -0.6, templeSteps.width, 0.15, 1.2, '#9c958c');
-  for (const s of signs) {
-    const x = gx + s * (templeSteps.width / 2 + 0.05);
-    m.branch([x, 0.2, 1.3], [x, 1.3, 1.3], 0.04, 0.04, '#c0392b');
-    m.branch([x, 1.3, 1.3], [x, 1.9, -0.4], 0.04, 0.04, '#c0392b');
-    m.branch([x, 0.2, 1.3], [x, 0.75, -0.4], 0.04, 0.04, '#c0392b');
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      m.branch([x, 1.1 + 0.3 * Math.sin(a), 0.45 + 0.3 * Math.cos(a)], [x, 1.1 + 0.3 * Math.sin(a + 2.1), 0.45 + 0.3 * Math.cos(a + 2.1)], 0.02, 0.02, '#c0392b');
-    }
-  }
-  // Gateway: white pillars, an arch, red doors and two golden lions.
-  for (const s of signs) {
-    m.box(gx + s * 2.2, 0, -0.4, 1, 3.9, 1, wall);
-    m.box(gx + s * 2.2, 3.9, -0.4, 1.2, 0.2, 1.2, shade);
-    const lx = gx + s * 2.2;
-    m.box(lx, 4.1, -0.4, 0.7, 0.3, 0.9, trim);
-    m.crown(lx, 4.7, -0.3, 0.32, gold);
-    m.crown(lx, 5.15, 0.0, 0.24, gold);
-    m.crown(lx + s * 0.05, 5.2, 0.2, 0.08, '#c8282c');
-    m.branch([lx, 4.45, -0.4], [lx, 4.9, -0.7], 0.12, 0.05, gold);
-  }
-  m.box(gx, 3.2, -0.4, 3.6, 1.1, 1, wall);
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 9) * Math.PI;
-    m.box(gx - 1.6 * Math.cos(a), 2.4 + 0.9 * Math.sin(a), 0.12, 0.3, 0.3, 0.06, wall);
-  }
-  m.box(gx, 0.7, -0.3, 3.2, 2.5, 0.1, '#2a1d1c');
-  for (const s of signs) {
-    m.box(gx + s * 0.78, 0.7, -0.22, 1.45, 2.3, 0.08, red);
-    for (let k = 0; k < 3; k++) m.box(gx + s * 0.78, 1 + k * 0.7, -0.16, 1.1, 0.5, 0.04, '#8a2a22');
-  }
-  m.crown(gx, 3.6, 0.15, 0.3, '#3d8c86');
-
-  // Temple platform and the pagoda.
-  const px = 0,
-    pz = -11,
-    base = 1.8;
-  m.box(px, 0, pz, 15, base, 13, '#d8d1c4');
-  for (let i = 0; i < 3; i++) m.box(px, base + i * 0.25, pz, 11 - i * 0.6, 0.25, 11 - i * 0.6, ['#c9c1b2', '#bdb4a4', '#b1a896'][i]);
-  const roofs = [
-    { y: base + 4.3, half: 5.6, wallHalf: 3.6, h: 1.6 },
-    { y: base + 7.4, half: 4.2, wallHalf: 2.6, h: 1.3 },
-    { y: base + 10.1, half: 2.9, wallHalf: 1.7, h: 1.1 },
-  ];
-  let floor = base + 0.75;
-  for (const [i, r] of roofs.entries()) {
-    // Storey walls: red with gilded panels and carved windows on every side.
-    const wh = r.wallHalf;
-    m.box(px, floor, pz, wh * 2, r.y - floor, wh * 2, i ? red : '#7a2a22');
-    for (const [dx, dz, ax] of [
-      [0, 1, true],
-      [0, -1, true],
-      [1, 0, false],
-      [-1, 0, false],
-    ] as const)
-      for (let k = -1; k <= 1; k++) {
-        const along = k * wh * 0.6;
-        const x = px + (ax ? along : dx * (wh + 0.03)),
-          z = pz + (ax ? dz * (wh + 0.03) : along);
-        m.box(x, floor + 0.4, z, ax ? wh * 0.4 : 0.06, (r.y - floor) * 0.6, ax ? 0.06 : wh * 0.4, i === 0 && k === 0 ? '#3a2219' : trim);
-        if (i === 0 && k === 0) m.box(x, floor + 0.5, z + (ax ? dz * 0.04 : 0), ax ? wh * 0.32 : 0.04, (r.y - floor) * 0.5, ax ? 0.04 : wh * 0.32, red);
-      }
-    // Struts under the eaves.
-    for (const s of signs)
-      for (let k = -1; k <= 1; k++) {
-        const t = k * wh * 0.8;
-        m.branch([px + t, r.y - 1.4, pz + s * wh], [px + t, r.y - 0.1, pz + s * (r.half - 0.6)], 0.09, 0.07, '#5a3020');
-        m.branch([px + s * wh, r.y - 1.4, pz + t], [px + s * (r.half - 0.6), r.y - 0.1, pz + t], 0.09, 0.07, '#5a3020');
-      }
-    // Copper roof with gold edging and a fringe of little bells.
-    const c: V[] = [
-      [px - r.half, r.y, pz - r.half],
-      [px + r.half, r.y, pz - r.half],
-      [px + r.half, r.y, pz + r.half],
-      [px - r.half, r.y, pz + r.half],
-    ];
-    const apex = (k: number): V => {
-      const q = r.half * 0.32;
-      return [px + (k === 1 || k === 2 ? q : -q), r.y + r.h, pz + (k >= 2 ? q : -q)];
-    };
-    for (let k = 0; k < 4; k++) {
-      m.quad(c[k], c[(k + 1) % 4], apex((k + 1) % 4), apex(k), copper);
-      m.branch([c[k][0], c[k][1] + 0.05, c[k][2]], [c[(k + 1) % 4][0], c[(k + 1) % 4][1] + 0.05, c[(k + 1) % 4][2]], 0.07, 0.07, trim);
-      m.branch(c[k], apex(k), 0.06, 0.05, trim);
-      m.branch([c[k][0], c[k][1], c[k][2]], [c[k][0] * 1 + (c[k][0] - px) * 0.12, c[k][1] + 0.55, c[k][2] + (c[k][2] - pz) * 0.12], 0.05, 0.02, trim);
-    }
-    m.quad(apex(0), apex(1), apex(2), apex(3), copper);
-    for (let k = 0; k < 4; k++) {
-      const a = c[k],
-        b = c[(k + 1) % 4];
-      for (let q = 1; q < 9; q++) {
-        const t = q / 9;
-        m.box(a[0] + (b[0] - a[0]) * t, r.y - 0.26, a[2] + (b[2] - a[2]) * t, 0.12, 0.22, 0.12, trim);
-      }
-    }
-    floor = r.y + (i < 2 ? 0.25 : 0);
-  }
-  // Gilded finial and the long banner down to the gate.
-  const top = roofs[2].y + roofs[2].h;
-  for (const [y, r] of [
-    [top + 0.25, 0.42],
-    [top + 0.7, 0.34],
-    [top + 1.05, 0.26],
-    [top + 1.35, 0.2],
-  ])
-    m.crown(px, y, pz, r, gold);
-  m.branch([px, top + 1.4, pz], [px, top + 2.4, pz], 0.08, 0.01, gold);
-  for (let i = 0; i < 14; i++) {
-    const t0 = i / 14,
-      t1 = (i + 1) / 14;
-    const at = (t: number): V => [px + (gx - px) * t, top + 0.6 + (4.2 - top - 0.6) * t - 1.2 * t * (1 - t), pz + (0.2 - pz) * t];
-    const a = at(t0),
-      b = at(t1);
-    m.quad([a[0] - 0.16, a[1], a[2]], [a[0] + 0.16, a[1], a[2]], [b[0] + 0.16, b[1], b[2]], [b[0] - 0.16, b[1], b[2]], i % 2 ? '#f2c33b' : '#e8b030');
-  }
-  // Prayer flags from the finial to the neighbouring roofs.
-  prayerFlags(m, [px, top + 0.5, pz], [-24, 7.8, 0], 1.2, 30);
-  prayerFlags(m, [px, top + 0.5, pz], [25, 7.8, 0], 1.2, 30);
-  prayerFlags(m, [-18, 4, 0.5], [gx + 2.2, 4.8, 0.1], 0.5, 22);
-  // The tree leaning over the compound.
-  bigTree(m, 13, 0, -5, 1.1);
+  bigTree(m, 0, 0, 0, 1.15);
   return m.vertices();
-}
-
-// ---------------------------------------------------------------------------
-/** Place the gate road and Kanti Path in the sukraScene chain. */
+};
 export function addKanti(put: Put, kit: { railing: () => Float32Array; cableSpan: () => Float32Array }) {
   const absolute = (build: () => Float32Array, cx: number, cz: number, radius: number, range: number) =>
     put(build, 0, 0, radius, 0, 0, range, cx, cz);
-  absolute(kantiPaving, 40, -385, 210, 120);
-  absolute(kantiDivider, 40, -379, 210, 110);
+  absolute(gateRoadPaving, 110, -350, 40, 130);
+  absolute(kantiDivider, 82, -379, 166, 110);
   absolute(parkCorner, 180, -350, 75, 120);
   put(welfareBuilding, gateRoad.left, -344, 26, Math.PI / 2, 0, 150);
   put(armyHospital, 25, kanti.north, 76, Math.PI, 0, 200);
   put(microvanPark, 95, kanti.south, 58, 0, 0, 140);
   put(templeRow, 13, kanti.south, 28, 0, 0, 140);
-  put(mahankal, -44, kanti.south, 32, 0, 0, 170);
-  // Far ends: shop rows that carry on toward Jamal, and toward the right past the park.
-  put(() => houses(['TRAVELS', 'GOLD HOUSE', 'CAFE', 'BOOKS', 'PHARMACY', 'MOBILE', 'TAILORS', 'SWEETS'], 6, 6), -98, kanti.north, 30, Math.PI, 0, 120);
-  put(() => houses(['HARDWARE', 'PUJA STORE', 'MOMO HOUSE', 'TEA', 'TOYS', 'CLINIC', 'BAKERY', 'TRAVELS'], 6, 10), -98, kanti.south, 30, 0, 0, 120);
+  addMahankal(put, bigTreeMesh);
+  addKantiBend(put, kit);
+  // A shop row carries on toward the right past the park.
   put(() => houses(['GARAGE', 'SPARE PARTS', 'TYRES', 'TEA', 'LODGE', 'MOBILE', 'BANK', 'CAFE'], 6, 12), 200, kanti.south, 30, 0, 0, 120);
-  put(() => houses(['OPTICAL', 'SAREE HOUSE', 'TEA', 'BOOKS', 'GOLD SHOP', 'CLINIC', 'TOYS', 'PHOTO'], 6, 5), -49, kanti.north, 30, Math.PI, 0, 120);
 
   // Vehicles waiting in the red lane.
   for (const v of redLane)
-    put(v.kind === 'tempo' ? tempo : v.kind === 'taxi' ? taxiCab : microvanStripes[Math.round(v.x) % 2], v.x, lanes.red, 3, Math.PI / 2, 0, 75);
+    put(v.kind === 'tempo' ? tempo : v.kind === 'taxi' ? taxiCab : microvanStripes[Math.round(v.x) % 2], v.x, redLaneZ, 3, Math.PI / 2, 0, 75);
   // Railings, lamps and cables.
   for (const [a, b, z] of kantiRails)
     for (let x = a + 5; x + 5 <= b + 0.1; x += 10)
@@ -779,7 +470,7 @@ export function addKanti(put: Put, kit: { railing: () => Float32Array; cableSpan
   for (const r of gateRoad.rails)
     for (const [a, b] of gateRails) for (let z = b - 5; z - 5 >= a - 0.1; z -= 10) put(kit.railing, r, z, 5.4, Math.PI / 2, -0.02, 64);
   for (const l of kantiLamps) put(streetLamp, l.x, l.z, 4, l.side > 0 ? Math.PI : 0, 0.14, 95);
-  for (let x = -64; x < 140; x += 20) put(kit.cableSpan, x, kanti.kerbS - 1.3, 21, 0, 0.14, 82);
+  for (let x = 0; x < 140; x += 20) put(kit.cableSpan, x, kanti.kerbS - 1.3, 21, 0, 0.14, 82);
   for (let z = -326; z > -362; z -= 20) put(kit.cableSpan, gateRoad.left + 1.1, z, 21, Math.PI / 2, 0.14, 82);
 }
 const microvanStripes = [microvan('#2b5fb0'), microvan('#2f8a4c')];

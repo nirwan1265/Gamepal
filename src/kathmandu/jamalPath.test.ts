@@ -6,7 +6,6 @@ import {
   island,
   bridgeHeight,
   bridgeZ,
-  crossTraffic,
   farFoot,
   foot,
   police,
@@ -68,21 +67,5 @@ describe('Ason to the Jamal turn', () => {
       expect(path.at(-1)).toBe(b);
       expect(path.some((p) => p.x === foot + squareX)).toBe(true);
     }
-  });
-  it('moves cross traffic to the left and merges the approach from ahead', () => {
-    for (let lane = 0; lane < 4; lane++) {
-      for (let d = 1; d < 80; d++) {
-        const a = crossTraffic(lane, d - 1),
-          b = crossTraffic(lane, d);
-        expect(b.z).toBeGreaterThanOrEqual(a.z);
-        expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeCloseTo(1, 2);
-        const along = Math.max(0, Math.abs(b.z - island.z) - island.halfLength);
-        expect(Math.hypot(along, b.x - island.x)).toBeGreaterThan(island.radius + 1);
-        if (b.x < -400.2) expect(Math.abs(b.z - bridgeZ)).toBeGreaterThan(2.83);
-        if (b.x >= -399.8 && b.z >= -84) expect(ground(squareZ + b.z, squareX + b.x)).toBeCloseTo(0.075);
-      }
-      expect(crossTraffic(lane, 60).yaw).toBe(0);
-    }
-    expect(crossTraffic(3, 10).yaw).toBe(Math.PI / 2);
   });
 });

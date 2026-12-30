@@ -6,3 +6,5 @@ Copies of code from before it was split up, kept for reference. The game does no
 - `kathmandu/buddha.ts.txt`: the Swayambhu Buddha built in code, before the Blender model in `tools/blender/` replaced it.
 - `lounge/Dusk.tsx.txt`, `lounge/IndoorControls.tsx.txt`: the top bar and indoor controls before they moved into the shared `src/world/` controls.
 - `games/skate/park.ts.txt`: the skate park layout in world metres at Swayambhu, before it moved to New Road as New Skate Park.
+- `kathmandu/kantiPathStreet.ts.txt`: the first Kanti Path meshes, with the first Mahankal temple, before the temple was rebuilt in `mahankal.ts` and the road surface moved to `kantiBend.ts`.
+- `kathmandu/jamalPath.ts.txt`: Jamal's layout with its one-way traffic, before `cityTraffic.ts` made the road two-way.

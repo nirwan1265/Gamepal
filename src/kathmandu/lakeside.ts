@@ -51,9 +51,12 @@ function paving() {
     const edge = s > 0 ? schoolFenceX : -403;
     m.box((curb+edge)/2, -0.2, -27, Math.abs(edge-curb), 0.26, 89, '#cbad90');
     m.box(-466, -0.2, 32 + 8.7 * s, 121, 0.27, 5, '#cbb79c');
-    for (let i = 0; i < 20; i++) m.box(-393 + s * 2.65, 0.013, -27 + i * 4.22, 0.094, 0.012, 2, white);
-    for (let i = 0; i < 26; i++) m.box(-410 - i * 4.26, 0.016, 32 + s * 2.48, 2, 0.009, 0.087, white);
+    for (let i = 0; i < 20; i++) m.box(-393 + s * 3.4, 0.013, -27 + i * 4.22, 0.094, 0.012, 2, white);
+    for (let i = 0; i < 26; i++) m.box(-410 - i * 4.26, 0.016, 32 + (s > 0 ? 6 : -2), 2, 0.009, 0.087, white);
   }
+  // The two directions are kept apart by a solid line: down Jamal and out to Mayalu.
+  for (const z of [-8, 58]) m.box(-393, 0.013, z, 0.12, 0.012, z < 0 ? 42 : 34, white);
+  m.box(-458, 0.016, 32.2, 100, 0.009, 0.12, white);
   // Carry the pavements beneath both flights at every corner. Leave
   // the Ason lane clear under the raised eastern landing.
   for (const s of [-1, 1]) {
@@ -200,7 +203,8 @@ export function addLakeside(put: Place, trees: (() => Float32Array)[]) {
     shops(-608, 12 + 12 * i, across, 12, 2 + (i % 3), i % 2 ? '#935747' : '#bc9984');
   for (let i = 0; i < 2; i++)
     shops(-547 - 10 * i, 52, left, 10, 3 + (i % 2), i % 2 ? '#cc8660' : '#b9b9ad', 'MARKET');
-  for (let i = 0; i < 13; i++) {
+  for (let i = 0; i < 12; i++) {
+    // The last lot is the pavement of Kanti Path's bend.
     const x = -483 + i * 6.51;
     shops(x, -99, 0, 6.5, 2 + (i % 4), i % 2 ? '#a26a50' : '#eee2cd');
     put(trees[i % 3], x, -89, 8);

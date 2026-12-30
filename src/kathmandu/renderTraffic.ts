@@ -1,8 +1,8 @@
-import { inCameraPath,lakeTraffic,trafficLengths,van } from './jamalPath';
+import { inCameraPath,margLoop,margTraffic,van } from './jamalPath';
+import { gap,speed,streams,vehicleAt } from './cityTraffic';
 import { sukraVehicles,sukraRicks,sukraBikes } from './sukraPath';
 import { trafficAt,trafficLength } from './dallu';
 import { squareX,squareZ } from './oldTown';
-import { newRoadLoop,kantiLoops,hiddenStretch } from './newRoadPath';
 import { microvan as microvanMesh,tempo as tempoMesh } from './kantiPathStreet';
 import type { Camera,Frame,Part,Scene } from './scene';
 
@@ -16,7 +16,11 @@ export type Fleet = {
   cab: Part;
 };
 
-/** Moving and parked vehicles on the Dallu road, Jamal's lake lanes, Sukra Path, New Road and Kanti Path. */
+// Where a vehicle waits between leaving one end of its lane and joining the other.
+const offRoad = { x: 1e6, z: 1e6, yaw: 0 };
+
+/** Moving and parked vehicles on the Dallu road, Durbar Marg, Sukra Path and the two-way
+ * road from New Road and Kanti Path through Jamal to Mayalu. */
 export function trafficRenderer(
   { gl, u, draw, upload, bikeMesh, trim, contact, cast: { people } }: Scene,
   { minivan, taxi, taxiAt, cars, closeCars, bus, cab }: Fleet,
@@ -64,50 +68,43 @@ export function trafficRenderer(
         }
       };
       parked([van], 51, 2.4, minivan, 0.86);
+      const near = (x: number, z: number) => Math.hypot(cam.x - x, cam.z - z) < 19;
       if (cam.x < squareX - 320) {
-        for (let lane = 0; lane < trafficLengths.length; lane++) {
-          const loop = trafficLengths[lane],
-            count = Math.floor(loop / 13);
-          for (let i = 0; i < count; i++) {
-            const isBus = lane === 2 && i % 8 === 2;
-            const isBike = lane === 0 || lane === 3 || (i + lane) % 3 !== 0;
-            const at=(t:number)=>{
-              const q=lakeTraffic(lane,(t*(5.9+.64*lane)+(loop*i)/count+lane*4)%loop);
-              return {x:q.x+squareX,z:q.z+squareZ,yaw:q.yaw};
-            };
-            const q=contact.traffic('lane'+lane+'-',i,count,loop,5.9+.64*lane,at,
-              isBus?1.3:isBike?.45:.97,isBus?3.44:isBike?.57:1.25,playerY>1.7);
-            const {x,z}=q;
-            if (!nearby(x,z,82)) continue;
-            if (isBus) draw(bus, x, 0.08, z, 0.97, q.yaw - Math.PI / 2);
-            else if (isBike) rider(cam, x, z, q.yaw, q.clock, i);
-            else draw(i === 3 ? minivan : (Math.hypot(cam.x-x,cam.z-z)<19?closeCars:cars)[(i + lane) % cars.length], x, 0.08, z, 0.97, q.yaw);
-          }
+        // The stream that circles Mayalu and Durbar Marg.
+        const count = Math.floor(margLoop / 13);
+        for (let i = 0; i < count; i++) {
+          const isBike = (i + 1) % 3 !== 0;
+          const at = (t: number) => {
+            const q = margTraffic((t * 8.46 + (margLoop * i) / count + 16) % margLoop);
+            return { x: q.x + squareX, z: q.z + squareZ, yaw: q.yaw };
+          };
+          const { x, z, yaw, clock } = contact.traffic('marg', i, count, margLoop, 8.46, at, isBike ? .45 : .97, isBike ? .57 : 1.25, playerY > 1.7);
+          if (!nearby(x, z, 82)) continue;
+          if (isBike) rider(cam, x, z, yaw, clock, i);
+          else draw(i === 3 ? minivan : (near(x, z) ? closeCars : cars)[(i + 1) % cars.length], x, 0.08, z, 0.97, yaw);
         }
       }
-      // New Road keeps left: along Kanti Path from the right, in through the gate, round
-      // the statue and out again to the left; other traffic runs both ways on Kanti Path.
-      if (cam.z < squareZ - 40 && (cam.x > squareX + 20 || cam.z < squareZ - 300)) {
-        for (const [name, loop, speed] of [
-          ['newroad', newRoadLoop, 5.4],
-          ['kanti0', kantiLoops[0], 6.4],
-          ['kanti1', kantiLoops[1], 6.1],
-          ['kanti2', kantiLoops[2], 5.2],
-        ] as const) {
-          const count = Math.floor(loop.length / 15);
+      // Four lanes, two each way, from Kanti Path and New Road round the bend to Jamal and
+      // Mayalu. See cityTraffic.ts for who goes where and why nobody meets at the crossing.
+      if (cam.x < squareX - 90 || cam.z < squareZ - 40) {
+        for (const stream of streams) {
+          const { name, count } = stream;
           for (let i = 0; i < count; i++) {
-            const isBike = i % 3 !== 0;
+            const isBus = name === 'c' && i % 8 === 4;
+            const isBike = !isBus && i % 3 !== 0;
             const at = (t: number) => {
-              const q = loop.at(t * speed + (loop.length * i) / count);
-              return { x: q.x + squareX, z: q.z + squareZ, yaw: q.yaw };
+              const q = vehicleAt(stream, i, t);
+              return q ? { x: q.x + squareX, z: q.z + squareZ, yaw: q.yaw } : offRoad;
             };
-            const q = contact.traffic(name, i, count, loop.length, speed, at, isBike ? 0.45 : 0.97, isBike ? 0.57 : 1.25);
-            if (hiddenStretch(q.x - squareX) || !nearby(q.x, q.z, 90)) continue;
-            if (isBike) rider(cam, q.x, q.z, q.yaw, q.clock, i + 1);
-            else if (name !== 'newroad' && i % 6 === 3) draw(i % 12 === 3 ? tempo : microbus, q.x, 0.08, q.z, 1, q.yaw);
-            else
-              draw(i % 4 === 3 ? minivan : i % 2 ? taxiAt(Math.hypot(cam.x - q.x, cam.z - q.z))
-                : (Math.hypot(cam.x - q.x, cam.z - q.z) < 19 ? closeCars : cars)[i % cars.length], q.x, 0.08, q.z, i % 4 === 3 ? 0.86 : 0.95, q.yaw);
+            const { x, z, yaw, clock } = contact.traffic('two' + name, i, count, count * gap, speed, at,
+              isBus ? 1.3 : isBike ? 0.45 : 0.97, isBus ? 3.44 : isBike ? 0.57 : 1.25, playerY > 1.7);
+            if (x > 1e5 || !nearby(x, z, 92)) continue;
+            if (isBus) draw(bus, x, 0.08, z, 0.97, yaw - Math.PI / 2);
+            else if (isBike) rider(cam, x, z, yaw, clock, i + 1);
+            else if (name !== 'a' && i % 12 === 3) draw(tempo, x, 0.08, z, 1, yaw);
+            else if (name !== 'a' && i % 12 === 9) draw(microbus, x, 0.08, z, 1, yaw);
+            else if (i % 4 === 3) draw(minivan, x, 0.08, z, 0.86, yaw);
+            else draw(i % 2 ? taxiAt(Math.hypot(cam.x - x, cam.z - z)) : (near(x, z) ? closeCars : cars)[i % cars.length], x, 0.08, z, 0.95, yaw);
           }
         }
       }

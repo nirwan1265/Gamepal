@@ -42,6 +42,7 @@ import { chaitya } from './temple';
 import { fragment } from './cityShader';
 import type { Camera,Frame,Part,Player,Scene } from './scene';
 import { trafficRenderer } from './renderTraffic';
+import { inKantiArea } from './kantiPath';
 import { peopleRenderer } from './renderPeople';
 import { skateRenderer } from './renderSkate';
 import { dashRenderer } from './renderDash';
@@ -278,7 +279,7 @@ export function cityRenderer(gl: GL, look: Look) {
         crowd.lanes(frame);
         traffic.dallu(frame);
       }
-      if (!p.race && (nearMarg || (Math.abs(cam.z - squareZ + 29) < 139 && cam.x > squareX - 625) || (cam.x > squareX + 20 && cam.z < squareZ - 60) || cam.z < squareZ - 300)) {
+      if (!p.race && (nearMarg || (Math.abs(cam.z - squareZ + 29) < 139 && cam.x > squareX - 625) || (cam.x > squareX + 20 && cam.z < squareZ - 60) || inKantiArea(cam.x - squareX, cam.z - squareZ))) {
         crowd.sukra(frame);
         traffic.jamal(frame);
         bazaar.birds(frame);

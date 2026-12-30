@@ -14,7 +14,7 @@ import {
 } from './oldTown';
 import { schoolFenceX, schoolPathEdge, lakeBounds, flights, landings, pier, pond, flyoverHeight } from './lakesidePath';
 import { houses, laneMesh } from './basantapur';
-import { inCameraPath, lakeTraffic, trafficLengths } from './jamalPath';
+import { inCameraPath, margLoop, margTraffic, mayaluLane } from './jamalPath';
 
 const w = (x: number, z: number) => ({ x: x + squareX, z: z + squareZ });
 const local = (p: Point) => [p.x - squareX, p.z - squareZ];
@@ -52,10 +52,10 @@ describe('Rani Pokhari and the two Jamal bridges', () => {
     for (const x of [-399.35, -386.65]) expect(canWalk(squareX + x, squareZ - 46)).toBe(false);
     expect(canWalk(squareX - 469, squareZ + 38.22)).toBe(false);
   });
-  it('takes both westbound lanes past the back of Mayalu hall before recycling', () => {
-    for (const lane of [2, 3]) {
-      const end = lakeTraffic(lane, trafficLengths[lane]);
-      expect(end.x).toBeGreaterThan(-595);
+  it('takes both lanes past the back of Mayalu hall before recycling', () => {
+    for (const outer of [true, false]) {
+      const end = mayaluLane(outer, outer ? 246 : 235);
+      expect(end.x).toBeGreaterThan(-600);
       expect(end.x).toBeLessThan(-553);
       expect(end.z).toBeLessThan(11);
     }
@@ -178,16 +178,12 @@ describe('Rani Pokhari and the two Jamal bridges', () => {
       expect(follow(start, path).deck).toBe(false);
     }
   });
-  it('takes traffic around both sides of the planted island and away from the bridge pier', () => {
-    for (const [lane, len] of trafficLengths.entries()) {
-      for (let d = 1; d < len; d++) {
-        const a = lakeTraffic(lane, d - 1),
-          b = lakeTraffic(lane, d);
-        if (Math.hypot(a.x - b.x, a.z - b.z) > 1.4 || Math.hypot(b.x - pier.x, b.z - pier.z) < 3.95)
-          throw Error('Pier or jump ' + lane + ' ' + d);
-        if (b.x <= -529 && b.x >= -546 && Math.abs(b.z - 31) < 1 + (-529 - b.x) * 0.38)
-          throw Error('Garden ' + lane + ' ' + d);
-      }
+  it('takes the Durbar Marg stream round its loop and clear of the bridge pier', () => {
+    for (let d = 1; d < margLoop; d++) {
+      const a = margTraffic(d - 1),
+        b = margTraffic(d);
+      expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(1.4);
+      expect(Math.hypot(b.x - pier.x, b.z - pier.z)).toBeGreaterThan(3.95);
     }
   });
 });

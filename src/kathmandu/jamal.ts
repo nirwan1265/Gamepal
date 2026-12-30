@@ -110,7 +110,7 @@ export function addJamal(put: Place, shop: Shop, pans: Mesh, shirts: Mesh, sari:
   for (let i = 0; i < 7; i++) {
     put(trees[i % 3], -402 - i * 5.73, -94 + Math.cos(i) * 1.5, 8);
     put(trees[(i + 1) % 3], -402 - i * 5.64, -66 + Math.sin(i), 8);
-    put(trees[i % 3], -404, -96 - i * 5.15, 8);
+    put(trees[i % 3], -409, -96 - i * 5.15, 8);
     put(trees[(i + 2) % 3], -412 - (i % 2) * 3, -96 - i * 5.03, 8);
   }
   addLakeside(put, trees);

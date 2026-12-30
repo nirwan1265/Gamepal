@@ -12,7 +12,7 @@ export function bazaarRenderer({ draw, upload, kit: { pigeons } }: Scene) {
     streets({ cam, facing }: Frame) {
       const dx = cam.x - squareX - junction.x,
         dz = cam.z - squareZ;
-      if (((dz > -267 && dz < 141 && dx < 145) || (dz > -460 && dx > -200 && dx < 260)) && dx > -774) {
+      if (((dz > -267 && dz < 141 && dx < 145) || (dz < -84 && dz > -460 && dx < 260)) && dx > -774) {
         // Repeated bays and railings share one GPU buffer per mesh. Defer
         // construction until the corresponding stretch of street is visible.
         for (const { build, x, z, y, cx, cz, radius, range, yaw } of sukra) {

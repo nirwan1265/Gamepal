@@ -92,22 +92,6 @@ export function jamalLabel(x: number, z: number) {
   return x < -285 ? 'Chittadhar Marg' : 'Ason Chowk';
 }
 
-// Three streams across the market exit, plus the far lane joining from ahead.
-// The quarter-circle keeps the last lane clear of the planted island.
-export function crossTraffic(lane: number, distance: number) {
-  if (lane < 3) return { x: -387.3 - 3.82 * lane, z: -127 + distance, yaw: 0 };
-  const radius = 4,
-    start = 35,
-    approach = -79;
-  if (distance < start) return { x: -437 + distance, z: approach, yaw: Math.PI / 2 };
-  const a = Math.min(Math.PI / 2, (distance - start) / radius);
-  return {
-    x: -437 + start + radius * Math.sin(a),
-    z: approach + radius * (1 - Math.cos(a)) + Math.max(0, distance - start - (radius * Math.PI) / 2),
-    yaw: Math.PI / 2 - a,
-  };
-}
-
 // Distance to the horizontal sightline from the follow camera to the player.
 // At eye level the segment collapses to the player's position.
 export function inCameraPath(
@@ -125,8 +109,6 @@ export function inCameraPath(
   return (u - t * dx) ** 2 + (v - t * dz) ** 2 < radius ** 2;
 }
 
-// Wrap outside the playable streets. Outer lanes continue north under the
-// crossbeam, the two kerb lanes sweep right and split around the Mayalu garden.
 // Local coordinates relative to Durbar Square. The innermost stream
 // follows Mayalu left, then U-turns in the gap before the palace gate.
 // Enter alongside the garden, returning through the side road at the fork.
@@ -138,9 +120,9 @@ const returnBend = margLength + 2 * straight + turnLength + (25 * Math.PI) / 2;
 const returnLane = returnBend + (7.4 * Math.PI) / 2;
 const rearTurn = returnLane + 20.6;
 const rearReturn = rearTurn + 2 * Math.PI;
-export const trafficLengths = [204, 204, 428, 400, rearReturn + 18.6];
-export function lakeTraffic(lane: number, distance: number) {
-  if (lane === 4) {
+export const margLoop = rearReturn + 18.6;
+/** The stream that circles Mayalu and Durbar Marg. Two-way traffic is in cityTraffic.ts. */
+export function margTraffic(distance: number) {
     if (distance < approachLength) {
       const a = Math.max(0, (distance - 6) / 11.4);
       return { x: -559 + 11.4 * Math.cos(a), z: 24.6 + Math.min(distance, 6) + 11.4 * Math.sin(a), yaw: -a };
@@ -175,48 +157,26 @@ export function lakeTraffic(lane: number, distance: number) {
     const offset = 4 + 3.1 * (1 - t * t) ** 2;
     const yaw = Math.atan((-12.4 * t * (1 - t * t)) / 16);
     return { x: -580 + (returning ? -offset : offset), z, yaw: returning ? Math.PI - yaw : yaw };
-  }
-  const start = lane === 3 ? 137.25 + 2 * Math.PI : 155;
-  const shift = [0.08, 2.12, -1.52, -0.34][lane];
-  const t = Math.min(1, Math.max(0, (distance - 90) / 33));
-  if (lane < 2 || distance <= start) {
-    const q = crossTraffic(lane, distance);
-    return {
-      ...q,
-      x: q.x + shift * t * t * (3 - 2 * t),
-      yaw: q.yaw + Math.atan((shift * 6 * t * (1 - t)) / 33),
-    };
-  }
-  const from = crossTraffic(lane, start),
-    radius = lane === 3 ? 3.4 : 6.5;
-  const a = Math.min(Math.PI / 2, (distance - start) / radius);
-  const x =
-    from.x + shift - radius * (1 - Math.cos(a)) - Math.max(0, distance - start - (radius * Math.PI) / 2);
-  const base = from.z + radius * Math.sin(a);
+}
+
+/** The road between Jamal and Mayalu, measured away from Jamal (x -403). The outer lane
+ * leaves for Mayalu on the far side; the inner lane is the way back. Both end out of
+ * sight behind the market hall. */
+export function mayaluLane(outer: boolean, along: number) {
+  const x = -403 - along;
   const bend = (origin: number, span: number, delta: number) => {
     const t = Math.min(1, Math.max(0, (-x - origin) / span));
-    return [delta * t * t * (3 - 2 * t), (delta * 6 * t * (1 - t)) / span];
+    return delta * t * t * (3 - 2 * t);
   };
-  const [offset, slope] = bend(407, 24, lane === 3 ? -3.65 : 0);
-  const [fork, turn] = bend(513, 36, lane === 3 ? -4 : 8);
-  const [merge, join] = bend(547, 27, lane === 3 ? 15 : 3);
-  // Carry westbound traffic out of sight behind the hall before wrapping.
-  if (x < -595) {
-    const r = lane === 3 ? 4.5 : 7;
-    const d = -595 - x;
-    const a = Math.min(Math.PI / 2, d / r);
-    const z0 = base + offset + fork + merge - r;
-    const south = Math.max(0, d - (r * Math.PI) / 2);
-    if (south > z0 - 12) {
-      const t = south - z0 + 12,
-        b = Math.min(Math.PI / 2, t / r);
-      return {
-        x: -595 - r * Math.cos(b) + Math.max(0, t - (r * Math.PI) / 2),
-        z: 12 - r * Math.sin(b),
-        yaw: Math.PI - b,
-      };
-    }
-    return { x: -595 - r * Math.sin(a), z: z0 + r * Math.cos(a) - south, yaw: -Math.PI / 2 - a };
-  }
-  return { x, z: base + offset + fork + merge, yaw: -a + Math.atan(slope + turn + join) };
+  const lane = (outer ? 34.5 : 30.65 + bend(407, 24, -3.65)) + bend(513, 36, outer ? 8 : -4) + bend(547, 27, outer ? 3 : 15);
+  if (x >= -595) return { x, z: lane };
+  const r = outer ? 7 : 4.5,
+    d = -595 - x,
+    a = Math.min(Math.PI / 2, d / r),
+    z0 = lane - r,
+    south = Math.max(0, d - (r * Math.PI) / 2);
+  if (south <= z0 - 12) return { x: -595 - r * Math.sin(a), z: z0 + r * Math.cos(a) - south };
+  const t = south - z0 + 12,
+    b = Math.min(Math.PI / 2, t / r);
+  return { x: -595 - r * Math.cos(b) + Math.max(0, t - (r * Math.PI) / 2), z: 12 - r * Math.sin(b) };
 }

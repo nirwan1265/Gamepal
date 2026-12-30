@@ -213,8 +213,12 @@ export function divider() {
   m.box(-1.98, 0.682, 0, 0.083, 2.771, 0.081, iron);
   m.box(-1.98, 2.422, 0, 1.433, 0.973, 0.082, chalk);
   m.box(-1.98, 2.465, 0.054, 1.343, 0.891, 0.064, '#25678a');
-  m.box(-1.84, 2.82, 0.093, 0.821, 0.146, 0.032, chalk);
-  m.tri([-2.556, 2.902, 0.117], [-2.09, 3.236, 0.117], [-2.09, 2.566, 0.117], chalk);
+  // Two-way traffic: an arrow each way.
+  for (const s of signs) {
+    const y = 2.9 + s * 0.19;
+    m.box(-1.98 + s * 0.12, y - 0.045, 0.093, 0.78, 0.09, 0.032, chalk);
+    m.tri([-1.98 - s * 0.56, y, 0.117], [-1.98 - s * 0.22, y + 0.17, 0.117], [-1.98 - s * 0.22, y - 0.17, 0.117], chalk);
+  }
   return m.vertices();
 }
 
@@ -233,7 +237,8 @@ export function pave(m: VillageMesh, x: number, z: number, w: number, d: number,
 export function roadway() {
   const m = villageMesh(true);
   pave(m, -338, -75, 94, 36, '#dcb48b');
-  pave(m, -393, -80, 16, 100, '#736e6b');
+  // South of z -84 the road surface belongs to kantiBend.ts.
+  pave(m, -393, -57, 16, 54, '#736e6b');
   m.box(-421, -0.214, -80, 40, 0.214, 22, '#818059');
   m.box(-421, -0.085, -80, 40, 0.086, 18, '#706d69');
   m.box(-421, -0.083, -73.744, 40, 0.087, 5.428, '#c6b399');
@@ -245,19 +250,14 @@ export function roadway() {
     for (let i = 0; i < 16; i++) {
       // The school frontage now has a single continuous pavement in lakeside.ts.
       if (s > 0 && i > 0) break;
-      const z = s > 0 ? -72 : -90 - i * 2.43;
+      if (s < 0) break; // the bend's own pavement carries on from here
+      const z = -72;
       m.box(-384.32, -0.17, z, 1.361, 0.291, 2.676, '#b39878', '#d2b693');
       m.box(-384.95, 0, z, 0.146, 0.142, 2.676, i % 2 ? chalk : iron);
     }
-    for (const z of [-120, -102]) {
-      const x = s > 0 ? -403 : -384;
-      m.box(x, 0, z, 0.095, 7.42, 0.1, chalk);
-      m.branch([x, 6.15, z], [x + 2.001 * s, 7.536, z], 0.067, 0.04, chalk);
-      m.box(x + 1.968 * s, 7.412, z, 0.68, 0.109, 0.294, chalk);
-    }
-
-    for (let i = 0; i < 23; i++)
-      m.box(-393 + s * 2.641, 0.014, -128 + 4.38 * i, 0.095, 0.008, 1.979, '#fef0d9');
+    // Two lanes each way: dashes between them, a double line down the middle.
+    for (let i = 0; i < 12; i++) m.box(-393 + s * 3.4, 0.014, -80 + 4.38 * i, 0.095, 0.008, 1.979, '#fef0d9');
+    m.box(-393 + s * 0.14, 0.006, -57, 0.1, 0.008, 54, '#fef0d9');
     for (let i = 0; i < 40; i++) m.box(-401.5 - i, 0, -80 + s * 9, 1, 0.173, 0.34, i % 2 ? chalk : iron);
     for (let i = 0; i < 7; i++) {
       const x = -403 - i * 5.73,
@@ -268,7 +268,6 @@ export function roadway() {
       m.box(x, 6.13, z - s * 2.124, 0.17, 0.071, 0.641, '#fff6cb');
     }
   }
-  fence(m, -402, -130, false, 12, false);
 
   // A painted band around the trunk beside the yellow parapet.
   turn(m, -382, 0, -77.36, 0.395, [

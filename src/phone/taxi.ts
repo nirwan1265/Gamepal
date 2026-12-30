@@ -12,6 +12,7 @@ export const taxiStops = [
   { key: "skate", name: "New Skate Park" },
   { key: "gate", name: "New Road Gate" },
   { key: "mahankal", name: "Mahankal Temple" },
+  { key: "armygate", name: "Army Gate" },
   { key: "statue", name: "Durbar Marg statue" },
   { key: "mall", name: "Durbar Mall" },
   { key: "clothing", name: "Gamepal Clothing" },

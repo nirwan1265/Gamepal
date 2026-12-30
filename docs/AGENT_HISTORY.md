@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-29T13:40:00-05:00 — Claude
+
+- Every world now gets its controls from one hook, `useWorld` (`src/world/`): the top bar (profile, shop, phone, settings, game list), the dock (places, bike, emotes, camera) and their popups. Chautari, Kathmandu, the showroom, Soltini Casino and the shops use all of it; Rosie and Nepville gained the top bar and phone. The phone works everywhere (Taxi only in Kathmandu) and looks less like an iPhone: purple case, a round front camera and a close button. Every photo goes to the Gallery. Old versions of `Dusk.tsx` and `IndoorControls.tsx` are in `old_files/lounge/`. How to add a world: [WORLDS](docs/WORLDS.md).
+- Typecheck, lint, 1,041 tests and web export passed. In Chrome: opened all seven worlds and checked the top bar, dock, phone apps and emotes in each, with no page errors. Next: playtest on a phone.
+
 ### 2026-12-29T12:10:00-05:00 — Claude
 
 - Kathmandu has a phone (top bar, beside Settings) with three apps. **Taxi** rides to ten drop-offs for a flat 100 coins, with a short ride screen. **Camera** is a button-free photo mode with a selfie flip. **Gallery** keeps the last 12 photos with their place and date, with delete and download on web. It replaces the old Take photo button. Code is in `src/phone/`; see [Kathmandu handoff](docs/KATHMANDU_HANDOFF.md#phone).

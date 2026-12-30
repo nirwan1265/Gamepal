@@ -305,7 +305,7 @@ export const sukraVisitors = Array.from({ length: 68 }, (_, i) => {
     yaw: i * 2.3,
   };
 }).filter(({ x }) => x < 19 || x > 26);
-for (const v of newRoadVisitors) sukraVisitors.push({ ...v, y: 0.14 });
+for (const v of newRoadVisitors) sukraVisitors.push({ ...v, y: v.y + 0.14 });
 // Two walking lanes along the pedestrian section of New Road.
 for (let i = 0; i < 22; i++)
   sukraVisitors.push({ x: 110 + (i % 2 ? 2.65 : -2.65), z: -45 + 3.6 * i, y: 0, yaw: 0 });

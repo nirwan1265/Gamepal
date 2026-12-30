@@ -1,5 +1,6 @@
 import { canWalk } from './hill';
 import { squareX, squareZ } from './oldTown';
+import { frame, inKantiArea, kantiLevel, locate } from './kantiPath';
 
 type Visitor = { x: number; z: number; y: number };
 
@@ -7,6 +8,8 @@ type Visitor = { x: number; z: number; y: number };
 // Keep each shopper on their own side of the railing and off the taxi ramp.
 export function shopWalk(i: number, home: Visitor) {
   const { x, y, z } = home;
+  const kanti = inKantiArea(x, z);
+  if (kanti && x < -148) return bendWalk(i, home);
   const arcade = y === 0.44;
   const sidewalk = y === 0.16;
   const newRoad = x > 100;
@@ -32,7 +35,7 @@ export function shopWalk(i: number, home: Visitor) {
       const d = (v + 63) * side;
       return d > 5.55 && d < 6.85 && u > -40 && u < 96 && (side > 0 || u < 20 || u > 25);
     }
-    return canWalk(wx, wz);
+    return canWalk(wx, wz) && (!kanti || kantiLevel(u, v) > 0);
   };
 
   // Scan once at spawn. A visitor originally placed against a rack can
@@ -65,4 +68,30 @@ export function shopWalk(i: number, home: Visitor) {
     const at = lane(shift);
     if (at) return { at, alongZ, clear };
   }
+}
+
+/** Up and down one side of Kanti Path's bend, following its curve. */
+function bendWalk(i: number, { x, z }: Visitor) {
+  const { s, d } = locate(x, z);
+  const clear = (wx: number, wz: number) =>
+    canWalk(wx, wz) && kantiLevel(wx - squareX, wz - squareZ) > 0;
+  const spot = (along: number) => {
+    const p = frame(s + along, d);
+    return { x: p.x + squareX, z: p.z + squareZ, yaw: p.yaw };
+  };
+  const end = (sign: number) => {
+    let n = 0;
+    while (n < 7 && clear(spot(sign * (n + 0.2)).x, spot(sign * (n + 0.2)).z)) n += 0.2;
+    return n * sign;
+  };
+  const low = end(-1),
+    high = end(1);
+  if (high - low < 0.75) return;
+  const at = (t: number) => {
+    const radius = (high - low) / 2;
+    const phase = (t * (1.08 + 0.11 * Math.sin(i))) / Math.max(0.8, radius) + i * 2.41;
+    const p = spot((low + high) / 2 + radius * Math.sin(phase));
+    return { ...p, yaw: p.yaw + (Math.cos(phase) > 0 ? 0 : Math.PI) };
+  };
+  return { at, alongZ: Math.abs(Math.cos(spot(0).yaw)) > 0.7, clear };
 }

@@ -3,7 +3,7 @@ import { mallGlass, showrooms } from './durbarMall';
 import { street, monument } from './boulevard';
 import { hotel, waterShow } from './soltini';
 import { station } from './trafficPolice';
-import { lakeTraffic, trafficLengths } from './jamalPath';
+import { margLoop, margTraffic } from './jamalPath';
 import { stairApproach, bays, banyan, busPark } from './transit';
 import {
   along,
@@ -204,8 +204,8 @@ describe('Durbar Marg', () => {
   it('carries both directions of traffic past the statue and turns through the last crossing', () => {
     const lanes = new Set<number>();
     let tip = 0;
-    for (let d = 0; d < trafficLengths[4]; d += 0.25) {
-      const q = lakeTraffic(4, d),
+    for (let d = 0; d < margLoop; d += 0.25) {
+      const q = margTraffic(d),
         x = squareX + q.x,
         z = squareZ + q.z;
       if (z < 149) continue;
@@ -213,8 +213,8 @@ describe('Durbar Marg', () => {
       if (Math.abs(z - circleZ) < 0.15) lanes.add(Math.sign(x - margX));
       tip = Math.max(tip, z);
     }
-    const a = lakeTraffic(4, 0),
-      b = lakeTraffic(4, trafficLengths[4]);
+    const a = margTraffic(0),
+      b = margTraffic(margLoop);
     expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(0.01);
     expect(lanes.size).toBe(2);
     expect(tip).toBeCloseTo(gateZ - 4, 1);

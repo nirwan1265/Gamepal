@@ -3,8 +3,7 @@
 // junction at z -73. Walking toward the statue, Bishal Bazar is on the right (-x)
 // and the park (now New Skate Park) on the left (+x). Past the gate the gate road
 // meets Kanti Path (kantiPath.ts), which leads on toward Jamal.
-import { junction } from './gangaPath';
-import { kanti, kantiBlocked, kantiBounds, kantiLabel, kantiLevel, kantiStops, kantiVisitors, lanes } from './kantiPath';
+import { inKantiArea, kantiBlocked, kantiBounds, kantiLabel, kantiLevel, kantiStops, kantiVisitors } from './kantiPath';
 
 export const street = {
   start: -73, // junction paving edge
@@ -37,12 +36,12 @@ export const newRoadBounds = [
   ...kantiBounds,
 ];
 /** New Road, the gate road and Kanti Path, clear of Jamal and the old town. */
-export const inNewRoadArea = (x: number, z: number) => z < street.start && (x > 30 || z < -330);
+export const inNewRoadArea = (x: number, z: number) => z < street.start && (x > 30 || inKantiArea(x, z));
 export const inNewRoad = (x: number, z: number) =>
   newRoadBounds.some(([a, b, c, d]) => x >= a && x <= c && z >= b && z <= d);
 
 export function newRoadBlocked(x: number, z: number) {
-  if (z < street.outer) return kantiBlocked(x, z);
+  if (z < street.outer || x < 30) return kantiBlocked(x, z);
   if (!inNewRoad(x, z)) return true;
   // Kerb railings, except at the crossings.
   if (
@@ -59,7 +58,7 @@ export function newRoadBlocked(x: number, z: number) {
 }
 
 export function newRoadLabel(x: number, z: number) {
-  if (z < street.outer) return kantiLabel(x, z);
+  if (z < street.outer || x < 30) return kantiLabel(x, z);
   if (z < -296) return 'New Road Gate';
   if (x < street.kerbs[0] && z > -92) return 'Bishal Bazar';
   if (x < street.kerbs[0] && z < -110 && z > -127) return 'Pipal Bot';
@@ -75,75 +74,6 @@ export const newRoadStops = [
   ...kantiStops,
 ];
 
-// Traffic drives on the left. One loop comes along Kanti Path from the right, turns
-// in through the gate, rounds the statue and leaves through the gate again to the left;
-// the rest passes along Kanti Path in both directions.
-type Pose = { x: number; z: number; yaw: number };
-function polyline(points: number[][]) {
-  const lengths = [0];
-  for (let i = 1; i < points.length; i++)
-    lengths.push(
-      lengths[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]),
-    );
-  const total = lengths[lengths.length - 1];
-  const at = (d: number): Pose => {
-    d = ((d % total) + total) % total;
-    let i = 1;
-    while (i < points.length - 1 && lengths[i] < d) i++;
-    const [ax, az] = points[i - 1],
-      [bx, bz] = points[i];
-    const t = (d - lengths[i - 1]) / Math.max(1e-6, lengths[i] - lengths[i - 1]);
-    return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, yaw: Math.atan2(bx - ax, bz - az) };
-  };
-  return { at, length: total };
-}
-function bend(a: number[], control: number[], b: number[], steps = 8) {
-  return Array.from({ length: steps }, (_, i) => {
-    const t = (i + 1) / steps,
-      s = 1 - t;
-    return [
-      s * s * a[0] + 2 * s * t * control[0] + t * t * b[0],
-      s * s * a[1] + 2 * s * t * control[1] + t * t * b[1],
-    ];
-  });
-}
-const up = 113.2,
-  down = 106.8,
-  { westOut, westIn, eastIn, eastOut } = lanes,
-  { drawWest, drawEast } = kanti;
-const around = Array.from({ length: 15 }, (_, i) => {
-  const a = -0.35 + (i / 14) * (Math.PI + 0.7);
-  return [junction.x + 8.4 * Math.cos(a), junction.z + 8.4 * Math.sin(a)];
-});
-export const newRoadLoop = polyline([
-  [drawEast, westOut],
-  [up + 6, westOut],
-  ...bend([up + 6, westOut], [up, westOut], [up, westOut + 6]),
-  [up, -79],
-  ...bend([up, -79], [up, -73], [around[0][0], around[0][1]]),
-  ...around,
-  ...bend(around[14], [down, -73], [down, -79]),
-  [down, westOut + 6],
-  ...bend([down, westOut + 6], [down, westOut], [down - 6, westOut]),
-  [drawWest, westOut],
-]);
-export const kantiLoops = [
-  polyline([
-    [drawEast, westIn],
-    [drawWest, westIn],
-  ]),
-  polyline([
-    [drawWest, eastIn],
-    [drawEast, eastIn],
-  ]),
-  polyline([
-    [drawWest, eastOut],
-    [drawEast, eastOut],
-  ]),
-];
-// Loops jump from one end of Kanti Path back to the other out of sight; skip those stretches.
-export const hiddenStretch = (x: number) => x < drawWest + 8 || x > drawEast - 8;
-
 // Shoppers on both pavements, clear of the park gate and the lamp posts.
 export const newRoadVisitors = Array.from({ length: 64 }, (_, i) => {
   const right = i % 2 === 1;
@@ -152,11 +82,12 @@ export const newRoadVisitors = Array.from({ length: 64 }, (_, i) => {
   return { x, z, y: 0, yaw: i * 2.3 };
 })
   .filter(({ x, z }) => z > -300 && !(x > 116 && Math.abs(z + 107) < 3.5))
-  .concat(kantiVisitors.map((v) => ({ ...v, y: 0 })));
+  .concat(kantiVisitors.map((v) => ({ ...v, y: v.z < -396 ? 1.05 : 0 })));
 
 /** Raised pavements: 14 cm above the carriageway. */
 export function newRoadLevel(x: number, z: number) {
   const kerb = 0.14;
+  if (x < 30) return kantiLevel(x, z);
   if (z >= street.gate) return x < street.kerbs[0] || x > street.kerbs[1] ? kerb : 0;
   if (z >= street.outer) return x < gatePiers[1][1] || x > gatePiers[2][0] ? kerb : 0;
   return kantiLevel(x, z);

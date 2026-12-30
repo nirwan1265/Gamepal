@@ -229,6 +229,39 @@ void main(){
     }
   }
   bool janbahal=world.x>${(squareX - 630).toFixed(1)}&&world.x<${(squareX - 101).toFixed(1)}&&world.z>${(squareZ - 136).toFixed(1)}&&world.z<${(squareZ - 48).toFixed(1)};
+  // New Road, Kanti Path and its bend into Jamal, outside the other blocks' ranges.
+  bool south=world.x>300.&&world.z<14.&&!janbahal;
+  if(south&&surface>1.5&&surface<2.1){
+    vec2 wall=vec2(world.x+world.z,world.y);
+    vec2 road=world.xz-vec2(${squareX.toFixed(1)},${squareZ.toFixed(1)});
+    bool flatTop=verticalFace<.1;
+    if(flatTop&&world.y<.09){
+      // Worn asphalt with patches and a darker, oily strip in each wheel track.
+      c=col*(.82+.2*mottling(road*1.1)+.1*noise(floor(road*42.)));
+      c*=.95+.05*smoothstep(.3,.36,mottling(road*.31));
+      c*=.64+.36*smoothstep(.17,.62,distance(world.xz,walker.xz));
+    }else if(flatTop&&world.y<.24){
+      bool loose=col.r>.785&&col.b<.61;
+      if(loose)c=col*(.7+.34*noise(floor(road*17.))+.2*noise(floor(road*39.)))*(.9+.16*mottling(road*.7));
+      else c=col*(.83+.17*mottling(road*1.3)+.09*noise(floor(road*48.)));
+      c*=.64+.36*smoothstep(.17,.62,distance(world.xz,walker.xz));
+    }else if(flatTop&&col.g>col.r&&col.g>col.b*1.3){
+      c=mix(col*vec3(1.13,.98,.82),col*vec3(.8,.97,.74),smoothstep(.3,.7,mottling(road*.22)));
+      c*=.72+.3*mottling(road*2.6)+.12*noise(floor(road*31.));
+    }else if(dist<70.){
+      c*=.93+.08*mottling(wall*1.7)+.05*noise(floor(wall*70.));
+      if(col.r>.51&&col.r>1.5*col.g&&col.g>.2&&col.g<.36&&verticalFace>.9){
+        vec2 course=wall*vec2(3.6,10.);
+        course.x+=.5*mod(floor(course.y),2.);
+        float near=1.-smoothstep(16.,42.,dist);
+        c*=1.+near*(.16*noise(floor(course))-.08);
+        if(fract(course.y)<.07||fract(course.x)<.03)c*=1.-.24*near;
+      }else if(verticalFace>.9&&col.r>.6&&abs(col.r-col.g)<.2){
+        c*=.96+.09*mottling(wall*vec2(3.1,.5))+.02*noise(floor(wall*15.));
+        c*=.88+.12*smoothstep(.1,.9,world.y);
+      }
+    }
+  }
   if(!boulevard&&(world.z>14.||janbahal)&&surface>1.5&&surface<2.1){
     vec2 wall=vec2(world.x+world.z,world.y);
     if(dist<45.&&world.y>.1)c*=.83+.17*mottling(wall*2.4)+.098*noise(floor(wall*95.));
@@ -417,6 +450,7 @@ void main(){
   if((surface==1. && abs(world.y-.02)<.002 && abs(world.x)<43.51 && world.z>=7.99 && world.z<=14.01)
      || (surface>2.39 && surface<2.45))
     c=vec3(.35,.335,.38)*(.92+.1*mottling(world.xz*1.7)+.075*noise(floor(world.xz*64.)));
+  if(south) fog*=.65;
   if(world.z>14.) {
     fog*=.65;
     if(boulevard && world.y<.09 && world.z<gate){
@@ -463,7 +497,7 @@ void main(){
       light+=vec3(1.13,.83,.47)*(1.-smoothstep(3.,9.,island));
       if(world.z>142.)light+=vec3(.76,.57,.42)*smoothstep(8.,14.,abs(mx))*(1.-smoothstep(3.,9.,world.y));
     }
-    if(!boulevard&&(world.z>14.||janbahal))light+=vec3(.63,.48,.32);
+    if(!boulevard&&(world.z>14.||janbahal||south))light+=vec3(.63,.48,.32);
     if(janbahal){
       vec2 a=abs(world.xz-vec2(${(squareX + annapurna.x).toFixed(2)},${(squareZ + annapurna.z).toFixed(2)}));
       float reach=max(a.x,a.y);
@@ -495,7 +529,7 @@ void main(){
       if(col.b>.59&&col.r>.37&&col.b>col.g*1.45)light+=vec3(.71,.45,.86);
     }
     c=mix(c,c*light,night);
-    if(!boulevard&&world.z>14.&&world.z<510.&&world.y>.7&&windowGlass>.99&&verticalFace>.9){
+    if(!boulevard&&(south||(world.z>14.&&world.z<510.))&&world.y>.7&&windowGlass>.99&&verticalFace>.9){
       // Choose a whole bay at once. The school has a separate mesh per bay.
       float window=step(.52,noise(vec2(floor(origin.z+origin.x),floor((world.y-origin.y)/3.68))));
       c=mix(c,vec3(1.,.74,.39),night*window*.92);
