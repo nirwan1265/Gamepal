@@ -1,4 +1,5 @@
 import { barGroup } from '../lounge/barGuests';
+import type { Exit } from '../world/exitDoor';
 
 export const slots = [
   {
@@ -196,9 +197,9 @@ export const guards = [-2.58, 2.58];
 const obstacles = floor
   .filter((s) => s.kind !== 'Lobby')
   .map((s) => ({ ...s, c: Math.cos(s.yaw), v: Math.sin(s.yaw) }));
-// The Durbar Marg doors span x ±2.95 at z -3.8. Leave space for the avatar.
+// The big front doors to Durbar Marg.
+export const exit = { z: -4.05, side: -1, to: 'Durbar Marg', size: 1.6 } satisfies Exit;
 const inDoorway = (x: number) => Math.abs(x) <= 2.5;
-export const leavingCasino = ({ x, z }: Point, dz: number) => inDoorway(x) && z <= -2.9 && dz < 0;
 
 export function clear(x: number, z: number) {
   if (

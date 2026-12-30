@@ -35,7 +35,20 @@ Leave an option out and its button disappears (Rosie and Nepville pass only `pla
 
 For the photo: on the frame after `snap` asks for one, call `capture(gl)` from `src/phone/photos.ts` right after drawing, then `world.photo(uri)` (shows it and keeps it in the Gallery) or `world.photo(uri, true)` (keeps it quietly, as Kathmandu's camera mode does).
 
-Indoor worlds use `useIndoor` (`src/lounge/IndoorControls.tsx`), which adds walking, the camera lock and zoom on top of `useWorld`: call `useIndoor(pos, tilt, { place, places })`, then render `indoor.top()`, `indoor.controls()` and `indoor.overlay`.
+Indoor worlds use `useIndoor` (`src/lounge/IndoorControls.tsx`), which adds walking, the camera lock and zoom on top of `useWorld`: call `useIndoor(pos, tilt, { place, places, exit, leave })`, then render `indoor.top()`, `indoor.controls()` and `indoor.overlay`.
+
+## The exit door of a building
+
+Every building you walk into has the same exit door (owner decision): double doors that slide open as you come near, an EXIT sign and one street view behind them. It all lives in `src/world/exitDoor.ts`. Durbar Mall is the exception and keeps its elevator.
+
+For a new building:
+
+1. Say where the door is: `const exit: Exit = { z: front - 0.05, side: 1, to: 'Durbar Marg' }`. `side` is -1 if people leave towards -z; `size: 1.6` makes a bigger door.
+2. Leave a gap in the wall: `gap.half` each side of x = 0, `gap.height` high (times `size`). Start the player at least 2.6 m from the wall.
+3. In the renderer: `const door = exitDoor(upload, exit)`, then `door(p, draw)` every frame. Stop the camera at `cameraWall(exit)`.
+4. In the screen: pass `exit` and `leave` to `useIndoor`. It leaves when you walk through, and `indoor.byExit` says when to show an exit button.
+
+Add the building to the list in `src/world/exitDoor.test.ts`, which walks out of each one.
 
 ## Leaving a game
 

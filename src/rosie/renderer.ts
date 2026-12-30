@@ -6,7 +6,8 @@ import { vertex } from '../lounge/worldVertex';
 import { hall, roomProps, restingCue } from './mesh';
 import { clubCast, clubPose } from './cast';
 import { cabinet, pubDart } from './dartLane';
-import { cameraFor, guests, players, companions, throwers } from './room';
+import { exitDoor } from '../world/exitDoor';
+import { cameraFor, exit, guests, players, companions, throwers } from './room';
 import { readLook } from '../character/catalog';
 import type { entrance } from './room';
 
@@ -125,9 +126,8 @@ export function roomRenderer(gl: GL, look = readLook(null)) {
   });
   const room = mesh(hall()),
     props = roomProps();
-  const door = mesh(props.door),
-    left = mesh(props.left),
-    right = mesh(props.right);
+  const surround = mesh(props.door),
+    door = exitDoor(mesh, exit);
   const cue = mesh(props.cue),
     glass = mesh(props.glass),
     white = mesh(props.white),
@@ -186,10 +186,8 @@ export function roomRenderer(gl: GL, look = readLook(null)) {
       gl.uniform1f(tilt, eye.tilt);
       gl.uniform1f(aspect, gl.drawingBufferWidth / gl.drawingBufferHeight);
       paint(room);
-      paint(door, 0, 0, 1.86, Math.PI);
-      const slide = Math.min(1.34, Math.max(0, 2.7 - 1.52 * Math.hypot(p.x, p.z - 1.55)));
-      paint(left, slide, 0, 1.29, Math.PI);
-      paint(right, -slide, 0, 1.29, Math.PI);
+      paint(surround, 0, 0, exit.z, Math.PI);
+      door(p, (part, x, z, yaw, size) => paint(part, x, 0, z, yaw, size));
       const visible = (x: number, z: number) =>
         (eye.x - x) * Math.sin(p.angle) + (eye.z - z) * Math.cos(p.angle) > -0.4;
       players.forEach(({ t, sign, x, z }, i) => {

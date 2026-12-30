@@ -10,3 +10,4 @@ Copies of code from before it was split up, kept for reference. The game does no
 - `kathmandu/jamalPath.ts.txt`: Jamal's layout with its one-way traffic, before `cityTraffic.ts` made the road two-way.
 - `lounge/worldVertex.ts.txt`: the shared character shader from before running, sliding and dances became poses in `src/character/moves.ts`.
 - `kathmandu/renderDash.ts.txt`: Kathmandu Dash drawing with the first, flat slide.
+- `rosie/mesh.ts.txt`: Rosie's meshes with its own exit door, before that door moved to `src/world/exitDoor.ts` for every building.

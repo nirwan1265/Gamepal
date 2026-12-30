@@ -7,7 +7,7 @@ import { jewellery, type JewelName } from './catalog';
 import { boutique, round, shell } from './gamepal';
 import type { Display, Store } from './room';
 
-const { bounds, spawn, keeper, counter, urns } = boutique;
+const { bounds, exit, spawn, keeper, counter, urns } = boutique;
 const island = { x: 0, z: -7.6, w: 1.7, d: 10, h: 0.92 };
 const cases = { x: 7.45, z: -7.7, w: 0.95, d: 11, h: 0.92 };
 
@@ -145,6 +145,7 @@ export const jewelleryStore: Store = {
   key: 'jewellery',
   title: 'Gamepal Jewellery',
   kicker: 'DURBAR MARG · NECKLACES · EARRINGS · BRACELETS',
+  exit,
   style: 1,
   bounds,
   spawn,

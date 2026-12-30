@@ -80,22 +80,6 @@ export function hall() {
   m.box(0, 0, -32, 23, 4.65, 0.21, '#262127');
   m.box(0, 2.66, 2, 23, 2, 0.21, '#262127');
   for (const side of [-1, 1]) m.box(6.5 * side, 0, 2, 10, 2.66, 0.21, '#262127');
-  // A short view across the pavement beyond the threshold.
-  m.box(0, -0.09, 5.6, 13, 0.1, 7.5, '#8a7b75', '#b3a498');
-  m.box(0, 0, 9, 21, 6, 0.15, '#a5c9e2');
-  m.box(0, 0, 8.85, 21, 1.36, 0.17, '#387a8c');
-  for (let i = -6; i <= 6; i++) {
-    m.box(i * 1.56, 0, 6, 0.095, 1.15, 0.1, iron);
-    m.box(i * 1.56, 1.1, 6, 0.121, 0.1, 0.12, lamp);
-    m.box(i * 1.65, 0.91, 8.64, 1.5, 1.2 + 0.45 * Math.sin(i * 5), 0.22, '#8293ac');
-    m.crown(i * 1.65, 1.27, 8.28, 0.72, '#307355');
-  }
-  for (const y of [0.21, 0.63, 1.02]) m.box(0, y, 6, 20, 0.056, 0.05, '#f1e6d3');
-  for (const side of [-1, 1]) {
-    m.box(1.58 * side, 0, 2.34, 0.21, 3, 1.89, wood);
-    m.box(side * 2.62, 0, 5, 0.16, 2.46, 0.16, iron);
-    m.crown(side * 2.62, 2.5, 5, 0.26, lamp);
-  }
   for (const s of [-1, 1]) {
     m.box(11.44 * s, 0, -15, 0.2, 4.68, 34, '#28252b');
     m.box(11.3 * s, 0, -15, 0.15, 1.23, 34, leather);
@@ -173,22 +157,13 @@ export function hall() {
   return m.vertices();
 }
 
-// The entrance faces down the aisle, opposite the bar. Rotate the whole frame
-// so the lettering reads correctly from inside the club.
+// Panelling, lamps and benches either side of the exit door (src/world/exitDoor.ts).
+// Drawn turned around, so the lettering reads correctly from inside the club.
 export function doorway() {
   const m = villageMesh(true);
   for (const side of [-1, 1]) m.box(4.88 * side, 0, 0, 6.8, 1.18, 0.12, leather);
   for (const side of [-1, 1]) m.box(4.88 * side, 1.16, 0, 6.8, 0.048, 0.18, gold);
-  for (const side of [-1, 1]) m.box(side * 1.63, 0, 0.16, 0.3, 2.66, 0.23, wood);
-  m.box(0, 2.66, 0.11, 3.56, 1.09, 0.18, wood);
-  m.box(0, 2.66, 0.21, 3.39, 1, 0.09, gold);
-  m.box(0, 2.66, 0.28, 3.28, 0.94, 0.09, green);
-  letters(m, 'EXIT', 3.04, 0.34, 0.34, lamp);
-  letters(m, 'JAMAL', 2.76, 0.34, 0.135, amber);
-
-  m.box(0, 0, 0.42, 3.18, 0.035, 0.42, gold);
   for (const s of [-1, 1]) {
-    m.box(s * 1.55, 0, 0.43, 0.092, 2.71, 0.17, gold);
     for (const v of [2.2, 6.9]) {
       m.box(v * s, 1.7, 0.14, 0.33, 1.02, 0.19, wood);
       m.box(v * s, 1.86, 0.26, 0.2, 0.68, 0.18, lamp);
@@ -208,18 +183,6 @@ export function doorway() {
         );
     m.box(s * 4.54, 0.04, 0.5, 2.89, 0.44, 0.8, leather, oak);
   }
-  return m.vertices();
-}
-export function doorLeaf(side: number) {
-  const m = villageMesh(true),
-    x = 0.76 * side;
-  m.box(x, 0.03, 0, 1.5, 2.61, 0.085, wood);
-  m.box(x, 0.19, 0.05, 1.29, 2.34, 0.04, gold);
-  m.box(x, 0.23, 0.08, 1.21, 2.26, 0.04, '#122a2b');
-  for (const y of [0.75, 1.94]) m.box(x, y, 0.105, 1.22, 0.035, 0.03, gold);
-  for (const dx of [-0.34, 0, 0.34]) m.box(x + dx, 1.97, 0.105, 0.026, 0.52, 0.03, gold);
-  m.branch([side * 0.24, 0.89, 0.2], [side * 0.24, 1.62, 0.2], 0.033, 0.033, gold);
-  for (const y of [0.91, 1.6]) m.box(side * 0.24, y, 0.15, 0.06, 0.052, 0.145, gold);
   return m.vertices();
 }
 export function roomProps() {
@@ -243,8 +206,6 @@ export function roomProps() {
     white: white.vertices(),
     red: red.vertices(),
     door: doorway(),
-    left: doorLeaf(-1),
-    right: doorLeaf(1),
   };
 }
 export function restingCue() {

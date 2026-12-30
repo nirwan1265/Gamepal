@@ -1,4 +1,5 @@
 import { barGroup } from '../lounge/barGuests';
+import { clearOfDoor, type Exit } from '../world/exitDoor';
 export const tables = (['pool', 'snooker'] as const).flatMap((game) =>
   Array.from({ length: 5 }, (_, i) => ({
     game,
@@ -25,8 +26,7 @@ export const nearTable = (x: number, z: number) =>
       1.55,
   );
 export const doorView = { x: 0, z: -2.35, angle: Math.PI, tilt: 0.19 };
-export const atDoor = (x: number, z: number) => Math.abs(x) < 1.36 && z > -0.64;
-export const throughDoor = (x: number, z: number) => Math.abs(x) < 0.98 && z >= 1.28;
+export const exit: Exit = { z: 1.86, side: 1, to: 'Jamal' };
 export function cameraFor(p: typeof entrance) {
   const s = Math.sin(p.angle),
     c = Math.cos(p.angle);
@@ -48,7 +48,7 @@ export const players = tables
   });
 export const guests = barGroup(-28.78, 1);
 export function openFloor(x: number, z: number) {
-  if (Math.abs(x) > 10.05 || z > 1.48 || z < -28.65) return false;
+  if (Math.abs(x) > 10.05 || z > 1.48 || z < -28.65 || !clearOfDoor(exit, x, z)) return false;
   if (
     lanes.some((t) => Math.abs(z - t.z) < 0.72 && t.side * x > 8.12) ||
     throwers.some((q) => Math.hypot(q.x - x, q.z - z) < 0.61) ||

@@ -17,7 +17,7 @@ import {
   approach,
   floor,
   clear,
-  leavingCasino,
+  exit,
   drinks,
   groups,
   nearby,
@@ -135,12 +135,12 @@ export default function Casino() {
     axis = useRef({ x: 0, z: 0, fast: false }),
     drag = useRef({ x: 0, y: 0 }),
     paused = useRef(false);
-  const indoor = useIndoor(pos, start.tilt, { place: 'Soltini Casino', places: { label: 'Open floor map', open: () => showGuide(true) }, noCalls: !!active });
+  const { goBack: leave, place: outside } = useWayBack('/kathmandu?arrival=soltini', 'Kathmandu');
+  const indoor = useIndoor(pos, start.tilt, { place: 'Soltini Casino', places: { label: 'Open floor map', open: () => showGuide(true) }, noCalls: !!active, exit, leave });
   paused.current = guide || !!active || indoor.busy;
   const move = useCallback((x: number, z: number, fast = false) => {
     axis.current = { x, z, fast };
   }, []);
-  const { goBack: leave } = useWayBack('/kathmandu?arrival=soltini', 'Kathmandu');
   const visit = (s?: Station | 'car') => {
     Object.assign(
       pos.current,
@@ -208,19 +208,13 @@ export default function Casino() {
       const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b));
       const x = axis.current.x + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
       const z = axis.current.z + held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp');
-      const { delta, dz } = indoor.step(
+      const { delta } = indoor.step(
         x,
         z,
         dt,
         axis.current.fast || held('ShiftLeft', 'ShiftRight') ? 6.8 : 3.6,
         clear,
       );
-      if (leavingCasino(p, dz)) {
-        reset();
-        cancelAnimationFrame(frame);
-        leave();
-        return;
-      }
       if (!p.bike) meters += delta;
       const here = nearby(p);
       if (here !== lastStop) {
@@ -353,7 +347,9 @@ export default function Casino() {
                 ) : service && near !== skyBar ? (
                   <Button title="Order from server" onPress={() => enter(skyBar)} />
                 ) : null}
-                {near ? (
+                {indoor.byExit ? (
+                  <Button active title={'Exit to ' + outside} onPress={leave} />
+                ) : near ? (
                   <Button
                     active
                     title={

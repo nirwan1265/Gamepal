@@ -7,6 +7,7 @@ import { ui } from '../casino/controls';
 import { useCameraLock } from '../components/CameraLock';
 import { WorldZoom } from '../components/WorldZoom';
 import { capture as snap } from '../phone/photos';
+import { atExit, clearOfDoor, throughExit, type Exit } from '../world/exitDoor';
 import { useWorld } from '../world/useWorld';
 import { vehicles } from './rentals';
 import { useRental } from './useRental';
@@ -15,13 +16,16 @@ import { indoorStep, type IndoorPose } from './indoor';
 export function useIndoor(
   pos: RefObject<IndoorPose>,
   tilt: number,
-  where: { place: string; places: { label: string; open: () => void }; noCalls?: boolean },
+  where: { place: string; places: { label: string; open: () => void }; noCalls?: boolean; exit?: Exit; leave?: () => void },
 ) {
   const lock = useCameraLock(),
     zoom = useRef(1);
   const { rental } = useRental();
   const [mounted, mount] = useState(false);
   const capture = useRef(false);
+  // The exit door: show its button when close, and leave when walking through.
+  const [byExit, setByExit] = useState(false);
+  const left = useRef(false);
   const pedal = rental && !vehicles[rental.model].motor;
   const bike = mounted && pedal ? rental.model : undefined;
   const active = useRef(bike);
@@ -54,7 +58,17 @@ export function useIndoor(
     p.bike = active.current;
     p.distanceScale = zoom.current;
     if ((p.time ?? 0) > 3) p.emote = undefined;
-    return indoorStep(p, x, z, dt, speed, clear, lock.enabled.current, lock.dragging.current, tilt);
+    const { exit, leave } = where;
+    const open = exit ? (x: number, z: number) => clear(x, z) && clearOfDoor(exit, x, z) : clear;
+    const moved = indoorStep(p, x, z, dt, speed, open, lock.enabled.current, lock.dragging.current, tilt);
+    if (exit) {
+      setByExit(atExit(exit, p));
+      if (throughExit(exit, p) && !left.current) {
+        left.current = true;
+        leave?.();
+      }
+    }
+    return moved;
   };
   /** Call right after drawing a frame: takes the photo the camera button asked for. */
   function captureFrame(gl: GL) {
@@ -86,5 +100,6 @@ export function useIndoor(
     capture,
     captureFrame,
     release,
+    byExit,
   };
 }

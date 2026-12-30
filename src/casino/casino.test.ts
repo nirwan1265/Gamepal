@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
+import { throughExit } from '../world/exitDoor';
 import {
   clear,
-  leavingCasino,
+  exit,
   spawn,
   barZ,
   fountainZ,
@@ -37,11 +38,11 @@ import {
 
 describe('Soltini floor', () => {
   it('lets walkers reach both exit doors from spawn without leaving on arrival', () => {
-    expect(leavingCasino(spawn, -0.1)).toBe(false);
+    expect(throughExit(exit, spawn)).toBe(false);
     for (const x of [-1.5, 0, 1.5]) {
       for (let z = spawn.z; z > -3.3; z -= 0.1) expect(clear(x, z)).toBe(true);
-      expect(leavingCasino({ x, z: -3 }, -0.1)).toBe(true);
-      expect(leavingCasino({ x, z: -3 }, 0.1)).toBe(false);
+      expect(throughExit(exit, { x, z: -2 })).toBe(false);
+      expect(throughExit(exit, { x, z: -3.2 })).toBe(true);
     }
     expect(clear(3, -3)).toBe(false);
     expect(clear(0, -3.8)).toBe(false);

@@ -50,7 +50,11 @@ export function StoreScreen({ store }: { store: Store }) {
   const { width } = useWindowDimensions();
   const compact = width < 740;
   const pos = useRef<Pose>({ ...spawn, angle: 0, tilt: 0.2, stride: 0, focus: -1, trying: false, zoom: 1 });
-  const indoor = useIndoor(pos, 0.2, { place: store.title, places: { label: store.title, open: () => inspect(0) } });
+  const leave = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace(store.exit.to === 'Chautari' ? '/lounge' : '/kathmandu?arrival=mall');
+  }, [router, store]);
+  const indoor = useIndoor(pos, 0.2, { place: store.title, places: { label: store.title, open: () => inspect(0) }, exit: store.exit, leave });
   const scene = useRef<ReturnType<typeof pahiran>>(undefined);
   const wearing = useRef<Look | undefined>(undefined);
   wearing.current = look;
@@ -62,10 +66,6 @@ export function StoreScreen({ store }: { store: Store }) {
   const move = useCallback((x: number, z: number, fast = false) => {
     axis.current = { x, z, fast };
   }, []);
-  const leave = useCallback(() => {
-    if (router.canGoBack()) router.back();
-    else router.replace('/lounge');
-  }, [router]);
   useEffect(() => {
     if (!notice) return;
     const t = setTimeout(() => setNotice(''), 3600);
@@ -306,6 +306,8 @@ export function StoreScreen({ store }: { store: Store }) {
                   <Text style={s.text}>{store.greeting}</Text>
                   {action('Show me the collection', () => inspect(0), true)}
                 </View>
+              ) : indoor.byExit ? (
+                action('Exit to ' + store.exit.to, leave, true)
               ) : near >= 0 ? (
                 <View style={s.card}>
                   <Text style={s.gold}>{status(displays[near].name)}</Text>

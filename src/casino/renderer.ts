@@ -17,6 +17,7 @@ import {
   barZ,
   skyGuests,
   drinks,
+  exit,
   floor,
   guards,
   deskX,
@@ -25,6 +26,7 @@ import {
   slots,
   type Point,
 } from './floor';
+import { cameraWall, exitDoor } from '../world/exitDoor';
 import * as mesh from './mesh';
 
 const fragment = `
@@ -174,6 +176,7 @@ export function casinoRenderer(gl: GL, look: Look, seed: number) {
     crystals = upload(mesh.chandelier()),
     bar = upload(mesh.bar()),
     wheel = upload(mesh.prizeWheel());
+  const door = exitDoor(upload, exit);
   const cabinets = Array.from({ length: 6 }, (_, i) => upload(mesh.cabinet(i)));
   const plaques = Array.from({ length: 6 }, (_, i) => upload(mesh.plaque(i + 1)));
   const trays = drinks.map((_, i) => upload(mesh.tray(i)));
@@ -274,12 +277,12 @@ export function casinoRenderer(gl: GL, look: Look, seed: number) {
   function render(p: Walker, t: number) {
     const dx = Math.sin(p.angle),
       dz = Math.cos(p.angle);
-    const range = Math.min(
+    const range = Math.max(0.05, Math.min(
       4.42 * (p.distanceScale ?? 1),
       8.3 / Math.max(0.001, 0.204 + p.tilt * 0.746),
       dx > 0 ? (31.93 - p.x) / dx : dx < 0 ? (-31.93 - p.x) / dx : Infinity,
-      dz > 0 ? (barZ + 3 - p.z) / dz : dz < 0 ? (-3.43 - p.z) / dz : Infinity,
-    );
+      dz > 0 ? (barZ + 3 - p.z) / dz : dz < 0 ? (cameraWall(exit) - p.z) / dz : Infinity,
+    ));
     const cx = p.x + dx * range,
       cz = p.z + dz * range;
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
@@ -296,6 +299,7 @@ export function casinoRenderer(gl: GL, look: Look, seed: number) {
     gl.uniform1f(u.room, 1);
     draw(room, 0, 0, 0, 0);
     gl.uniform1f(u.room, 0);
+    if (cz < 24) door(p, (part, x, z, yaw, size) => draw(part, x, 0, z, yaw, size));
     if (cz < 24.2 || cz > 26.45) {
       draw(fan, 0, 0, 25);
       draw(fan, 0, 0, 25.6, 0);

@@ -3,12 +3,13 @@
 // crystal chandeliers over a red rug, terracotta urns, and stepped platforms
 // with women's sets on the left and men's on the right.
 import { villageMesh, type V, type VillageMesh } from "../lounge/mesh";
+import { gap, type Exit } from "../world/exitDoor";
 import { garments, type GarmentName } from "./catalog";
 import { letters, type Display, type Store } from "./room";
 
 const bounds = { left: -8, right: 8, back: -16, front: 2, height: 4.6 };
-const door = { half: 1.3 };
-const spawn = { x: 0, z: 0.2, yaw: Math.PI };
+const exit: Exit = { z: bounds.front - 0.05, side: 1, to: "Durbar Marg" };
+const spawn = { x: 0, z: -1.4, yaw: Math.PI };
 const keeper = { x: 0.9, z: -14.9, yaw: 0 };
 const counter = { x: 0, z: -14, w: 3.8, d: 0.9, h: 1.0 };
 const urns = [
@@ -142,7 +143,7 @@ const wine = "#5e1f27",
 
 /** Wall, ceiling and furniture colours that set one boutique apart from another. */
 export type Palette = { wall: string; wallDark: string; ceiling: string };
-export const boutique = { bounds, door, spawn, keeper, counter, urns };
+export const boutique = { bounds, exit, spawn, keeper, counter, urns };
 
 export function round(m: VillageMesh) {
   const { quad, tri } = m;
@@ -214,20 +215,11 @@ export function shell(
     box(x, height - 0.25, z, w + 0.06, 0.08, d + 0.06, gold);
   }
   for (const side of [-1, 1]) {
-    const w = (right - left) / 2 - door.half;
-    box(side * (door.half + w / 2), 0, front - 0.05, w, height, 0.1, p.wall);
-    box(side * (door.half + w / 2), 0, front - 0.05, w, 1.0, 0.14, walnut);
-    box(side * (door.half + 0.07), 0, front - 0.06, 0.14, 3.0, 0.2, gold);
+    const w = (right - left) / 2 - gap.half;
+    box(side * (gap.half + w / 2), 0, front - 0.05, w, height, 0.1, p.wall);
+    box(side * (gap.half + w / 2), 0, front - 0.05, w, 1.0, 0.14, walnut);
   }
-  box(0, 3.0, front - 0.05, door.half * 2, height - 3.0, 0.1, p.wall);
-  box(0, 2.96, front - 0.06, door.half * 2 + 0.28, 0.1, 0.2, gold);
-  quad(
-    [-door.half, 0, front + 0.3],
-    [door.half, 0, front + 0.3],
-    [door.half, 2.96, front + 0.3],
-    [-door.half, 2.96, front + 0.3],
-    "#cfe6f5",
-  );
+  box(0, gap.height, front - 0.05, gap.half * 2, height - gap.height, 0.1, p.wall);
 
   // Framed paintings above the platforms, and moulded panels between them.
   const art = [
@@ -532,6 +524,7 @@ export const gamepalStore: Store = {
   key: "gamepal",
   title: "Gamepal Clothing",
   kicker: "DURBAR MARG · WOMEN LEFT · MEN RIGHT",
+  exit,
   style: 1,
   bounds,
   spawn,

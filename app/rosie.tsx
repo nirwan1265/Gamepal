@@ -10,8 +10,7 @@ import { useSaveStore } from '@/src/account/AccountProvider';
 import { characterKey, readLook, type Look } from '@/src/character/catalog';
 import {
   tables,
-  atDoor,
-  throughDoor,
+  exit as door,
   doorView,
   approach,
   entrance,
@@ -24,6 +23,7 @@ import {
 } from '@/src/rosie/room';
 import { roomRenderer } from '@/src/rosie/renderer';
 import { Button, Panel, ui } from '@/src/rosie/controls';
+import { atExit, throughExit } from '@/src/world/exitDoor';
 import { useWorld } from '@/src/world/useWorld';
 
 export default function Rosie() {
@@ -32,7 +32,7 @@ export default function Rosie() {
     [left] = useJoystick();
   const store = useSaveStore();
   const [look, setLook] = useState<Look>();
-  const [exit, setExit] = useState(false);
+  const [byExit, setExit] = useState(false);
   const leave = useCallback(
     () => (router.canGoBack() ? router.back() : router.replace('/kathmandu?arrival=arch')),
     [router],
@@ -88,7 +88,7 @@ export default function Rosie() {
       frame = 0,
       drawn = -Infinity;
     let active = nearStation(p.x, p.z);
-    let byDoor = atDoor(p.x, p.z);
+    let byDoor = atExit(door, p);
     const down = (e: KeyboardEvent) => {
       if (!e.altKey && !e.ctrlKey && !e.metaKey) keys.add(e.key.toLowerCase());
     };
@@ -118,12 +118,12 @@ export default function Rosie() {
         active = next;
         setNear(next);
       }
-      if (throughDoor(p.x, p.z)) {
+      if (throughExit(door, p)) {
         Object.assign(p, entrance);
         leave();
         return;
       }
-      if (atDoor(p.x, p.z) !== byDoor) {
+      if (atExit(door, p) !== byDoor) {
         byDoor = !byDoor;
         setExit(byDoor);
       }
@@ -158,7 +158,7 @@ export default function Rosie() {
     Object.assign(pos.current, q);
     facing.current = q.angle + Math.PI;
     setNear(nearStation(q.x, q.z));
-    setExit(atDoor(q.x, q.z));
+    setExit(atExit(door, q));
     setMenu(false);
   }
   const directory = menu || failed;
@@ -206,7 +206,7 @@ export default function Rosie() {
           }}
         >
           <Stick size={94} onMove={move} disabled={!focused || directory || world.busy} />
-          {exit ? (
+          {byExit ? (
             <Button title="Exit to Jamal" active onPress={leave} />
           ) : near ? (
             <Button title={'Play ' + nameOf(near)} active onPress={() => play(near)} />

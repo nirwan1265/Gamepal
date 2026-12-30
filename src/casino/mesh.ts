@@ -1,6 +1,7 @@
 import { villageMesh, type VillageMesh, type V } from '../lounge/mesh';
 import { letters } from '../kathmandu/shops';
-import { deskX, arcadeZ, barZ, slots, type Station } from './floor';
+import { gap } from '../world/exitDoor';
+import { deskX, arcadeZ, barZ, slots, exit, type Station } from './floor';
 
 const gold = '#e9a044',
   light = '#fff2ad',
@@ -143,19 +144,16 @@ export function hall() {
     m.box(0, 9.61, z, 65, 0.079, 0.061, light);
     for (let j = -9; j <= 9; j++) m.box(j * 3.2, 9.93, z + 2.16, 2.83, 0.048, 3.86, '#904134');
   }
-  m.box(0, 0, -4.8, 66, 10, 0.7, wood);
+  // The front wall, with a gap for the exit door (src/world/exitDoor.ts).
+  const half = gap.half * exit.size,
+    top = gap.height * exit.size;
+  for (const side of [-1, 1]) m.box(side * (33 + half) * 0.5, 0, -4.8, 33 - half, 10, 0.7, wood);
+  m.box(0, top, -4.8, half * 2, 10 - top, 0.7, wood);
   for (let k = -10; k <= 10; k++) {
+    if (!k) continue;
     m.box(k * 3, 0, -4.35, 0.18, 10, 0.18, gold);
     m.box(k * 3, 1.1, -4.23, 0.061, 7.8, 0.09, light);
   }
-  for (const side of [-1, 1]) {
-    m.box(side * 1.48, 0, -4.05, 2.94, 4.5, 0.34, gold);
-    m.box(side * 1.48, 0.1, -3.86, 2.76, 4.29, 0.1, black);
-    m.box(side * 0.28, 1, -3.72, 0.093, 1.3, 0.15, gold);
-    star(m, side * 1.48, 2.33, -3.75, 0.92, light, 4);
-  }
-  m.box(0, 4.51, -3.94, 7.25, 1.24, 0.38, black);
-  letters(m, 'DURBAR MARG', 4.87, -3.72, 0.58, light);
   m.box(0, 0, barZ + 4, 66, 10, 0.65, wood);
   for (let i = -20; i <= 20; i++) {
     m.box(i * 1.56, 0.1, barZ + 3.6, 0.15, 9.9, 0.18, gold);

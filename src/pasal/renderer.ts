@@ -9,6 +9,7 @@ import { shoePair } from '../character/special';
 import { jewelDisplay } from '../character/jewels';
 import { tableCast } from '../character/tableCast';
 import { item, jewelKind, jewelSlot, setHats, type GarmentName, type JewelName, type ShoeName } from './catalog';
+import { cameraWall, exitDoor } from '../world/exitDoor';
 import type { Store } from './room';
 
 const fragment = `
@@ -167,6 +168,7 @@ export function pahiran(gl: GL, look: Look, store: Store) {
     return part;
   }
   const room = upload(store.mesh());
+  const door = exitDoor(upload, store.exit);
   const floorMesh = villageMesh();
   floorMesh.quad([bounds.left, 0, bounds.front], [bounds.right, 0, bounds.front], [bounds.right, 0, bounds.back], [bounds.left, 0, bounds.back], '#9a958c');
   const floor = upload(floorMesh.vertices());
@@ -252,12 +254,12 @@ export function pahiran(gl: GL, look: Look, store: Store) {
     const centre = target ? { x: target.x, z: target.z } : p;
     const range = target
       ? (shoeView ? 0.9 : jewelView ? frame[0] : target.kind === 'jewel' ? frame[2] : target.kind === 'shoe' ? 1.5 : 2.6) * Math.cos(p.tilt)
-      : Math.min(
+      : Math.max(0.05, Math.min(
           4 * (p.distanceScale ?? 1),
           3.6 / Math.max(0.001, Math.tan(p.tilt)),
           sin > 0 ? (bounds.right - 0.35 - centre.x) / sin : sin < 0 ? (bounds.left + 0.35 - centre.x) / sin : Infinity,
-          cos > 0 ? (bounds.front - 0.25 - centre.z) / cos : cos < 0 ? (bounds.back + 0.4 - centre.z) / cos : Infinity,
-        );
+          cos > 0 ? (cameraWall(store.exit) - centre.z) / cos : cos < 0 ? (bounds.back + 0.4 - centre.z) / cos : Infinity,
+        ));
     const lookY = target
       ? shoeView
         ? target.y + 0.035
@@ -303,6 +305,7 @@ export function pahiran(gl: GL, look: Look, store: Store) {
     draw(floor);
     gl.uniform1f(u.mode, 1);
     draw(room);
+    door(p, draw);
     gl.uniform1f(u.mode, 2);
     displays.forEach((d, i) => {
       const ahead = (cx - d.x) * sin + (cz - d.z) * cos;

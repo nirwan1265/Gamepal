@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
+import { atExit, throughExit } from '../world/exitDoor';
 import {
-  atDoor,
-  throughDoor,
+  exit,
   doorView,
   cameraFor,
   guests,
@@ -43,11 +43,11 @@ it('builds finite geometry for the hall and the arched entry', () => {
 });
 
 it('keeps the approach to Jamal clear and only exits through the door', () => {
-  expect(atDoor(entrance.x, entrance.z)).toBe(false);
-  expect(atDoor(0, 0.1)).toBe(true);
-  expect(throughDoor(0, 0.1)).toBe(false);
-  expect(throughDoor(0, 1.35)).toBe(true);
-  expect(throughDoor(1.45, 1.35)).toBe(false);
+  expect(atExit(exit, entrance)).toBe(false);
+  expect(atExit(exit, { x: 0, z: 0.1 })).toBe(true);
+  expect(throughExit(exit, { x: 0, z: 0.1 })).toBe(false);
+  expect(throughExit(exit, { x: 0, z: 1.35 })).toBe(true);
+  expect(throughExit(exit, { x: 1.45, z: 1.35 })).toBe(false);
   for (let z = doorView.z; z < 1.45; z += 0.1) expect(openFloor(0, z)).toBe(true);
   for (const q of [...guests, ...players]) expect(openFloor(q.x, q.z)).toBe(false);
   for (const data of Object.values(roomProps())) expect(data.every(Number.isFinite)).toBe(true);

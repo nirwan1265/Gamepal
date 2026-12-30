@@ -3,15 +3,16 @@
 // wooden counter, black and pine slats, square ceiling panels and a grey wood
 // floor. Women's sets stand on the left, men's on the right, shoes on the table.
 import { villageMesh, type V } from '../lounge/mesh';
+import { gap, type Exit } from '../world/exitDoor';
 import { garments, footwear, type GarmentName, type ItemName, type ShoeName } from './catalog';
 
 export const bounds = { left: -6.2, right: 6.2, back: -15, front: 2, height: 4 };
-export const door = { x: 0, half: 1.2 };
+export const exit: Exit = { z: bounds.front - 0.05, side: 1, to: 'Chautari' };
 export const table = { x: 0, z: -5.6, w: 4.2, d: 1.4, h: 0.82 };
 export const counter = { x: 0, z: -12.2, w: 4.4, d: 1.05, h: 1.05 };
 export const keeper = { x: 0.7, z: -13.15, yaw: 0 };
 export const rail = { x: 3.7, z: 0.95, w: 3.6 };
-export const spawn = { x: 0, z: -0.6, yaw: Math.PI };
+export const spawn = { x: 0, z: -1.4, yaw: Math.PI };
 
 /** A shop: its room, layout and displays. Pahiran and Gamepal Clothing share the screen and renderer. */
 export type Display = { kind: 'garment' | 'shoe' | 'jewel'; name: ItemName; x: number; z: number; yaw: number; y: number };
@@ -19,6 +20,7 @@ export type Store = {
   key: 'pahiran' | 'gamepal' | 'jewellery';
   title: string;
   kicker: string;
+  exit: Exit;
   /** 0 pine and grey planks, 1 dark parquet under chandeliers. */
   style: number;
   bounds: typeof bounds;
@@ -156,17 +158,11 @@ export function shopRoom() {
     box(0, y + 0.235, back + 0.02, right - left, 0.015, 0.06, '#6e4a2c');
     // Front wall either side of the door.
     for (const side of [-1, 1]) {
-      const w = (right - left) / 2 - door.half;
-      box(side * (door.half + w / 2), y, front - 0.05, w, 0.235, 0.1, plank(k, 7 + side));
+      const w = (right - left) / 2 - gap.half;
+      box(side * (gap.half + w / 2), y, front - 0.05, w, 0.235, 0.1, plank(k, 7 + side));
     }
   }
-  box(0, 2.85, front - 0.05, door.half * 2, height - 2.85, 0.1, plank(3, 9));
-  // Door frame and the bright street beyond.
-  for (const side of [-1, 1]) box(side * (door.half + 0.06), 0, front - 0.06, 0.14, 2.9, 0.2, '#6e4a2c');
-  box(0, 2.82, front - 0.06, door.half * 2 + 0.26, 0.12, 0.2, '#6e4a2c');
-  quad([-door.half, 0, front + 0.3], [door.half, 0, front + 0.3], [door.half, 2.82, front + 0.3], [-door.half, 2.82, front + 0.3], '#cfe6f5');
-  box(0, -0.02, front + 1.5, 6, 0.02, 3, '#b8a585');
-
+  box(0, gap.height, front - 0.05, gap.half * 2, height - gap.height, 0.1, plank(3, 9));
   // Skirting.
   box(left + 0.12, 0, (front + back) / 2, 0.06, 0.12, front - back, '#5e3e25');
   box(right - 0.12, 0, (front + back) / 2, 0.06, 0.12, front - back, '#5e3e25');
@@ -309,6 +305,7 @@ export const pahiranStore: Store = {
   key: 'pahiran',
   title: 'Pahiran',
   kicker: 'CHAUTARI · CLOTHES AND SHOES',
+  exit,
   style: 0,
   bounds,
   spawn,
