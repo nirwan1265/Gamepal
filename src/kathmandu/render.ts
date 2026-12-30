@@ -28,6 +28,7 @@ import type { Look } from '../character/catalog';
 import { tableCast } from '../character/tableCast';
 import { athlete,program } from '../components/sports/athletes';
 import { busMesh } from '../lounge/market';
+import { withMoves } from '../character/moves';
 import { vertex } from '../lounge/worldVertex';
 import { landscape } from './district';
 import {
@@ -72,7 +73,6 @@ export function cityRenderer(gl: GL, look: Look) {
     [
       'origin',
       'skating',
-      'dashPose',
       'skateGrab',
       'skateFeet',
       'skateStunt',
@@ -92,6 +92,7 @@ export function cityRenderer(gl: GL, look: Look) {
       'riding',
       'tablePose',
       'motion',
+      'body',
       'night',
       'showTime',
     ].map((k) => [k, shader.loc(k)]),
@@ -324,15 +325,7 @@ export function cityRenderer(gl: GL, look: Look) {
         (p.z > -run && p.x < squareX && !inSquare(p) && !inMarg(p)) ||
         Math.hypot(cam.x - p.x, cam.z - p.z) > 1.05
       ) {
-        const dance = p.emote === 'Dance';
-        if (p.emote) {
-          gl.uniform4f(u.motion, Number(p.emote === 'Namaste'), p.emote === 'Wave' ? 2.38 + .45*Math.sin(time*11) : 0,
-            Number(p.emote === 'Salute'), dance ? .16*Math.sin(time*8) : 0);
-          if (dance) gl.uniform4f(u.tablePose, 0, 0, 0, .6 + .36*Math.sin(time*8));
-        }
-        draw(player, p.x, y, p.z, 0.36, p.yaw, p.stride);
-        if (p.emote) gl.uniform4f(u.motion, 0, 0, 0, 0);
-        if (dance) gl.uniform4f(u.tablePose, 0, 0, 0, 0);
+        withMoves(gl, u, p, time, () => draw(player, p.x, y, p.z, 0.36, p.yaw, p.stride));
       }
       if (p.friend && !p.race) meeting(p.friend, p, cam, time);
       marg.glass(frame);

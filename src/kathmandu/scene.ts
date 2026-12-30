@@ -16,6 +16,8 @@ export type Player = Point & {
   emote?: string;
   yaw: number;
   stride: number;
+  phase?: number;
+  run?: number;
   travel: number;
   deck?: boolean;
   bike?: Vehicle;

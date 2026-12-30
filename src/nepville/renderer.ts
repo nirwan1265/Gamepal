@@ -1,5 +1,6 @@
 import type { ExpoWebGLRenderingContext as GL } from 'expo-gl';
 import type { Look } from '../character/catalog';
+import { withMoves, type Steps } from '../character/moves';
 import { athlete, program } from '../components/sports/athletes';
 import { vertex } from '../lounge/worldVertex';
 import { animalMesh } from '../lounge/livestock';
@@ -45,7 +46,7 @@ void main(){
  if(surface<0.){gl_FragColor=vec4(surface < -1.5?vec3(.95,.16,.12):c,.56);return;} gl_FragColor=vec4(c,1.);
 }`;
 
-type Player=Point & {yaw:number;stride:number;work:number};
+type Player=Point & Steps & {yaw:number;work:number};
 function effectMesh(){
   const m=villageMesh(true);
   m.crown(0,0,0,.04,'#ffda69');
@@ -55,7 +56,7 @@ function effectMesh(){
 export function farmRenderer(gl:GL,look:Look){
   const shader=program(gl,'#define FARM\n'+vertex,fragment);
   const attrs=[shader.attr('pos',3,11,0),shader.attr('normal',3,11,3),shader.attr('pigment',3,11,6),shader.attr('joint',1,11,10)];
-  const u=Object.fromEntries(['camera','aspect','orbit','tilt','origin','yaw','sizing','stride','tending',
+  const u=Object.fromEntries(['camera','aspect','orbit','tilt','origin','yaw','sizing','stride','body','motion','tending',
     'shadowPlane','surface','breeze','emerging'].map(k=>[k,shader.loc(k)]));
   const player=athlete(gl,look,true);
   function upload(data:Float32Array){
@@ -169,7 +170,7 @@ export function farmRenderer(gl:GL,look:Look){
         }
       }
       gl.uniform1f(u.tending,farmer.work);
-      if(t===0||t>=5)draw(player,farmer.x,0,farmer.z,.36,farmer.yaw,farmer.stride,.018);
+      if(t===0||t>=5)withMoves(gl,u,farmer,t,()=>draw(player,farmer.x,0,farmer.z,.36,farmer.yaw,farmer.stride,.018));
       gl.uniform1f(u.tending,0);
       for(const [key,part] of parts)if(!used.has(key)){gl.deleteBuffer(part.buffer);parts.delete(key);}
       gl.endFrameEXP?.();

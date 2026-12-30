@@ -8,3 +8,5 @@ Copies of code from before it was split up, kept for reference. The game does no
 - `games/skate/park.ts.txt`: the skate park layout in world metres at Swayambhu, before it moved to New Road as New Skate Park.
 - `kathmandu/kantiPathStreet.ts.txt`: the first Kanti Path meshes, with the first Mahankal temple, before the temple was rebuilt in `mahankal.ts` and the road surface moved to `kantiBend.ts`.
 - `kathmandu/jamalPath.ts.txt`: Jamal's layout with its one-way traffic, before `cityTraffic.ts` made the road two-way.
+- `lounge/worldVertex.ts.txt`: the shared character shader from before running, sliding and dances became poses in `src/character/moves.ts`.
+- `kathmandu/renderDash.ts.txt`: Kathmandu Dash drawing with the first, flat slide.

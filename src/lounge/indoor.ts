@@ -1,5 +1,6 @@
 import type { ExpoWebGLRenderingContext as GL } from 'expo-gl';
 import { steer, follow } from '../games/followCamera';
+import { gait, withMoves } from '../character/moves';
 import { cycleMesh } from './cycles';
 import type { Vehicle } from './rentals';
 
@@ -10,6 +11,8 @@ export type IndoorPose = {
   angle: number;
   tilt: number;
   stride: number;
+  phase?: number;
+  run?: number;
   travel?: number;
   bike?: Vehicle;
   distanceScale?: number;
@@ -45,7 +48,7 @@ export function indoorStep(
   const delta = Math.hypot(p.x - px, p.z - pz);
   if (delta && !locked) p.yaw = Math.atan2(dx, dz);
   p.travel = (p.travel ?? 0) + delta;
-  p.stride = delta && !p.bike ? 0.8 * Math.sin(p.travel * 3.65) : 0;
+  gait(p, p.bike ? 0 : delta, dt);
   if (delta || p.bike) p.emote = undefined;
   p.time = (p.time ?? 0) + dt;
   return { delta, dz };
@@ -68,16 +71,7 @@ export function indoorRider<T>(
       draw(player, 0.246, 0.36, 0);
       gl.uniform3f(u.riding, 0, 0, 0);
     } else {
-      const t = p.time ?? 0;
-      gl.uniform4f(
-        u.motion,
-        Number(p.emote === 'Namaste'),
-        p.emote === 'Wave' ? 2.38 + 0.45 * Math.sin(t * 11) : 0,
-        Number(p.emote === 'Salute'),
-        p.emote === 'Dance' ? 0.16 * Math.sin(t * 8) : 0,
-      );
-      draw(player, 0, 0.37, p.emote === 'Dance' ? 0.68 * Math.sin(t * 8) : p.stride);
-      gl.uniform4f(u.motion, 0, 0, 0, 0);
+      withMoves(gl, u, p, p.time ?? 0, () => draw(player, 0, 0.37, p.stride));
     }
   };
 }

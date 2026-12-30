@@ -37,6 +37,17 @@ For the photo: on the frame after `snap` asks for one, call `capture(gl)` from `
 
 Indoor worlds use `useIndoor` (`src/lounge/IndoorControls.tsx`), which adds walking, the camera lock and zoom on top of `useWorld`: call `useIndoor(pos, tilt, { place, places })`, then render `indoor.top()`, `indoor.controls()` and `indoor.overlay`.
 
+## Moves: running, slides, emotes and dances
+
+Every full-body move lives in one file, `src/character/moves.ts`. A move is a list of joint angles over time; the shared shader (`src/lounge/worldVertex.ts`) bends the body, and skirts and capes follow the legs. Hold Shift, or push the stick all the way, to run.
+
+To add a dance:
+
+1. In `moves.ts`, write a function of time that returns `pose({ ... })` with angles in degrees, and add it to `emotes`.
+2. Add its name to `basicEmotes` in `src/world/useWorld.tsx`. Chautari has its own longer list, `gestures` in `src/lounge/life.ts`.
+
+A new world gets running by calling `gait(player, metresMoved, dt)` each frame and drawing the player inside `withMoves(...)`; its renderer needs the `body` uniform.
+
 ## Friends on the phone
 
 Four computer characters (Dolma, Gaurav, Sudikshya, Subhash) video call the player in the upper left of any world and ask for one thing: play a game, come to an indoor world, or meet at a spot in Kathmandu. Saying yes and doing it pays 500 or 1,000 coins. They are the same characters as at the game tables, so a friend who invites you sits opposite you.

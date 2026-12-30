@@ -15,7 +15,9 @@ it('runs out, back, then out again with time to react in both directions', () =>
       } else input(r, a);
     }
     step(r, 1 / 60);
-    if (frame === 3500) expect(speed(r)).toBe(5.5);
+    // 23 km/h off the line, and faster every second.
+    if (frame === 0) expect(speed(r) * 3.6).toBeCloseTo(23, 1);
+    if (frame === 60 * 30) expect(speed(r) * 3.6).toBeCloseTo(25.2, 1);
   }
   expect(r.total).toBeGreaterThanOrEqual(length * 3);
   expect(speed(r)).toBe(10);

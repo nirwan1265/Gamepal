@@ -81,10 +81,10 @@ export default function Showroom() {
     showLift(false);
   }
   const view = useRef({ angle: 0, tilt: 0.17 }),
-    axis = useRef({ x: 0, z: 0 }),
+    axis = useRef({ x: 0, z: 0, fast: false }),
     drag = useRef({ x: 0, y: 0 });
-  const move = useCallback((x: number, z: number) => {
-    axis.current = { x, z };
+  const move = useCallback((x: number, z: number, fast = false) => {
+    axis.current = { x, z, fast };
   }, []);
   const leave = useCallback(() => {
     if (router.canGoBack()) router.back();
@@ -127,7 +127,7 @@ export default function Showroom() {
     }
     function key(e: KeyboardEvent) {
       if (
-        !['KeyA', 'KeyW', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft'].includes(e.code)
+        !['KeyA', 'KeyW', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft', 'ShiftLeft', 'ShiftRight'].includes(e.code)
       )
         return;
       e.preventDefault();
@@ -144,7 +144,7 @@ export default function Showroom() {
         const down = (a: string, b: string) => Number(held.has(a) || held.has(b));
         const x = axis.current.x + down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft');
         const z = axis.current.z + down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp');
-        indoor.step(x, z, dt, 4.7, (x, z) => clear(x, z, p.level));
+        indoor.step(x, z, dt, axis.current.fast || down('ShiftLeft', 'ShiftRight') ? 6.6 : 4.7, (x, z) => clear(x, z, p.level));
         if (atLift(p.x, p.z)) {
           reset();
           p.z = 2;

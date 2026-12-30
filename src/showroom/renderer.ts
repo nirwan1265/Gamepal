@@ -188,6 +188,7 @@ export function showroom(gl: GL, look: Look) {
       'stride',
       'riding',
       'motion',
+      'body',
     ].map((k) => [k, shader.loc(k)]),
   );
   const parts: Part[] = [];

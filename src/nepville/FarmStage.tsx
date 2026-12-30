@@ -1,3 +1,4 @@
+import { gait, type Steps } from '../character/moves';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GLView, type ExpoWebGLRenderingContext as GL } from 'expo-gl';
@@ -43,7 +44,7 @@ export function FarmStage(props:Props){
   const viewport=useRef(size);viewport.current=size;
   const view=useRef(home());
   const camera=useRef(farmCamera(view.current,.24,10.6,.61));
-  const farmer=useRef({x:-30.25,z:3.8,yaw:2.28,stride:0,work:0});
+  const farmer=useRef<Point&Steps&{yaw:number;work:number}>({x:-30.25,z:3.8,yaw:2.28,stride:0,work:0});
   const time=useRef(0);
   const arriving=useRef(true);
   const keys=useRef(new Set<string>());
@@ -91,7 +92,7 @@ export function FarmStage(props:Props){
     if(!gl||!look||!focused)return;
     let scene:ReturnType<typeof farmRenderer>;
     try{scene=farmRenderer(gl,look);}catch(error){console.warn('Farm renderer unavailable',error);setFailed(true);return;}
-    let frame=0,last=0,phase=0,work=0,burst:(Point & {age:number})|undefined;
+    let frame=0,last=0,work=0,burst:(Point & {age:number})|undefined;
     const p=farmer.current,held=(a:string,b:string)=>Number(keys.current.has(a)||keys.current.has(b));
     function tick(ms:number){
       const dt=Math.min(.06,(ms-last)*.001);
@@ -143,7 +144,6 @@ export function FarmStage(props:Props){
       if(distance){
         work=0;
         p.yaw=Math.atan2(dx,dz);
-        phase+=distance*3.9;
         // Hold the overview steady when tending adjacent beds.
         if(task?.bed===undefined || v.zoom<1 || Math.hypot(p.x-v.x,p.z-v.z)>5.85){
           const blend=1-Math.exp(-dt*6);
@@ -153,7 +153,7 @@ export function FarmStage(props:Props){
       }else if(task&&target.current===task&&!paused)target.current=null;
       work=Math.max(0,work-dt);
       p.work=reduced.current?0:Math.sin(work/.55*Math.PI);
-      p.stride=distance?Math.sin(phase)*.86:0;
+      gait(p,distance,dt);
       if(!paused&&!reduced.current)time.current+=dt;
       const expanded=data.beds.length>12;
       const scale=(expanded?14:10.7)*v.zoom;

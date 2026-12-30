@@ -23,7 +23,6 @@ uniform float surface,showTime,frontage;
 uniform vec4 skating;
 uniform vec4 skateGrab, skateFeet;
 uniform vec3 skateStunt;
-uniform vec2 dashPose;
 varying float verticalFace, windowGlass;
 #endif
 #ifdef FARM
@@ -31,6 +30,9 @@ uniform float breeze, shadowPlane, tending, emerging;
 #endif
 uniform vec3 riding; // rider mode (1 cycle, 2 motor), wheel angle and crank angle
 uniform vec4 motion; // palms, wave, salute, dance
+// A pose from character/moves.ts, left then right: thighs and knees; arms and elbows; legs and
+// arms outward; lean, twist, roll and how much of the pose to use; toes, head and hip drop.
+uniform vec4 body[5];
 uniform vec3 sportPose; // football kick, forearm pass, paddle swing
 uniform float orbit, tilt;
 uniform vec2 grade;
@@ -40,6 +42,7 @@ varying vec3 world;
 varying vec3 col;
 varying float distanceFog;
 mat2 rotate(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
+float pick(vec2 pair,float side){return side>0.?pair.x:pair.y;}
 #ifdef BAR_GUESTS
 void barPose(inout vec3 p, inout vec3 n);
 #endif
@@ -48,6 +51,7 @@ void clubPose(inout vec3 p, inout vec3 n);
 #endif
 void main(){
  vec3 p=pos,n=normal;
+ float posed=body[3].w;
 #ifdef SOLTINI
  // Vary the shop bay width without stretching the floor height or street goods vertically.
  if(frontage>0.)p.x*=frontage;
@@ -124,6 +128,15 @@ void main(){
    if(tablePose.x>1.5 && arm)bend=-.19;
    if(arm && sportPose.y>0.)bend-=.32*sportPose.y;
    if(arm && side>0. && sportPose.z>0.)bend-=.72*sportPose.z;
+   if(posed>0.){
+     float fold=arm?-pick(body[1].zw,side):pick(body[0].zw,side);
+     bend=mix(bend,fold*(1.-smoothstep(knee-.15,knee+.13,p.y)),posed);
+     if(!arm){
+       float toes=-posed*pick(body[4].xy,side)*(1.-smoothstep(.16,.42,p.y));
+       p.yz=rotate(toes)*(p.yz-vec2(.24,0.))+vec2(.24,0.);
+       n.yz=rotate(toes)*n.yz;
+     }
+   }
    p.yz=rotate(bend)*(p.yz-vec2(knee,0.))+vec2(knee,0.);
    float swing=(arm?.46:-.61)*side*stride;
    if(tablePose.x>.5 && (arm || tablePose.x<2.5)){
@@ -132,8 +145,15 @@ void main(){
    if(tablePose.x>1.5 && arm)swing=-.24-.16*tablePose.z;
    if(!arm && side>0.)swing-=.97*sportPose.x;
    if(arm)swing-=1.23*sportPose.y+(side>0.?.88*sportPose.z:0.);
+   if(posed>0.)swing=mix(swing,-pick(arm?body[1].xy:body[0].xy,side),posed);
    p.yz=rotate(swing)*(p.yz-vec2(hip,0.))+vec2(hip,0.);
    n.yz=rotate(swing+bend)*n.yz;
+   if(posed>0.){
+     float spread=posed*side*pick(arm?body[2].zw:body[2].xy,side);
+     vec2 root=vec2(joint-side*(arm?3.:1.),hip);
+     p.xy=rotate(spread)*(p.xy-root)+root;
+     n.xy=rotate(spread)*n.xy;
+   }
    if(arm){
      float grip=clamp((hip-pos.y)/1.48,0.,1.);
      if(motion.x>0.){
@@ -290,18 +310,37 @@ void main(){
    p.y+=pivot;
  }
 #endif
-#ifdef SOLTINI
- if(dashPose.x+dashPose.y>0.){
-   bool leg=abs(joint)>0. && abs(joint)<3.;
-   float lean=leg ? -1.46*dashPose.x-.79*dashPose.y : -1.05*dashPose.x+.18*dashPose.y;
-   if(leg){
-     float tuck=1.28*dashPose.y*(1.-smoothstep(.80,1.06,p.y));
-     p.yz=rotate(tuck)*(p.yz-vec2(.95,0.))+vec2(.95,0.);
+ // The rest of a pose: nod, lean and twist above the hips, then lower and roll everyone.
+ if(posed>0. && joint<20.){
+   if(joint==0. || abs(joint)>3.){
+     if(joint==10.){
+       float nod=posed*body[4].z;
+       p.yz=rotate(nod)*(p.yz-vec2(3.15,0.))+vec2(3.15,0.);
+       n.yz=rotate(nod)*n.yz;
+     }
+     float lean=posed*body[3].x,twist=posed*body[3].y;
+     if(joint==0. && p.y<1.65){
+       // Skirts, coat tails and capes swing with the legs: the front follows the leading
+       // thigh, the back opens for the trailing leg and its raised heel.
+       float loose=1.-smoothstep(1.15,1.65,p.y);
+       float front=max(body[0].x,body[0].y);
+       float back=min(body[0].x-.36*body[0].z,body[0].y-.36*body[0].w);
+       float swing=-posed*loose*mix(back,front,smoothstep(-.42,.42,p.z));
+       p.yz=rotate(swing)*(p.yz-vec2(1.65,0.))+vec2(1.65,0.);
+       n.yz=rotate(swing)*n.yz;
+       lean*=1.-loose;twist*=1.-loose;
+     }
+     p.yz=rotate(lean)*(p.yz-vec2(1.65,0.))+vec2(1.65,0.);
+     n.yz=rotate(lean)*n.yz;
+     if(joint!=10.){
+       p.xz=rotate(twist)*p.xz;
+       n.xz=rotate(twist)*n.xz;
+     }
    }
-   p.yz=rotate(lean)*(p.yz-vec2(1.65,0.))+vec2(1.65-1.19*dashPose.x,0.);
-   n.yz=rotate(lean)*n.yz;
+   float roll=posed*body[3].z;
+   p.xy=rotate(-roll)*(p.xy-vec2(0.,1.65))+vec2(0.,1.65-posed*body[4].w);
+   n.xy=rotate(-roll)*n.xy;
  }
-#endif
  p.xy=rotate(motion.w)*p.xy;
  p.xz=rotate(-yaw)*p.xz; n.xz=rotate(-yaw)*n.xz;
  world=p*sizing+origin;

@@ -114,6 +114,7 @@ import {
 import { dashMonkey, dashReturn } from '@/src/kathmandu/playSigns';
 import { cityRenderer } from '@/src/kathmandu/render';
 import { dashCamera } from '@/src/kathmandu/renderDash';
+import { gait } from '@/src/character/moves';
 import type { Errand } from '@/src/phone/friends';
 import { useFriends } from '@/src/phone/FriendsProvider';
 import { meetupAt, metUp, type Meetup } from '@/src/phone/meetups';
@@ -615,7 +616,6 @@ export default function Kathmandu() {
       touching = allWheels.map(() => false);
     let distance = 0,
       time = 0,
-      phase = 0,
       pace = 0,
       last = 0,
       spinningUntil = 0;
@@ -712,7 +712,7 @@ export default function Kathmandu() {
         runStep(race, dt);
         const pos = runRoute(race.d, race.dir, race.offset);
         const cam = dashCamera(race);
-        scene.draw(cam, { ...p, ...pos, race, deck: false, stride: Math.sin(race.total * 3) }, angles, time, lighting.current);
+        scene.draw(cam, { ...p, ...pos, race, deck: false, stride: 0 }, angles, time, lighting.current);
         frame = requestAnimationFrame(tick);
         return;
       }
@@ -945,10 +945,9 @@ export default function Kathmandu() {
         if (!following && (!goal || path.current.length)) p.yaw = Math.atan2(dx, dz);
         if (model) p.travel += moved;
         else distance += moved;
-        phase += moved * 3.62;
         if (spinNearby(p, speeds, touching)) spinningUntil = time + 1.2;
       } else if (goal && dt > 0 && path.current[0] === goal) stop();
-      p.stride = moved ? Math.sin(phase) * 0.83 : 0;
+      gait(p, model ? 0 : moved, dt);
       speeds.forEach((speed, i) => {
         angles[i] -= speed * dt;
         speeds[i] = Math.max(0, speed - 4.6 * dt);

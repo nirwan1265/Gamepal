@@ -1,3 +1,4 @@
+import { fallenPose, jumpPose, mix, runPose, setPose, slidePose } from '../character/moves';
 import { dashProp } from './dashProps';
 import { type Runner,lanes,actions,scenes } from '../games/run/engine';
 import { route,length as dashLength } from '../games/run/route';
@@ -9,12 +10,15 @@ const ease = (t: number) => {
   return k * k * (3 - 2 * k);
 };
 
+/** Turns of the step cycle per metre: longer steps than running about town, so fast legs stay readable. */
+const stepTurn = (2 * Math.PI) / 3.1;
+
 /** Kathmandu Dash: lane dividers, the next and last obstacle, the runner and the angry monkey. */
 export function dashRenderer({ gl, u, draw, upload, cast: { locals, player }, kit: { monkey } }: Scene) {
   const props = new Map<string, Part>();
   return (p: Player, y: number, time: number) => {
     const r = p.race!;
-    const prop = (kind: Runner['kind'] | 'stripe' | 'pole') => {
+    const prop = (kind: Runner['kind'] | 'stripe' | 'pole' | 'dust') => {
       if (!props.has(kind)) props.set(kind, upload(dashProp(kind)));
       return props.get(kind)!;
     };
@@ -60,13 +64,25 @@ export function dashRenderer({ gl, u, draw, upload, cast: { locals, player }, ki
     const caught = r.phase === 'caught' || r.phase === 'over';
     const s = r.scene;
     // Caught: knocked onto your back. Chasing: frozen, looking back at the monkey, then away you go.
-    const slide = caught ? Math.min(1, s * 3) : Math.min(1, 9*r.slide, 9*(1-r.slide));
+    const slide = caught ? 0 : Math.min(ease(5 * r.slide), ease(9 * (1 - r.slide)));
+    const fall = caught ? Math.min(1, s * 3) : 0;
     const lift = caught ? 0 : Math.max(4*r.jump*(1-r.jump), r.drop);
     const lookBack = r.phase === 'chase' ? 1 - ease((s - scenes.startRunning + 0.35) / 0.35) : 0;
-    const stride = caught || (r.phase === 'chase' && s < scenes.startRunning) ? 0 : p.stride;
-    gl.uniform2f(u.dashPose, slide, lift);
-    draw(player,p.x,y+.02+lift*1.19-(caught?.2*slide:0),p.z,.36,p.yaw+Math.PI*lookBack,stride*(1-slide)*(1-lift));
-    gl.uniform2f(u.dashPose,0,0);
+    const waiting = r.phase === 'chase' && s < scenes.startRunning;
+    let body = runPose(r.stepped * stepTurn);
+    if (r.jump) body = mix(body, jumpPose(1 - r.jump), Math.min(1, lift * 2.4));
+    if (slide) body = mix(body, slidePose(time * 34), slide);
+    if (caught) body = mix(body, fallenPose, fall);
+    if (!waiting) setPose(gl, u, body, r.phase === 'chase' ? ease((s - scenes.startRunning) * 4) : 1);
+    draw(player, p.x, y + 0.02 + lift * 1.19 - 0.2 * fall, p.z, 0.36, p.yaw + Math.PI * lookBack);
+    setPose(gl, u);
+    // Dust kicked up behind the slide.
+    if (slide > 0.4)
+      for (let k = 0; k < 12; k++) {
+        const age = (time * 2.6 + k / 12) % 1;
+        const puff = route(r.d + r.dir * (0.3 - age * 1.1), r.dir, r.offset + 0.26 * Math.sin(k * 2.4) * (0.6 + age));
+        draw(prop('dust'), puff.x, ground(puff.z, puff.x) + 0.04 + age * 0.16, puff.z, slide * 0.075 * Math.sin(Math.PI * age), k);
+      }
 
     // The monkey: charging from the steps, bounding behind you, then the victory climb.
     const bound = Math.abs(Math.sin(time * 10)) * 0.26;

@@ -139,6 +139,7 @@ export function casinoRenderer(gl: GL, look: Look, seed: number) {
       'stride',
       'riding',
       'motion',
+      'body',
       'yaw',
       'tablePose',
       'camera',

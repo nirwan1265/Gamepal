@@ -57,10 +57,10 @@ export function StoreScreen({ store }: { store: Store }) {
   const paused = useRef(false);
   paused.current = indoor.busy;
   const view = useRef({ angle: 0, tilt: 0.2 }),
-    axis = useRef({ x: 0, z: 0 }),
+    axis = useRef({ x: 0, z: 0, fast: false }),
     drag = useRef({ x: 0, y: 0 });
-  const move = useCallback((x: number, z: number) => {
-    axis.current = { x, z };
+  const move = useCallback((x: number, z: number, fast = false) => {
+    axis.current = { x, z, fast };
   }, []);
   const leave = useCallback(() => {
     if (router.canGoBack()) router.back();
@@ -138,7 +138,7 @@ export function StoreScreen({ store }: { store: Store }) {
       move(0, 0);
     }
     function key(e: KeyboardEvent) {
-      if (!['KeyA', 'KeyW', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft'].includes(e.code)) return;
+      if (!['KeyA', 'KeyW', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft', 'ShiftLeft', 'ShiftRight'].includes(e.code)) return;
       e.preventDefault();
       if (e.type === 'keydown') held.add(e.code);
       else held.delete(e.code);
@@ -154,7 +154,7 @@ export function StoreScreen({ store }: { store: Store }) {
         const down = (a: string, b: string) => Number(held.has(a) || held.has(b));
         const x = axis.current.x + down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft');
         const z = axis.current.z + down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp');
-        indoor.step(x, z, dt, 4.2, clear);
+        indoor.step(x, z, dt, axis.current.fast || down('ShiftLeft', 'ShiftRight') ? 6.6 : 4.2, clear);
         const next = nearest(p.x, p.z);
         if (next !== nearestShown) {
           nearestShown = next;

@@ -145,7 +145,7 @@ export function pahiran(gl: GL, look: Look, store: Store) {
     shader.attr('joint', 1, 11, 10),
   ];
   const u = Object.fromEntries(
-    ['aspect', 'camera', 'walker', 'mode', 'style', 'glint', 'mirror', 'lens', 'orbit', 'tilt', 'origin', 'yaw', 'sizing', 'stride', 'riding', 'motion'].map(
+    ['aspect', 'camera', 'walker', 'mode', 'style', 'glint', 'mirror', 'lens', 'orbit', 'tilt', 'origin', 'yaw', 'sizing', 'stride', 'riding', 'motion', 'body'].map(
       (k) => [k, shader.loc(k)],
     ),
   );

@@ -1,12 +1,13 @@
 import { villageMesh } from '../lounge/mesh';
 import type { Runner } from '../games/run/engine';
-export function dashProp(kind: Runner['kind'] | 'stripe' | 'pole') {
+export function dashProp(kind: Runner['kind'] | 'stripe' | 'pole' | 'dust') {
   const { box, crown, branch, vertices } = villageMesh(true);
   const gold = '#ffbe54',
     red = '#c53532',
     dark = '#342136',
     cream = '#fff4bf';
   if (kind === 'pole') box(0, 0, 0, 2, 0.065, 0.08, '#9c5231');
+  else if (kind === 'dust') crown(0, 0, 0, 1, '#a39b92');
   else if (kind === 'stripe') {
     box(0, 0, 0, 0.075, 0.012, 0.86, gold);
     box(0, 0, 0.58, 0.075, 0.013, 0.13, cream);

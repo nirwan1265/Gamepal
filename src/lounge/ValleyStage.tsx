@@ -1,3 +1,4 @@
+import { gait, type Steps } from '../character/moves';
 import { runnerAt, type Race } from './gallop';
 import { StreetContact } from '../games/streetContact';
 import { medicAt, staff } from './healthCentre';
@@ -124,7 +125,8 @@ export function ValleyStage(props:Props){
     let wheelTravel=0,pace=0;
     const villageContact=new StreetContact();
     let traffic=initialTraffic,hornUntil=0;
-    let last=0,clock=0,phase=0,nextLabels=0,lastImpact=-5,contact=false,frame=0;
+    const walker:Steps={stride:0};
+    let last=0,clock=0,nextLabels=0,lastImpact=-5,contact=false,frame=0;
     let leaves:(Leaf & {vx:number;vz:number;age:number})[]=[];
     function draw(now:number){
       const elapsed=last?Math.min(.25,(now-last)/1000):0;
@@ -270,7 +272,7 @@ export function ValleyStage(props:Props){
       }
       contact=runner.bumped;
       if(target && (dx||dz) && !moved)destination.current=null;
-      p.x=runner.x;p.z=runner.z;phase+=moved*(fast?3.65:4.65);
+      p.x=runner.x;p.z=runner.z;gait(walker,bike||c.horse?0:moved,dt);
       const ground=floorHeight(p.x,p.z);
       const cam=camera.current, blend=1-Math.exp(-6*dt);
       if(lock.enabled.current && !lock.dragging.current && !gesture && !c.paused) follow(cam,p.yaw,dt);
@@ -286,7 +288,7 @@ export function ValleyStage(props:Props){
       cam.tilt+=(pitch-.27*vista-cam.tilt)*blend;
       const desired=ground+1.05+reach*(.405-.253*vista);
       cam.y+=(Math.max(desired,floorHeight(cam.x,cam.z)+1)-cam.y)*blend;
-      const figures:Figure[]=[{name:'You',...p,y:ground,bike,horse:c.horse?'horse':undefined,travel:c.horse && !moved?0:wheelTravel,stride:bike||c.horse?0:moved>.0001?Math.sin(phase)*(fast?1.14:.68):0,host:c.host==='You'}];
+      const figures:Figure[]=[{name:'You',...p,y:ground,bike,horse:c.horse?'horse':undefined,travel:c.horse && !moved?0:wheelTravel,stride:walker.stride,phase:walker.phase,run:bike||c.horse?0:walker.run,host:c.host==='You'}];
       c.guests.forEach((name,i)=>{
         const step=walkers[i+1], moving=Math.hypot(step.vx,step.vz)>.18;
         npcs.set(name,{x:step.x,z:step.z});
@@ -305,7 +307,6 @@ export function ValleyStage(props:Props){
       if(gesture==='Sit')actor.y+=.025;
       if(gesture==='Picnic')actor.y+=.065;
 
-      if(gesture==='Dance')actor.stride=.52*Math.sin(clock*7);
       if(gesture==='Laugh')actor.y+=.06*Math.abs(Math.sin(clock*12));
       if(gesture==='Group selfie'){
         // Pose the group for a single photograph without moving the guest simulation.

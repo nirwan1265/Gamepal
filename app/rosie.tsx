@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stick } from '@/src/components/sports/Stick';
+import { gait, type Steps } from '@/src/character/moves';
 import { useJoystick } from '@/src/hooks/useJoystick';
 import { useSaveStore } from '@/src/account/AccountProvider';
 import { characterKey, readLook, type Look } from '@/src/character/catalog';
@@ -53,11 +54,12 @@ export default function Rosie() {
     [near, setNear] = useState<Station>(),
     [menu, setMenu] = useState(false);
   const pos = useRef({ ...entrance }),
-    axis = useRef({ x: 0, z: 0 }),
+    axis = useRef({ x: 0, z: 0, fast: false }),
     start = useRef({ x: 0, y: 0, angle: 0, tilt: 0 });
   const facing = useRef(Math.PI);
-  const move = useCallback((x: number, z: number) => {
-    axis.current = { x, z };
+  const steps = useRef<Steps>({ stride: 0 });
+  const move = useCallback((x: number, z: number, fast = false) => {
+    axis.current = { x, z, fast };
   }, []);
   const play = (t: Station) =>
     t.game === 'darts'
@@ -84,8 +86,7 @@ export default function Rosie() {
       keys = new Set<string>();
     let last = 0,
       frame = 0,
-      drawn = -Infinity,
-      travel = 0;
+      drawn = -Infinity;
     let active = nearStation(p.x, p.z);
     let byDoor = atDoor(p.x, p.z);
     const down = (e: KeyboardEvent) => {
@@ -103,7 +104,7 @@ export default function Rosie() {
       p.angle += dt * 1.85 * (key('arrowleft') - key('arrowright'));
       const a = axis.current.x + key('d') - key('a'),
         b = axis.current.z + key('s') - key('w') + key('arrowdown') - key('arrowup');
-      const speed = (dt * 4.45) / Math.max(1, Math.hypot(a, b)),
+      const speed = (dt * (axis.current.fast || keys.has('shift') ? 6.6 : 4.45)) / Math.max(1, Math.hypot(a, b)),
         c = Math.cos(p.angle),
         s = Math.sin(p.angle);
       const x = p.x + speed * (a * c + b * s),
@@ -127,12 +128,12 @@ export default function Rosie() {
         setExit(byDoor);
       }
       const distance = Math.hypot(p.x - oldX, p.z - oldZ);
+      gait(steps.current, distance, dt);
       if (distance > 0) {
-        travel += distance;
         facing.current = Math.atan2(p.x - oldX, p.z - oldZ);
       }
       if (distance || ms - drawn >= 1000 / 30) {
-        scene.draw(p, ms / 1000, facing.current, distance ? Math.sin(5 * travel) : 0);
+        scene.draw(p, ms / 1000, facing.current, steps.current);
         drawn = ms;
       }
       frame = requestAnimationFrame(tick);

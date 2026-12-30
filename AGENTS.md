@@ -45,6 +45,7 @@ Guest profiles are device-local. The loopback-only Firebase account and Chess pi
 | Pahiran, Gamepal Clothing and Jewellery shops, special outfits, jewellery | | [PAHIRAN](docs/PAHIRAN.md) |
 | Shared world controls (top bar, phone, dock), adding a world | | [WORLDS](docs/WORLDS.md) |
 | Kathmandu, Dash, skate park, Soltini | | [KATHMANDU_HANDOFF](docs/KATHMANDU_HANDOFF.md), [MAPS](docs/MAPS.md) |
+| Running, slides, emotes, dances (`src/character/moves.ts`) | | [WORLDS](docs/WORLDS.md#moves-running-slides-emotes-and-dances) |
 | Adding a Kathmandu place | | [Add a new place](docs/KATHMANDU_HANDOFF.md#add-a-new-place) |
 | Rosie snooker, pool, darts | | [ROSIE](docs/ROSIE.md) |
 | Art assets | | [VISUAL_ASSETS](docs/VISUAL_ASSETS.md), [NEPVILLE_ART](docs/NEPVILLE_ART.md) |
@@ -62,6 +63,11 @@ Each ruleset doc ends with "Agent notes": code locations and owner decisions tha
 
 Add one newest-first entry per substantial session: ISO timestamp, what changed, verification, open decisions, next action. Keep only the three newest here and move older entries to the top of [docs/AGENT_HISTORY.md](docs/AGENT_HISTORY.md).
 
+### 2026-12-30T06:20:00-05:00 — Claude
+
+- All full-body moves now live in `src/character/moves.ts`: a new run (from the owner's six-frame drawing), the baseball slide, jump, fall and every emote; future dances go there too. Shift or a full stick runs in every world, now including the showroom, shops and Rosie. Kathmandu Dash starts at 23 km/h and rises to 36 km/h over three minutes (`kathmandu-dash-v2`). See [WORLDS](docs/WORLDS.md#moves-running-slides-emotes-and-dances).
+- Typecheck, all 1,071 tests and web export passed. In Chrome: ran with Shift in Chautari, Kathmandu, the showroom, Pahiran, Soltini, Rosie and Nepville, and played Dash through a slide, a jump and being caught, with no page errors. Dash's later, faster minutes were not played. Next: playtest Dash speed and frame rate on a phone.
+
 ### 2026-12-29T22:40:00-05:00 — Claude
 
 - Phone step 2: four computer friends video call the player in every world and ask to play a game, visit a place or meet in Kathmandu, for 500 or 1,000 coins. New Friends app, missed-call badge, do not disturb, and the friend waits at the meeting spot under a gold pin. See [WORLDS](docs/WORLDS.md#friends-on-the-phone). The phone's Taxi now works from every world, including Chautari, and opens Kathmandu at the chosen stop. Group calls and real player calls are on hold until after publishing (owner decision).
@@ -71,8 +77,3 @@ Add one newest-first entry per substantial session: ISO timestamp, what changed,
 
 - Rebuilt Mahankal temple from the owner's photos with a walk-in courtyard, added the army gate and parade ground, and joined Kanti Path to Jamal by a long tree-lined bend. Traffic is now two-way from New Road through Jamal to Mayalu, at the owner's request. New Road and Kanti Path gained the city's surface textures, shadows and night light. Places and a taxi stop added. See [Kathmandu handoff](docs/KATHMANDU_HANDOFF.md).
 - Typecheck, all 1,059 tests and web export passed. There is no lint script or ESLint config in the repo, so lint was not run. In Chrome: viewed and walked at the temple, army gate and bend, with no page errors. Next: playtest frame rate on a phone.
-
-### 2026-12-29T21:30:00-05:00 — Claude
-
-- Past the New Road Gate, the gate road meets Kanti Path at a T, built from the owner's photos: turning left, a divided road with a planted divider and palms, the red lane of waiting tempos, microvans and taxis, the army hospital (arched-grille wall, colonnaded block, salmon and glass tower), the microvan park, the puja shop row and Mahankal temple with its red gate, golden lions, three-roofed pagoda and prayer flags, opposite an island with a big tree. Traffic keeps left, including moving tempos and microvans; the right-hand end is drawn but closed. Places and taxi stops added; the old one-way stub is gone. See [Kathmandu handoff](docs/KATHMANDU_HANDOFF.md). The owner will refine the New Road Gate's details.
-- Typecheck, lint, 1,052 tests and web export passed. In Chrome: viewed the gate road, junction, hospital and temple, with no page errors. Next: bend Kanti Path toward Jamal (notes in the handoff) and playtest frame rate on a phone.

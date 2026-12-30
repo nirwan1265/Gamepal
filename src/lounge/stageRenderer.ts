@@ -1,3 +1,4 @@
+import { emotes, runPose, setPose } from '../character/moves';
 import { vertex } from './worldVertex';
 import { picnicMesh } from './highlandMesh';
 import {staff, roundsAt} from './healthCentre';
@@ -27,7 +28,7 @@ import { movingPiece, surfaceHeight } from './tabletop';
 import { babaName, babaSeat, floorHeight, project, pitch } from './terrain';
 
 type Position = {x:number;y:number;z:number};
-export type Figure = Position & {name:string; yaw:number; stride:number; host:boolean;stance?:LaneActor;horse?:Breed;lift?:number;bike?:Vehicle;travel?:number;gesture?:Gesture};
+export type Figure = Position & {name:string; yaw:number; stride:number; host:boolean;stance?:LaneActor;horse?:Breed;lift?:number;bike?:Vehicle;travel?:number;gesture?:Gesture;phase?:number;run?:number};
 export type Leaf = Position & {angle:number;scale:number};
 const fragment=`precision mediump float;
 varying vec3 world;
@@ -111,7 +112,7 @@ function soleOffset(stride: number) {
 export function stageRenderer(gl:GL, spectators:Look[]) {
   const shader=program(gl,'#define VILLAGE\n'+vertex,fragment);
   const bind=[shader.attr('pos',3,11,0),shader.attr('normal',3,11,3),shader.attr('pigment',3,11,6),shader.attr('joint',1,11,10)];
-  const uniform=Object.fromEntries(['rigidGrade','grazing','grade','riding','tilt','orbit','sky','motion','sportPose','tablePose','surfaceDetail','camera','origin','aspect','sizing','yaw','stride','material'].map(key=>[key,shader.loc(key)]));
+  const uniform=Object.fromEntries(['rigidGrade','grazing','grade','riding','tilt','orbit','sky','motion','body','sportPose','tablePose','surfaceDetail','camera','origin','aspect','sizing','yaw','stride','material'].map(key=>[key,shader.loc(key)]));
   function upload(data:Float32Array){
     const buffer=gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
@@ -125,14 +126,13 @@ export function stageRenderer(gl:GL, spectators:Look[]) {
   const bus=upload(busMesh()),moving=upload(new Float32Array());
   const animals=animalState();
   let previous=-1;
+  // Standing emotes and running are in character/moves.ts; sitting is set up here.
   function gesture(name:Gesture|undefined,t:number){
-    const beat=Math.sin(t*7);
-    const palms=name==='Namaste'?1:name==='Clap'?.76+.24*beat:0;
-    const wave=name==='Wave'||name==='Group selfie'?2.38+.31*beat:0;
-    const dance=name==='Dance'?.16*beat:name==='Laugh'?.058*Math.sin(t*14):0;
-    gl.uniform4f(uniform.motion,palms,wave,name==='Salute'?1:0,dance);
+    const move=name && emotes[name]?.(t);
+    setPose(gl,uniform,move?move.pose:undefined);
+    gl.uniform4f(uniform.motion,move?move.palms??0:0,0,move?move.salute??0:0,0);
     const sit=name==='Picnic'||name==='Sit'||name==='Tea'||name==='Swing';
-    gl.uniform4f(uniform.tablePose,sit?1:0,sit?1:0,name==='Tea'?.56:0,name==='Dance'?.55+.35*Math.cos(t*7):0);
+    gl.uniform4f(uniform.tablePose,sit?1:0,sit?1:0,name==='Tea'?.56:0,0);
     return sit?-.18:0;
   }
   function disk(leaf:boolean,cycle=false){
@@ -340,7 +340,9 @@ export function stageRenderer(gl:GL, spectators:Look[]) {
           gl.drawArrays(gl.TRIANGLES,0,bike.count);
           gl.uniform3f(uniform.riding,vehicles[p.bike].motor?2:1,0,distance/.89);
         }
-        mesh(model.buffer);place({...p,y:p.y+(p.horse?.84+(p.lift??0):p.bike?.246:seated?-.52:pose+soleOffset(p.stride))},.36,p.yaw,p.stride,0,true);
+        const running=p.run??0;
+        if(running)setPose(gl,uniform,runPose(p.phase??0),running);
+        mesh(model.buffer);place({...p,y:p.y+(p.horse?.84+(p.lift??0):p.bike?.246:seated?-.52:pose+soleOffset(p.stride)*(1-running))},.36,p.yaw,p.stride,0,true);
 
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,model.elements);gl.drawElements(gl.TRIANGLES,model.count,gl.UNSIGNED_SHORT,0);
         if(p.bike||p.horse)gl.uniform3f(uniform.riding,0,0,0);

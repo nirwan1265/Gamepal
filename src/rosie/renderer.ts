@@ -1,6 +1,7 @@
 import { barPose, barGlass, barBeat } from '../lounge/barGuests';
 import type { ExpoWebGLRenderingContext as GL } from 'expo-gl';
 import { athlete, program } from '../components/sports/athletes';
+import { withMoves, type Steps } from '../character/moves';
 import { vertex } from '../lounge/worldVertex';
 import { hall, roomProps, restingCue } from './mesh';
 import { clubCast, clubPose } from './cast';
@@ -140,7 +141,8 @@ export function roomRenderer(gl: GL, look = readLook(null)) {
     yaw = loc('yaw'),
     stride = loc('stride'),
     pose = loc('tablePose'),
-    walker = loc('walker');
+    walker = loc('walker'),
+    moves = { body: loc('body'), motion: loc('motion') };
   const camera = loc('camera'),
     orbit = loc('orbit'),
     tilt = loc('tilt'),
@@ -171,7 +173,7 @@ export function roomRenderer(gl: GL, look = readLook(null)) {
     } else gl.drawArrays(gl.TRIANGLES, 0, part.count);
   }
   return {
-    draw(p: typeof entrance, time = 0, facing = p.angle + Math.PI, step = 0) {
+    draw(p: typeof entrance, time = 0, facing = p.angle + Math.PI, steps: Steps = { stride: 0 }) {
       gl.useProgram(shader.pr);
       gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
       gl.enable(gl.DEPTH_TEST);
@@ -261,7 +263,9 @@ export function roomRenderer(gl: GL, look = readLook(null)) {
         );
         for (const u of [-4.4, -2.6, 2.6, 4.4]) paint(glass, u, 1.285, -30);
       }
-      paint(cast.player, p.x, 0, p.z, facing, 0.36, step);
+      withMoves(gl, moves, steps, time, () =>
+        paint(cast.player, p.x, 0, p.z, facing, 0.36, steps.stride),
+      );
       gl.endFrameEXP?.();
     },
     dispose() {

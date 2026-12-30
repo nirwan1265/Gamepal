@@ -1,6 +1,7 @@
 import { length, narrow, route } from './route';
 
-export const rules = { id: 'kathmandu-dash-v1', warmup: 60, ramp: 180, start: 5.5, top: 10 };
+/** Speeds in metres a second: 23 km/h at the start, rising all the way to 36 km/h. */
+export const rules = { id: 'kathmandu-dash-v2', ramp: 180, start: 23 / 3.6, top: 10 };
 /** Story beats: the angry monkey chases you off the steps, and claims victory when it catches you. */
 export const scenes = { chase: 3, caught: 3.8, startRunning: 1.25 };
 export const lanes = (d: number) => (d >= narrow ? [-0.5, 0.5] : [-1, 0, 1]);
@@ -36,6 +37,8 @@ export function runner(seed: number) {
     d: 0,
     dir: 1,
     total: 0,
+    // Metres run including the chase, for the running steps.
+    stepped: 0,
     lane: 0,
     offset: 0,
     jump: 0,
@@ -55,7 +58,7 @@ function random(r: Runner) {
   r.seed = (Math.imul(r.seed, 1664525) + 1013904223) >>> 0;
   return r.seed / 4294967296;
 }
-export const progress = (r: Runner) => Math.max(0, Math.min(1, (r.elapsed - rules.warmup) / rules.ramp));
+export const progress = (r: Runner) => Math.max(0, Math.min(1, r.elapsed / rules.ramp));
 export const speed = (r: Runner) => rules.start + (rules.top - rules.start) * progress(r);
 export const remaining = (r: Runner) => (r.at - r.d) * r.dir;
 export function input(r: Runner, key: Input) {
@@ -99,6 +102,7 @@ export function step(r: Runner, dt: number) {
     r.scene += dt;
     const go = Math.max(0, Math.min(1, (r.scene - scenes.startRunning) / (scenes.chase - scenes.startRunning)));
     r.d += rules.start * go * dt * r.dir;
+    r.stepped += rules.start * go * dt;
     if (r.scene >= scenes.chase) {
       r.phase = 'playing';
       r.scene = 0;
@@ -114,6 +118,7 @@ export function step(r: Runner, dt: number) {
   r.elapsed += dt;
   const travel = speed(r) * dt;
   r.total += travel;
+  r.stepped += travel;
   r.d += travel * r.dir;
   if (r.d >= length || r.d <= 0) {
     r.passed = null;
