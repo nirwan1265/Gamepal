@@ -1,4 +1,5 @@
-import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useWayBack } from '@/src/world/wayBack';
+import { useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,8 +28,7 @@ type Motion = { flight: Flight; elapsed: number };
 const colors = ['#ffca64', '#64dbe9', '#ff668a', '#ad91ff'];
 
 export default function Darts() {
-  const router = useRouter(),
-    focused = useIsFocused(),
+  const focused = useIsFocused(),
     { cue } = useGameFeedback();
   const { board } = useLocalSearchParams<{ board: string }>();
   const number = /^[1-6]$/.test(board) ? board : '1';
@@ -53,7 +53,7 @@ export default function Darts() {
   const statsNow = darts[kit],
     current = rules[mode];
   const name = (i: number) => (seats === 1 ? (i === 0 ? 'You' : 'Computer') : 'Player ' + (i + 1));
-  const leave = () => (router.canGoBack() ? router.back() : router.replace('/rosie'));
+  const { goBack: leave, place } = useWayBack('/rosie', 'Rosie');
   const portrait = size.w < size.h * 1.15;
   const compact = size.h < 475 || size.w < 800;
   const side = portrait ? 0 : Math.max(123, Math.min(262, size.w * 0.226));
@@ -327,7 +327,7 @@ export default function Darts() {
                   </Text>
                 </ScrollView>
                 <View style={[ui.row, { padding: 8, borderTopWidth: 1, borderColor: '#59412e' }]}>
-                  <Button title="‹ Club" onPress={leave} />
+                  <Button title={`‹ ${place}`} onPress={leave} />
                   <Button title="Play darts" active onPress={start} />
                 </View>
               </View>
@@ -442,7 +442,7 @@ export default function Darts() {
               </Text>
             ))}
             <View style={ui.row}>
-              <Button title="Club" onPress={leave} />
+              <Button title={`Back to ${place}`} onPress={leave} />
               <Button title="Change setup" onPress={() => act('setup')} />
               <Button title="Replay" active onPress={start} />
             </View>

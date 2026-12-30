@@ -1,4 +1,5 @@
-import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useWayBack } from '@/src/world/wayBack';
+import { useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -77,8 +78,7 @@ export default function CueGame() {
   const game = query === 'snooker' ? 'snooker' : 'pool';
   const title = rules[game].label,
     number = /^[1-5]$/.test(table ?? '') ? table : 1;
-  const router = useRouter(),
-    focused = useIsFocused(),
+  const focused = useIsFocused(),
     { cue } = useGameFeedback();
   const [size, resize] = useState({ w: 740, h: 360 });
   const [f, setFrame] = useState(() => rack(game)),
@@ -111,7 +111,7 @@ export default function CueGame() {
   }, [enabled, placing]);
   const active = focused && !menu && !ended;
   const name = (n: number) => (solo ? (n ? 'Computer' : 'You') : 'Player ' + (n + 1));
-  const leave = () => (router.canGoBack() ? router.back() : router.replace('/rosie'));
+  const { goBack: leave } = useWayBack('/rosie', 'Rosie');
   function reset(next?: Menu) {
     const start = rack(game);
     shot.current = undefined;

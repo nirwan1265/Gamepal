@@ -4,6 +4,7 @@ import { AccessibilityInfo, Animated, Easing, Pressable, ScrollView, StyleSheet,
 import { CardBackArt } from './CardBackArt';
 import { celebrations } from '../character/tableCast';
 import { useAvatars } from './AvatarProfile';
+import { useWayBack } from '../world/wayBack';
 import { TableSeatAvatar } from './TableSeatAvatar';
 
 const stars = Array.from({ length: 12 }, (_, index) => {
@@ -24,8 +25,10 @@ export function TableShowdown({ children, label = 'Showdown' }: { children: Reac
   </View>;
 }
 
-export function TableResult({ children, pickup, summary, winnerHand, winnerSeat, castWinner, celebrate = true, surface = 'table' }: {
+export function TableResult({ children, leave, pickup, summary, winnerHand, winnerSeat, castWinner, celebrate = true, surface = 'table' }: {
   children: ReactNode;
+  /** The "Back to Kathmandu" button: `menu.leave` when the match is over, `menu.requestHome` (asks first) between deals. */
+  leave?: () => void;
   castWinner?: boolean;
   summary?: string;
   winnerHand?: ReactNode;
@@ -35,6 +38,7 @@ export function TableResult({ children, pickup, summary, winnerHand, winnerSeat,
   surface?: 'table' | 'board';
 }) {
   const { avatarForSeat } = useAvatars();
+  const { place } = useWayBack();
   const winner = castWinner && winnerSeat ? avatarForSeat(winnerSeat).label : undefined;
   const gesture = winner && celebrate ? winner + ' ' + celebrations[winner] : undefined;
   const [open, setOpen] = useState(!pickup);
@@ -66,6 +70,10 @@ export function TableResult({ children, pickup, summary, winnerHand, winnerSeat,
     };
   }, [celebrate, played, progress]);
 
+  const back = leave && <Pressable accessibilityRole="button" onPress={leave} style={[styles.button, styles.leave]}>
+    <Text style={[styles.buttonText, { color: '#fff9ec' }]}>Back to {place}</Text>
+  </Pressable>;
+
   if (!open) {
     const actions = <>
     {pickup && <Pressable accessibilityRole="button" accessibilityLabel="Pick up cards" onPress={pickup}
@@ -80,6 +88,7 @@ export function TableResult({ children, pickup, summary, winnerHand, winnerSeat,
     <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={[styles.button, !!pickup && { marginLeft: 0 }]}>
       <Text style={styles.buttonText}>{pickup ? 'Scores' : 'Show results'}</Text>
     </Pressable>
+    {back}
     </>;
     if (winnerHand && winnerSeat !== undefined) return <View style={[styles.overlay, styles.winnerCenter]}>
       <View pointerEvents="none" style={styles.scrim}/>
@@ -107,13 +116,16 @@ export function TableResult({ children, pickup, summary, winnerHand, winnerSeat,
         transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
       }]}>
         <View style={styles.bar}>
-          {gesture && <Text>{gesture}</Text>}
+          {gesture && <Text style={styles.gesture}>{gesture}</Text>}
           {winnerSeat !== undefined && <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <TableSeatAvatar seat={winnerSeat} active compact />
           </View>}
-          <Pressable accessibilityRole="button" style={styles.button} onPress={() => setOpen(false)}>
-            <Text style={styles.buttonText}>View {surface}</Text>
-          </Pressable>
+          <View style={styles.barActions}>
+            <Pressable accessibilityRole="button" style={[styles.button, { marginLeft: 0 }]} onPress={() => setOpen(false)}>
+              <Text style={styles.buttonText}>View {surface}</Text>
+            </Pressable>
+            {back}
+          </View>
         </View>
         <View style={styles.content}>{children}</View>
       </Animated.View>
@@ -137,7 +149,7 @@ const styles = StyleSheet.create({
   winnerSheet: { maxHeight: '96%', width: '94%', maxWidth: 760, alignItems: 'center', padding: 10, gap: 4,
     backgroundColor: '#211944', borderWidth: 2, borderColor: '#dfb763', borderRadius: 18 },
   winnerName: { color: '#fff0bf', fontSize: 20, fontWeight: '900' },
-  winnerActions: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  winnerActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, alignItems: 'center' },
   overlay: { ...StyleSheet.absoluteFill, zIndex: 40, elevation: 25 },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(10, 21, 17, 0.52)' },
   scroll: { flex: 1 },
@@ -148,6 +160,9 @@ const styles = StyleSheet.create({
   content: { gap: 8 },
   button: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 13, marginLeft: 'auto', borderRadius: 10, backgroundColor: '#F2E5C6' },
   buttonText: { color: '#203A2F', fontSize: 13, fontWeight: '900' },
+  leave: { marginLeft: 0, backgroundColor: '#A42C42' },
+  gesture: { color: '#fff5d2', flexShrink: 1 },
+  barActions: { marginLeft: 'auto', flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6 },
   pickup: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFCF52' },
   fan: { width: 32, height: 26 },
   back: { position: 'absolute', width: 18, height: 26, borderRadius: 3, overflow: 'hidden',

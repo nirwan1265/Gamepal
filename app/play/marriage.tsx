@@ -461,7 +461,7 @@ export default function MarriagePlayScreen() {
         </View>
       </>}
     </View>;
-    resultOverlay = <TableResult winnerHand={winnerHand} castWinner={solo} summary={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`} pickup={() => startRound(true)} winnerSeat={winner.id}>
+    resultOverlay = <TableResult leave={menu.requestHome} winnerHand={winnerHand} castWinner={solo} summary={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`} pickup={() => startRound(true)} winnerSeat={winner.id}>
         <ResultPanel title={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`} detail={winner.dubli ? `Dubli · ${winningGroups.length} pairs` : `Valid declaration · ${winningGroups.length} groups`}
           score={score && `${formatMoney(score.change, true)} this round · ${score.maalPoints} maal`}>
           {!!score?.dubliPoints && <Text style={styles.dubliResultBonus}>

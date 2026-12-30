@@ -229,6 +229,9 @@ export default function TableTennis() {
                 >
                   <Lettering size={21}>Play again</Lettering>
                 </Raised>
+                <Raised label={'Back to ' + menu.place} color="#a42c42" style={{ paddingHorizontal: 14 }} onPress={menu.leave}>
+                  <Lettering size={18}>{'Back to ' + menu.place}</Lettering>
+                </Raised>
               </>
             )}
           </View>

@@ -312,7 +312,7 @@ export default function BaghchalScreen() {
         <Text style={[s.symbol, dragSide === 'tigers' && s.light]}>{dragSide === 'tigers' ? 'T' : 'G'}</Text>
       </Animated.View>}
     </View>
-    {game?.result && <TableResult castWinner={mode === 'computer'} surface="board" celebrate={game.result.winner !== 'draw'}
+    {game?.result && <TableResult leave={menu.leave} castWinner={mode === 'computer'} surface="board" celebrate={game.result.winner !== 'draw'}
       winnerSeat={game.result.winner === 'draw' ? undefined : game.result.winner === profileSide ? 0 : 1}>
       <ResultPanel
           title={game.result.winner === 'draw' ? 'Game drawn' : name(game.result.winner) === 'You' ? 'You win!' : `${name(game.result.winner)} wins!`}

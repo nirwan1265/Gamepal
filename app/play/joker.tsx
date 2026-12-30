@@ -304,7 +304,7 @@ export default function JokerScreen() {
   if (game?.loserId !== undefined && !opening && !dealing) {
     const loser = game.players[game.loserId];
     const safe = game.players.filter(player => player.id !== loser.id).map(player => player.name);
-    resultOverlay = <TableResult castWinner={solo} summary={solo && game.loserId !== 0 ? 'You’re safe!' : `${safe.join(' · ')} are safe`} pickup={start} celebrate={!solo || loser.id !== 0}>
+    resultOverlay = <TableResult leave={menu.leave} castWinner={solo} summary={solo && game.loserId !== 0 ? 'You’re safe!' : `${safe.join(' · ')} are safe`} pickup={start} celebrate={!solo || loser.id !== 0}>
         <ResultPanel title={solo && game.loserId !== 0 ? 'You’re safe!' : `${safe.join(' · ')} are safe`}
           detail={solo && game.loserId === 0 ? 'You have the final Joker.' : `${loser.name} has the final Joker.`}>
           <JokerFace />

@@ -178,7 +178,7 @@ export default function TwentyNineScreen() {
   const matchTeam = result?.matchWinner;
   const winningTeam = matchTeam ?? (result && round.revealed && biddingTeam !== undefined
     ? result.change > 0 ? biddingTeam : 1 - biddingTeam : undefined);
-  const resultOverlay = result && contract && biddingTeam !== undefined && <TableResult castWinner={solo} summary={matchTeam !== undefined ? `${teamName(matchTeam)} wins the match!`
+  const resultOverlay = result && contract && biddingTeam !== undefined && <TableResult leave={matchTeam === undefined ? menu.requestHome : menu.leave} castWinner={solo} summary={matchTeam !== undefined ? `${teamName(matchTeam)} wins the match!`
         : !round.revealed ? 'Deal void' : result.change > 0 ? `${teamName(biddingTeam)} made the bid` : `${teamName(biddingTeam)} missed the bid`} pickup={() => start(matchTeam === undefined ? round : undefined)}
     winnerSeat={round.players.find(player => teamOf(player.id) === winningTeam)?.id} celebrate={winningTeam !== undefined}>
       <ResultPanel title={matchTeam !== undefined ? `${teamName(matchTeam)} wins the match!`

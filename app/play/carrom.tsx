@@ -203,7 +203,7 @@ export default function CarromScreen() {
           {controls}
         </ScrollView>)}
     </View>
-    {game?.winner !== undefined && <TableResult castWinner={solo} surface="board" winnerSeat={portraitSeat(game.winner)}>
+    {game?.winner !== undefined && <TableResult leave={menu.leave} castWinner={solo} surface="board" winnerSeat={portraitSeat(game.winner)}>
       <ResultPanel
         title={`${ownKind(game.winner) === 'white' ? 'White' : 'Black'} wins!`}
         detail={`${game.names.filter((_, seat) => seat % 2 === game.winner).join(' + ')} · ${game.message}`}

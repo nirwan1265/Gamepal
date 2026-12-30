@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-29T21:45:00-05:00 — Claude
+
+- Rebuilt Mahankal temple from the owner's photos with a walk-in courtyard, added the army gate and parade ground, and joined Kanti Path to Jamal by a long tree-lined bend. Traffic is now two-way from New Road through Jamal to Mayalu, at the owner's request. New Road and Kanti Path gained the city's surface textures, shadows and night light. Places and a taxi stop added. See [Kathmandu handoff](docs/KATHMANDU_HANDOFF.md).
+- Typecheck, all 1,059 tests and web export passed. There is no lint script or ESLint config in the repo, so lint was not run. In Chrome: viewed and walked at the temple, army gate and bend, with no page errors. Next: playtest frame rate on a phone.
+
 ### 2026-12-29T21:30:00-05:00 — Claude
 
 - Past the New Road Gate, the gate road meets Kanti Path at a T, built from the owner's photos: turning left, a divided road with a planted divider and palms, the red lane of waiting tempos, microvans and taxis, the army hospital (arched-grille wall, colonnaded block, salmon and glass tower), the microvan park, the puja shop row and Mahankal temple with its red gate, golden lions, three-roofed pagoda and prayer flags, opposite an island with a big tree. Traffic keeps left, including moving tempos and microvans; the right-hand end is drawn but closed. Places and taxi stops added; the old one-way stub is gone. See [Kathmandu handoff](docs/KATHMANDU_HANDOFF.md). The owner will refine the New Road Gate's details.

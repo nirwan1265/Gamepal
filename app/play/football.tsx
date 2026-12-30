@@ -639,6 +639,9 @@ export default function Football() {
                 >
                   <Text style={s.replayText}>Play again</Text>
                 </Pressable>
+                <Pressable accessibilityRole="button" style={s.replay} onPress={menu.leave}>
+                  <Text style={s.replayText}>Back to {menu.place}</Text>
+                </Pressable>
               </>
             )}
           </View>

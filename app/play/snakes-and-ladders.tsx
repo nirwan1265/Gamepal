@@ -282,7 +282,7 @@ export default function SnakesScreen() {
         <TokenFace seat={dragged} glowing />
       </Animated.View>}
     </View>
-    {game?.winner !== undefined && <TableResult castWinner={solo} surface="board" winnerSeat={game.winner}>
+    {game?.winner !== undefined && <TableResult leave={menu.leave} castWinner={solo} surface="board" winnerSeat={game.winner}>
       <ResultPanel title={solo && game.winner === 0 ? 'You win!' : `${game.names[game.winner]} wins!`}
         detail={game.message} score={`Square ${board.finish.toLocaleString()} reached`} />
       <ResultDetails label="Final player positions">{standings}</ResultDetails>

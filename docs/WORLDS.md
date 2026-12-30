@@ -37,6 +37,14 @@ For the photo: on the frame after `snap` asks for one, call `capture(gl)` from `
 
 Indoor worlds use `useIndoor` (`src/lounge/IndoorControls.tsx`), which adds walking, the camera lock and zoom on top of `useWorld`: call `useIndoor(pos, tilt, { place, places })`, then render `indoor.top()`, `indoor.controls()` and `indoor.overlay`.
 
+## Leaving a game
+
+Leaving any game puts the player back in the world they came from, where they were standing (owner decision). `useWayBack` in `src/world/wayBack.ts` does it: it closes the game list and the game on top of the nearest world. A game opened from a link has no world underneath, so it goes to Chautari.
+
+- Open games with `router.push`, never `replace`, so the world stays open underneath.
+- Add a new world's route and name to `worldNames`, or games will skip past it.
+- Result screens take `leave={menu.leave}`. Between deals of an unfinished match pass `menu.requestHome`, which asks first.
+
 ## Moves: running, slides, emotes and dances
 
 Every full-body move lives in one file, `src/character/moves.ts`. A move is a list of joint angles over time; the shared shader (`src/lounge/worldVertex.ts`) bends the body, and skirts and capes follow the legs. Hold Shift, or push the stick all the way, to run.

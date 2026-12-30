@@ -190,7 +190,7 @@ export default function Nepville(){
         <ScrollView key={panel} contentContainerStyle={s.contents}>
           <Text style={s.hint}>{hints[panel]}</Text>
           <View style={s.grid}>
-            {panel==='Bus'&&!guest&&<Button bright title="Board bus to Kathmandu" action={()=>router.replace('/kathmandu')}/>}
+            {panel==='Bus'&&!guest&&<Button bright title="Board bus to Kathmandu" action={()=>router.dismissTo('/kathmandu')}/>}
             {panel==='Bus'&&<Button bright title="Board bus to Chautari" action={()=>{if(guest)exit();else router.replace({pathname:'/lounge',params:{arrival:'bus'}});}}/>}
 
             {panel==='Barn'&&<View style={s.card}><Text style={s.name}>Storage house · Level {data.barnLevel??1}</Text>{(data.barnLevel??1)<4&&<Button title={'Upgrade · '+100*(data.barnLevel??1)} disabled={wallet.coins<100*(data.barnLevel??1)} action={()=>act({type:'upgrade'},'Storage house upgraded')}/>}</View>}

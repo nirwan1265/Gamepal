@@ -39,6 +39,11 @@ Guest profiles are device-local. The loopback-only Firebase account and Chess pi
 
 Add one newest-first entry per substantial session: ISO timestamp, what changed, verification, open decisions, next action. Keep only the three newest here and move older entries to the top of [docs/AGENT_HISTORY.md](docs/AGENT_HISTORY.md).
 
+### 2026-12-30T07:07:00-05:00 — Claude
+
+- Leaving a game now returns to the world the player came from, at the same spot, instead of always Chautari (owner decision). One helper, `src/world/wayBack.ts`, serves every game, darts, cue and the casino exit; prompts and result screens say "Back to Kathmandu" (or wherever). Chautari party games keep Chautari open underneath. See [WORLDS](docs/WORLDS.md#leaving-a-game).
+- Typecheck, all tests and web export passed. In Chrome: finished a friend's Snakes & Ladders from Mahankal and got the thank-you call back there; left Flash (setup screen) to Rosie, darts and a finished table tennis match to Kathmandu, a party volleyball game and the casino to Chautari, and a game opened by link to Chautari, with no page errors. The football, volleyball and card-game result buttons were not reached by playing. Next: playtest on a phone.
+
 ### 2026-12-30T06:20:00-05:00 — Claude
 
 - All full-body moves now live in `src/character/moves.ts`: a new run (from the owner's six-frame drawing), the baseball slide, jump, fall and every emote; future dances go there too. Shift or a full stick runs in every world, now including the showroom, shops and Rosie. Kathmandu Dash starts at 23 km/h and rises to 36 km/h over three minutes (`kathmandu-dash-v2`). See [WORLDS](docs/WORLDS.md#moves-running-slides-emotes-and-dances).
@@ -49,8 +54,3 @@ Add one newest-first entry per substantial session: ISO timestamp, what changed,
 
 - Phone step 2: four computer friends video call the player in every world and ask to play a game, visit a place or meet in Kathmandu, for 500 or 1,000 coins. New Friends app, missed-call badge, do not disturb, and the friend waits at the meeting spot under a gold pin. See [WORLDS](docs/WORLDS.md#friends-on-the-phone). The phone's Taxi now works from every world, including Chautari, and opens Kathmandu at the chosen stop. Group calls and real player calls are on hold until after publishing (owner decision).
 - Typecheck, all tests and web export passed. In Chrome: received and made calls, met friends by taxi, was paid for two meetings and a casino visit; the game payout was checked with an edited save, not a full game; at desktop and phone sizes, with no page errors. Next: playtest on a phone, including the ringtone with Sound on.
-
-### 2026-12-29T21:45:00-05:00 — Claude
-
-- Rebuilt Mahankal temple from the owner's photos with a walk-in courtyard, added the army gate and parade ground, and joined Kanti Path to Jamal by a long tree-lined bend. Traffic is now two-way from New Road through Jamal to Mayalu, at the owner's request. New Road and Kanti Path gained the city's surface textures, shadows and night light. Places and a taxi stop added. See [Kathmandu handoff](docs/KATHMANDU_HANDOFF.md).
-- Typecheck, all 1,059 tests and web export passed. There is no lint script or ESLint config in the repo, so lint was not run. In Chrome: viewed and walked at the temple, army gate and bend, with no page errors. Next: playtest frame rate on a phone.

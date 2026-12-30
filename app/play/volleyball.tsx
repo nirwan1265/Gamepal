@@ -456,7 +456,7 @@ function MatchScreen({
                       ? 'Progress temporary'
                       : '+' + reward(board.point === 0) + ' ★  ·  ' + training.stars + ' total'}
                   </Text>
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
                     <Pressable accessibilityRole="button" style={s.restart} onPress={setup}>
                       <Text style={s.restartText}>Setup</Text>
                     </Pressable>
@@ -482,6 +482,9 @@ function MatchScreen({
                         <Text style={s.restartText}>Play again</Text>
                       </Pressable>
                     )}
+                    <Pressable accessibilityRole="button" style={s.restart} onPress={menu.leave}>
+                      <Text style={s.restartText}>Back to {menu.place}</Text>
+                    </Pressable>
                   </View>
                 </>
               )}

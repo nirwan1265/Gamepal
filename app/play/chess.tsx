@@ -181,7 +181,7 @@ function ChessTable({ online }: { online?: OnlineMatch }) {
         </ResultDetails>}
       </>}
     </PlayColumns>
-    {game.result && <TableResult castWinner={solo} surface="board" celebrate={winner !== 'draw'}
+    {game.result && <TableResult leave={online ? undefined : menu.leave} castWinner={solo} surface="board" celebrate={winner !== 'draw'}
       winnerSeat={winner === 'draw' ? undefined : winner === profileSide ? 0 : 1}>
         <ResultPanel title={resultTitle} detail={game.result.reason} />
         {online ? <Action label="Back to profile" primary onPress={() => router.canGoBack() ? router.back() : router.replace('/profile')} /> : <>

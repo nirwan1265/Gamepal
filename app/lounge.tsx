@@ -185,7 +185,9 @@ export default function Lounge() {
     const timer=setTimeout(()=>{
       if (launched.current===party.id) return;
       launched.current=party.id;
-      router.replace({pathname:`/play/${party.slug}`,params:{mode:'solo',seats:String(party.capacity),guests:party.members.filter(id=>id!=='You').join(',')}});
+      setParty(null);
+      // Keep Chautari open underneath, so you come back to where you were standing.
+      router.push({pathname:`/play/${party.slug}`,params:{mode:'solo',seats:String(party.capacity),guests:party.members.filter(id=>id!=='You').join(',')}});
     },900);
     return ()=>clearTimeout(timer);
   },[party,joined,full,router,focused]);

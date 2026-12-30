@@ -1,3 +1,4 @@
+import { useWayBack } from '@/src/world/wayBack';
 import { minimumStack } from '@/src/casino/round';
 import { Desk } from '@/src/casino/Desk';
 import { GLView, type ExpoWebGLRenderingContext as GL } from 'expo-gl';
@@ -139,10 +140,7 @@ export default function Casino() {
   const move = useCallback((x: number, z: number, fast = false) => {
     axis.current = { x, z, fast };
   }, []);
-  const leave = useCallback(() => {
-    if (router.canGoBack()) router.back();
-    else router.replace({ pathname: '/kathmandu', params: { arrival: 'soltini' } });
-  }, [router]);
+  const { goBack: leave } = useWayBack('/kathmandu?arrival=soltini', 'Kathmandu');
   const visit = (s?: Station | 'car') => {
     Object.assign(
       pos.current,

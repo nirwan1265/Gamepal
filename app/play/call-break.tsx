@@ -221,7 +221,7 @@ export default function CallBreakScreen() {
       : solo && leaders[0].id === 0 ? `You win ${contest}!` : `${leaderNames} wins ${contest}!`;
     const lastTrick = round.history.at(-1);
     const lastWinner = lastTrick && callBreakTrickWinner(lastTrick);
-    resultOverlay = <TableResult castWinner={solo} summary={winnerTitle} pickup={nextDeal} winnerSeat={leaders.length === 1 ? leaders[0].id : undefined}>
+    resultOverlay = <TableResult leave={matchDone ? menu.leave : menu.requestHome} castWinner={solo} summary={winnerTitle} pickup={nextDeal} winnerSeat={leaders.length === 1 ? leaders[0].id : undefined}>
       <ResultPanel title={winnerTitle}
         detail={lastWinner === undefined ? '' : `${round.players[lastWinner].name} took the final trick.`}
         score={`${highest.toFixed(1)} ${matchDone ? 'total points' : 'points this deal'}`}>

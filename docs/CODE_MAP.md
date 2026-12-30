@@ -11,6 +11,7 @@ Find the file for a change here, then open only that file. For anything not list
 | Top bar, bottom buttons, their popups | `src/world/useWorld.tsx`, `src/world/WorldTop.tsx` ([how to add a world](WORLDS.md)) |
 | Running, slides, jumps, emotes, dances | `src/character/moves.ts` ([how to add a dance](WORLDS.md#moves-running-slides-emotes-and-dances)) |
 | How bodies, clothes and wheels bend | `src/lounge/worldVertex.ts`, the one vertex shader all worlds share |
+| Where you go when you leave a game | `src/world/wayBack.ts`; the Leave prompt is `src/components/useGameMenu.tsx` |
 | Phone and its apps | `src/phone/Phone.tsx` |
 | Friends: who they are, what they ask and pay | `src/phone/friends.ts`; the call screen is `src/phone/FriendCalls.tsx` |
 | Taxi stops and fare | `src/phone/taxi.ts` |

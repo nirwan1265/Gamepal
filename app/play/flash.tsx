@@ -261,7 +261,7 @@ export default function FlashPlayScreen() {
   if (round.result) {
     const winner = round.result.find(row => row.id === round.winnerId)!;
     const showdown = round.result.filter(row => row.status === 'blind' || row.status === 'seen').length === 2;
-    resultOverlay = <TableResult castWinner={solo} summary={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`} pickup={startNextDeal} winnerSeat={winner.id}>
+    resultOverlay = <TableResult leave={menu.requestHome} castWinner={solo} summary={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`} pickup={startNextDeal} winnerSeat={winner.id}>
         <ResultPanel title={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`}
           detail={showdown ? `${winner.handLabel} · ${formatChips(round.pot)} pot. ${round.endReason ?? ''}` : `${round.endReason ?? ''} Pot ${formatChips(round.pot)}.`}
           score={`${formatSigned(winner.change)} chips this deal`}>

@@ -95,7 +95,7 @@ export default function LudoScreen() {
       {!!error && <><Text style={s.copy}>{error}</Text>{button('Retry computer turn',()=>setError(''))}</>}
   </ScrollView>
   </DiceTray>
-    {game?.winner !== undefined && <TableResult castWinner={solo} surface="board" winnerSeat={game.winner}>
+    {game?.winner !== undefined && <TableResult leave={menu.leave} castWinner={solo} surface="board" winnerSeat={game.winner}>
       <ResultPanel
         title={game.players[game.winner].name === 'You' ? 'You win!' : `${game.players[game.winner].name} wins!`}
         detail={game.message} score="4 of 4 tokens home" />
