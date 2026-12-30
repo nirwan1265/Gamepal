@@ -39,3 +39,26 @@ export function playSignMesh(visit = false) {
   letters(m, visit ? 'VISIT' : 'PLAY', -0.14, 0.018, 0.28, ink, 0.21 + shift * 0.5);
   return m.vertices();
 }
+
+/** A gold map pin, facing the viewer, that marks where a friend is waiting. Its tip is at y = 0. */
+export function pinMesh() {
+  const m = villageMesh(true);
+  const disc = (r: number, z: number, color: string) => {
+    const p = (i: number): V => [r * Math.sin((i * Math.PI) / 12), 0.66 + r * Math.cos((i * Math.PI) / 12), z];
+    for (let i = 0; i < 24; i++) m.tri([0, 0.66, z], p(i), p(i + 1), color);
+  };
+  const tail = (w: number, tip: number, z: number, color: string) =>
+    m.tri([-w, 0.52, z], [w, 0.52, z], [0, tip, z], color);
+  disc(0.36, 0, '#201931');
+  tail(0.33, -0.04, 0, '#201931');
+  disc(0.31, 0.006, '#ffca52');
+  tail(0.27, 0.06, 0.006, '#ffca52');
+  // A little person in the middle.
+  const head = (r: number, y: number, color: string) => {
+    const p = (i: number): V => [r * Math.sin((i * Math.PI) / 8), y + r * Math.cos((i * Math.PI) / 8), 0.012];
+    for (let i = 0; i < 16; i++) m.tri([0, y, 0.012], p(i), p(i + 1), color);
+  };
+  head(0.085, 0.76, '#201931');
+  m.quad([-0.17, 0.48, 0.012], [0.17, 0.48, 0.012], [0.11, 0.64, 0.012], [-0.11, 0.64, 0.012], '#201931');
+  return m.vertices();
+}

@@ -2,7 +2,7 @@
 // and their popups (phone, shop, bike rental, emotes, photo). A world calls useWorld once,
 // tells it what is special about the place, and renders `top`, `dock` and `overlays`.
 // See docs/WORLDS.md.
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Image, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useWallet } from '@/src/arcade/WalletProvider';
 import { Shop } from '@/src/arcade/ShopModal';
@@ -12,7 +12,10 @@ import { Shortcut } from '@/src/lounge/Dusk';
 import { RentalPanel } from '@/src/lounge/RentalPanel';
 import { vehicles, type Vehicle } from '@/src/lounge/rentals';
 import { useRental } from '@/src/lounge/useRental';
-import { Phone, type TaxiOption } from '@/src/phone/Phone';
+import type { Go } from '@/src/phone/ErrandActions';
+import { FriendCalls } from '@/src/phone/FriendCalls';
+import type { FriendName } from '@/src/phone/friends';
+import { Phone, type App, type TaxiOption } from '@/src/phone/Phone';
 import { shrink, usePhotos } from '@/src/phone/photos';
 import type { TaxiKey } from '@/src/phone/taxi';
 import { WorldHeader } from './WorldTop';
@@ -47,6 +50,10 @@ export type WorldOptions = {
   /** Taxi stops on the phone (Kathmandu only). */
   taxis?: TaxiOption[];
   book?: (key: TaxiKey, fare: number) => void;
+  /** Walk or take a taxi to a friend who is waiting (Kathmandu only). */
+  go?: Go;
+  /** True while something is going on that a friend's call should not interrupt, such as a race. */
+  noCalls?: boolean;
 };
 
 export function useWorld(o: WorldOptions) {
@@ -57,11 +64,18 @@ export function useWorld(o: WorldOptions) {
   const [panel, open] = useState<'phone' | 'rent' | 'emote' | 'photo'>();
   const [shop, setShop] = useState<Game | 'all'>();
   const [picture, setPicture] = useState('');
+  const [app, setApp] = useState<App>('home');
+  const [dial, setDial] = useState<FriendName>();
+  const dialled = useCallback(() => setDial(undefined), []);
   const show = (p: typeof panel) => {
     o.pause?.();
     open(p);
   };
   const close = () => open(undefined);
+  const openPhone = (first: App = 'home') => {
+    setApp(first);
+    show('phone');
+  };
 
   /** Keep a photo in the Gallery, and show it unless `quiet`. An empty uri means the capture failed. */
   function photo(uri?: string, quiet = false) {
@@ -72,7 +86,7 @@ export function useWorld(o: WorldOptions) {
   }
 
   const top = (children?: React.ReactNode, room = width - 24) => (
-    <WorldHeader width={room} openShop={() => setShop('all')} openPhone={() => show('phone')}>
+    <WorldHeader width={room} openShop={() => setShop('all')} openPhone={() => openPhone()}>
       {children}
     </WorldHeader>
   );
@@ -112,6 +126,14 @@ export function useWorld(o: WorldOptions) {
 
   const overlays = (
     <>
+      <FriendCalls
+        place={o.place}
+        hold={!!panel || !!shop || !!o.noCalls}
+        go={o.go}
+        dial={dial}
+        dialled={dialled}
+        openFriends={() => openPhone('friends')}
+      />
       {panel === 'phone' && (
         <Phone
           close={close}
@@ -128,6 +150,12 @@ export function useWorld(o: WorldOptions) {
           }
           photos={gallery.photos}
           remove={gallery.remove}
+          start={app}
+          go={o.go}
+          call={(who) => {
+            close();
+            setDial(who);
+          }}
         />
       )}
       {panel === 'rent' &&
@@ -192,7 +220,7 @@ export function useWorld(o: WorldOptions) {
     photos: gallery.photos,
     /** Open the shop, at a game's page when given. */
     openShop: (game?: Game) => setShop(game ?? 'all'),
-    openPhone: () => show('phone'),
+    openPhone,
     openRentals: () => show('rent'),
     close,
     /** True while any shared popup is open: pause the world's controls. */

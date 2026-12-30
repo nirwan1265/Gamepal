@@ -6,8 +6,8 @@ Every walkable world (Chautari, Kathmandu, the showroom, Soltini Casino, the clo
 | --- | --- | --- |
 | Top bar | Profile badge, Shop, Phone, Settings, Game list | `src/world/WorldTop.tsx` |
 | Dock | Places, bike, Emotes, camera | `useWorld().dock()` |
-| Popups | Phone (Taxi, Camera, Gallery), Shop, bike rental, Emotes, photo preview | `useWorld().overlays` |
-| Phone | Handset, taxi list, gallery | `src/phone/` |
+| Popups | Friends' calls, Phone (Friends, Taxi, Camera, Gallery), Shop, bike rental, Emotes, photo preview | `useWorld().overlays` |
+| Phone | Handset, friends, taxi list, gallery | `src/phone/` |
 
 ## Add a new world
 
@@ -20,6 +20,7 @@ const world = useWorld({
   places: { open: () => showMap(true) },  // optional: the map button (label defaults to "Places")
   emote: (name) => playEmote(name),       // optional: the Emotes button (default list Namaste, Wave, Salute, Dance)
   ride: { riding, toggle: (on) => mount(on) }, // optional: the bike button and rental panel
+  noCalls: racing,                        // optional: true while a friend's call would interrupt
   snap: () => (capture.current = true),   // optional: the camera; then call world.photo(uri)
 });
 
@@ -35,3 +36,20 @@ Leave an option out and its button disappears (Rosie and Nepville pass only `pla
 For the photo: on the frame after `snap` asks for one, call `capture(gl)` from `src/phone/photos.ts` right after drawing, then `world.photo(uri)` (shows it and keeps it in the Gallery) or `world.photo(uri, true)` (keeps it quietly, as Kathmandu's camera mode does).
 
 Indoor worlds use `useIndoor` (`src/lounge/IndoorControls.tsx`), which adds walking, the camera lock and zoom on top of `useWorld`: call `useIndoor(pos, tilt, { place, places })`, then render `indoor.top()`, `indoor.controls()` and `indoor.overlay`.
+
+## Friends on the phone
+
+Four computer characters (Dolma, Gaurav, Sudikshya, Subhash) video call the player in the upper left of any world and ask for one thing: play a game, come to an indoor world, or meet at a spot in Kathmandu. Saying yes and doing it pays 500 or 1,000 coins. They are the same characters as at the game tables, so a friend who invites you sits opposite you.
+
+| File in `src/phone/` | What it holds |
+| --- | --- |
+| `friends.ts` | Who they are, what they ask, what they say, rewards, and the rules as pure functions. Add friends, places and lines here. |
+| `FriendsProvider.tsx` | Saved state for the whole app; notices finished games and pays the coins |
+| `FriendCalls.tsx` | Ringing, video chat, thank-you and the reminder; part of `useWorld().overlays` |
+| `FriendsApp.tsx`, `ErrandActions.tsx` | The Friends app, and the Play / Walk / Taxi buttons |
+| `meetups.ts` | Where a friend stands in Kathmandu |
+
+- The first call comes after 45 to 75 seconds in a world, then every 2.5 to 6 minutes, only when no menu, race or other request is open. After a request or a no, that friend rests for five minutes. **Do not disturb** in the Friends app stops all calls.
+- A game counts when one more solo game of that kind is finished. A visit counts on entering the world whose `place` matches. A meeting counts within 4.2 m of the friend.
+- The ringtone (`assets/sounds/ring.wav`) was synthesised for the game and follows the Sound setting.
+- Owner decision, 2026-12-29: real calls and group calls between players wait until after publishing. They need networking and a separate approval.

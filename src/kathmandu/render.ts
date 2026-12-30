@@ -1,5 +1,5 @@
 import { court, skateStop } from '../games/skate/park';
-import { playSigns,playSignMesh } from './playSigns';
+import { playSigns,pinMesh, playSignMesh } from './playSigns';
 import { rightShops } from './gangaRight';
 import { newRoadShops } from './newRoad';
 import {
@@ -112,6 +112,7 @@ export function cityRenderer(gl: GL, look: Look) {
     return part;
   }
   const playSign = upload(playSignMesh()), visitSign = upload(playSignMesh(true));
+  const pin = upload(pinMesh());
   const paving = streetscape();
   // Meshes below are shared by several places or by traffic and crowds, and
   // reach the place files through scene.kit. A mesh only one place uses
@@ -208,6 +209,25 @@ export function cityRenderer(gl: GL, look: Look) {
     cast: { player, people, locals, residents, pilgrims },
     kit: { woodland, jacaranda, pigeons, monkey, statue, shrine, guardians, dog, pasals, uniforms, fleet },
   };
+  /** A friend from the phone, waving under a floating pin until the player arrives. */
+  function meeting({ spot, who, met }: NonNullable<Player['friend']>, p: Player, cam: Camera, time: number) {
+    const distance = Math.hypot(spot.x - cam.x, spot.z - cam.z);
+    if (distance > 260) return;
+    const y = ground(spot.z, spot.x);
+    const near = Math.hypot(spot.x - p.x, spot.z - p.z) < 16;
+    const yaw = near ? Math.atan2(p.x - spot.x, p.z - spot.z) : spot.yaw;
+    if (distance < 70) {
+      const model = people[tableCast.findIndex((c) => c.id === who)] ?? people[0];
+      if (met) gl.uniform4f(u.motion, 1, 0, 0, 0);
+      else gl.uniform4f(u.motion, 0, 2.38 + 0.45 * Math.sin(time * 9), 0, 0);
+      draw(model, spot.x, y, spot.z, 0.36, yaw);
+      gl.uniform4f(u.motion, 0, 0, 0, 0);
+    }
+    if (met) return;
+    gl.uniform1f(u.surface, 12);
+    draw(pin, spot.x, y + 2.35 + 0.12 * Math.sin(time * 3), spot.z, Math.min(5, Math.max(1, distance * 0.055)), cam.angle);
+    gl.uniform1f(u.surface, 0);
+  }
   // Places, one file each. Add a new place's renderer here and call it below.
   const swayambhu = swayambhuRenderer(scene);
   const busPark = busParkRenderer(scene);
@@ -314,6 +334,7 @@ export function cityRenderer(gl: GL, look: Look) {
         if (p.emote) gl.uniform4f(u.motion, 0, 0, 0, 0);
         if (dance) gl.uniform4f(u.tablePose, 0, 0, 0, 0);
       }
+      if (p.friend && !p.race) meeting(p.friend, p, cam, time);
       marg.glass(frame);
       // Face the viewer, retaining depth tests so buildings hide distant signs.
       gl.uniform1f(u.surface, 12);

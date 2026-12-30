@@ -109,6 +109,7 @@ export default function Lounge() {
     emotes:gestures,
     ride:horse?undefined:{riding:!!bike,toggle:toggleRide},
     snap:()=>pose('Group selfie'),
+    noCalls:!!race || !!turn || records || !!panel || directory,
   });
   const interacting=!!race || !!turn || records || !!panel || world.busy;
   useEffect(()=>{

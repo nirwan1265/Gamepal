@@ -1,5 +1,6 @@
 import { AccountProvider } from '@/src/account/AccountProvider';
 import { WalletProvider } from '@/src/arcade/WalletProvider';
+import { FriendsProvider } from '@/src/phone/FriendsProvider';
 import { useFonts } from 'expo-font';
 import { LilitaOne_400Regular } from '@expo-google-fonts/lilita-one';
 import { ProgressProvider } from '@/src/arcade/ProgressProvider';
@@ -13,7 +14,7 @@ import { StatusBar } from 'expo-status-bar';
 export default function RootLayout() {
   const [loaded, error] = useFonts({ Lilita: LilitaOne_400Regular });
   if (!loaded && !error) return null;
-  return <GameFeedback><AccountProvider><TableSceneryProvider><AvatarProvider><ProgressProvider><WalletProvider><GameStack /></WalletProvider></ProgressProvider></AvatarProvider></TableSceneryProvider></AccountProvider></GameFeedback>;
+  return <GameFeedback><AccountProvider><TableSceneryProvider><AvatarProvider><ProgressProvider><WalletProvider><FriendsProvider><GameStack /></FriendsProvider></WalletProvider></ProgressProvider></AvatarProvider></TableSceneryProvider></AccountProvider></GameFeedback>;
 }
 
 // Use the short edge so rotating a phone never changes its device category.

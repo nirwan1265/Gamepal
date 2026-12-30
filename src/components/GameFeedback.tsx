@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
-type Cue = 'horn' | 'card' | 'chip' | 'dice' | 'piece' | 'spike';
+type Cue = 'ring' | 'horn' | 'card' | 'chip' | 'dice' | 'piece' | 'spike';
 type Preference = 'sound' | 'vibration' | 'autoShuffle' | 'skipDeal' | 'hints';
 
 const storageKeys = { hints: 'gamepal.cards.hints', autoShuffle: 'gamepal.cards.autoShuffle', skipDeal: 'gamepal.cards.skipDeal', sound: 'gamepal.feedback.sound', vibration: 'gamepal.feedback.vibration' };
@@ -27,6 +27,7 @@ export function GameFeedback({ children }: { children: ReactNode }) {
   const [vibration, setVibration] = useState(false);
   const [ready, setReady] = useState(false);
   const horn = useAudioPlayer(require('../../assets/sounds/horn.wav'));
+  const ring = useAudioPlayer(require('../../assets/sounds/ring.wav'));
   const card = useAudioPlayer(require('../../assets/sounds/card.wav'));
   const chip = useAudioPlayer(require('../../assets/sounds/chip.wav'));
   const dice = useAudioPlayer(require('../../assets/sounds/dice.wav'));
@@ -58,7 +59,7 @@ export function GameFeedback({ children }: { children: ReactNode }) {
 
   const cue = useCallback((event: Cue) => {
     if (sound) {
-      const player = { horn, card, chip, dice, piece, spike }[event];
+      const player = { ring, horn, card, chip, dice, piece, spike }[event];
       // Reset before each one-shot cue. Keep web play in the gesture when one is present.
       void player.seekTo(0).catch(() => {});
       player.play();
@@ -69,7 +70,7 @@ export function GameFeedback({ children }: { children: ReactNode }) {
         : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       void pulse.catch(() => {});
     }
-  }, [horn, card, chip, dice, piece, spike, sound, vibration]);
+  }, [ring, horn, card, chip, dice, piece, spike, sound, vibration]);
 
   return <FeedbackContext.Provider value={{ hints, autoShuffle, skipDeal, sound, vibration, ready, setPreference, cue }}>
     {children}

@@ -170,6 +170,12 @@ export function spendCoins(wallet: Wallet, amount: number): Wallet {
   return { ...wallet, coins: wallet.coins - amount };
 }
 
+/** A gift or payment of play coins. Unchanged for anything but a whole positive amount. */
+export function earnCoins(wallet: Wallet, amount: number): Wallet {
+  if (!Number.isSafeInteger(amount) || amount <= 0) return wallet;
+  return { ...wallet, coins: wallet.coins + amount };
+}
+
 /** Buy a shop item with play coins, or cash for glass-case sets. Unchanged if owned or unaffordable. */
 export function buyItem(wallet: Wallet, name: ItemName): Wallet {
   const owned = wallet.wardrobe ?? [];

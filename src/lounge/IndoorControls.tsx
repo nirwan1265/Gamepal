@@ -15,7 +15,7 @@ import { indoorStep, type IndoorPose } from './indoor';
 export function useIndoor(
   pos: RefObject<IndoorPose>,
   tilt: number,
-  where: { place: string; places: { label: string; open: () => void } },
+  where: { place: string; places: { label: string; open: () => void }; noCalls?: boolean },
 ) {
   const lock = useCameraLock(),
     zoom = useRef(1);
@@ -31,6 +31,7 @@ export function useIndoor(
   }, [bike]);
   const world = useWorld({
     place: where.place,
+    noCalls: where.noCalls,
     places: where.places,
     emote: (name) => {
       mount(false);

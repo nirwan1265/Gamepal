@@ -134,7 +134,7 @@ export default function Casino() {
     axis = useRef({ x: 0, z: 0, fast: false }),
     drag = useRef({ x: 0, y: 0 }),
     paused = useRef(false);
-  const indoor = useIndoor(pos, start.tilt, { place: 'Soltini Casino', places: { label: 'Open floor map', open: () => showGuide(true) } });
+  const indoor = useIndoor(pos, start.tilt, { place: 'Soltini Casino', places: { label: 'Open floor map', open: () => showGuide(true) }, noCalls: !!active });
   paused.current = guide || !!active || indoor.busy;
   const move = useCallback((x: number, z: number, fast = false) => {
     axis.current = { x, z, fast };

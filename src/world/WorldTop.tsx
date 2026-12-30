@@ -9,6 +9,7 @@ import { useProgress } from '@/src/arcade/ProgressProvider';
 import { icons } from '@/src/arcade/shopArt';
 import { Portrait } from '@/src/character/Stage';
 import { dusk, plate, Shortcut } from '@/src/lounge/Dusk';
+import { useFriends } from '@/src/phone/FriendsProvider';
 
 const { plum, gold, paper } = dusk;
 
@@ -24,6 +25,7 @@ export function WorldHeader({
   children?: React.ReactNode;
 }) {
   const router = useRouter();
+  const { missed } = useFriends().state;
   return (
     <View
       pointerEvents="box-none"
@@ -33,7 +35,7 @@ export function WorldHeader({
       {children}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: width < 400 ? 4 : 8 }}>
         <Shortcut icon="shop" label="Shop" onPress={openShop} />
-        {openPhone && <Shortcut icon="phone" label="Phone" onPress={openPhone} />}
+        {openPhone && <Shortcut icon="phone" label="Phone" count={missed.length} counting="missed calls" onPress={openPhone} />}
         <Shortcut icon="settings" label="Settings" onPress={() => router.push('/settings')} />
         <Shortcut
           icon="games"

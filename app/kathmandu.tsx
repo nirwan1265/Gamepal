@@ -114,10 +114,13 @@ import {
 import { dashMonkey, dashReturn } from '@/src/kathmandu/playSigns';
 import { cityRenderer } from '@/src/kathmandu/render';
 import { dashCamera } from '@/src/kathmandu/renderDash';
+import type { Errand } from '@/src/phone/friends';
+import { useFriends } from '@/src/phone/FriendsProvider';
+import { meetupAt, metUp, type Meetup } from '@/src/phone/meetups';
 import { TaxiRide } from '@/src/phone/Phone';
 import { PhotoMode } from '@/src/phone/PhotoMode';
 import { capture as snap } from '@/src/phone/photos';
-import { rideTime, taxiStops, type TaxiKey } from '@/src/phone/taxi';
+import { taxiFare, rideTime, taxiStops, type TaxiKey } from '@/src/phone/taxi';
 import { useWallet } from '@/src/arcade/WalletProvider';
 
 const controls = [
@@ -297,6 +300,25 @@ export default function Kathmandu() {
   const keepPhoto = useRef<(uri: string) => void>(() => {});
   const { spend } = useWallet();
   const placeName = useRef('Kathmandu');
+  // A friend who asked to meet stands at the spot until you arrive, and a little after.
+  const { state: friendly, meet } = useFriends();
+  const meetup = useRef<{ spot: Meetup; who: string; met: boolean } | undefined>(undefined);
+  const greet = useRef(meet);
+  greet.current = meet;
+  const promised = friendly.errand?.kind === 'meet' ? friendly.errand : undefined;
+  useEffect(() => {
+    if (promised) {
+      const spot = meetupAt(promised.target);
+      meetup.current = spot && { spot, who: promised.who, met: !!promised.owed };
+      return;
+    }
+    if (!meetup.current?.met) {
+      meetup.current = undefined;
+      return;
+    }
+    const id = setTimeout(() => (meetup.current = undefined), 20000);
+    return () => clearTimeout(id);
+  }, [promised]);
   const [views, showViews] = useState(false);
   const [mounted, mount] = useState(false);
   const sampleSpeed = useSpeed();
@@ -504,9 +526,28 @@ export default function Kathmandu() {
     const angle = look.lookX === undefined ? 0 : Math.atan2(site.x - look.lookX, site.z - (look.lookZ ?? site.z));
     return { x: site.x, z: site.z, angle, tilt };
   }
-  async function bookTaxi(key: TaxiKey, cost: number) {
-    const spot = taxiSpot(key);
-    const name = taxiStops.find((t) => t.key === key)!.name;
+  const bookTaxi = (key: TaxiKey, cost: number) =>
+    takeTaxi(taxiSpot(key), taxiStops.find((t) => t.key === key)!.name, cost);
+  /** Walk or ride to a friend: their meeting spot, or the door of the place they are in. */
+  function goToFriend(errand: Errand, by: 'walk' | 'taxi') {
+    if (errand.kind === 'meet') {
+      const stop = meetupAt(errand.target)?.stop;
+      if (!stop) return;
+      if (by === 'walk') return goTo(stop);
+      const angle = Math.atan2(stop.x - stop.lookX, stop.z - stop.lookZ);
+      return void takeTaxi({ x: stop.x, z: stop.z, angle, tilt: -0.08 }, stop.name, taxiFare);
+    }
+    if (errand.target === 'Rosie') {
+      const door = lakeViews[5];
+      if (by === 'walk') return goTo(door);
+      const angle = Math.atan2(door.x - door.lookX, door.z - door.lookZ);
+      return void takeTaxi({ x: door.x, z: door.z, angle, tilt: -0.2 }, 'Rosie', taxiFare);
+    }
+    const shop = boutiqueDoors.find((d) => d.name === errand.target);
+    if (by === 'walk') return goTo(shop ?? casinoDoor);
+    void bookTaxi(shop ? 'clothing' : 'hotel', taxiFare);
+  }
+  async function takeTaxi(spot: ReturnType<typeof taxiSpot>, name: string, cost: number) {
     if (!(await spend(cost))) return;
     world.close();
     stop();
@@ -1061,11 +1102,16 @@ export default function Kathmandu() {
                         };
       const pose = gesture.current;
       if (pose) pose.start ??= time;
+      const friend = meetup.current;
+      if (friend && !friend.met && metUp(friend.spot, p) && !p.deck) {
+        friend.met = true;
+        greet.current();
+      }
       const emote =
         pose && time - (pose.start ?? time) < 3 && !riding.current && !p.stride ? pose.name : undefined;
       scene.draw(
         camera,
-        { ...p, bike: riding.current, emote, yaw: emote ? v.angle : p.yaw },
+        { ...p, bike: riding.current, friend, emote, yaw: emote ? v.angle : p.yaw },
         angles,
         time,
         lighting.current,
@@ -1178,6 +1224,8 @@ export default function Kathmandu() {
       return { ...t, metres: Math.round(Math.hypot(spot.x - player.current.x, spot.z - player.current.z)) };
     }),
     book: bookTaxi,
+    go: goToFriend,
+    noCalls: !ready || boarding || directory || views || !!taxiRide || !!running || !!skating || camera,
   });
   keepPhoto.current = (uri) => world.photo(uri, true);
   const modalOpen = boarding || directory || views || world.busy || !!taxiRide;

@@ -78,7 +78,7 @@ export default function Nepville(){
   const inset=useSafeAreaInsets();
   const w=width-inset.left-inset.right-16, h=height-inset.top-inset.bottom;
   // Shared top bar: profile, shop, phone, settings and game list.
-  const world=useWorld({place:'Nepville'});
+  const world=useWorld({place:'Nepville',noCalls:!!panel||fishing});
   const narrow=w<630;
   const short=h<410;
   const [watch,watchBed]=useState<number>();

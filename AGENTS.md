@@ -62,6 +62,11 @@ Each ruleset doc ends with "Agent notes": code locations and owner decisions tha
 
 Add one newest-first entry per substantial session: ISO timestamp, what changed, verification, open decisions, next action. Keep only the three newest here and move older entries to the top of [docs/AGENT_HISTORY.md](docs/AGENT_HISTORY.md).
 
+### 2026-12-29T22:40:00-05:00 — Claude
+
+- Phone step 2: four computer friends video call the player in every world and ask to play a game, visit a place or meet in Kathmandu, for 500 or 1,000 coins. New Friends app, missed-call badge, do not disturb, and the friend waits at the meeting spot under a gold pin. See [WORLDS](docs/WORLDS.md#friends-on-the-phone). Group calls and real player calls are on hold until after publishing (owner decision).
+- Typecheck, all tests and web export passed. In Chrome: received and made calls, met friends by taxi, was paid for two meetings and a casino visit; the game payout was checked with an edited save, not a full game; at desktop and phone sizes, with no page errors. Next: playtest on a phone, including the ringtone with Sound on.
+
 ### 2026-12-29T21:45:00-05:00 — Claude
 
 - Rebuilt Mahankal temple from the owner's photos with a walk-in courtyard, added the army gate and parade ground, and joined Kanti Path to Jamal by a long tree-lined bend. Traffic is now two-way from New Road through Jamal to Mayalu, at the owner's request. New Road and Kanti Path gained the city's surface textures, shadows and night light. Places and a taxi stop added. See [Kathmandu handoff](docs/KATHMANDU_HANDOFF.md).
@@ -71,8 +76,3 @@ Add one newest-first entry per substantial session: ISO timestamp, what changed,
 
 - Past the New Road Gate, the gate road meets Kanti Path at a T, built from the owner's photos: turning left, a divided road with a planted divider and palms, the red lane of waiting tempos, microvans and taxis, the army hospital (arched-grille wall, colonnaded block, salmon and glass tower), the microvan park, the puja shop row and Mahankal temple with its red gate, golden lions, three-roofed pagoda and prayer flags, opposite an island with a big tree. Traffic keeps left, including moving tempos and microvans; the right-hand end is drawn but closed. Places and taxi stops added; the old one-way stub is gone. See [Kathmandu handoff](docs/KATHMANDU_HANDOFF.md). The owner will refine the New Road Gate's details.
 - Typecheck, lint, 1,052 tests and web export passed. In Chrome: viewed the gate road, junction, hospital and temple, with no page errors. Next: bend Kanti Path toward Jamal (notes in the handoff) and playtest frame rate on a phone.
-
-### 2026-12-29T18:30:00-05:00 — Claude
-
-- New Road continues from the Juddha Shamsher statue to the New Road Gate, from the owner's street photos: Bishal Bazar's gate, the bank and jewellers, Pipal Bot with its sacred fig and shikhara, the glass tower, shop rows, the pink Newari house, Gate Market and the white gate with towers, lion faces and relief niches. Both kerbs have the red railings, with zebra crossings, lamps and cables; traffic keeps left and rounds the statue; a one-way stub beyond the gate waits to join Bhotahiti and Jamal. The skate park moved there as **New Skate Park**; Swayambhu got its Dallu shop row back and a corner house on the old lot. See [Kathmandu handoff](docs/KATHMANDU_HANDOFF.md). The hill rule for world z < 0 now applies only west of world x 300.
-- Typecheck, lint, 1,045 tests and web export passed. In Chrome: viewed every New Road stop, walked through the gate, checked the skate park gate and the old Swayambhu lot, with no page errors. Next: playtest frame rate on a phone and connect the gate street to Bhotahiti and Jamal.

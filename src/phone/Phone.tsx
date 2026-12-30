@@ -1,5 +1,5 @@
 // The player's phone: a simple handset with a home screen of apps.
-// Step 1 apps: Taxi (ride anywhere in Kathmandu for coins), Camera and Gallery.
+// Apps: Friends (calls and requests), Taxi (ride anywhere in Kathmandu for coins), Camera and Gallery.
 import { useEffect, useState } from "react";
 import {
   Image,
@@ -13,6 +13,10 @@ import {
 } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { download, type Photo } from "./photos";
+import type { Go } from "./ErrandActions";
+import type { FriendName } from "./friends";
+import { FriendsApp } from "./FriendsApp";
+import { useFriends } from "./FriendsProvider";
 import { fare, walkable, type TaxiKey } from "./taxi";
 
 const ink = "#15142c",
@@ -20,10 +24,19 @@ const ink = "#15142c",
   gold = "#ffc552",
   mint = "#85f8cf";
 
-type App = "home" | "taxi" | "gallery";
+export type App = "home" | "friends" | "taxi" | "gallery";
 export type TaxiOption = { key: TaxiKey; name: string; metres: number };
 
-const icons: Record<"taxi" | "camera" | "gallery", React.ReactNode> = {
+const icons: Record<"friends" | "taxi" | "camera" | "gallery", React.ReactNode> = {
+  friends: (
+    <>
+      <Rect x={0} y={0} width={48} height={48} rx={12} fill="#3fbf87" />
+      <Path d="M8 16Q8 12 12 12H28Q32 12 32 16V32Q32 36 28 36H12Q8 36 8 32Z" fill={paper} />
+      <Path d="M33 21L41 16V32L33 27Z" fill={paper} />
+      <Circle cx={20} cy={20} r={4.2} fill={ink} />
+      <Path d="M12 32Q12 25.5 20 25.5Q28 25.5 28 32Z" fill={ink} />
+    </>
+  ),
   taxi: (
     <>
       <Rect x={0} y={0} width={48} height={48} rx={12} fill="#ffcf3a" />
@@ -80,6 +93,9 @@ export function Phone({
   camera,
   photos,
   remove,
+  start = "home",
+  go,
+  call,
 }: {
   close: () => void;
   coins: number;
@@ -91,14 +107,21 @@ export function Phone({
   camera?: () => void;
   photos: Photo[];
   remove: (at: number) => void;
+  /** The app to open first. */
+  start?: App;
+  /** Walk or ride to a friend (Kathmandu only). */
+  go?: Go;
+  /** Start a video call. */
+  call: (who: FriendName) => void;
 }) {
   const { width, height } = useWindowDimensions();
-  const [app, setApp] = useState<App>("home");
+  const [app, setApp] = useState<App>(start);
+  const { missed } = useFriends().state;
   const [viewing, setViewing] = useState<Photo | undefined>();
   const clock = useClock();
   const w = Math.min(330, width - 24),
     h = Math.min(640, height - 24, w * 2.05);
-  const title = { home: "", taxi: "Taxi", gallery: "Gallery" }[app];
+  const title = { home: "", friends: "Friends", taxi: "Taxi", gallery: "Gallery" }[app];
 
   const home = (
     <View style={s.home}>
@@ -106,6 +129,7 @@ export function Phone({
       <View style={s.grid}>
         {(
           [
+            ["friends", "Friends", () => setApp("friends")],
             ...(taxis
               ? ([["taxi", "Taxi", () => setApp("taxi")]] as const)
               : []),
@@ -123,11 +147,15 @@ export function Phone({
             <Svg width={58} height={58} viewBox="0 0 48 48">
               {icons[icon]}
             </Svg>
+            {icon === "friends" && missed.length > 0 && (
+              <View accessibilityLabel={missed.length + " missed calls"} style={s.badge}>
+                <Text style={s.badgeText}>{missed.length}</Text>
+              </View>
+            )}
             <Text style={s.appLabel}>{label}</Text>
           </Pressable>
         ))}
       </View>
-      <Text style={s.soon}>Friends and calls are coming soon</Text>
     </View>
   );
 
@@ -271,7 +299,15 @@ export function Phone({
             </View>
           )}
           <View style={{ flex: 1, paddingHorizontal: 12 }}>
-            {app === "home" ? home : app === "taxi" ? taxi : gallery}
+            {app === "home" ? (
+              home
+            ) : app === "friends" ? (
+              <FriendsApp coins={coins} go={go} call={call} close={close} />
+            ) : app === "taxi" ? (
+              taxi
+            ) : (
+              gallery
+            )}
           </View>
         </View>
       </View>
@@ -440,13 +476,19 @@ const s = StyleSheet.create({
   },
   app: { alignItems: "center", gap: 5, minWidth: 64, minHeight: 64 },
   appLabel: { color: paper, fontSize: 12, fontWeight: "700" },
-  soon: {
-    color: "#b9b4e6",
-    fontSize: 12,
-    textAlign: "center",
-    marginTop: "auto",
-    marginBottom: 8,
+  badge: {
+    position: "absolute",
+    top: -5,
+    right: 2,
+    minWidth: 21,
+    height: 21,
+    borderRadius: 11,
+    paddingHorizontal: 5,
+    backgroundColor: "#ff6576",
+    alignItems: "center",
+    justifyContent: "center",
   },
+  badgeText: { color: ink, fontWeight: "900", fontSize: 12 },
   bar: {
     flexDirection: "row",
     alignItems: "center",

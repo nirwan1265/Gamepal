@@ -19,6 +19,8 @@ export type Player = Point & {
   travel: number;
   deck?: boolean;
   bike?: Vehicle;
+  /** A phone friend waiting to meet the player. */
+  friend?: { spot: Point & { yaw: number }; who: string; met: boolean };
 };
 export type Camera = Point & { y: number; angle: number; tilt: number; orbitStupa?: boolean };
 export type Part = {
