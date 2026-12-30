@@ -64,7 +64,7 @@ Add one newest-first entry per substantial session: ISO timestamp, what changed,
 
 ### 2026-12-29T22:40:00-05:00 — Claude
 
-- Phone step 2: four computer friends video call the player in every world and ask to play a game, visit a place or meet in Kathmandu, for 500 or 1,000 coins. New Friends app, missed-call badge, do not disturb, and the friend waits at the meeting spot under a gold pin. See [WORLDS](docs/WORLDS.md#friends-on-the-phone). Group calls and real player calls are on hold until after publishing (owner decision).
+- Phone step 2: four computer friends video call the player in every world and ask to play a game, visit a place or meet in Kathmandu, for 500 or 1,000 coins. New Friends app, missed-call badge, do not disturb, and the friend waits at the meeting spot under a gold pin. See [WORLDS](docs/WORLDS.md#friends-on-the-phone). The phone's Taxi now works from every world, including Chautari, and opens Kathmandu at the chosen stop. Group calls and real player calls are on hold until after publishing (owner decision).
 - Typecheck, all tests and web export passed. In Chrome: received and made calls, met friends by taxi, was paid for two meetings and a casino visit; the game payout was checked with an edited save, not a full game; at desktop and phone sizes, with no page errors. Next: playtest on a phone, including the ringtone with Sound on.
 
 ### 2026-12-29T21:45:00-05:00 — Claude

@@ -31,7 +31,7 @@ const world = useWorld({
 // Pause the world's input while world.busy is true.
 ```
 
-Leave an option out and its button disappears (Rosie and Nepville pass only `place`, so they get the top bar and a phone with the Gallery). The phone shows Camera only when `snap` is given, and Taxi only when `taxis` is given (Kathmandu).
+Leave an option out and its button disappears (Rosie and Nepville pass only `place`, so they get the top bar and a phone with the Gallery). The phone shows Camera only when `snap` is given, while Taxi is on the phone everywhere. Kathmandu passes `taxis` and `book` to show distances and drive you there; from any other world the same stops cost the same 100 coins and open `/kathmandu?taxi=<stop>`.
 
 For the photo: on the frame after `snap` asks for one, call `capture(gl)` from `src/phone/photos.ts` right after drawing, then `world.photo(uri)` (shows it and keeps it in the Gallery) or `world.photo(uri, true)` (keeps it quietly, as Kathmandu's camera mode does).
 

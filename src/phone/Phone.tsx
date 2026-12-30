@@ -25,7 +25,8 @@ const ink = "#15142c",
   mint = "#85f8cf";
 
 export type App = "home" | "friends" | "taxi" | "gallery";
-export type TaxiOption = { key: TaxiKey; name: string; metres: number };
+/** `metres` is left out when you are outside Kathmandu, where there is no distance to show. */
+export type TaxiOption = { key: TaxiKey; name: string; metres?: number };
 
 const icons: Record<"friends" | "taxi" | "camera" | "gallery", React.ReactNode> = {
   friends: (
@@ -100,9 +101,9 @@ export function Phone({
   close: () => void;
   coins: number;
   place: string;
-  /** Taxi stops; leave out where there are no taxis (outside Kathmandu). */
-  taxis?: TaxiOption[];
-  book?: (key: TaxiKey, fare: number) => void;
+  /** Taxi stops, all in Kathmandu. */
+  taxis: TaxiOption[];
+  book: (key: TaxiKey, fare: number) => void;
   /** Opens the camera; leave out where a world has none. */
   camera?: () => void;
   photos: Photo[];
@@ -130,9 +131,7 @@ export function Phone({
         {(
           [
             ["friends", "Friends", () => setApp("friends")],
-            ...(taxis
-              ? ([["taxi", "Taxi", () => setApp("taxi")]] as const)
-              : []),
+            ["taxi", "Taxi", () => setApp("taxi")],
             ...(camera ? ([["camera", "Camera", camera]] as const) : []),
             ["gallery", "Gallery", () => setApp("gallery")],
           ] as const
@@ -162,11 +161,13 @@ export function Phone({
   const taxi = (
     <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 12 }}>
       <Text style={s.hint}>
-        Choose where to go. Every ride is 100 coins; the bus is cheaper.
+        {taxis.some((t) => t.metres === undefined)
+          ? "Choose a stop in Kathmandu. Every ride is 100 coins."
+          : "Choose where to go. Every ride is 100 coins; the bus is cheaper."}
       </Text>
-      {(taxis ?? []).map((t) => {
-        const cost = fare(t.metres),
-          here = walkable(t.metres),
+      {taxis.map((t) => {
+        const cost = fare(t.metres ?? 0),
+          here = t.metres !== undefined && walkable(t.metres),
           short = coins < cost;
         return (
           <Pressable
@@ -174,7 +175,7 @@ export function Phone({
             accessibilityRole="button"
             accessibilityLabel={`${t.name}, ${here ? "you are here" : cost + " coins"}`}
             disabled={here || short}
-            onPress={() => book?.(t.key, cost)}
+            onPress={() => book(t.key, cost)}
             style={({ pressed }) => [
               s.ride,
               (here || short) && { opacity: 0.45 },
@@ -183,11 +184,13 @@ export function Phone({
           >
             <View style={{ flex: 1 }}>
               <Text style={s.rideName}>{t.name}</Text>
-              <Text style={s.rideInfo}>
-                {here
-                  ? "You are here"
-                  : `${(t.metres / 1000).toFixed(1)} km · about ${Math.max(1, Math.round(t.metres / 120))} min`}
-              </Text>
+              {t.metres !== undefined && (
+                <Text style={s.rideInfo}>
+                  {here
+                    ? "You are here"
+                    : `${(t.metres / 1000).toFixed(1)} km · about ${Math.max(1, Math.round(t.metres / 120))} min`}
+                </Text>
+              )}
             </View>
             {!here && (
               <Text style={[s.fare, short && { backgroundColor: "#5a3a44" }]}>

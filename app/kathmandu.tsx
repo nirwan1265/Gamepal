@@ -261,7 +261,7 @@ export default function Kathmandu() {
   const [left] = useJoystick();
   const { width } = useWindowDimensions();
   const room = width - inset.left - inset.right;
-  const { arrival } = useLocalSearchParams<{ arrival?: string }>();
+  const { arrival, taxi, trip } = useLocalSearchParams<{ arrival?: string; taxi?: string; trip?: string }>();
   const skateStart = arrival === 'skate';
   const express = arrival === 'soltini',
     shrineStart = arrival === 'bhairav',
@@ -555,15 +555,25 @@ export default function Kathmandu() {
     const ms = rideTime(Math.hypot(spot.x - player.current.x, spot.z - player.current.z));
     setTaxiRide({ name, cost, ms });
     setTimeout(() => {
-      mount(false);
-      riding.current = undefined;
-      setOverview(false);
-      setEyeLevel(false);
-      Object.assign(player.current, { x: spot.x, z: spot.z, deck: false, yaw: spot.angle + Math.PI, stride: 0, travel: 0 });
-      Object.assign(view.current, { angle: spot.angle, tilt: spot.tilt });
+      dropAt(spot);
       setTaxiRide(undefined);
     }, ms);
   }
+  /** Step out of the taxi. */
+  function dropAt(spot: ReturnType<typeof taxiSpot>) {
+    stop();
+    mount(false);
+    riding.current = undefined;
+    setOverview(false);
+    setEyeLevel(false);
+    Object.assign(player.current, { x: spot.x, z: spot.z, deck: false, yaw: spot.angle + Math.PI, stride: 0, travel: 0 });
+    Object.assign(view.current, { angle: spot.angle, tilt: spot.tilt });
+  }
+  // A taxi from another world, already paid for there. This screen may have been open all along.
+  useEffect(() => {
+    const to = taxiStops.find((t) => t.key === taxi);
+    if (to) dropAt(taxiSpot(to.key));
+  }, [taxi, trip]);
   function goTo(destination: WalkPoint & { name: string }) {
     setOverview(false);
     showDirectory(false);

@@ -2,7 +2,8 @@
 // and their popups (phone, shop, bike rental, emotes, photo). A world calls useWorld once,
 // tells it what is special about the place, and renders `top`, `dock` and `overlays`.
 // See docs/WORLDS.md.
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'expo-router';
 import { Image, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useWallet } from '@/src/arcade/WalletProvider';
 import { Shop } from '@/src/arcade/ShopModal';
@@ -15,9 +16,9 @@ import { useRental } from '@/src/lounge/useRental';
 import type { Go } from '@/src/phone/ErrandActions';
 import { FriendCalls } from '@/src/phone/FriendCalls';
 import type { FriendName } from '@/src/phone/friends';
-import { Phone, type App, type TaxiOption } from '@/src/phone/Phone';
+import { Phone, TaxiRide, type App, type TaxiOption } from '@/src/phone/Phone';
 import { shrink, usePhotos } from '@/src/phone/photos';
-import type { TaxiKey } from '@/src/phone/taxi';
+import { rideTime, taxiStops, type TaxiKey } from '@/src/phone/taxi';
 import { WorldHeader } from './WorldTop';
 
 export const basicEmotes = ['Namaste', 'Wave', 'Salute', 'Dance'] as const;
@@ -47,7 +48,8 @@ export type WorldOptions = {
   /** Take a photo now (the camera button and the phone's Camera app). Leave out for no camera.
    *  The world then calls `photo(uri)` with the picture. */
   snap?: () => void;
-  /** Taxi stops on the phone (Kathmandu only). */
+  /** Taxi stops with distances, and the ride itself. Kathmandu gives its own; everywhere else
+   *  the taxi drives to the same stops and opens Kathmandu there. */
   taxis?: TaxiOption[];
   book?: (key: TaxiKey, fare: number) => void;
   /** Walk or take a taxi to a friend who is waiting (Kathmandu only). */
@@ -58,7 +60,8 @@ export type WorldOptions = {
 
 export function useWorld(o: WorldOptions) {
   const { width } = useWindowDimensions();
-  const { wallet } = useWallet();
+  const { wallet, spend } = useWallet();
+  const router = useRouter();
   const { rental, remaining } = useRental();
   const gallery = usePhotos();
   const [panel, open] = useState<'phone' | 'rent' | 'emote' | 'photo'>();
@@ -77,6 +80,22 @@ export function useWorld(o: WorldOptions) {
     show('phone');
   };
 
+  // A taxi from outside Kathmandu: pay, watch the ride, then arrive at the stop.
+  const [ride, setRide] = useState<{ name: string; cost: number; ms: number }>();
+  const riding = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(riding.current), []);
+  async function rideToKathmandu(key: TaxiKey, cost: number) {
+    if (!(await spend(cost))) return;
+    close();
+    const ms = rideTime(Infinity);
+    setRide({ name: taxiStops.find((t) => t.key === key)!.name, cost, ms });
+    riding.current = setTimeout(() => {
+      setRide(undefined);
+      // `trip` is new each time, so the same stop works twice in a row.
+      router.dismissTo({ pathname: '/kathmandu', params: { taxi: key, trip: String(Date.now()) } });
+    }, ms);
+  }
+
   /** Keep a photo in the Gallery, and show it unless `quiet`. An empty uri means the capture failed. */
   function photo(uri?: string, quiet = false) {
     if (uri) shrink(uri).then((small) => gallery.add({ uri: small, place: o.place, at: Date.now() }));
@@ -91,16 +110,16 @@ export function useWorld(o: WorldOptions) {
     </WorldHeader>
   );
 
-  const ride = o.ride;
+  const cycle = o.ride;
   const dock = (extra?: React.ReactNode) => (
     <>
       {o.places && <Shortcut icon="map" label={o.places.label ?? 'Places'} onPress={o.places.open} />}
-      {ride && (
+      {cycle && (
         <Shortcut
           icon="cycle"
-          label={ride.riding ? 'Dismount' : rental ? 'Ride ' + vehicles[rental.model].name : 'Cycle rental'}
+          label={cycle.riding ? 'Dismount' : rental ? 'Ride ' + vehicles[rental.model].name : 'Cycle rental'}
           onLongPress={() => show('rent')}
-          onPress={() => (rental && ride.can !== false ? ride.toggle(!ride.riding) : show('rent'))}
+          onPress={() => (rental && cycle.can !== false ? cycle.toggle(!cycle.riding) : show('rent'))}
         />
       )}
       {o.emote && <Shortcut icon="emote" label="Emotes" onPress={() => show('emote')} />}
@@ -128,7 +147,7 @@ export function useWorld(o: WorldOptions) {
     <>
       <FriendCalls
         place={o.place}
-        hold={!!panel || !!shop || !!o.noCalls}
+        hold={!!panel || !!shop || !!ride || !!o.noCalls}
         go={o.go}
         dial={dial}
         dialled={dialled}
@@ -139,8 +158,8 @@ export function useWorld(o: WorldOptions) {
           close={close}
           coins={wallet.coins}
           place={o.place}
-          taxis={o.taxis}
-          book={o.book}
+          taxis={o.taxis ?? taxiStops.map((t) => ({ ...t }))}
+          book={o.book ?? rideToKathmandu}
           camera={
             o.snap &&
             (() => {
@@ -159,20 +178,20 @@ export function useWorld(o: WorldOptions) {
         />
       )}
       {panel === 'rent' &&
-        ride &&
+        cycle &&
         card(
           'Cycle rental',
-          ride.blocked ? (
-            <Text style={ui.text}>{ride.blocked}</Text>
+          cycle.blocked ? (
+            <Text style={ui.text}>{cycle.blocked}</Text>
           ) : (
             <RentalPanel
               scroll
-              footpath={ride.footpath}
+              footpath={cycle.footpath}
               rental={rental}
               remaining={remaining}
-              riding={ride.riding}
+              riding={cycle.riding}
               mount={(on, model) => {
-                ride.toggle(on, model);
+                cycle.toggle(on, model);
                 close();
               }}
             />
@@ -208,6 +227,7 @@ export function useWorld(o: WorldOptions) {
             <Text style={ui.text}>Couldn’t capture this view</Text>
           ),
         )}
+      {ride && <TaxiRide {...ride} />}
       {shop && <Shop initial="games" game={shop === 'all' ? undefined : shop} close={() => setShop(undefined)} />}
     </>
   );
@@ -224,6 +244,6 @@ export function useWorld(o: WorldOptions) {
     openRentals: () => show('rent'),
     close,
     /** True while any shared popup is open: pause the world's controls. */
-    busy: !!panel || !!shop,
+    busy: !!panel || !!shop || !!ride,
   };
 }
