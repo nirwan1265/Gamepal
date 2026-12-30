@@ -1,5 +1,5 @@
 import { inside } from '../games/skate/park';
-import { newRoadLevel, street as newRoad } from './newRoadPath';
+import { inNewRoadArea, newRoadLevel } from './newRoadPath';
 import { busPark, parkWalk } from './transit';
 import { schoolFenceX, shortcut, lakeLine, guideIndex, upperLevel, flyoverExit } from './lakesidePath';
 import { bridgeLevel, forkLine, onSpan, underSpan, foot, bridgeZ } from './jamalPath';
@@ -251,7 +251,7 @@ export function onFootpath(x: number, z: number) {
   x -= squareX;
   z -= squareZ;
   // New Road's raised pavements and the gate's side arches.
-  if (z < newRoad.start && x > 30) return newRoadLevel(x, z) > 0;
+  if (inNewRoadArea(x, z)) return newRoadLevel(x, z) > 0;
   if (x >= -403 && x <= schoolFenceX && ((z >= -70 && z < 18) || (z >= 46 && z <= 60)))
     return Math.abs(x + 393) > 6.35;
   if (x >= -519 && x < -403 && z >= 20 && z <= 43) return Math.abs(z - 32) > 6.22;

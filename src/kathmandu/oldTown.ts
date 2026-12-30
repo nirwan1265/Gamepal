@@ -36,7 +36,7 @@ import {
 } from './jamalPath';
 import { annapurnaStop, asonBlocked, asonBounds, asonStop, balkumariStop } from './asonPath';
 import { janbahalBlocked, janbahalBounds, janbahalStop, tailorStop } from './janbahalPath';
-import { newRoadBlocked, newRoadBounds, newRoadLabel, newRoadLevel, newRoadStops, street as newRoad } from './newRoadPath';
+import { inNewRoadArea, newRoadBlocked, newRoadBounds, newRoadLabel, newRoadLevel, newRoadStops } from './newRoadPath';
 import type { Point } from './hill';
 
 // +X is south, +Z east. Distances are compressed for the existing Durbar Marg block.
@@ -166,7 +166,7 @@ export function oldTownWalk(x: number, z: number, camera=false) {
   z -= squareZ;
   for (const [u, v, w, d] of solidWalls)
     if (Math.abs(x - u) < w / 2 + 0.42 && Math.abs(z - v) < d / 2 + 0.42) return false;
-  if (z < newRoad.start && x > 30) return !newRoadBlocked(x, z);
+  if (inNewRoadArea(x, z)) return !newRoadBlocked(x, z);
   if (x < -282) return !jamalBlocked(x, z, camera) && !lakeBlocked(x, z, camera);
   if (x < -184) return !asonBlocked(x, z, camera);
   if (x < -101) return !janbahalBlocked(x, z);
@@ -186,7 +186,7 @@ export function oldTownGround(x: number, z: number, deck = false) {
   }
   x -= squareX;
   z -= squareZ;
-  if (z < newRoad.start && x > 30) return 0.075 + newRoadLevel(x, z);
+  if (inNewRoadArea(x, z)) return 0.075 + newRoadLevel(x, z);
   if (x < -282) return 0.075 + pondLevel(x,z) + (deck ? upperLevel(x, z) : 0) + bridgeLevel(x, z, deck);
   const level = courtLevel(x, z) ?? northLevel(x, z);
   if (level !== undefined && level >= 0) return 0.075 + level;
@@ -196,7 +196,7 @@ export function oldTownLabel(p: Point) {
   if (!inSquare(p)) return streetAt(p.x, p.z)?.name ?? 'Swayambhu Marg';
   const x = p.x - squareX,
     z = p.z - squareZ;
-  if (z < newRoad.start && x > 30) return newRoadLabel(x, z);
+  if (inNewRoadArea(x, z)) return newRoadLabel(x, z);
   if (shortcut(x, z) || (x < -384 && (!onSpan(x, z) || underSpan(x)))) return lakeLabel(x, z);
   if (z < -52 && x < 96) {
     if (x < -282) return jamalLabel(x, z);

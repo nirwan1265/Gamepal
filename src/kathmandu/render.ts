@@ -278,7 +278,7 @@ export function cityRenderer(gl: GL, look: Look) {
         crowd.lanes(frame);
         traffic.dallu(frame);
       }
-      if (!p.race && (nearMarg || (Math.abs(cam.z - squareZ + 29) < 139 && cam.x > squareX - 625) || (cam.x > squareX + 20 && cam.z < squareZ - 60))) {
+      if (!p.race && (nearMarg || (Math.abs(cam.z - squareZ + 29) < 139 && cam.x > squareX - 625) || (cam.x > squareX + 20 && cam.z < squareZ - 60) || cam.z < squareZ - 300)) {
         crowd.sukra(frame);
         traffic.jamal(frame);
         bazaar.birds(frame);

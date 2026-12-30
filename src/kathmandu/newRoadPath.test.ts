@@ -31,3 +31,27 @@ describe('New Road', () => {
     expect(canWalk(...at(street.rails[0], -150))).toBe(false);
   });
 });
+
+describe('Kanti Path', () => {
+  it('runs left from the gate road along both pavements, crossing only at the zebras', () => {
+    for (let z = -323; z > -370; z -= 0.5) for (const x of [101, 119]) expect(canWalk(...at(x, z))).toBe(true);
+    for (let x = -79; x < 149; x += 0.5) {
+      expect(canWalk(...at(x, -367.5))).toBe(true);
+      expect(canWalk(...at(x, -394))).toBe(true);
+    }
+    // The divider blocks except at the two crossings.
+    expect(canWalk(...at(30, -379))).toBe(false);
+    expect(canWalk(...at(-45, -379))).toBe(false);
+    for (const x of [86, -15]) for (let z = -371; z > -390; z -= 0.5) expect(canWalk(...at(x, z))).toBe(true);
+    // The road is drawn on toward the right and toward Jamal, but closed to walking there.
+    expect(canWalk(...at(155, -383))).toBe(false);
+    expect(canWalk(...at(-85, -383))).toBe(false);
+  });
+  it('keeps motorbikes on the road and off the pavements', () => {
+    const [x, z] = at(40, -374);
+    expect(canRide(z, x, false, true)).toBe(true);
+    const [px, pz] = at(40, -393);
+    expect(canRide(pz, px, false, true)).toBe(false);
+    expect(ground(pz, px)).toBeCloseTo(0.215);
+  });
+});

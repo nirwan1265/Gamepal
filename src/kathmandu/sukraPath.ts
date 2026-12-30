@@ -3,6 +3,7 @@ import { bridgeLevel, bridgeZ, jamalBikes, jamalBlocked } from './jamalPath';
 import { marketBikes } from './asonPath';
 import { addJanbahal } from './janbahal';
 import { addNewRoad } from './newRoadStreet';
+import { addKanti } from './kantiPathStreet';
 import { newRoadVisitors } from './newRoadPath';
 import { villageMesh, type V } from '../lounge/mesh';
 import { wire } from './newRoad';
@@ -287,6 +288,7 @@ export function sukraScene() {
   }
   addJanbahal(put, leftPans);
   addNewRoad(put, { railing, cableSpan });
+  addKanti(put, { railing, cableSpan });
   return parts;
 }
 

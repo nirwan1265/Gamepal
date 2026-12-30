@@ -2,7 +2,8 @@ import { inCameraPath,lakeTraffic,trafficLengths,van } from './jamalPath';
 import { sukraVehicles,sukraRicks,sukraBikes } from './sukraPath';
 import { trafficAt,trafficLength } from './dallu';
 import { squareX,squareZ } from './oldTown';
-import { newRoadLoop,throughLoop,hiddenStretch } from './newRoadPath';
+import { newRoadLoop,kantiLoops,hiddenStretch } from './newRoadPath';
+import { microvan as microvanMesh,tempo as tempoMesh } from './kantiPathStreet';
 import type { Camera,Frame,Part,Scene } from './scene';
 
 export type Fleet = {
@@ -15,11 +16,13 @@ export type Fleet = {
   cab: Part;
 };
 
-/** Moving and parked vehicles on the Dallu road, Jamal's lake lanes, Sukra Path and New Road. */
+/** Moving and parked vehicles on the Dallu road, Jamal's lake lanes, Sukra Path, New Road and Kanti Path. */
 export function trafficRenderer(
-  { gl, u, draw, bikeMesh, trim, contact, cast: { people } }: Scene,
+  { gl, u, draw, upload, bikeMesh, trim, contact, cast: { people } }: Scene,
   { minivan, taxi, taxiAt, cars, closeCars, bus, cab }: Fleet,
 ) {
+  // Kathmandu's electric tempos and microvans for Kanti Path.
+  const tempo = upload(tempoMesh()), microbus = upload(microvanMesh('#2f8a4c')());
   // A motorbike and its rider; the wheels and pedalling follow the traffic clock.
   function rider(cam: Camera, x: number, z: number, yaw: number, clock: number, i: number) {
     gl.uniform3f(u.riding, 0, clock * 18, clock * 6);
@@ -82,10 +85,15 @@ export function trafficRenderer(
           }
         }
       }
-      // New Road keeps left: in through the gate, round the statue and out again,
-      // with through traffic passing the gate on the far lane.
-      if (cam.x > squareX + 20 && cam.z < squareZ - 40) {
-        for (const [name, loop, speed] of [['newroad', newRoadLoop, 5.4], ['gatestreet', throughLoop, 6.2]] as const) {
+      // New Road keeps left: along Kanti Path from the right, in through the gate, round
+      // the statue and out again to the left; other traffic runs both ways on Kanti Path.
+      if (cam.z < squareZ - 40 && (cam.x > squareX + 20 || cam.z < squareZ - 300)) {
+        for (const [name, loop, speed] of [
+          ['newroad', newRoadLoop, 5.4],
+          ['kanti0', kantiLoops[0], 6.4],
+          ['kanti1', kantiLoops[1], 6.1],
+          ['kanti2', kantiLoops[2], 5.2],
+        ] as const) {
           const count = Math.floor(loop.length / 15);
           for (let i = 0; i < count; i++) {
             const isBike = i % 3 !== 0;
@@ -96,6 +104,7 @@ export function trafficRenderer(
             const q = contact.traffic(name, i, count, loop.length, speed, at, isBike ? 0.45 : 0.97, isBike ? 0.57 : 1.25);
             if (hiddenStretch(q.x - squareX) || !nearby(q.x, q.z, 90)) continue;
             if (isBike) rider(cam, q.x, q.z, q.yaw, q.clock, i + 1);
+            else if (name !== 'newroad' && i % 6 === 3) draw(i % 12 === 3 ? tempo : microbus, q.x, 0.08, q.z, 1, q.yaw);
             else
               draw(i % 4 === 3 ? minivan : i % 2 ? taxiAt(Math.hypot(cam.x - q.x, cam.z - q.z))
                 : (Math.hypot(cam.x - q.x, cam.z - q.z) < 19 ? closeCars : cars)[i % cars.length], q.x, 0.08, q.z, i % 4 === 3 ? 0.86 : 0.95, q.yaw);

@@ -238,10 +238,12 @@ const marketViews = [
   })),
   ...margViews,
   { key: 'sukra', site: heritageStops.find((s) => s.name === 'Sukra Path')!, tilt: 0 },
-  ...(['newroad', 'bishal', 'pipal', 'gate'] as const).map((key, i) => ({
+  ...(['newroad', 'bishal', 'pipal', 'gate', 'kanti', 'hospital', 'mahankal'] as const).map((key, i) => ({
     key,
-    site: heritageStops.find((s) => s.name === ['New Road', 'Bishal Bazar', 'Pipal Bot', 'New Road Gate'][i])!,
-    tilt: [-0.06, -0.2, -0.24, -0.12][i],
+    site: heritageStops.find(
+      (s) => s.name === ['New Road', 'Bishal Bazar', 'Pipal Bot', 'New Road Gate', 'Kanti Path', 'Army Hospital', 'Mahankal Temple'][i],
+    )!,
+    tilt: [-0.06, -0.2, -0.24, -0.12, -0.05, -0.32, -0.2][i],
   })),
   { key: 'janbahal', site: janbahal, tilt: -0.23 },
   { key: 'balkumari', site: balkumariView, tilt: -0.055 },

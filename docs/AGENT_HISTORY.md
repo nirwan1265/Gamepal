@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-29T12:10:00-05:00 — Claude
+
+- Kathmandu has a phone (top bar, beside Settings) with three apps. **Taxi** rides to ten drop-offs for a flat 100 coins, with a short ride screen. **Camera** is a button-free photo mode with a selfie flip. **Gallery** keeps the last 12 photos with their place and date, with delete and download on web. It replaces the old Take photo button. Code is in `src/phone/`; see [Kathmandu handoff](docs/KATHMANDU_HANDOFF.md#phone).
+- Typecheck, lint, 1,038 tests and web export passed. In Chrome: opened the phone, took a taxi from the bus park to Gamepal Clothing (coins charged), took a normal photo and a selfie, and opened both in the Gallery. Open decisions: whether taxis should cost cash rather than coins. Next steps: friends and requests (step 2, needs networking approval).
+
 ### 2026-12-29T15:16:24+05:45 — Claude
 
 - Replaced the three Buddhas on the Swayambhu stairs with a model made in Blender from supplied photos: the pair on the third landing and the copy in the upper niche. The third landing's plinths are now 5.2 m wide and 3.1 m deep, and its prayer flag poles stand outside them. The source and exporter are in `tools/blender/`; the game reads `src/kathmandu/buddhaMesh.ts`. The old code-built statue is in `old_files/`. See [Swayambhu Buddha](docs/VISUAL_ASSETS.md#swayambhu-buddha).

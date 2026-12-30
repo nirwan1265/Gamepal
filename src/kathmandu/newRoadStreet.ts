@@ -10,7 +10,7 @@ import { villageMesh, type V, type VillageMesh } from '../lounge/mesh';
 import { letters } from './shops';
 import { label } from './pasal';
 import { houses } from './sukraShops';
-import { crossStreet, crossings, gatePiers, lampPosts, railRuns, street } from './newRoadPath';
+import { crossings, gatePiers, lampPosts, railRuns, street } from './newRoadPath';
 
 const ink = '#211b26',
   ivory = '#fff2d6',
@@ -24,7 +24,7 @@ const ink = '#211b26',
 const signs = [-1, 1];
 
 /** A shop sign board facing +Z with centred letters. */
-function board(
+export function board(
   m: VillageMesh,
   text: string,
   x: number,
@@ -40,7 +40,7 @@ function board(
   letters(m, text, y + (h - size * 0.95) / 2, z + 0.075, size, txt, x);
 }
 /** A grid of framed windows on a facade facing +Z. */
-function windows(
+export function windows(
   m: VillageMesh,
   x: number,
   y: number,
@@ -65,7 +65,7 @@ function windows(
 }
 /** A shopfront set just proud of the wall, so nothing shares a plane with it:
  * a closed rolling shutter, a glass shop with its door, or closed wooden doors. */
-function shopfront(m: VillageMesh, x: number, w: number, name: string, paint: string, txt: string, i: number) {
+export function shopfront(m: VillageMesh, x: number, w: number, name: string, paint: string, txt: string, i: number) {
   const inner = w - 0.5;
   m.box(x, 0, 0.04, w - 0.1, 2.62, 0.1, '#4a3f3c');
   const kind = i % 3;
@@ -94,11 +94,11 @@ function shopfront(m: VillageMesh, x: number, w: number, name: string, paint: st
   m.box(x, 0, 0.32, w - 0.4, 0.1, 0.42, '#8a7f78');
   board(m, name, x, 2.62, 0.17, w - 0.1, paint, txt);
 }
-function aircon(m: VillageMesh, x: number, y: number, z: number) {
+export function aircon(m: VillageMesh, x: number, y: number, z: number) {
   m.box(x, y, z + 0.2, 0.82, 0.56, 0.4, '#e6e8e4');
   m.box(x - 0.12, y + 0.08, z + 0.41, 0.42, 0.42, 0.02, '#9aa3a6');
 }
-function tree(m: VillageMesh, x: number, y: number, z: number, h: number, r: number, shade = 0) {
+export function tree(m: VillageMesh, x: number, y: number, z: number, h: number, r: number, shade = 0) {
   const leaves = [
     ['#2f5d32', '#467a3a', '#5f8f43'],
     ['#2a4f2f', '#3d6b37', '#6d9a4a'],
@@ -146,7 +146,7 @@ export function newRoadPaving() {
     [gatePiers[0][0], gatePiers[1][1]],
     [gatePiers[2][0], gatePiers[3][1]],
   ])
-    m.box((a + b) / 2, -0.2, (street.gate + crossStreet.north) / 2, b - a, 0.34, street.gate - crossStreet.north, '#c8baa5');
+    m.box((a + b) / 2, -0.2, (street.gate + street.outer) / 2, b - a, 0.34, street.gate - street.outer, '#c8baa5');
   return m.vertices();
 }
 
@@ -551,46 +551,7 @@ export function newRoadGate() {
 }
 
 // ---------------------------------------------------------------------------
-/** Beyond the gate: buildings along the one-way street and the park behind its fence. */
-export function gateSurroundings() {
-  const m = villageMesh(true);
-  const { from, to, north, kerb, far, edge } = crossStreet;
-  m.box((from + to) / 2, -0.2, (kerb + far) / 2, to - from, 0.2, far - kerb, '#4b4c51');
-  for (const [a, b] of [
-    [from, gatePiers[1][1]],
-    [gatePiers[2][0], to],
-  ])
-    m.box((a + b) / 2, -0.2, (north + kerb) / 2, b - a, 0.34, kerb - north, '#c8baa5');
-  m.box((from + to) / 2, -0.2, (far + edge) / 2, to - from, 0.34, far - edge, '#c8baa5');
-  for (let x = from + 3; x < to; x += 6) m.box(x, 0, (kerb + far) / 2, 3, 0.012, 0.16, '#f1efe6');
-  // One-way arrows pointing toward Bhotahiti and Jamal (decreasing x).
-  for (const x of [70, 150])
-    for (const z of [-330.5, -334.5]) {
-      m.box(x, 0, z, 2.4, 0.013, 0.28, '#f1efe6');
-      m.tri([x - 1.2, 0.014, z - 0.6], [x - 2.2, 0.014, z], [x - 1.2, 0.014, z + 0.6], '#f1efe6');
-    }
-  // Park fence: brick posts, iron pickets and a hedge.
-  for (let x = from; x <= to; x += 3) {
-    m.box(x, 0.14, edge - 0.2, 0.4, 1.4, 0.4, '#9a5a44');
-    m.crown(x, 1.66, edge - 0.2, 0.17, '#fff4bf');
-  }
-  for (let x = from; x < to; x += 0.25) m.box(x, 0.4, edge - 0.2, 0.025, 1, 0.025, '#2c3134');
-  m.box((from + to) / 2, 0.14, edge - 0.2, to - from, 0.28, 0.32, '#9a5a44');
-  m.box((from + to) / 2, -0.05, -381, to - from + 60, 0.08, 78, '#7f9b4c');
-  for (let i = 0; i < 36; i++) {
-    const x = from - 20 + (i % 12) * 17 + 4 * Math.sin(i * 2.1),
-      z = edge - 5 - Math.floor(i / 12) * 14 - 3 * Math.cos(i * 1.7);
-    tree(m, x, 0, z, 9 + 3 * Math.sin(i), 3.6 + Math.sin(i * 0.7), i);
-  }
-  return m.vertices();
-}
-const crossNames = [
-  ['TEA HOUSE', 'BOOK CORNER', 'CITY GEMS', 'SHOES', 'PHARMACY', 'MOMO HOUSE', 'TRAVELS', 'FINE COLLECTION', 'BAKERY'],
-  ['SILVER HOUSE', 'GOLD PALACE', 'MOBILE', 'COLD DRINKS', 'TAILORS', 'TOYS', 'HARDWARE', 'TRAVELS', 'TEA HOUSE'],
-];
-
-// ---------------------------------------------------------------------------
-type Put = (
+export type Put = (
   build: () => Float32Array,
   x: number,
   z: number,
@@ -610,7 +571,6 @@ export function addNewRoad(
   const absolute = (build: () => Float32Array, cx: number, cz: number, radius: number, range: number) =>
     put(build, 0, 0, radius, 0, 0, range, cx, cz);
   absolute(newRoadPaving, 110, -196, 128, 150);
-  absolute(gateSurroundings, 110, -350, 95, 170);
   put(newRoadGate, 110, -320, 15, 0, 0, 270);
 
   // Bishal Bazar side, from the statue to the gate (fronts face +x).
@@ -665,7 +625,4 @@ export function addNewRoad(
     put(kit.cableSpan, street.right - 1.1, z0 - 20, 21, -Math.PI / 2, 0.14, 82);
   }
 
-  // Shop rows facing the one-way street beyond the gate.
-  put(() => houses(crossNames[0], 6, 5), 68, crossStreet.north, 30, Math.PI, 0, 120);
-  put(() => houses(crossNames[1], 6, 8), 155, crossStreet.north, 30, Math.PI, 0, 120);
 }

@@ -62,6 +62,11 @@ Each ruleset doc ends with "Agent notes": code locations and owner decisions tha
 
 Add one newest-first entry per substantial session: ISO timestamp, what changed, verification, open decisions, next action. Keep only the three newest here and move older entries to the top of [docs/AGENT_HISTORY.md](docs/AGENT_HISTORY.md).
 
+### 2026-12-29T21:30:00-05:00 — Claude
+
+- Past the New Road Gate, the gate road meets Kanti Path at a T, built from the owner's photos: turning left, a divided road with a planted divider and palms, the red lane of waiting tempos, microvans and taxis, the army hospital (arched-grille wall, colonnaded block, salmon and glass tower), the microvan park, the puja shop row and Mahankal temple with its red gate, golden lions, three-roofed pagoda and prayer flags, opposite an island with a big tree. Traffic keeps left, including moving tempos and microvans; the right-hand end is drawn but closed. Places and taxi stops added; the old one-way stub is gone. See [Kathmandu handoff](docs/KATHMANDU_HANDOFF.md). The owner will refine the New Road Gate's details.
+- Typecheck, lint, 1,052 tests and web export passed. In Chrome: viewed the gate road, junction, hospital and temple, with no page errors. Next: bend Kanti Path toward Jamal (notes in the handoff) and playtest frame rate on a phone.
+
 ### 2026-12-29T18:30:00-05:00 — Claude
 
 - New Road continues from the Juddha Shamsher statue to the New Road Gate, from the owner's street photos: Bishal Bazar's gate, the bank and jewellers, Pipal Bot with its sacred fig and shikhara, the glass tower, shop rows, the pink Newari house, Gate Market and the white gate with towers, lion faces and relief niches. Both kerbs have the red railings, with zebra crossings, lamps and cables; traffic keeps left and rounds the statue; a one-way stub beyond the gate waits to join Bhotahiti and Jamal. The skate park moved there as **New Skate Park**; Swayambhu got its Dallu shop row back and a corner house on the old lot. See [Kathmandu handoff](docs/KATHMANDU_HANDOFF.md). The hill rule for world z < 0 now applies only west of world x 300.
@@ -71,8 +76,3 @@ Add one newest-first entry per substantial session: ISO timestamp, what changed,
 
 - Every world now gets its controls from one hook, `useWorld` (`src/world/`): the top bar (profile, shop, phone, settings, game list), the dock (places, bike, emotes, camera) and their popups. Chautari, Kathmandu, the showroom, Soltini Casino and the shops use all of it; Rosie and Nepville gained the top bar and phone. The phone works everywhere (Taxi only in Kathmandu) and looks less like an iPhone: purple case, a round front camera and a close button. Every photo goes to the Gallery. Old versions of `Dusk.tsx` and `IndoorControls.tsx` are in `old_files/lounge/`. How to add a world: [WORLDS](docs/WORLDS.md).
 - Typecheck, lint, 1,041 tests and web export passed. In Chrome: opened all seven worlds and checked the top bar, dock, phone apps and emotes in each, with no page errors. Next: playtest on a phone.
-
-### 2026-12-29T12:10:00-05:00 — Claude
-
-- Kathmandu has a phone (top bar, beside Settings) with three apps. **Taxi** rides to ten drop-offs for a flat 100 coins, with a short ride screen. **Camera** is a button-free photo mode with a selfie flip. **Gallery** keeps the last 12 photos with their place and date, with delete and download on web. It replaces the old Take photo button. Code is in `src/phone/`; see [Kathmandu handoff](docs/KATHMANDU_HANDOFF.md#phone).
-- Typecheck, lint, 1,038 tests and web export passed. In Chrome: opened the phone, took a taxi from the bus park to Gamepal Clothing (coins charged), took a normal photo and a selfie, and opened both in the Gallery. Open decisions: whether taxis should cost cash rather than coins. Next steps: friends and requests (step 2, needs networking approval).
