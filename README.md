@@ -74,16 +74,14 @@ The table can collect the previous hand, turn the deck face down, and play four 
 
 Open the repository in the new workspace and read the newest handoff entry, then the rules document for the game you’re changing. Run `git status --short` first. A fresh clone contains pushed work only. Bring over any pending local edits you need before switching computers. [Current handoff](AGENTS.md) · [Earlier sessions](docs/AGENT_HISTORY.md) · [Rules index and open decisions](docs/GAME_RULES.md)
 
-| Working on | Start here | Reuse |
-| --- | --- | --- |
-| A game rule or computer decision | [Game engines](src/games) | Keep rule changes in the game’s engine or versioned preset. Exercise them with deterministic tests. Give the computer only information its seat may see. |
-| Shuffle, cut and deal | [Deck preparation functions](src/games/deckPrep.ts) | `collect` builds seat packets, `stack` reconstructs the deck, and `prepareDeck` applies the selected moves. The shared table handles playback. |
-| Table layout, hand controls and results | [CardTable](src/components/CardTable.tsx), [TableHand](src/components/TableHand.tsx), [TableResult](src/components/TableResult.tsx) | Anchor cards to measured seats. Use the shared card sizes and drag gestures so taps, drags and keyboard controls stay consistent. |
-| Dealer art and tipping | [DealerCharacter](src/components/DealerCharacter.tsx), [TableScenery](src/components/TableScenery.tsx), [WalletProvider](src/arcade/WalletProvider.tsx) | The host uses the saved dealer choice. Call `useWallet().tip()` to persist a debit and any bonus together before showing thanks. |
-| Player appearance | [Character studio model](src/character/model.ts), [character assets and rendering](src/character), [seat portraits](src/components/TableSeatAvatar.tsx) | The studio owns face, hair, makeup, wardrobe and accessories. Use the saved player for the profile seat. The 16 Nepali characters in [tableCast.ts](src/character/tableCast.ts) supply portraits and costumed athletes. Solo games shuffle the cast when opened and keep opponents stable for rematches. Local routes use saved seat choices. |
-| Sports movement | [Stick input](src/games/stick.ts), [player contact](src/games/playerContact.ts) | `stickPosition` measures analog input, `twoSpeedStick` handles jogging and sprinting, and `blockPaths` resolves contact between runners. |
-| Progress, training and shops | [Arcade modules](src/arcade) | Use ProgressProvider for results and quests, WalletProvider for balances and inventory, and the shared shop UI for catalog and game purchases. |
-| Routes and navigation | [Expo routes](app), [shared components](src/components) | Routes connect input, playback and engine state. Use the existing Home confirmation and per-game settings. |
+**Where is the code?** [docs/CODE_MAP.md](docs/CODE_MAP.md) lists the file to open for every world, place, shop and game.
+
+A few habits keep things consistent:
+
+- Keep rule changes in the game's engine or versioned preset, and test them. The computer sees only what its seat may see.
+- On card tables, use the shared card sizes and drag gestures so taps, drags and keys behave the same.
+- Call `useWallet().tip()` before showing thanks, so the coins and any bonus are saved together.
+- Use `ProgressProvider` for results and quests, and `WalletProvider` for balances and owned items.
 
 ### Open work
 

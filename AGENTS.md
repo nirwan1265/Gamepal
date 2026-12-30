@@ -1,6 +1,6 @@
 # Gamepal agent guide
 
-The durable handoff between Codex, Claude and other contributors. Read this first, then only the doc for the area you are changing. Keep this file short: details belong in `docs/`.
+The durable handoff between Codex, Claude and other contributors. Read this first, then find your files in [docs/CODE_MAP.md](docs/CODE_MAP.md). Keep this file short: details belong in `docs/`.
 
 ## Product
 
@@ -24,33 +24,9 @@ Guest profiles are device-local. The loopback-only Firebase account and Chess pi
 
 ## Where to look
 
-| Area | Preset | Read |
-| --- | --- | --- |
-| Marriage | `bhoos-pagat-v1` | [MARRIAGE_RULESET](docs/MARRIAGE_RULESET.md) |
-| Flash/Faras | | [FLASH_RULESET](docs/FLASH_RULESET.md) |
-| Kitti | | [KITTI_RULESET](docs/KITTI_RULESET.md) |
-| Call Break | `nepali-call-break-v1` | [CALL_BREAK_RULESET](docs/CALL_BREAK_RULESET.md) |
-| 29 | `nepali-twenty-nine-v1` | [TWENTY_NINE_RULESET](docs/TWENTY_NINE_RULESET.md) |
-| Joker | `owner-joker-v1` | [JOKER_RULESET](docs/JOKER_RULESET.md) |
-| In Between | | [IN_BETWEEN_RULESET](docs/IN_BETWEEN_RULESET.md) |
-| Dhumbal, Jutpatti | | [DRAW_PAIR_RULESETS](docs/DRAW_PAIR_RULESETS.md) |
-| Ludo | `nepali-ludo-v1`, `gamepal-six-arm-v1` | [LUDO_RULESET](docs/LUDO_RULESET.md) |
-| Carrom | | [CARROM_RULESET](docs/CARROM_RULESET.md), [CARROM_PHYSICS](docs/CARROM_PHYSICS.md) |
-| Snakes & Ladders | `gamepal-nine-boards-v3` | [SNAKES_AND_LADDERS_RULESET](docs/SNAKES_AND_LADDERS_RULESET.md) |
-| Baghchal | `nepali-baghchal-v1` | [BAGHCHAL_RULESET](docs/BAGHCHAL_RULESET.md) |
-| Chess | `gamepal-chess-v1` | [CHESS_RULESET](docs/CHESS_RULESET.md) |
-| Football, Volleyball, Table Tennis | | [FOOTBALL](docs/FOOTBALL_RULESET.md), [VOLLEYBALL](docs/VOLLEYBALL_RULESET.md), [TABLE_TENNIS](docs/TABLE_TENNIS_RULESET.md) |
-| Shuffle, cut and deal | | [DECK_PREPARATION](docs/DECK_PREPARATION.md) |
-| Card tables, catalog, shop, wallet, settings, orientation | | [SHARED_UI](docs/SHARED_UI.md) |
-| Pahiran, Gamepal Clothing and Jewellery shops, special outfits, jewellery | | [PAHIRAN](docs/PAHIRAN.md) |
-| Shared world controls (top bar, phone, dock), adding a world | | [WORLDS](docs/WORLDS.md) |
-| Kathmandu, Dash, skate park, Soltini | | [KATHMANDU_HANDOFF](docs/KATHMANDU_HANDOFF.md), [MAPS](docs/MAPS.md) |
-| Running, slides, emotes, dances (`src/character/moves.ts`) | | [WORLDS](docs/WORLDS.md#moves-running-slides-emotes-and-dances) |
-| Adding a Kathmandu place | | [Add a new place](docs/KATHMANDU_HANDOFF.md#add-a-new-place) |
-| Rosie snooker, pool, darts | | [ROSIE](docs/ROSIE.md) |
-| Art assets | | [VISUAL_ASSETS](docs/VISUAL_ASSETS.md), [NEPVILLE_ART](docs/NEPVILLE_ART.md) |
-
-Each ruleset doc ends with "Agent notes": code locations and owner decisions that used to live here.
+1. Open [docs/CODE_MAP.md](docs/CODE_MAP.md): it lists which file to open for every world, place, shop and game, with the rules doc for each.
+2. Open only the files and the doc it names. Search the long docs (`KATHMANDU_HANDOFF`, `MAPS`, `VISUAL_ASSETS`, `AGENT_HISTORY`) instead of reading them whole.
+3. When you add, move or split a file someone will look for, update the code map in the same commit. A test fails if it names a missing file.
 
 ## Git and authorship
 
@@ -67,6 +43,7 @@ Add one newest-first entry per substantial session: ISO timestamp, what changed,
 
 - All full-body moves now live in `src/character/moves.ts`: a new run (from the owner's six-frame drawing), the baseball slide, jump, fall and every emote; future dances go there too. Shift or a full stick runs in every world, now including the showroom, shops and Rosie. Kathmandu Dash starts at 23 km/h and rises to 36 km/h over three minutes (`kathmandu-dash-v2`). See [WORLDS](docs/WORLDS.md#moves-running-slides-emotes-and-dances).
 - Typecheck, all 1,071 tests and web export passed. In Chrome: ran with Shift in Chautari, Kathmandu, the showroom, Pahiran, Soltini, Rosie and Nepville, and played Dash through a slide, a jump and being caught, with no page errors. Dash's later, faster minutes were not played. Next: playtest Dash speed and frame rate on a phone.
+- Added [docs/CODE_MAP.md](docs/CODE_MAP.md), the index of which file to open, with a test that its files exist. The rules table moved there from this file.
 
 ### 2026-12-29T22:40:00-05:00 — Claude
 
