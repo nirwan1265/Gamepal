@@ -188,6 +188,7 @@ export function showroom(gl: GL, look: Look) {
       'stride',
       'riding',
       'motion',
+      'dive',
       'body',
     ].map((k) => [k, shader.loc(k)]),
   );
@@ -256,7 +257,7 @@ export function showroom(gl: GL, look: Look) {
     ),
   );
   parts.push(player, ...agents);
-  const rider = indoorRider<Part>(gl, u, upload);
+  const rider = indoorRider<Part>(gl, u, upload, (part, x, y, z, size, yaw, stride) => draw(part, x, z, yaw, size, stride, y));
   function draw(part: Part, x = 0, z = 0, yaw = 0, size = 1, stride = 0, y = 0) {
     gl.bindBuffer(gl.ARRAY_BUFFER, part.buffer);
     for (const bind of attrs) bind();
@@ -406,7 +407,7 @@ export function showroom(gl: GL, look: Look) {
         draw(agents[i], q.x, q.z, angle, 0.38);
       });
       if (range > 1.24)
-        rider(p, player, (part, y, size, stride) => draw(part, p.x, p.z, p.yaw, size, stride, y));
+        rider(p, player);
     }
     if (p.level === 3 && !target) {
       gl.enable(gl.BLEND);

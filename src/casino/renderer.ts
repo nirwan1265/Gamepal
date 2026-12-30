@@ -141,6 +141,7 @@ export function casinoRenderer(gl: GL, look: Look, seed: number) {
       'stride',
       'riding',
       'motion',
+      'dive',
       'body',
       'yaw',
       'tablePose',
@@ -247,7 +248,10 @@ export function casinoRenderer(gl: GL, look: Look, seed: number) {
       fabric: presets[(i + seed) % presets.length].look.fabric,
     });
   });
-  const rider = indoorRider<Part>(gl, u, upload);
+  let carrying = false;
+  const rider = indoorRider<Part>(gl, u, upload, (part, x, y, z, size, yaw, stride) =>
+    draw(part, x, y, z, yaw, size, stride, carrying ? 3 : 0, carrying ? 0.51 : 0),
+  );
   function draw(
     part: Part,
     x: number,
@@ -447,10 +451,8 @@ export function casinoRenderer(gl: GL, look: Look, seed: number) {
           Math.sin(z * 3.41) * 0.66,
         );
     }
-    const carrying = p.drink !== undefined && !p.bike && !p.emote;
-    rider(p, player, (part, y, size, stride) =>
-      draw(part, p.x, y, p.z, p.yaw, size, stride, carrying ? 3 : 0, carrying ? 0.51 : 0),
-    );
+    carrying = p.drink !== undefined && !p.bike && !p.emote;
+    rider(p, player);
     if (carrying && p.drink !== undefined) {
       const c = Math.cos(p.yaw),
         s = Math.sin(p.yaw);

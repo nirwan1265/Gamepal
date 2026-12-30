@@ -124,7 +124,12 @@ const detail: [string, number, number][] = [
   ['Mayalu Center', 91, 4],
   ['Mayalu junction', 83, 4],
   ['Ason lane', 160, -7],
+  ['Sukra Path', 72, -8],
+  ['New Road', 12, 34],
+  ['Bishal Bazar', 88, 10],
 ];
+/** On the square map: skip the old skate stop, and places beyond its edge that have no label above. */
+const offPlan = (i: number) => i === 1 || !detail[i];
 
 // Keep neighbouring labels on different rows on the small landscape map.
 const districtPins = [statue, ...shops, hotelGate, casinoDoor, destinations.at(-1)!];
@@ -550,7 +555,7 @@ export function CityMap({
               <Path d={path} stroke={gold} strokeWidth={local ? 4 : 3} strokeLinejoin="round" fill="none" />
             )}
             {pins.map((d, i) => {
-              if (local && i === 1) return null;
+              if (local && offPlan(i)) return null;
               const x = px(d.z),
                 y = py(d.x);
               const [label, offset, dy] = street
@@ -622,7 +627,7 @@ export function CityMap({
           </Svg>
           {scale > 0 &&
             pins.map((d, i) => {
-              if (local && i === 1) return null;
+              if (local && offPlan(i)) return null;
               const [, dx, dy] = street ? districtLabel(d) : (['', 0, 0] as const);
               return (
                 <Pressable

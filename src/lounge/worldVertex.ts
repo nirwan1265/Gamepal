@@ -29,7 +29,8 @@ varying float verticalFace, windowGlass;
 uniform float breeze, shadowPlane, tending, emerging;
 #endif
 uniform vec3 riding; // rider mode (1 cycle, 2 motor), wheel angle and crank angle
-uniform vec4 motion; // palms, wave, salute, dance
+uniform vec4 motion; // palms, wave, salute, leaning over
+uniform float dive; // a vehicle's nose going down under braking
 // A pose from character/moves.ts, left then right: thighs and knees; arms and elbows; legs and
 // arms outward; lean, twist, roll and how much of the pose to use; toes, head and hip drop.
 uniform vec4 body[5];
@@ -341,7 +342,8 @@ void main(){
    p.xy=rotate(-roll)*(p.xy-vec2(0.,1.65))+vec2(0.,1.65-posed*body[4].w);
    n.xy=rotate(-roll)*n.xy;
  }
- p.xy=rotate(motion.w)*p.xy;
+ p.yz=rotate(dive)*p.yz;
+ p.xy=rotate(motion.w)*p.xy; n.xy=rotate(motion.w)*n.xy;
  p.xz=rotate(-yaw)*p.xz; n.xz=rotate(-yaw)*n.xz;
  world=p*sizing+origin;
 #ifdef GALLERY

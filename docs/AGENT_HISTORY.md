@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-30T06:20:00-05:00 — Claude
+
+- All full-body moves now live in `src/character/moves.ts`: a new run (from the owner's six-frame drawing), the baseball slide, jump, fall and every emote; future dances go there too. Shift or a full stick runs in every world, now including the showroom, shops and Rosie. Kathmandu Dash starts at 23 km/h and rises to 36 km/h over three minutes (`kathmandu-dash-v2`). See [WORLDS](docs/WORLDS.md#moves-running-slides-emotes-and-dances).
+- Typecheck, all 1,071 tests and web export passed. In Chrome: ran with Shift in Chautari, Kathmandu, the showroom, Pahiran, Soltini, Rosie and Nepville, and played Dash through a slide, a jump and being caught, with no page errors. Dash's later, faster minutes were not played. Next: playtest Dash speed and frame rate on a phone.
+- Added [docs/CODE_MAP.md](docs/CODE_MAP.md), the index of which file to open, with a test that its files exist. The rules table moved there from this file.
+
 ### 2026-12-29T22:40:00-05:00 — Claude
 
 - Phone step 2: four computer friends video call the player in every world and ask to play a game, visit a place or meet in Kathmandu, for 500 or 1,000 coins. New Friends app, missed-call badge, do not disturb, and the friend waits at the meeting spot under a gold pin. See [WORLDS](docs/WORLDS.md#friends-on-the-phone). The phone's Taxi now works from every world, including Chautari, and opens Kathmandu at the chosen stop. Group calls and real player calls are on hold until after publishing (owner decision).

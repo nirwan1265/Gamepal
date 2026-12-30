@@ -17,7 +17,8 @@ Find the file for a change here, then open only that file. For anything not list
 | Friends: who they are, what they ask and pay | `src/phone/friends.ts`; the call screen is `src/phone/FriendCalls.tsx` |
 | Taxi stops and fare | `src/phone/taxi.ts` |
 | Phone camera and gallery | `src/phone/photos.ts`, `src/phone/PhotoMode.tsx` |
-| Bikes and rental prices | `src/lounge/rentals.ts`, meshes in `src/lounge/cycles.ts` |
+| How bikes ride, and cars later (`src/vehicles/`) | feel and top numbers `src/vehicles/specs.ts`, physics `src/vehicles/drive.ts`, drawing `src/vehicles/drawRide.ts` ([guide](WORLDS.md#vehicles-riding-and-driving)) |
+| Bike rental prices and top speeds | `src/lounge/rentals.ts`, meshes in `src/lounge/cycles.ts` |
 | Coins, cash, owned items | `src/arcade/WalletProvider.tsx`, `src/arcade/shop.ts` |
 | Stars, wins, quests | `src/arcade/ProgressProvider.tsx`, `src/arcade/progress.ts` |
 

@@ -39,6 +39,12 @@ Guest profiles are device-local. The loopback-only Firebase account and Chess pi
 
 Add one newest-first entry per substantial session: ISO timestamp, what changed, verification, open decisions, next action. Keep only the three newest here and move older entries to the top of [docs/AGENT_HISTORY.md](docs/AGENT_HISTORY.md).
 
+### 2026-12-30T17:52:00-05:00 — Claude
+
+- New ride physics for all five bikes in Kathmandu, Chautari and indoors: one `drive()` in `src/vehicles/`, one row of numbers per vehicle, ready for cars (owner request, first step of a New Road to Durbar Marg race). Owner decisions: arcade feel, not simulation; the race comes next, then a team shooter in Basantapur whose style is still open. See [WORLDS](docs/WORLDS.md#vehicles-riding-and-driving).
+- Fixed a crash when opening Places in Kathmandu: ten stops added with New Road and Kanti Path had no label on the square map.
+- Typecheck, all tests and web export passed. In Chrome: rode with speed-up, coasting, braking, reversing, drifting, kerbs and a guided ride on New Road, plus Chautari, the showroom, Gamepal Clothing and Soltini, with no page errors. Stick and Drift worked together with two simulated touches at phone size; not tried on a real phone. Next: check the whole race route is rideable, then build the race.
+
 ### 2026-12-30T12:20:00-05:00 — Claude
 
 - One exit door for every building (owner decision), taken from Rosie: `src/world/exitDoor.ts` has the sliding doors, sign, street view and walk-out check. Rosie, Pahiran, Gamepal Clothing, Gamepal Jewellery and Soltini use it; Durbar Mall keeps its elevator. The shops had no working door before. See [WORLDS](docs/WORLDS.md#the-exit-door-of-a-building).
@@ -48,9 +54,3 @@ Add one newest-first entry per substantial session: ISO timestamp, what changed,
 
 - Leaving a game now returns to the world the player came from, at the same spot, instead of always Chautari (owner decision). One helper, `src/world/wayBack.ts`, serves every game, darts, cue and the casino exit; prompts and result screens say "Back to Kathmandu" (or wherever). Chautari party games keep Chautari open underneath. See [WORLDS](docs/WORLDS.md#leaving-a-game).
 - Typecheck, all tests and web export passed. In Chrome: finished a friend's Snakes & Ladders from Mahankal and got the thank-you call back there; left Flash (setup screen) to Rosie, darts and a finished table tennis match to Kathmandu, a party volleyball game and the casino to Chautari, and a game opened by link to Chautari, with no page errors. The football, volleyball and card-game result buttons were not reached by playing. Next: playtest on a phone.
-
-### 2026-12-30T06:20:00-05:00 — Claude
-
-- All full-body moves now live in `src/character/moves.ts`: a new run (from the owner's six-frame drawing), the baseball slide, jump, fall and every emote; future dances go there too. Shift or a full stick runs in every world, now including the showroom, shops and Rosie. Kathmandu Dash starts at 23 km/h and rises to 36 km/h over three minutes (`kathmandu-dash-v2`). See [WORLDS](docs/WORLDS.md#moves-running-slides-emotes-and-dances).
-- Typecheck, all 1,071 tests and web export passed. In Chrome: ran with Shift in Chautari, Kathmandu, the showroom, Pahiran, Soltini, Rosie and Nepville, and played Dash through a slide, a jump and being caught, with no page errors. Dash's later, faster minutes were not played. Next: playtest Dash speed and frame rate on a phone.
-- Added [docs/CODE_MAP.md](docs/CODE_MAP.md), the index of which file to open, with a test that its files exist. The rules table moved there from this file.

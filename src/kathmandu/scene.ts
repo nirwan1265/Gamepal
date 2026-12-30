@@ -7,6 +7,7 @@ import type { Runner } from '../games/run/engine';
 import type { Rider } from '../games/skate/engine';
 import type { StreetContact } from '../games/streetContact';
 import type { Vehicle } from '../lounge/rentals';
+import type { Drive } from '../vehicles/drive';
 import type { Point } from './hill';
 import type { Fleet } from './renderTraffic';
 
@@ -21,6 +22,7 @@ export type Player = Point & {
   travel: number;
   deck?: boolean;
   bike?: Vehicle;
+  ride?: Drive;
   /** A phone friend waiting to meet the player. */
   friend?: { spot: Point & { yaw: number }; who: string; met: boolean };
 };

@@ -73,6 +73,9 @@ import { dusk } from '@/src/lounge/Dusk';
 import { useWorld } from '@/src/world/useWorld';
 import { useRental } from '@/src/lounge/useRental';
 import { vehicles } from '@/src/lounge/rentals';
+import { chase, controls as pedalling, cruise, drive, parked, speedOf } from '@/src/vehicles/drive';
+import { DriftButton, pedals, rideHint } from '@/src/vehicles/DriftButton';
+import { specs } from '@/src/vehicles/specs';
 import {
   canWalk,
   leftCourt,
@@ -327,6 +330,8 @@ export default function Kathmandu() {
   const bike = mounted ? rental?.model : undefined;
   const riding = useRef(bike);
   riding.current = bike;
+  /** How the bike is moving; the physics are in src/vehicles/drive.ts. */
+  const ride = useRef(parked());
   useEffect(() => {
     if (!rental) mount(false);
   }, [rental]);
@@ -616,7 +621,6 @@ export default function Kathmandu() {
       touching = allWheels.map(() => false);
     let distance = 0,
       time = 0,
-      pace = 0,
       last = 0,
       spinningUntil = 0;
     let previousStatus = '';
@@ -741,9 +745,11 @@ export default function Kathmandu() {
       const following = lock.enabled.current && !aerial.current && !goal;
       const model = riding.current;
       const fast = stick.fast || held('ShiftLeft', 'ShiftRight');
-      const max = model ? vehicles[model].speed : 0;
-      pace = model && (goal || dx || dz) ? Math.min(max, pace + dt * max * 2.8) : 0;
-      const speed = model ? pace * (fast || goal ? 1 : 0.76) : fast ? sprintSpeed : 4;
+      if (!model && speedOf(ride.current)) ride.current = parked();
+      const d = ride.current;
+      const driving = model && !goal;
+      const pedal = pedalling(dx, dz, stick.fast || !!held('KeyW', 'ArrowUp'), pedals.drift);
+      const speed = fast ? sprintSpeed : 4;
       let travel = speed * dt;
       if (goal) {
         dx = goal.x - p.x;
@@ -816,7 +822,7 @@ export default function Kathmandu() {
         travel = Math.min(
           d,
           (model
-            ? speed
+            ? cruise(ride.current, specs[model], path.current.reduce((sum, b, i, all) => sum + (i ? Math.hypot(b.x - all[i - 1].x, b.z - all[i - 1].z) : 0), d), dt)
             : goal.view !== undefined && inSquare(p)
               ? p.z > squareZ + 158 && p.x > squareX + 70
                 ? 1.58
@@ -867,7 +873,7 @@ export default function Kathmandu() {
         } else if (Math.hypot(goal.x, goal.z - center) < 12) {
           v.angle = Math.atan2(p.x, p.z - center) + 0.89;
         }
-      } else {
+      } else if (!driving) {
         travel /= Math.max(1, Math.hypot(dx, dz));
         if (following) {
           [dx, dz] = steer(p, dx, dz, dt);
@@ -892,10 +898,32 @@ export default function Kathmandu() {
         warnMotorbike(canRide(b, a, deck));
         return false;
       }
-      const nudge = scene.contact.yieldStep(p, !goal && !dx && !dz && !skate.current,
+      const nudge = scene.contact.yieldStep(p, !goal && !dx && !dz && !skate.current && speedOf(d) < 0.3,
         (a,b)=>bridgeStep(p,a,b,canWalk) === p.deck && (!motor || canRide(b, a, p.deck, true)));
       if (nudge) Object.assign(p,nudge);
-      const count = Math.ceil(travel / 0.25);
+      if (driving) {
+        let kerb = false,
+          bridge = false;
+        const contact = scene.contact;
+        drive(p, d, specs[model], pedal, dt, {
+          open: (a, b) => {
+            const deck = bridgeStep(p, a, b, canWalk);
+            if (deck === undefined || !contact.allows(p, a, b)) return false;
+            bridge = deck;
+            const allowed = !motor || canRide(b, a, deck, true);
+            kerb ||= !allowed;
+            return allowed;
+          },
+          moved: () => (p.deck = bridge),
+        });
+        if (kerb) warnMotorbike(canRide(p.z, p.x, p.deck));
+        if (!aerial.current) {
+          chase(v, p, d, dt, lock.dragging.current);
+          if (!d.look) v.tilt *= Math.exp(-3 * dt);
+        }
+        [dx, dz] = [p.x - x, p.z - z];
+      }
+      const count = driving ? 0 : Math.ceil(travel / 0.25);
       for (let i = 0; i < count; i++) {
         const nextX = p.x + (dx * travel) / count;
         const xLevel = bridgeStep(p, nextX, p.z, canWalk);
@@ -940,10 +968,13 @@ export default function Kathmandu() {
         mount(false);
       }
       const moved = Math.hypot(p.x - x, p.z - z);
-      sampleSpeed(model && (goal || dx || dz) ? moved : 0, dt);
+      sampleSpeed(model ? moved : 0, dt);
+      if (model && goal && dt > 0) Object.assign(d, { vx: (p.x - x) / dt, vz: (p.z - z) / dt, x: p.x, z: p.z });
       if (moved) {
-        if (!following && (!goal || path.current.length)) p.yaw = Math.atan2(dx, dz);
-        if (model) p.travel += moved;
+        const heading = Math.atan2(dx, dz) - p.yaw;
+        if (model && goal) p.yaw += Math.atan2(Math.sin(heading), Math.cos(heading)) * (1 - Math.exp(-10 * dt));
+        else if (!driving && !following && (!goal || path.current.length)) p.yaw = Math.atan2(dx, dz);
+        if (model) p.travel += moved * (Math.cos(heading) < 0 ? -1 : 1);
         else distance += moved;
         if (spinNearby(p, speeds, touching)) spinningUntil = time + 1.2;
       } else if (goal && dt > 0 && path.current[0] === goal) stop();
@@ -985,7 +1016,9 @@ export default function Kathmandu() {
       // Pull back as the camera turns toward the taller mall facades.
       const storefrontView = inMarg(p) && p.z < gateZ ? clamp((-(p.x - margX) * sin) / 3, 0, 1) : 0;
       const scale = zoom.current;
-      let range = scale * (p.deck ? 4.6 : 5.9 + 4.05 * storefrontView);
+      // Hang back a little as the bike gets faster.
+      const rush = model ? 1 + 0.16 * Math.min(1.2, speedOf(d) / specs[model].top) : 1;
+      let range = scale * rush * (p.deck ? 4.6 : 5.9 + 4.05 * storefrontView);
       // Shorten the boom when a shrine, wall or the dome would hide the avatar.
       {
         for (let r = 0.6; r < range; r += 0.25) {
@@ -1120,7 +1153,7 @@ export default function Kathmandu() {
         pose && time - (pose.start ?? time) < 3 && !riding.current && !p.stride ? pose.name : undefined;
       scene.draw(
         camera,
-        { ...p, bike: riding.current, friend, emote, yaw: emote ? v.angle : p.yaw },
+        { ...p, bike: riding.current, ride: ride.current, friend, emote, yaw: emote ? v.angle : p.yaw },
         angles,
         time,
         lighting.current,
@@ -1200,6 +1233,13 @@ export default function Kathmandu() {
     const allowed = canRide(p.z, p.x, p.deck, motor);
     if (on && motor && !allowed) warnMotorbike(canRide(p.z, p.x, p.deck));
     mount(on && allowed);
+    if (on && allowed && noticeTimer.current === undefined) {
+      setRideNotice(rideHint);
+      noticeTimer.current = setTimeout(() => {
+        noticeTimer.current = undefined;
+        setRideNotice('');
+      }, 4500);
+    }
     setOverview(false);
   };
   const motorRestricted = rental && vehicles[rental.model].motor && status.footpath;
@@ -1407,11 +1447,13 @@ export default function Kathmandu() {
                     left ? { right: inset.right + 14 } : { left: inset.left + 14 },
                   ]}
                 >
+                  <View style={{ flexDirection: left ? 'row-reverse' : 'row', alignItems: 'flex-end', gap: 8 }}>
+                  {bike && !guide && <DriftButton paused={paused.current || !focused} />}
                   <View
                     style={[
                       styles.row,
                       {
-                        maxWidth: summit && room < 1120 ? Math.min(room - 133, 280) : room - 133,
+                        maxWidth: (summit && room < 1120 ? Math.min(room - 133, 280) : room - 133) - (bike ? 80 : 0),
                         justifyContent: left ? 'flex-end' : 'flex-start',
                       },
                     ]}
@@ -1447,6 +1489,7 @@ export default function Kathmandu() {
                         {status.step > 0 && button('Walk down', () => guideWalk('Descend'))}
                       </>
                     )}
+                  </View>
                   </View>
                   <View style={[styles.row, { maxWidth: room - 133 }]}>
                     {world.dock()}

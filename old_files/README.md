@@ -11,3 +11,4 @@ Copies of code from before it was split up, kept for reference. The game does no
 - `lounge/worldVertex.ts.txt`: the shared character shader from before running, sliding and dances became poses in `src/character/moves.ts`.
 - `kathmandu/renderDash.ts.txt`: Kathmandu Dash drawing with the first, flat slide.
 - `rosie/mesh.ts.txt`: Rosie's meshes with its own exit door, before that door moved to `src/world/exitDoor.ts` for every building.
+- `lounge/indoor.ts.txt`: indoor walking from when a bicycle was only a faster walk, before `src/vehicles/`.

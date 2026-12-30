@@ -4,8 +4,9 @@ import { picnicMesh } from './highlandMesh';
 import {staff, roundsAt} from './healthCentre';
 
 import { animalMesh, type Breed } from './livestock';
-import { cycleMesh } from './cycles';
-import { vehicles,type Vehicle } from './rentals';
+import type { Vehicle } from './rentals';
+import type { Drive } from '../vehicles/drive';
+import { rideDrawer } from '../vehicles/drawRide';
 import { mountainFloor, shepherds } from './foothills';
 import { skyBox } from './valleyTerrain';
 import { farmerStart, residentCount } from './ambient';
@@ -28,7 +29,7 @@ import { movingPiece, surfaceHeight } from './tabletop';
 import { babaName, babaSeat, floorHeight, project, pitch } from './terrain';
 
 type Position = {x:number;y:number;z:number};
-export type Figure = Position & {name:string; yaw:number; stride:number; host:boolean;stance?:LaneActor;horse?:Breed;lift?:number;bike?:Vehicle;travel?:number;gesture?:Gesture;phase?:number;run?:number};
+export type Figure = Position & {name:string; yaw:number; stride:number; host:boolean;stance?:LaneActor;horse?:Breed;lift?:number;bike?:Vehicle;ride?:Drive;travel?:number;gesture?:Gesture;phase?:number;run?:number};
 export type Leaf = Position & {angle:number;scale:number};
 const fragment=`precision mediump float;
 varying vec3 world;
@@ -112,13 +113,12 @@ function soleOffset(stride: number) {
 export function stageRenderer(gl:GL, spectators:Look[]) {
   const shader=program(gl,'#define VILLAGE\n'+vertex,fragment);
   const bind=[shader.attr('pos',3,11,0),shader.attr('normal',3,11,3),shader.attr('pigment',3,11,6),shader.attr('joint',1,11,10)];
-  const uniform=Object.fromEntries(['rigidGrade','grazing','grade','riding','tilt','orbit','sky','motion','body','sportPose','tablePose','surfaceDetail','camera','origin','aspect','sizing','yaw','stride','material'].map(key=>[key,shader.loc(key)]));
+  const uniform=Object.fromEntries(['rigidGrade','grazing','grade','riding','tilt','orbit','sky','motion','dive','body','sportPose','tablePose','surfaceDetail','camera','origin','aspect','sizing','yaw','stride','material'].map(key=>[key,shader.loc(key)]));
   function upload(data:Float32Array){
     const buffer=gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
     return {buffer,count:data.length/11};
   }
-  const bikes=new Map<Vehicle,ReturnType<typeof upload>>();
   const picnic=upload(picnicMesh());
   const livestock=new Map<Breed,ReturnType<typeof upload>>();
   const lane=upload(new Float32Array());
@@ -149,6 +149,12 @@ export function stageRenderer(gl:GL, spectators:Look[]) {
   }
   const shadow=disk(false),bikeShadow=disk(false,true),leaf=disk(true);
   const models=new Map<string,ReturnType<typeof athlete>>();
+  const rideParts:ReturnType<typeof upload>[]=[];
+  const drawRide=rideDrawer<ReturnType<typeof upload>|ReturnType<typeof athlete>>(gl,uniform,data=>{const part=upload(data);rideParts.push(part);return part;},(part,x,y,z,size,yaw)=>{
+    mesh(part.buffer);place({x,y,z},size,yaw,0,0,true);
+    if('elements' in part){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,part.elements);gl.drawElements(gl.TRIANGLES,part.count,gl.UNSIGNED_SHORT,0);}
+    else gl.drawArrays(gl.TRIANGLES,0,part.count);
+  });
   function place(p:Position,size:number,angle=0,walk=0,material=0,grounded=false){
     if(grounded && p.z<1){
       const {x,z}=p;
@@ -332,20 +338,15 @@ export function stageRenderer(gl:GL, spectators:Look[]) {
           drawAnimal(p.horse,p,1,p.yaw,p.travel?Math.sin(p.travel*2.25)*.53:0,p.lift);
           gl.uniform3f(uniform.riding,3,0,0);
         }else if(p.bike){
-          let bike=bikes.get(p.bike);
-          if(!bike){bike=upload(cycleMesh(p.bike));bikes.set(p.bike,bike);}
-          const distance=p.travel??0;
-          gl.uniform3f(uniform.riding,0,distance/.32,distance/.89);
-          mesh(bike.buffer);place(p,1,p.yaw,0,0,true);
-          gl.drawArrays(gl.TRIANGLES,0,bike.count);
-          gl.uniform3f(uniform.riding,vehicles[p.bike].motor?2:1,0,distance/.89);
+          drawRide(p,p.y,model,.36,clock);
+          continue;
         }
         const running=p.run??0;
         if(running)setPose(gl,uniform,runPose(p.phase??0),running);
-        mesh(model.buffer);place({...p,y:p.y+(p.horse?.84+(p.lift??0):p.bike?.246:seated?-.52:pose+soleOffset(p.stride)*(1-running))},.36,p.yaw,p.stride,0,true);
+        mesh(model.buffer);place({...p,y:p.y+(p.horse?.84+(p.lift??0):seated?-.52:pose+soleOffset(p.stride)*(1-running))},.36,p.yaw,p.stride,0,true);
 
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,model.elements);gl.drawElements(gl.TRIANGLES,model.count,gl.UNSIGNED_SHORT,0);
-        if(p.bike||p.horse)gl.uniform3f(uniform.riding,0,0,0);
+        if(p.horse)gl.uniform3f(uniform.riding,0,0,0);
       }
       gesture(undefined,clock);
       if(Math.hypot(figures[0].x-babaSeat.x,figures[0].z-babaSeat.z)<24){
@@ -450,7 +451,7 @@ export function stageRenderer(gl:GL, spectators:Look[]) {
     },
     dispose(){
       for(const model of [...models.values(),...audience.values()]){gl.deleteBuffer(model.buffer);gl.deleteBuffer(model.elements);}
-      for(const part of [sky,picnic,...livestock.values(),land,lights,lane,...bikes.values(),bus,moving,shadow,bikeShadow,leaf,...pieces,...balls,paddle])gl.deleteBuffer(part.buffer);
+      for(const part of [sky,picnic,...livestock.values(),land,lights,lane,...rideParts,bus,moving,shadow,bikeShadow,leaf,...pieces,...balls,paddle])gl.deleteBuffer(part.buffer);
       gl.deleteProgram(shader.pr);
     }
   };

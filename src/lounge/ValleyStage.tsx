@@ -4,6 +4,9 @@ import { StreetContact } from '../games/streetContact';
 import { medicAt, staff } from './healthCentre';
 import { elevation } from './highlands';
 import { vehicles,type Vehicle } from './rentals';
+import { aim, chase, controls, drive, parked, settle, speedOf } from '../vehicles/drive';
+import { DriftButton, pedals } from '../vehicles/DriftButton';
+import { specs } from '../vehicles/specs';
 import { useProgress } from '../arcade/ProgressProvider';
 import { gatherings } from './gatherings';
 import {gate, landing, spawn, gradeFactor} from './foothills';
@@ -30,7 +33,7 @@ import { villageCrowd } from './crowd';
 import { circles, rallyAt } from './sportsCircles';
 import { tableCast } from '@/src/character/tableCast';
 import { stageRenderer, type Figure, type Leaf } from './stageRenderer';
-import { clamp, floorHeight, project, tree, focal, pitch, type GroundPoint } from './terrain';
+import { clamp, floorHeight, project, travel, tree, focal, pitch, type GroundPoint } from './terrain';
 import { bounds, houses, houseView, facing, houseFront, houseDepth, porch, signHeight, enteredHouse, onBuilding, type VillageHouse } from './village';
 import type { Game } from '@/src/data/games';
 
@@ -122,7 +125,7 @@ export function ValleyStage(props:Props){
     const context=gl;
     let lastAction=current.current.action, started=0, gesture:Gesture|undefined;
     let captured=false, previousVisit=current.current.visit;
-    let wheelTravel=0,pace=0;
+    let wheelTravel=0,wheels=parked();
     const villageContact=new StreetContact();
     let traffic=initialTraffic,hornUntil=0;
     const walker:Steps={stride:0};
@@ -158,13 +161,14 @@ export function ValleyStage(props:Props){
       let dx=stick.current.x+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft');
       let dz=stick.current.z+held('KeyS','ArrowDown')-held('KeyW','ArrowUp');
       const angle=camera.current.angle;
-      const following=lock.enabled.current && !destination.current && !c.paused && !gesture;
+      const pedal=controls(dx,dz,fastStick.current||!!held('KeyW','ArrowUp'),pedals.drift);
+      const following=!c.bike && lock.enabled.current && !destination.current && !c.paused && !gesture;
       if(following) [dx,dz]=steer(p,dx,dz,dt);
       else [dx,dz]=[dx*Math.cos(angle)+dz*Math.sin(angle),-dx*Math.sin(angle)+dz*Math.cos(angle)];
       const target=destination.current;
       if(target && !dx && !dz){
         const dist=Math.hypot(target.x-p.x,target.z-p.z);
-        if(dist<.12)destination.current=null;
+        if(dist<(c.bike?.7:.12))destination.current=null;
         else {dx=(target.x-p.x)/dist;dz=(target.z-p.z)/dist;}
       }
       if(c.paused)dx=dz=0;
@@ -172,12 +176,20 @@ export function ValleyStage(props:Props){
       const divisor=Math.max(1,Math.hypot(dx,dz));
       const fast = fastStick.current || keys.current.has('ShiftLeft') || keys.current.has('ShiftRight');
       const bike=c.bike;
-      const max=bike?vehicles[bike].speed:0;
-      pace=bike&&(dx||dz)?Math.min(max,pace+dt*max*2.8):0;
-      let speed=c.horse?(fast?14:9):bike?pace*(fast?1:.76):fast?7.8:4.1;
-      speed*=gradeFactor(p.x,p.z,dx,dz,c.horse?'horse':bike?(vehicles[bike].motor?'motor':'cycle'):'walk');
+      let speed=c.horse?(fast?14:9):fast?7.8:4.1;
+      speed*=gradeFactor(p.x,p.z,dx,dz,c.horse?'horse':'walk');
       if(target&&dt>0)speed=Math.min(speed,Math.hypot(target.x-p.x,target.z-p.z)/dt);
       const runner: Walker = {x:p.x,z:p.z,vx:dx/divisor*speed,vz:dz/divisor*speed,bumped:false};
+      if(!bike)wheels=parked();
+      else if(dt>0){
+        // The bike moves by its own physics; people and the bus may still hold it back below.
+        const next={...p}, go=c.paused?{gas:0,steer:0,drift:false}:target&&!stick.current.x&&!stick.current.z?aim(p,wheels,specs[bike],target):pedal;
+        drive(next,wheels,specs[bike],go,dt,{
+          open:(x,z)=>{const end=travel(next,x-next.x,z-next.z);return Math.hypot(end.x-x,end.z-z)<.004;},
+          climb:gradeFactor(p.x,p.z,Math.sin(p.yaw),Math.cos(p.yaw),vehicles[bike].motor?'motor':'cycle'),
+        });
+        runner.vx=(next.x-p.x)/dt;runner.vz=(next.z-p.z)/dt;p.yaw=next.yaw;
+      }
       const walkers = [runner];
       for(const name of npcs.keys())if(!c.guests.includes(name))npcs.delete(name);
       for(const [i,name] of c.guests.entries()){
@@ -222,7 +234,7 @@ export function ValleyStage(props:Props){
           walkers.push({x:ride.x+i*.82*Math.cos(ride.yaw)+side*.84*Math.sin(ride.yaw),z:ride.z-i*.82*Math.sin(ride.yaw)+side*.84*Math.cos(ride.yaw),vx:0,vz:0,bumped:false});
       }
       if (!c.paused && dt>0) {
-        const idle = !dx && !dz;
+        const idle = !dx && !dz && speedOf(wheels)<.3;
         const push = villageContact.yieldStep(p,idle,()=>true);
         if(push) {
           runner.vx=(push.x-p.x)/dt;
@@ -249,8 +261,10 @@ export function ValleyStage(props:Props){
         hornUntil=clock+.85;
       }
       const moved=Math.hypot(runner.x-p.x,runner.z-p.z);
-      c.sampleSpeed(bike && (dx||dz) ? moved : 0,dt);
-      if(bike||c.horse)wheelTravel+=moved;
+      c.sampleSpeed(bike ? moved : 0,dt);
+      if(bike&&dt>0)settle(runner,p,wheels,dt);
+      const rolling=(runner.x-p.x)*Math.sin(p.yaw)+(runner.z-p.z)*Math.cos(p.yaw)<0?-1:1;
+      if(bike||c.horse)wheelTravel+=moved*(bike?rolling:1);
       else if(dx||dz)distance.current+=Math.min(moved,speed*dt);
       const entered=enteredHouse(runner.x,p.z,runner.z);
       if(entered && !c.paused){
@@ -258,9 +272,9 @@ export function ValleyStage(props:Props){
         runner.z=houseFront(entered)+facing(entered)*.42;
         c.onEnter(entered.game);
       }
-      if(!following && (dx||dz)){
+      if(!bike && !following && (dx||dz)){
         const heading=Math.atan2(dx,dz),delta=heading-p.yaw;
-        p.yaw=bike||c.horse?p.yaw+Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-18*dt)):heading;
+        p.yaw=c.horse?p.yaw+Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-18*dt)):heading;
       }
       if(runner.bumped && !contact && clock-lastImpact>.9){
         lastImpact=clock;
@@ -275,10 +289,11 @@ export function ValleyStage(props:Props){
       p.x=runner.x;p.z=runner.z;gait(walker,bike||c.horse?0:moved,dt);
       const ground=floorHeight(p.x,p.z);
       const cam=camera.current, blend=1-Math.exp(-6*dt);
-      if(lock.enabled.current && !lock.dragging.current && !gesture && !c.paused) follow(cam,p.yaw,dt);
+      if(bike){if(!c.paused)chase(cam,p,wheels,dt,lock.dragging.current);}
+      else if(lock.enabled.current && !lock.dragging.current && !gesture && !c.paused) follow(cam,p.yaw,dt);
       const sx=Math.sin(cam.angle), sz=Math.cos(cam.angle);
       const vista=clamp((gate.foot+5-p.z)/8,0,1)*clamp((sz-.3)/.58,0,1);
-      let reach=(7.8+2.7*vista)*zoom.current;
+      let reach=(7.8+2.7*vista)*zoom.current*(bike?1+.14*Math.min(1.2,speedOf(wheels)/specs[bike].top):1);
       for(let d=.65;d<=reach;d+=.35){
         const x=p.x+sx*d,z=p.z+sz*d;
         const underAwning=stores.some(name=>Math.abs(x-places[name].x)<storeHalf+.25 && Math.abs(z-places[name].z)<2.8);
@@ -288,7 +303,7 @@ export function ValleyStage(props:Props){
       cam.tilt+=(pitch-.27*vista-cam.tilt)*blend;
       const desired=ground+1.05+reach*(.405-.253*vista);
       cam.y+=(Math.max(desired,floorHeight(cam.x,cam.z)+1)-cam.y)*blend;
-      const figures:Figure[]=[{name:'You',...p,y:ground,bike,horse:c.horse?'horse':undefined,travel:c.horse && !moved?0:wheelTravel,stride:walker.stride,phase:walker.phase,run:bike||c.horse?0:walker.run,host:c.host==='You'}];
+      const figures:Figure[]=[{name:'You',...p,y:ground,bike,ride:bike?wheels:undefined,horse:c.horse?'horse':undefined,travel:c.horse && !moved?0:wheelTravel,stride:walker.stride,phase:walker.phase,run:bike||c.horse?0:walker.run,host:c.host==='You'}];
       c.guests.forEach((name,i)=>{
         const step=walkers[i+1], moving=Math.hypot(step.vx,step.vz)>.18;
         npcs.set(name,{x:step.x,z:step.z});
@@ -493,6 +508,7 @@ export function ValleyStage(props:Props){
       </View>)}
     <WorldZoom zoom={zoom} reset={()=>{camera.current.angle=player.current.yaw-Math.PI;}}/>
     <View style={[styles.stick,{bottom:insets.bottom+10},left?{left:insets.left+10}:{right:insets.right+10}]}><CameraLock {...lock}/><Stick size={82} sprinting={sprinting} disabled={props.paused} onMove={onMove}/></View>
+    {props.bike && <View style={{position:'absolute',bottom:insets.bottom+74,...(left?{right:insets.right+14}:{left:insets.left+14})}}><DriftButton paused={props.paused}/></View>}
     {(failed||help) && <Text pointerEvents="none" style={[styles.help,{top:insets.top+20}]}>{failed?'3D graphics unavailable':Platform.OS==='web'?'Arrows to walk · Drag to look':'Stick to walk · Drag to look'}</Text>}
     </>}
   </View>;

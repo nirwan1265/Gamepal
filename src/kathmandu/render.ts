@@ -12,7 +12,8 @@ import { sleepingDog,microbus,fronts,streetscape } from './streetscape';
 import { pasal } from './pasal';
 import { squareX,squareZ,inSquare } from './oldTown';
 import { cycleMesh,cycleTrim } from '../lounge/cycles';
-import { vehicles,type Vehicle } from '../lounge/rentals';
+import type { Vehicle } from '../lounge/rentals';
+import { rideDrawer } from '../vehicles/drawRide';
 import { weather } from '../lounge/life';
 import {
 margX,
@@ -92,6 +93,7 @@ export function cityRenderer(gl: GL, look: Look) {
       'riding',
       'tablePose',
       'motion',
+      'dive',
       'body',
       'night',
       'showTime',
@@ -204,6 +206,7 @@ export function cityRenderer(gl: GL, look: Look) {
       gl.drawElements(gl.TRIANGLES, part.count, gl.UNSIGNED_SHORT, 0);
     } else gl.drawArrays(gl.TRIANGLES, 0, part.count);
   }
+  const drawRide = rideDrawer(gl, u, upload, draw);
   const fleet = { minivan, taxi, taxiAt, cars, closeCars, bus, cab };
   const scene: Scene = {
     gl, u, look, draw, upload, bikeMesh, trim, contact,
@@ -314,13 +317,7 @@ export function cityRenderer(gl: GL, look: Look) {
       if (p.race) dash(p, y, time);
       else if (p.skate) skating.rider(p, time);
       else if (p.bike) {
-        const model = bikeMesh(p.bike);
-        gl.uniform3f(u.riding, 0, p.travel / 0.32, p.travel / 0.89);
-        draw(model, p.x, y, p.z, 1, p.yaw);
-        trim(vehicles[p.bike].motor,p.x,y,p.z,1,p.yaw);
-        gl.uniform3f(u.riding, vehicles[p.bike].motor ? 2 : 1, 0, p.travel / 0.89);
-        draw(player, p.x, y + 0.246, p.z, 0.36, p.yaw);
-        gl.uniform3f(u.riding, 0, 0, 0);
+        drawRide(p, y, player, 0.36, time);
       } else if (
         (p.z > -run && p.x < squareX && !inSquare(p) && !inMarg(p)) ||
         Math.hypot(cam.x - p.x, cam.z - p.z) > 1.05

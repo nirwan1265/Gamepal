@@ -1,3 +1,4 @@
+import { rideHint } from '@/src/vehicles/DriftButton';
 import { Speedometer, useSpeed } from '@/src/lounge/Speedometer';
 import { DerbyScreen } from '@/src/lounge/DerbyScreen';
 import { vehicles } from '@/src/lounge/rentals';
@@ -94,7 +95,8 @@ export default function Lounge() {
   },[rental,mounted]);
   function toggleRide(on:boolean, model=rental?.model){
     saddle(false);mount(on);setPanel(undefined);
-    if(model && model!==rental?.model)setNotice(vehicles[model].name+' · Hold the cycle for rentals');
+    if(on)setNotice(rideHint);
+    else if(model && model!==rental?.model)setNotice(vehicles[model].name+' · Hold the cycle for rentals');
     else if(rental)setNotice((on?vehicles[rental.model].name:'Walking')+' · '+remaining+' left');
     else setNotice('Ride with the movement controls · Tap the cycle to dismount');
   }

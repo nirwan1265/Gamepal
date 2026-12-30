@@ -1,7 +1,9 @@
 import type { ExpoWebGLRenderingContext as GL } from 'expo-gl';
 import { steer, follow } from '../games/followCamera';
 import { gait, withMoves } from '../character/moves';
-import { cycleMesh } from './cycles';
+import { rideDrawer } from '../vehicles/drawRide';
+import { chase, controls, drive, parked, type Drive } from '../vehicles/drive';
+import { specs } from '../vehicles/specs';
 import type { Vehicle } from './rentals';
 
 export type IndoorPose = {
@@ -15,6 +17,7 @@ export type IndoorPose = {
   run?: number;
   travel?: number;
   bike?: Vehicle;
+  ride?: Drive;
   distanceScale?: number;
   emote?: string;
   time?: number;
@@ -31,6 +34,8 @@ export function indoorStep(
   dragging: boolean,
   tilt: number,
 ) {
+  if (p.bike) return indoorRide(p, x, z, dt, clear, dragging, tilt);
+  p.ride = undefined;
   const sin = Math.sin(p.angle),
     cos = Math.cos(p.angle);
   const [sx, sz] = locked ? steer(p, x, z, dt) : [x * cos + z * sin, z * cos - x * sin];
@@ -38,7 +43,7 @@ export function indoorStep(
     follow(p, p.yaw, dt);
     p.tilt += (tilt - p.tilt) * (1 - Math.exp(-12 * dt));
   }
-  const v = (dt * (p.bike ? 7 : speed)) / Math.max(1, Math.hypot(sx, sz));
+  const v = (dt * speed) / Math.max(1, Math.hypot(sx, sz));
   const dx = v * sx,
     dz = v * sz;
   const px = p.x,
@@ -48,30 +53,40 @@ export function indoorStep(
   const delta = Math.hypot(p.x - px, p.z - pz);
   if (delta && !locked) p.yaw = Math.atan2(dx, dz);
   p.travel = (p.travel ?? 0) + delta;
-  gait(p, p.bike ? 0 : delta, dt);
-  if (delta || p.bike) p.emote = undefined;
+  gait(p, delta, dt);
+  if (delta) p.emote = undefined;
   p.time = (p.time ?? 0) + dt;
   return { delta, dz };
 }
 
-// Both venues use the same world skeleton and wheel joints.
+// Bicycles indoors: the same physics as outside, held to a careful speed.
+function indoorRide(p: IndoorPose, x: number, z: number, dt: number, open: (x: number, z: number) => boolean, dragging: boolean, tilt: number) {
+  const { x: px, z: pz } = p;
+  p.ride ??= parked();
+  const spec = { ...specs[p.bike!], top: 5 };
+  drive(p, p.ride, spec, controls(x, z, true, false), dt, { open });
+  chase(p, p, p.ride, dt, dragging);
+  if (!p.ride.look) p.tilt += (tilt - p.tilt) * (1 - Math.exp(-3 * dt));
+  const dz = p.z - pz,
+    delta = Math.hypot(p.x - px, dz),
+    back = (p.x - px) * Math.sin(p.yaw) + dz * Math.cos(p.yaw) < 0;
+  p.travel = (p.travel ?? 0) + (back ? -delta : delta);
+  p.emote = undefined;
+  p.time = (p.time ?? 0) + dt;
+  gait(p, 0, dt);
+  return { delta, dz };
+}
+
+/** Draws the player in any indoor world, on foot or on a bicycle. */
 export function indoorRider<T>(
   gl: GL,
   u: Record<string, ReturnType<GL['getUniformLocation']>>,
   upload: (data: Float32Array) => T,
+  draw: (part: T, x: number, y: number, z: number, size: number, yaw: number, stride: number) => void,
 ) {
-  const bikes = new Map<Vehicle, T>();
-  return (p: IndoorPose, player: T, draw: (part: T, y: number, size: number, stride: number) => void) => {
-    if (p.bike) {
-      if (!bikes.has(p.bike)) bikes.set(p.bike, upload(cycleMesh(p.bike)));
-      const travel = p.travel ?? 0;
-      gl.uniform3f(u.riding, 0, travel / 0.32, travel / 0.89);
-      draw(bikes.get(p.bike)!, 0, 1, 0);
-      gl.uniform3f(u.riding, 1, 0, travel / 0.89);
-      draw(player, 0.246, 0.36, 0);
-      gl.uniform3f(u.riding, 0, 0, 0);
-    } else {
-      withMoves(gl, u, p, p.time ?? 0, () => draw(player, 0, 0.37, p.stride));
-    }
+  const ride = rideDrawer(gl, u, upload, (part, x, y, z, size, yaw) => draw(part, x, y, z, size, yaw, 0));
+  return (p: IndoorPose, player: T) => {
+    if (p.bike) ride(p, 0, player, 0.36, p.time ?? 0);
+    else withMoves(gl, u, p, p.time ?? 0, () => draw(player, p.x, 0, p.z, 0.37, p.yaw, p.stride));
   };
 }

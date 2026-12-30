@@ -37,6 +37,15 @@ For the photo: on the frame after `snap` asks for one, call `capture(gl)` from `
 
 Indoor worlds use `useIndoor` (`src/lounge/IndoorControls.tsx`), which adds walking, the camera lock and zoom on top of `useWorld`: call `useIndoor(pos, tilt, { place, places, exit, leave })`, then render `indoor.top()`, `indoor.controls()` and `indoor.overlay`.
 
+## Vehicles: riding and driving
+
+Every vehicle in every world moves by one function, `drive()` in `src/vehicles/drive.ts`: gas, brakes, coasting, reverse, wider turns at speed, grip, drifting with a three-step boost, and sliding along walls. A vehicle is only a row of numbers in `src/vehicles/specs.ts`, where each number is explained. The tests already run a car through the same code.
+
+- To change how a bike feels, edit its row in `specs.ts`. Top speed is `speed` in `src/lounge/rentals.ts`.
+- To add a car: add a row in `specs.ts` (`lean` just below 0, because cars roll outward), an entry in `rentals.ts` if people can rent it, and its mesh. `src/vehicles/drawRide.ts` seats the rider like a bike's, so a car needs its own drawing there.
+- To let people ride in a new world: call `drive(p, state, spec, controls(...), dt, { open })` each frame, where `open(x, z)` says if the ground is free, then `chase()` for the camera, and draw with `rideDrawer`. Indoor worlds get all of this from `useIndoor`.
+- `DriftButton.tsx` is the Drift button and the Space key. `aim()` steers a vehicle to a spot by itself; computer racers can use it.
+
 ## The exit door of a building
 
 Every building you walk into has the same exit door (owner decision): double doors that slide open as you come near, an EXIT sign and one street view behind them. It all lives in `src/world/exitDoor.ts`. Durbar Mall is the exception and keeps its elevator.
