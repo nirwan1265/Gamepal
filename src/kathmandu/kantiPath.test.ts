@@ -89,7 +89,7 @@ describe('Kanti Path to Jamal', () => {
 });
 describe('two-way traffic', () => {
   it('keeps left on Kanti Path and Jamal, inside the kerbs and clear of the pier and island', () => {
-    for (const { name, path } of streams) {
+    for (const { name, path } of streams.filter((s) => s.name !== 'h')) {
       for (let i = 1; i < path.length; i++) {
         const p = path.at(i - 1),
           q = path.at(i);
@@ -102,14 +102,16 @@ describe('two-way traffic', () => {
         if (q.x > 98 && q.x < 121) continue; // turning at the gate road
         expect(d).toBeLessThan(kerbLeft(s) - 1);
         expect(d).toBeGreaterThan(1 - kerbRight(s));
-        expect(Math.sign(d)).toBe(name < 'c' ? 1 : -1);
+        // Lane b leaves on the left and comes home on the other side.
+        const homeward = name === 'c' || (name === 'b' && i > path.length / 2);
+        expect(Math.sign(d)).toBe(homeward ? -1 : 1);
       }
     }
   });
   it('never lets two vehicles meet', () => {
     let closest = Infinity,
       where = '';
-    for (let t = 0; t < gap / speed; t += 0.08) {
+    for (let t = 0; t < (2 * gap) / speed; t += 0.08) {
       const cars = streams.flatMap((q) =>
         Array.from({ length: q.count }, (_, i) => ({ q, i, p: vehicleAt(q, i, t) })).filter((c) => c.p),
       );

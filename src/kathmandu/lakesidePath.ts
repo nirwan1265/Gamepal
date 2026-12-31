@@ -1,3 +1,5 @@
+import { onFork, onMayaluIsland } from './roundabouts';
+
 // Local metres, in travel order. Looking along +Z the school is on +X.
 // After the right turn the pond is still on the right (-Z).
 // Both parts of the school boundary share the same street frontage.
@@ -20,7 +22,7 @@ export const lakeStops = [
     lookZ: 43,
   },
   { name: 'Mayalu Center', local: 'मायालु सेन्टर', x: -507, z: 26, lookX: -513, lookZ: 42 },
-  { name: 'Mayalu junction', local: 'मायालु चोक', x: -556, z: 43, lookX: -577, lookZ: 63 },
+  { name: 'Mayalu junction', local: 'मायालु चोक', x: -556, z: 45.2, lookX: -579, lookZ: 36 },
   { name: 'Ason left lane', local: 'असन गल्ली', x: -305, z: -62, lookX: -305, lookZ: -43 },
 ];
 export const lakeBounds = [
@@ -72,12 +74,10 @@ export function lakeBlocked(x: number, z: number, camera=false) {
     )
   )
     return true;
-  if ((x < -553 && z < 25.1) || (x > -539 && x < -532 && z > 42.4)) return true;
+  if ((x < -554.6 && z < 25.1) || (x > -539 && x < -532 && z > 42.4)) return true;
   if (Math.hypot(x - pier.x, z - pier.z) < 3.04) return true;
   if (x > -420 && x < -382 && z > 7 && z < 57 && onFlight(x, z, 1.83, 12)) return true;
-  // Wedge of planting where the carriageways divide.
-  const d = -x - 529;
-  return d >= 0 && d <= 17 && Math.abs(z - 31) < 0.93 + d * 0.37;
+  return onFork(x, z) || onMayaluIsland(x, z);
 }
 export function lakeLabel(x: number, z: number) {
   if (pondLevel(x, z)) return 'Rani Pokhari';

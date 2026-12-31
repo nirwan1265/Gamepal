@@ -6,6 +6,7 @@ import {
   dividerWidth,
   circleZ,
   crossings,
+  medianEnd,
   fenceSpans,
   gateZ,
   lamps,
@@ -92,7 +93,7 @@ export function street() {
       if (Math.abs(margStart + 1 + 2 * i - circleZ) > 4)
         m.box(s * 9, 0.012, margStart + 1 + 2 * i, 0.19, 0.12, 2, i % 2 ? '#f3e9d3' : '#3c404b');
     for (let z = margStart + 4; z < gateZ - 5; z += 5) {
-      if (Math.abs(z - circleZ) < 13 || crossings.some((c) => Math.abs(z - c) < 3)) continue;
+      if (z > medianEnd || Math.abs(z - circleZ) < 13 || crossings.some((c) => Math.abs(z - c) < 3)) continue;
       m.box(4.45 * s, 0.004, z, 0.11, 0.008, 2.14, '#fff4dc');
       if (z % 25 === 21) {
         const x = s * 2.4;

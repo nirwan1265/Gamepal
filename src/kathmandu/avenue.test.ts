@@ -3,7 +3,6 @@ import { mallGlass, showrooms } from './durbarMall';
 import { street, monument } from './boulevard';
 import { hotel, waterShow } from './soltini';
 import { station } from './trafficPolice';
-import { margLoop, margTraffic } from './jamalPath';
 import { stairApproach, bays, banyan, busPark } from './transit';
 import {
   along,
@@ -200,24 +199,6 @@ describe('Durbar Marg', () => {
     expect(avenueLocation(hotelGate)).toEqual(hotelGate.name);
     expect(enteringCasino({ x: margX + 37.9, z: casinoDoor.z }, 0)).toBe(false);
     expect(enteringCasino(hotelGate, 1)).toBe(false);
-  });
-  it('carries both directions of traffic past the statue and turns through the last crossing', () => {
-    const lanes = new Set<number>();
-    let tip = 0;
-    for (let d = 0; d < margLoop; d += 0.25) {
-      const q = margTraffic(d),
-        x = squareX + q.x,
-        z = squareZ + q.z;
-      if (z < 149) continue;
-      if (!canWalk(x, z)) throw Error('Traffic meets an obstacle at ' + x + ',' + z);
-      if (Math.abs(z - circleZ) < 0.15) lanes.add(Math.sign(x - margX));
-      tip = Math.max(tip, z);
-    }
-    const a = margTraffic(0),
-      b = margTraffic(margLoop);
-    expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(0.01);
-    expect(lanes.size).toBe(2);
-    expect(tip).toBeCloseTo(gateZ - 4, 1);
   });
   it('keeps the island, street furniture and gardens solid', () => {
     expect(canWalk(margX, circleZ)).toBe(false);

@@ -15,6 +15,7 @@ import {
   oldTownLabel,
 } from './oldTown';
 import { along, roadLength, roadRoute, streetAt, streetStops, bridge } from './dallu';
+import { flags, onPolicePost } from './roundabouts';
 import { phatphateDoor } from './phatphateDoor';
 import type { Point } from './hill';
 
@@ -49,9 +50,11 @@ export type BoutiqueRoute = (typeof boutiqueDoors)[number]['route'];
 export const enteringBoutique = (p: Point, dx: number) =>
   dx < -0.25 ? boutiqueDoors.find((d) => p.x <= d.x - 0.65 && p.x >= d.x - 1.35 && Math.abs(p.z - d.z) < 1.5) : undefined;
 export const inMarg = ({ x, z }: Point) => Math.abs(x - margX) <= 50 && z >= margStart && z <= palaceZ;
-export const crossings = [158, 186, 210, 230, 250, 270, 290, 310, 330, 350, 370, gateZ - 4];
-export const lamps = [154, 174, ...Array.from({ length: 8 }, (_, i) => 220 + 20 * i)];
-export const fenceSpans = Array.from({ length: gateZ - circleZ - 17 }, (_, i) => circleZ + 12 + i).filter(
+export const crossings = [158, 186, 210, 230, 250, 270, 290, 310, 330, 350, gateZ - 4];
+/** The hoops down the middle stop here, leaving the top of the avenue open round the police post. */
+export const medianEnd = 348;
+export const lamps = [154, 174, ...Array.from({ length: 7 }, (_, i) => 220 + 20 * i)];
+export const fenceSpans = Array.from({ length: medianEnd - circleZ - 12 }, (_, i) => circleZ + 12 + i).filter(
   (z) => crossings.every((c) => Math.abs(z - c) >= 2),
 );
 export const medianBlocked = (z: number) => fenceSpans.some((center) => Math.abs(z - center) < 0.79);
@@ -222,7 +225,7 @@ export const destinations = [
   { name: 'Narayanhiti Palace', local: 'नारायणहिटी दरबार', x: margX, z: palaceZ - 1 },
 ];
 export const parking = [-1, 1].flatMap((side) =>
-  [149, 167, 179, 216, 224, 238, 262, 278, 302, 318, 338, 364]
+  [149, 167, 179, 216, 224, 238, 262, 278, 302, 318, 338]
     .filter((z) => side > 0 || z < 334)
     .map((z, i) => ({ x: side * 7.3, z, paint: (i + side + 2) % 4 })),
 );
@@ -232,8 +235,8 @@ export const trees = [
 // Preserve a clear line of sight across the hotel’s garden.
 export const avenueTree = (side:number,z:number) => side < 0 || z < hotelZ-16 || z > hotelZ+5;
 export const treeX = (z: number) => (z > circleZ ? 9.97 : 9.4);
-export const policeVans = [340, 366];
-export const policeBikes = [346, 347.4, 348.8, 357, 358.4, 359.8];
+export const policeVans = [324, 340];
+export const policeBikes = [346, 347.4, 348.8, 354, 355.4, 356.8];
 export const beds = [-1, 1].flatMap((side) =>
   [gateZ + 12, gateZ + 33].flatMap((z) => [9, 25].map((x) => ({ x: x * side, z }))),
 );
@@ -337,6 +340,7 @@ export function onAvenue(x: number, z: number) {
     if (width > 13.35 || Math.hypot(x, z - circleZ) < 5.94) return false;
     if ((width < 0.56 && medianBlocked(z)) || (dividerWidth(z) && width < dividerWidth(z) + 0.39))
       return false;
+    if (onPolicePost(x + margX - squareX, z - squareZ)) return false;
     if (width < 0.62 && lamps.some((l) => Math.abs(z - l) < 0.65)) return false;
     if (
       trees.some(
@@ -349,6 +353,7 @@ export function onAvenue(x: number, z: number) {
     if (z < gateZ - 1) return true;
   }
   if (Math.abs(z - gateZ) < 1 && width > 4.65) return false;
+  if (Math.abs(z - gateZ - flags.inside) < 0.8 && Math.abs(width - flags.middle) < flags.half + 0.4) return false;
   if (width > 36 || z > palaceZ - 0.1) return false;
   if (z > stairStart - 0.3 && width > 4.7) return false;
   if (

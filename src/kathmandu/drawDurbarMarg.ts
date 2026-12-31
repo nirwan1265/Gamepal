@@ -7,7 +7,10 @@ import { hotel,waterShow } from './soltini';
 import { retailFront } from './retail';
 import { arcade,glazing } from './shops';
 import { mallGlass } from './durbarMall';
-import { hall as longHall } from './jamalFlyover';
+import { brickHouse, palaceFlags, policeCircle } from './roundaboutMeshes';
+import { flags, policePost } from './roundabouts';
+import { squareZ } from './oldTown';
+import { directTraffic, setPose } from '../character/moves';
 import { tree } from './district';
 import type { Frame, Part, Scene } from './scene';
 
@@ -22,18 +25,20 @@ export function durbarMargRenderer({ gl, u, draw, upload, bikeMesh, kit: { woodl
   const houses = Array.from({ length: 6 }, (_, i) => upload(homes(i)));
   // Build the more detailed window displays only as their block comes into view.
   const boutiques = shops.map((shop) => ({ ...shop, mesh: undefined as Part | undefined }));
-  const ochreHall = upload(longHall()),
+  const ochreHall = upload(brickHouse()),
     glassCorner = upload(mallGlass()),
     patrol = upload(microbus(true));
   const hotelMesh = upload(hotel()),
     jets = upload(waterShow()),
+    circle = upload(policeCircle()),
+    flagRows = upload(palaceFlags()),
     arcades = ['DURBAR MARG', 'KINGS WAY'].map((name) => upload(arcade(name))),
     glass = upload(glazing());
   return {
     road({ nearMarg }: Frame) {
       if (nearMarg) draw(road, margX, 0, 0);
     },
-    street({ cam, p, nearMarg, facing }: Frame) {
+    street({ cam, p, time, nearMarg, facing }: Frame) {
       if (nearMarg) {
         draw(king, margX, 0, circleZ);
         if (facing(margX, gateZ + 31, 55)) {
@@ -48,6 +53,17 @@ export function durbarMargRenderer({ gl, u, draw, upload, bikeMesh, kit: { woodl
             for (let i = 4; i < 7; i++)
               draw(pine, margX + s * (7 + i * 5.3), 0, palaceZ - 5, 1 + (i % 3) * 0.21, i);
           }
+        }
+        const postZ = squareZ + policePost.z;
+        if (Math.abs(cam.z - postZ) < 150 && facing(margX, postZ, 10)) {
+          draw(circle, margX, 0, postZ);
+          draw(flagRows, margX, 0, gateZ + flags.inside);
+          // The officer stands on the kerb in front of the post, facing up the avenue and turning a little.
+          gl.uniform1f(u.surface, 0);
+          setPose(gl, u, directTraffic(time));
+          draw(uniforms[0], margX, 0.2, postZ - 1.45, 0.36, Math.PI + 0.5 * Math.sin(time * 0.35));
+          setPose(gl, u);
+          gl.uniform1f(u.surface, 2);
         }
         for (const shop of boutiques) {
           if (Math.abs(cam.z - shop.z) > 148 || !facing(margX + 20 * shop.side, shop.z, shop.width / 2 + 9))

@@ -124,6 +124,18 @@ export const jumpPose = (t: number): Pose =>
 export const fallenPose = pose({ thigh: [84, 84], lean: -60, drop: 1.19, armOut: [14, 14] });
 
 // ---------------------------------------------------------------------------
+/** A traffic police officer: one hand held up to stop a road, the other sweeping the next
+ * one through, then the other way round. */
+export function directTraffic(t: number): Pose {
+  const side = Math.floor(t / 5) % 2,
+    settle = Math.min(1, (t % 5) / 0.5),
+    sweep = 45 + 40 * Math.sin(t * 3.2);
+  const signal = (left: boolean) =>
+    pose(left ? { armOut: [88, 0], arm: [0, 82], elbow: [0, sweep] } : { armOut: [0, 88], arm: [82, 0], elbow: [sweep, 0] });
+  return mix(signal(side === 1), signal(side === 0), settle);
+}
+
+// ---------------------------------------------------------------------------
 // Emotes. `palms` (hands together) and `salute` are hand positions built into the shader.
 type Emote = { pose?: Pose; palms?: number; salute?: number };
 const wave = (t: number): Emote => ({ pose: pose({ armOut: [136 + 24 * Math.sin(t * 10), 0] }) });

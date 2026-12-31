@@ -14,7 +14,7 @@ import {
 } from './oldTown';
 import { schoolFenceX, schoolPathEdge, lakeBounds, flights, landings, pier, pond, flyoverHeight } from './lakesidePath';
 import { houses, laneMesh } from './basantapur';
-import { inCameraPath, margLoop, margTraffic, mayaluLane } from './jamalPath';
+import { inCameraPath } from './jamalPath';
 
 const w = (x: number, z: number) => ({ x: x + squareX, z: z + squareZ });
 const local = (p: Point) => [p.x - squareX, p.z - squareZ];
@@ -51,14 +51,6 @@ describe('Rani Pokhari and the two Jamal bridges', () => {
     follow(end, [w(-398, pond.z)]);
     for (const x of [-399.35, -386.65]) expect(canWalk(squareX + x, squareZ - 46)).toBe(false);
     expect(canWalk(squareX - 469, squareZ + 38.22)).toBe(false);
-  });
-  it('takes both lanes past the back of Mayalu hall before recycling', () => {
-    for (const outer of [true, false]) {
-      const end = mayaluLane(outer, outer ? 246 : 235);
-      expect(end.x).toBeGreaterThan(-600);
-      expect(end.x).toBeLessThan(-553);
-      expect(end.z).toBeLessThan(11);
-    }
   });
   it('enters Rosie on the final step toward either door and returns outside', () => {
     expect(enteringRosie(lakeViews[5], 1)).toBe(false);
@@ -176,14 +168,6 @@ describe('Rani Pokhari and the two Jamal bridges', () => {
       const path = streetRoute(start, jamalViews.at(-1)!, canWalk);
       expect(path.at(-1)).toBe(jamalViews.at(-1));
       expect(follow(start, path).deck).toBe(false);
-    }
-  });
-  it('takes the Durbar Marg stream round its loop and clear of the bridge pier', () => {
-    for (let d = 1; d < margLoop; d++) {
-      const a = margTraffic(d - 1),
-        b = margTraffic(d);
-      expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(1.4);
-      expect(Math.hypot(b.x - pier.x, b.z - pier.z)).toBeGreaterThan(3.95);
     }
   });
 });

@@ -6,7 +6,10 @@ import { label } from './pasal';
 import { letters } from './shops';
 import { schoolFenceX, kerbs, flights, flyoverHeight, pond, pier } from './lakesidePath';
 import { school, schoolBay, lakeShrine, reservoir } from './lakeLandmarks';
-import { flight, flyover, flyoverSigns, forkGarden, hall } from './jamalFlyover';
+import { flight, flyover, flyoverSigns, forkGarden } from './jamalFlyover';
+import { fork, house, mayaluIsland } from './roundabouts';
+import { brickHouse, forkKerb, island, mayaluMarkings } from './roundaboutMeshes';
+import { solarLamp } from './kantiBend';
 import { mayalu, bishwo, dental, block, tower, gateway } from './jamalShops';
 
 const white = '#fff7df',
@@ -21,29 +24,9 @@ function paving() {
   pave(m, -570, 35, 56, 34, road, -0.001);
   pave(m, -537, 15, 24, 12, road);
   // Continue around the ends of the market hall and along its rear wall.
-  pave(m, -575, 5, 62, 12, road);
+  pave(m, -576, 3, 64, 18, road);
   pave(m, -549.6, 14, 7, 22, road, 0.003);
-  pave(m, -601, 22, 8, 44, road, 0.003);
-  for (let i = 0; i < 12; i++) {
-    m.box(-597 + i * 4, 0.016, 5, 2, 0.014, 0.12, white);
-    m.box(-527 - i * 4, 0.016, 40 + Math.min(4, i * 0.5), 2, 0.014, 0.12, white);
-  }
-  for (let i = 0; i < 6; i++) m.box(-549.6, 0.016, 11 + i * 4, 0.12, 0.014, 2, white);
-  for (const [cx, cz, r, sign] of [
-    [-559, 59, 21, -1],
-    [-555, 11, 5.4, 1],
-  ]) {
-    for (let i = 0; i < 10; i++) {
-      const a = ((i + 0.5) * Math.PI) / 20;
-      m.branch(
-        [cx + sign * r * Math.cos(a - 0.043), 0.022, cz - r * Math.sin(a - 0.043)],
-        [cx + sign * r * Math.cos(a + 0.043), 0.022, cz - r * Math.sin(a + 0.043)],
-        0.065,
-        0.065,
-        white,
-      );
-    }
-  }
+  pave(m, -603, 22, 10, 56, road, 0.003);
   m.box(-386, -0.302, 0, 34, 0.292, 156, '#ae9377');
   m.box(-494, -0.63, 48, 222, 0.52, 48, '#a38f75');
   for (const s of [-1, 1]) {
@@ -180,9 +163,14 @@ export function addLakeside(put: Place, trees: (() => Float32Array)[]) {
   put(bishwo, -440, 43.42, 31, left);
   put(gateway, -489, 43.54, 13, left);
   put(mayalu, -513, 43.41, 24, left);
-  put(forkGarden, -529, 31, 18);
-  put(trees[2], -542, 31, 9, 0, 0.61);
-  put(hall, -575, 24, 25);
+  // Mayalu: the dividing garden, the planted island and the long brick house. See roundabouts.ts.
+  put(mayaluMarkings, 0, 0, 40, 0, 0, 103, house.x + 14, 35);
+  put(forkGarden, fork.tip, fork.z, 18);
+  put(forkKerb, fork.tip, fork.z, 18);
+  put(trees[2], fork.tip - 10, fork.z, 9, 0, 0.61);
+  put(island, mayaluIsland.x, mayaluIsland.z, 6);
+  put(solarLamp, mayaluIsland.x + 2, mayaluIsland.z - 2, 5, left, 0.8);
+  put(brickHouse, house.x, house.front, 25);
   const blocks = new Map<string, () => Float32Array>();
   function shops(x: number, z: number, yaw: number, w: number, n: number, c: string, name = '') {
     const key = [w, n, c, name].join();

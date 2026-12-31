@@ -52,6 +52,7 @@ A place usually has a `…Path.ts` (coordinates, walking, stops) and a mesh file
 | Sukra Path, Indra Chowk | `sukraPath.ts`, `sukraShops.ts`, `indraChowk.ts`, `akashBhairav.ts` |
 | Janbahal, Ason | `janbahal.ts`, `janbahalPath.ts`, `ason.ts`, `asonPath.ts`, `asonMarket.ts`, `asonTemples.ts` |
 | Jamal, lakeside | `jamal.ts`, `jamalPath.ts`, `jamalMarket.ts`, `jamalJunction.ts`, `lakeside.ts`, `lakesidePath.ts` |
+| Mayalu and palace roundabouts | `roundabouts.ts` (positions, lanes, collision), `roundaboutMeshes.ts` (island, brick house, police post, flag poles) |
 | Durbar Marg | `drawDurbarMarg.ts`, `avenue.ts`, `boulevard.ts`, `shops.ts`, `retail.ts`, `soltini.ts`, `durbarMall.ts` |
 
 | Across the city | File |

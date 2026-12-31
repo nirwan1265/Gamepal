@@ -13,6 +13,7 @@ import {
   destinations,
   streetRoute,
   crossings,
+  medianEnd,
   casinoDoor,
   hotelGate,
   statue,
@@ -39,6 +40,7 @@ import {
   stalls,
 } from './oldTown';
 import { canWalk, center, type Point } from './hill';
+import { policePost } from './roundabouts';
 import { dusk } from '../lounge/Dusk';
 
 type Place = Point & { name: string; local?: string };
@@ -313,7 +315,7 @@ export function CityMap({
                   strokeWidth={15}
                 />
                 <Path
-                  d={`M${px(166)} 130H${px(182)}M${px(circleZ + 12)} 130H${px(gateZ - 5)}`}
+                  d={`M${px(166)} 130H${px(182)}M${px(circleZ + 12)} 130H${px(medianEnd)}`}
                   stroke="#d4bb8c"
                   strokeWidth={3}
                 />
@@ -341,6 +343,7 @@ export function CityMap({
                 <Rect x={px(hotelZ - 20)} y={159} width={83} height={56} rx={3} fill="#ad7843" />
                 <Circle cx={px(hotelZ - .5)} cy={180} r={10} fill="#338dae" stroke="#ffd585" />
                 <Path d={`M${px(hotelGate.z)} 154V${py(casinoDoor.x)}`} stroke={paper} strokeWidth={8} />
+                <Circle cx={px(squareZ + policePost.z)} cy={130} r={7} fill="#1d58a8" stroke="#f7f3e8" strokeWidth={3} />
                 <Circle cx={px(circleZ)} cy={130} r={13} fill="#28513e" stroke="#d4bb8c" strokeWidth={4} />
               </G>
             )}

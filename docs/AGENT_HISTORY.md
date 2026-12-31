@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-30T20:25:00-05:00 — Claude
+
+- Pangra Cycles, a walk-in bike shop in Chautari, replaces the rental stand (owner request): two Phirphire bicycles and the Gaida 125 motorbike, to rent for 6 hours or buy for good. Prices are the owner's and the names are invented; at most three bike brands in the game (owner decision). Each bike has its own detailed model and its own feel. See [PAHIRAN](docs/PAHIRAN.md#pangra-cycles).
+- All vehicles now steer their front wheel, leave tyre marks, squash on landing and pull the view back in a boost. Riders sit on the saddle with their hands on the grips. The five old rental bikes are gone; a rental still running becomes the matching new bike.
+- Typecheck, all 1,122 tests and web export passed. In Chrome at desktop and phone size: rented, bought, sat on, rode out, changed bike and ended a rental, rode in Chautari, inside the shop and on New Road, and opened Pahiran, with no page errors. Not tried on a real phone. Names had only a quick web search, not a trademark check. No engine or tyre sounds yet. Next, when the owner says so: the Ason bicycle shop with slightly stronger bicycles, then the New Road race.
+
 ### 2026-12-30T17:52:00-05:00 — Claude
 
 - New ride physics for all five bikes in Kathmandu, Chautari and indoors: one `drive()` in `src/vehicles/`, one row of numbers per vehicle, ready for cars (owner request, first step of a New Road to Durbar Marg race). Owner decisions: arcade feel, not simulation; the race comes next, then a team shooter in Basantapur whose style is still open. See [WORLDS](docs/WORLDS.md#vehicles-riding-and-driving).

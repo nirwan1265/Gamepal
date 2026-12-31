@@ -3,6 +3,7 @@ import { turn } from './chaityas';
 import { signs } from './templeCarving';
 import { letters } from './shops';
 import { label } from './pasal';
+import { fork } from './roundabouts';
 import { flightRun, flyoverHeight, flightSteps } from './lakesidePath';
 
 const yellow = '#feb72d',
@@ -103,8 +104,8 @@ export function forkGarden() {
     [0.56, 0.05, '#778648'],
   ] as const) {
     const a: V = [0, y + h, 0],
-      b: V = [-17, y + h, 6.47],
-      d: V = [-17, y + h, -6.47];
+      b: V = [-fork.length, y + h, fork.half],
+      d: V = [-fork.length, y + h, -fork.half];
     m.tri(a, b, d, c);
     for (const [p, q] of [
       [a, b],
@@ -115,31 +116,14 @@ export function forkGarden() {
   }
   for (const [x, z] of [
     [-4, 0],
-    [-7, 1],
-    [-11, 3],
-    [-14, -4],
-    [-15, 4],
-    [-9, -2],
+    [-6.5, 1],
+    [-9, 2.2],
+    [-12, -3],
+    [-12.6, 3],
+    [-8, -1.6],
   ]) {
     m.branch([x, 0.56, z], [x, 1.72, z], 0.115, 0.085, '#563923');
     for (let i = 0; i < 4; i++) m.crown(x, 1.51 + i * 0.43, z, 0.88 - i * 0.147, '#396336');
-  }
-  return m.vertices();
-}
-export function hall() {
-  const m = villageMesh(true);
-  m.box(0, 0, -6, 44, 7.31, 12, '#cd9868');
-  for (let i = 0; i < 12; i++) {
-    const x = -20.17 + i * 3.666;
-    m.box(x, 0, 0.131, 3.67, 3.11, 0.39, red);
-    m.box(x, 0.12, 0.38, 2.31, 2.81, 0.17, white);
-    m.box(x, 3.1, 0.24, 3.67, 0.25, 0.6, '#e6c9ae');
-    m.box(x, 4.23, 0.14, 1.08, 2.08, 0.41, steel);
-    m.box(x, 5.82, 0.38, 1.08, 0.095, 0.08, white);
-  }
-  for (const s of signs) {
-    m.quad([-22.86, 7.3, -6 + 7 * s], [22.86, 7.3, -6 + 7 * s], [17, 9.51, -6], [-17, 9.51, -6], '#795447');
-    m.tri([22.86 * s, 7.3, -13], [22.86 * s, 7.3, 1], [17 * s, 9.51, -6], '#654740');
   }
   return m.vertices();
 }

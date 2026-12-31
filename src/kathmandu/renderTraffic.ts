@@ -1,7 +1,8 @@
-import { inCameraPath,margLoop,margTraffic,van } from './jamalPath';
-import { gap,speed,streams,vehicleAt } from './cityTraffic';
+import { inCameraPath,van } from './jamalPath';
+import { speed,streams,vehicleAt } from './cityTraffic';
 import { sukraVehicles,sukraRicks,sukraBikes } from './sukraPath';
 import { trafficAt,trafficLength } from './dallu';
+import { houseBikes } from './roundabouts';
 import { squareX,squareZ } from './oldTown';
 import { microvan as microvanMesh,tempo as tempoMesh } from './kantiPathStreet';
 import type { Camera,Frame,Part,Scene } from './scene';
@@ -19,8 +20,8 @@ export type Fleet = {
 // Where a vehicle waits between leaving one end of its lane and joining the other.
 const offRoad = { x: 1e6, z: 1e6, yaw: 0 };
 
-/** Moving and parked vehicles on the Dallu road, Durbar Marg, Sukra Path and the two-way
- * road from New Road and Kanti Path through Jamal to Mayalu. */
+/** Moving and parked vehicles on the Dallu road, Sukra Path and the two-way road from
+ * New Road and Kanti Path through Jamal and Mayalu to Durbar Marg. */
 export function trafficRenderer(
   { gl, u, draw, upload, bikeMesh, trim, contact, cast: { people } }: Scene,
   { minivan, taxi, taxiAt, cars, closeCars, bus, cab }: Fleet,
@@ -69,26 +70,11 @@ export function trafficRenderer(
       };
       parked([van], 51, 2.4, minivan, 0.86);
       const near = (x: number, z: number) => Math.hypot(cam.x - x, cam.z - z) < 19;
-      if (cam.x < squareX - 320) {
-        // The stream that circles Mayalu and Durbar Marg.
-        const count = Math.floor(margLoop / 13);
-        for (let i = 0; i < count; i++) {
-          const isBike = (i + 1) % 3 !== 0;
-          const at = (t: number) => {
-            const q = margTraffic((t * 8.46 + (margLoop * i) / count + 16) % margLoop);
-            return { x: q.x + squareX, z: q.z + squareZ, yaw: q.yaw };
-          };
-          const { x, z, yaw, clock } = contact.traffic('marg', i, count, margLoop, 8.46, at, isBike ? .45 : .97, isBike ? .57 : 1.25, playerY > 1.7);
-          if (!nearby(x, z, 82)) continue;
-          if (isBike) rider(cam, x, z, yaw, clock, i);
-          else draw(i === 3 ? minivan : (near(x, z) ? closeCars : cars)[(i + 1) % cars.length], x, 0.08, z, 0.97, yaw);
-        }
-      }
-      // Four lanes, two each way, from Kanti Path and New Road round the bend to Jamal and
-      // Mayalu. See cityTraffic.ts for who goes where and why nobody meets at the crossing.
+      // From Kanti Path and New Road round the bend to Jamal, Mayalu and up Durbar Marg.
+      // See cityTraffic.ts for who goes where and why nobody meets at the junctions.
       if (cam.x < squareX - 90 || cam.z < squareZ - 40) {
         for (const stream of streams) {
-          const { name, count } = stream;
+          const { name, count, gap } = stream;
           for (let i = 0; i < count; i++) {
             const isBus = name === 'c' && i % 8 === 4;
             const isBike = !isBus && i % 3 !== 0;
@@ -111,6 +97,7 @@ export function trafficRenderer(
       parked(sukraVehicles, 61, 2.25, taxi, 0.93);
       parked(sukraRicks, 42, 1.6, cab);
       parked(sukraBikes, 35, 1.1, bikeMesh('street'));
+      parked(houseBikes, 42, 1.1, bikeMesh('street'));
     },
   };
 }

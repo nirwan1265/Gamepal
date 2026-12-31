@@ -1,16 +1,18 @@
-// Two-way traffic between New Road, Kanti Path, Jamal and Mayalu, keeping left.
-// Four lanes share the whole road, two each way, in square-local metres:
+// Two-way traffic between New Road, Kanti Path, Jamal, Mayalu and Durbar Marg, keeping left.
+// Every lane, in square-local metres:
 //   a  comes in from the right, turns through the New Road Gate, rounds the statue,
 //      comes back out and carries on round the bend and straight through Jamal
-//   b  comes in from the right, follows the bend, then turns right for Mayalu
+//   b  comes in from the right, follows the bend, turns right at Jamal, left at Mayalu, goes up
+//      Durbar Marg, round the police post at the palace, back down, round the Mayalu island,
+//      then left at Jamal and home along Kanti Path
 //   c  comes down from the far side of Jamal toward Kanti Path
-//   d  comes from Mayalu, turns left at Jamal and heads for Kanti Path
-// At Jamal b swings round the flyover pier, close beside a, and crosses c; d joins close
-// beside c. Every lane therefore runs at one speed with one gap, and each is timed so
-// that its vehicles pass halfway between those of the lane it meets.
+//   h  circles the long brick house at Mayalu
+// At Jamal b swings round the flyover pier, close beside a, and crosses c; on its way back it
+// joins close beside c. At Mayalu it passes h beside the house. Every lane therefore runs at one
+// speed and is timed so that its vehicles pass halfway between those of the lane it meets.
 import { junction } from './gangaPath';
-import { mayaluLane } from './jamalPath';
 import { frame, kanti, pathEnd } from './kantiPath';
+import { policePost, roundTheHouse, upAndBack } from './roundabouts';
 
 export type Pose = { x: number; z: number; yaw: number };
 type P = [number, number];
@@ -45,7 +47,15 @@ export function trace(points: P[]) {
       yaw: heading[lo] + turn * t,
     };
   };
-  return { at, length, points };
+  return { at, length };
+}
+type Path = ReturnType<typeof trace>;
+/** Take a little longer over one part of a path, so that its vehicles reach the end on time.
+ * `extra` is in metres of driving at the usual speed. */
+function linger(path: Path, from: number, to: number, extra: number): Path {
+  const at = (d: number) =>
+    path.at(d < from ? d : d > to + extra ? d - extra : from + ((d - from) * (to - from)) / (to - from + extra));
+  return { at, length: path.length + extra };
 }
 function curve(a: P, b: P, c: P, d: P, steps = 14): P[] {
   return Array.from({ length: steps }, (_, i) => {
@@ -104,9 +114,7 @@ const a = trace([
   ...shift(jamal.a, -387.5, 12, 24),
   [-387.5, north],
 ]);
-const mayaluOut = Array.from({ length: 164 }, (_, i) => mayaluLane(true, 2 + i * 1.5)).map((p): P => [p.x, p.z]);
-const mayaluIn = Array.from({ length: 158 }, (_, i) => mayaluLane(false, i * 1.5)).map((p): P => [p.x, p.z]);
-const b = trace([
+const road = trace([
   ...along(start, pathEnd, lanes.b),
   [jamal.b, 6],
   ...shift(jamal.b, -389.05, 6, 24),
@@ -117,7 +125,10 @@ const b = trace([
     return [-393.05 + 4 * Math.cos(a), 33 + 4 * Math.sin(a)];
   }),
   ...curve([-393.05, 37], [-398, 37], [-400, 34.5], [-405, 34.5], 12),
-  ...mayaluOut,
+  ...upAndBack,
+  ...corner(upAndBack[upAndBack.length - 1], [jamal.d, upAndBack[upAndBack.length - 1][1]], [jamal.d, 24]),
+  [jamal.d, 10],
+  ...along(pathEnd, start, lanes.d),
 ]);
 const c = trace([
   [-397.3, north],
@@ -126,20 +137,16 @@ const c = trace([
   [jamal.c, 10],
   ...along(pathEnd, start, lanes.c),
 ]);
-const d = trace([
-  ...mayaluIn.reverse(),
-  ...corner([-403, mayaluIn[mayaluIn.length - 1][1]], [jamal.d, mayaluIn[mayaluIn.length - 1][1]], [jamal.d, 24]),
-  [jamal.d, 10],
-  ...along(pathEnd, start, lanes.d),
-]);
 
-/** Distances along two paths where they meet. */
-function meeting(p: ReturnType<typeof trace>, q: ReturnType<typeof trace>) {
+/** Distances along two paths where they come closest, inside a box and part of the first path. */
+const atJamal = [-404, -386, 14, 40],
+  atHouse = [-560, -546, 22, 36];
+function meeting(p: Path, q: Path, [left, right, near, far]: number[], from = 0, to = p.length) {
   let best = Infinity,
     found = [0, 0];
-  for (let i = 0; i < p.length; i += 0.5) {
+  for (let i = from; i < to; i += 0.5) {
     const u = p.at(i);
-    if (u.x > -386 || u.x < -404 || u.z < 14 || u.z > 40) continue;
+    if (u.x > right || u.x < left || u.z < near || u.z > far) continue;
     for (let j = 0; j < q.length; j += 0.5) {
       const v = q.at(j),
         k = Math.hypot(u.x - v.x, u.z - v.z);
@@ -152,20 +159,40 @@ function meeting(p: ReturnType<typeof trace>, q: ReturnType<typeof trace>) {
   return found;
 }
 /** The phase that puts lane q's vehicles halfway between those of lane p where they meet. */
-const between = (p: ReturnType<typeof trace>, phase: number, q: ReturnType<typeof trace>) => {
-  const [sp, sq] = meeting(p, q);
+const between = (p: Path, phase: number, q: Path, place: number[], from = 0, to = p.length) => {
+  const [sp, sq] = meeting(p, q, place, from, to);
   return sq + gap / 2 - (sp - phase);
 };
-const phaseC = between(b, 0, c);
-export type Stream = { name: string; path: ReturnType<typeof trace>; count: number; phase: number };
+/** How far along a path the point nearest to a place is. */
+function nearest(path: Path, x: number, z: number) {
+  let best = 0;
+  const away = (d: number) => Math.hypot(path.at(d).x - x, path.at(d).z - z);
+  for (let d = 0; d < path.length; d++) if (away(d) < away(best)) best = d;
+  return best;
+}
+const wrap = (n: number) => ((n % gap) + gap) % gap;
+// Lane b meets c twice. The first meeting sets c's timing. For the second, b takes up to a
+// few seconds longer over Durbar Marg, so that it also comes back between c's vehicles.
+const half = road.length / 2;
+const phaseC = between(road, 0, c, atJamal, 0, half);
+const [home, beside] = meeting(road, c, atJamal, half);
+const palaceTurn = nearest(road, policePost.x, policePost.z);
+const b = linger(road, palaceTurn - 200, palaceTurn + 200, wrap(beside - phaseC + gap / 2 - home));
+// Five vehicles circle the house. They slow down a little behind it to keep their places.
+const circuit = trace(roundTheHouse),
+  houseGap = gap * 2;
+const h = linger(circuit, circuit.length - 20, circuit.length, 5 * houseGap - circuit.length);
+export type Stream = { name: string; path: Path; count: number; phase: number; gap: number };
 export const streams: Stream[] = [
-  { name: 'a', path: a, phase: between(b, 0, a) },
-  { name: 'b', path: b, phase: 0 },
-  { name: 'c', path: c, phase: phaseC },
-  { name: 'd', path: d, phase: between(c, phaseC, d) },
-].map((q) => ({ ...q, count: Math.ceil(q.path.length / gap) + 1 }));
+  ...[
+    { name: 'a', path: a, phase: between(road, 0, a, atJamal, 0, half) },
+    { name: 'b', path: b, phase: 0 },
+    { name: 'c', path: c, phase: phaseC },
+  ].map((q) => ({ ...q, gap, count: Math.ceil(q.path.length / gap) + 1 })),
+  { name: 'h', path: h, phase: between(b, 0, h, atHouse), gap: houseGap, count: 5 },
+];
 /** Where vehicle i of a stream is at a time, or undefined while it is off the road. */
-export function vehicleAt({ path, count, phase }: Stream, i: number, time: number): Pose | undefined {
+export function vehicleAt({ path, count, phase, gap }: Stream, i: number, time: number): Pose | undefined {
   const loop = count * gap;
   const at = (((time * speed + phase + i * gap) % loop) + loop) % loop;
   return at <= path.length ? path.at(at) : undefined;
