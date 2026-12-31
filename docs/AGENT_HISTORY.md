@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-30T21:28:00-05:00 — Claude
+
+- Character studio rework (owner request). Body types are now clearly different from the front and side, each with a picture tile; Hourglass shows as Curvy, Petite as Slim or Lean, Full as Plus size or Heavy (saved names unchanged). The numbers are in `src/character/body.ts`. Hair is made of fine strands, eye glitter is real flakes, shimmer lipstick is pearly, and ears and brows are more detailed. See [VISUAL_ASSETS](docs/VISUAL_ASSETS.md#character-studio).
+- Typecheck, all tests and web export passed. Rendered every hairstyle, studio outfit and special set. In Chrome: the studio at desktop and phone size, all five sports, both open worlds, Rosie, Soltini, Nepville and the shops, with no page errors. Not tried on a real phone. Building one character takes about as long as before, except up to twice as long under the heaviest embroidered sets.
+- Next, when the owner says so: the Ason bicycle shop, then the New Road race.
+
 ### 2026-12-30T20:25:00-05:00 — Claude
 
 - Pangra Cycles, a walk-in bike shop in Chautari, replaces the rental stand (owner request): two Phirphire bicycles and the Gaida 125 motorbike, to rent for 6 hours or buy for good. Prices are the owner's and the names are invented; at most three bike brands in the game (owner decision). Each bike has its own detailed model and its own feel. See [PAHIRAN](docs/PAHIRAN.md#pangra-cycles).

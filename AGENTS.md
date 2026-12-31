@@ -39,6 +39,12 @@ Guest profiles are device-local. The loopback-only Firebase account and Chess pi
 
 Add one newest-first entry per substantial session: ISO timestamp, what changed, verification, open decisions, next action. Keep only the three newest here and move older entries to the top of [docs/AGENT_HISTORY.md](docs/AGENT_HISTORY.md).
 
+### 2026-12-31T15:04:00-05:00 — Claude
+
+- Skateboard tricks and specials (owner request, before more maps and the race). Specials are now one gold SPECIAL button beside the other four, reachable with the same thumb, and work anywhere with no height rule; the stick picks the trick and tapping again makes it bigger. The top meter and the stick sequences are gone.
+- 36 flips, 18 grabs, 13 grinds and slides, 9 freestyle manuals, 18 bowl-edge tricks, wallrides, 4 new ways of jumping, and 20 air, 9 rail, 3 manual and 1 bowl-edge special, each with its own look. Lists in `src/games/skate/tricks.ts` and `specials.ts`; see [GAME_RULES](docs/GAME_RULES.md). Skitching is left out: no vehicles enter the park.
+- Typecheck, all 1,177 tests (every trick is performed) and web export passed. Pictures of every trick were checked. In Chrome at phone size, both ways up: filled the meter, special by tap and by Space, bigger special, manual, bowl-edge stall and plant, how-to pages, and the other sports that share the pad still open, no page errors. Not tried on a real phone. Next: the owner has more maps in mind, then the New Road to Durbar Marg race.
+
 ### 2026-12-31T13:41:00-05:00 — Claude
 
 - Two roundabouts (owner request, before the race). Mayalu has a planted island in front of the long brick house, which is rebuilt with brickwork, shutters and a rusty tin roof; nothing drives toward you beside the house any more, only away to the left or right. The palace end of Durbar Marg has a round traffic police post with an officer signalling, in place of the end of the hoop fence, and turquoise flag poles behind the railing.
@@ -50,9 +56,3 @@ Add one newest-first entry per substantial session: ISO timestamp, what changed,
 - Phatphate, a second walk-in bike shop, replaces the brass shop corner in Ason Chowk (owner request): the Cheel Bijuli electric bicycle and Cheel Aandhi racing bicycle, the Gaida Jhilke and Gaida 220 motorbikes, all faster than Chautari's of the same kind. Prices and rents are the owner's; designs and names are our own, and all three bike brands are now used. See [PAHIRAN](docs/PAHIRAN.md#phatphate).
 - Both bike shops share `src/pasal/bikeShop.ts`, and motorbikes share `src/vehicles/models/motorbike.ts`. The older bikes and Pangra Cycles came out identical, triangle for triangle.
 - Typecheck, all 1,145 tests and web export passed. In Chrome: walked in from Ason, rented, bought, sat on the bikes, rode out and rode in the city, with the shop and bike list at desktop and phone size, no page errors. Not tried on a real phone. Names had only a quick web search. No engine or tyre sounds yet. Next: check the New Road to Durbar Marg route is rideable, then build the race.
-
-### 2026-12-30T21:28:00-05:00 — Claude
-
-- Character studio rework (owner request). Body types are now clearly different from the front and side, each with a picture tile; Hourglass shows as Curvy, Petite as Slim or Lean, Full as Plus size or Heavy (saved names unchanged). The numbers are in `src/character/body.ts`. Hair is made of fine strands, eye glitter is real flakes, shimmer lipstick is pearly, and ears and brows are more detailed. See [VISUAL_ASSETS](docs/VISUAL_ASSETS.md#character-studio).
-- Typecheck, all tests and web export passed. Rendered every hairstyle, studio outfit and special set. In Chrome: the studio at desktop and phone size, all five sports, both open worlds, Rosie, Soltini, Nepville and the shops, with no page errors. Not tried on a real phone. Building one character takes about as long as before, except up to twice as long under the heaviest embroidered sets.
-- Next, when the owner says so: the Ason bicycle shop, then the New Road race.

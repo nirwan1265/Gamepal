@@ -15,20 +15,21 @@ export const combos = {
   '↑←': ['Hardflip', 'Method', 'Crooked'],
   '↑→': ['Inward Heelflip', 'Nosegrab', 'Overcrook'],
   '↓←': ['Varial Kickflip', 'Japan Air', 'Feeble'],
-  '↓→': ['Varial Heelflip', 'Christ Air', 'Smith'],
+  '↓→': ['Varial Heelflip', 'Madonna', 'Smith'],
 } as const;
 export type Direction = keyof typeof combos;
 export type Grab = (typeof combos)[Direction][1];
 export type Grind = (typeof combos)[Direction][2];
 export type Manual = 'Manual' | 'Nose Manual';
 export const directions = Object.keys(combos) as Direction[];
+/** Seconds you have for each kind of quick input. */
 export const windows = {
   direction: 0.12,
   manual: 0.25,
   revert: 0.2,
   rail: 0.15,
   doubleTap: 0.26,
-  special: 0.65,
+  special: 0.4,
 };
 
 export function inputState() {
@@ -36,11 +37,6 @@ export function inputState() {
     held: '' as Direction,
     buffer: '' as Direction,
     until: 0,
-    axis: '',
-    lastCardinal: '',
-    cardinalAt: -1,
-    motion: '',
-    motionUntil: -1,
     lastY: '',
     lastTap: -1,
     flipDown: false,
@@ -59,19 +55,6 @@ export function sample(input: Input, time: number, x: number, y: number): Manual
   const horizontal = x > 0.33 ? '→' : x < -0.33 ? '←' : '';
   const next = (vertical + horizontal) as Direction;
   const old = input.held;
-  // Ignore the diagonal crossing during a sweep. Keep the eight-way
-  // held direction below for regular flips, grabs and grinds.
-  const axis = Math.abs(x) > Math.abs(y) * 1.1 ? horizontal : Math.abs(y) > Math.abs(x) * 1.1 ? vertical : '';
-  if (!next) input.axis = '';
-  if (axis && axis !== input.axis) {
-    input.motion =
-      time - input.cardinalAt <= windows.special && axis !== input.lastCardinal
-        ? input.lastCardinal + axis
-        : '';
-    input.motionUntil = input.cardinalAt + windows.special;
-    input.lastCardinal = input.axis = axis;
-    input.cardinalAt = time;
-  }
   if (old === next) return null;
   input.held = next;
   if (next && !old.includes(next)) {

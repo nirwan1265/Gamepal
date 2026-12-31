@@ -1,6 +1,7 @@
 import { concrete,skateboard,skatePark } from './skateMesh';
 import { height as skateHeight,pitch as skatePitch,shift } from '../games/skate/park';
 import { skatePose } from '../games/skate/pose';
+import { setPose, type Pose } from '../character/moves';
 import { inCameraPath } from './jamalPath';
 import type { Frame,Part,Player,Scene } from './scene';
 
@@ -26,11 +27,21 @@ export function skateRenderer(
     turn: number,
     end: number,
     lean = 0,
+    deck = [0, 0, 0],
+    raised = 0,
+    ahead = 0,
+    body?: Pose,
+    shaped = 0,
   ) {
+    const [side, up, forward] = deck;
+    const sin = Math.sin(yaw),
+      cos = Math.cos(yaw);
     gl.uniform4f(u.skating, 1, slope + end, roll, turn);
-    draw(boardMesh, x, y + 0.14, z, 1, yaw);
+    draw(boardMesh, x + side * cos + forward * sin, y + 0.14 + up, z - side * sin + forward * cos, 1, yaw);
     gl.uniform4f(u.skating, 2, slope, crouch, air);
-    draw(model, x, y + 0.14, z, 0.36, yaw + lean * 0.15);
+    setPose(gl, u, body, shaped);
+    draw(model, x + ahead * sin, y + 0.14 + raised, z + ahead * cos, 0.36, yaw + lean * 0.15);
+    setPose(gl, u);
     gl.uniform4f(u.skating, 0, 0, 0, 0);
   }
   return {
@@ -96,17 +107,22 @@ export function skateRenderer(
         player,
         pose.x,
         pose.y,
-        p.z,
+        pose.z,
         pose.yaw,
         pose.pitch,
         r.mode === 'bail'
           ? 1.8
-          : r.charge * 0.62 + 0.32 + Math.min(0.12, r.speed * 0.012) * Math.sin(time * 6),
-        pose.air,
+          : (r.charge * 0.62 + 0.32 + Math.min(0.12, r.speed * 0.012) * Math.sin(time * 6)) * (1 - pose.straight),
+        pose.air * (1 - pose.straight),
         pose.roll,
         pose.turn,
         pose.end,
         r.balance,
+        pose.deck,
+        pose.raised,
+        pose.ahead,
+        pose.body,
+        pose.shaped,
       );
       gl.uniform4f(u.skateGrab, 0, 0, 0, 0);
       gl.uniform4f(u.skateFeet, 0, 0, 0, 0);

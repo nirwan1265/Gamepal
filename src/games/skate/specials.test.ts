@@ -1,35 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { buttons, combos, directions } from './controls';
-import { advance, press, pressSpecial, release, rider as worldRider, setDirection, shortcut, type Rider } from './engine';
-import { height, shift } from './park';
+import { buttons, combos, directions, type Direction } from './controls';
+import { advance, canLip, press, pressSpecial, release, rider as worldRider, setDirection, specialNow, type Rider } from './engine';
+import { height, rails, shift } from './park';
+import { skatePose } from './pose';
+import { airSpecials, lipSpecial, manualSpecials, railSpecials } from './specials';
 
 // Plan metres, moved to the park on New Road.
 const rider = (x = 22, z = 3) => worldRider(x + shift.x, z + shift.z);
-import { skatePose } from './pose';
-import { airMoves, darkslide, handstand } from './specials';
-
-function charged(x = 22, z = 3) {
-  return Object.assign(rider(x, z), { hot: true, specialMeter: 100 });
+const charged = (x = 24, z = 3) => Object.assign(rider(x, z), { hot: true, specialMeter: 100, speed: 4 });
+function aim(r: Rider, d: Direction) {
+  setDirection(r, Number(d.includes('→')) - Number(d.includes('←')), Number(d.includes('↑')) - Number(d.includes('↓')));
 }
-function highAir() {
-  return Object.assign(charged(), { mode: 'air' as const, vert: true, y: 4, vy: 10 });
-}
-function flick(r: Rider, arrow: string) {
-  setDirection(
-    r,
-    Number(arrow === '→') - Number(arrow === '←'),
-    Number(arrow === '↑') - Number(arrow === '↓'),
-  );
-  setDirection(r, 0, 0);
+function onRail() {
+  const rail = rails[2];
+  return Object.assign(charged(), { x: rail.x, z: rail.b - 1, y: rail.h, mode: 'rail' as const, rail: 2, grind: '50-50' as const, yaw: Math.PI, speed: 7, elapsed: 1 });
 }
 
-describe('Monkey Jam specials', () => {
-  it('leaves the arrows for steering and assigns a unique flip to each direction', () => {
+describe('the special meter', () => {
+  it('leaves the arrows for steering and gives each direction its own flip', () => {
     expect(buttons).toEqual({ KeyW: 'Manual', KeyS: 'Jump', KeyA: 'Flip', KeyD: 'Grab' });
     expect(new Set(directions.map((d) => combos[d][0])).size).toBe(9);
     expect(combos['←'][0]).toBe('Tre Flip');
   });
-  it('charges from banked points only, stays hot during drain and can be recharged', () => {
+  it('fills from banked points only, stays lit while it drains and can be filled again', () => {
     const r = rider();
     const double = () => {
       for (let i = 0; i < 2; i++) {
@@ -40,159 +33,156 @@ describe('Monkey Jam specials', () => {
     };
     double();
     expect(r.specialMeter).toBe(0);
+    pressSpecial(r);
+    expect(r.stunt).toBeNull();
     advance(r, 0.31, 0, 0);
-    expect(r.specialMeter).toBe(22);
-    double();
-    advance(r, 0.31, 0, 0);
-    double();
-    advance(r, 0.31, 0, 0);
-    for (let i = 0; i < 2; i++) {
+    expect(r.specialMeter).toBeCloseTo((100 * 880) / 3000);
+    for (let i = 0; i < 3; i++) {
       double();
       advance(r, 0.31, 0, 0);
     }
     expect(r.specialMeter).toBe(100);
-    advance(r, 5, 0, 0);
+    advance(r, 6, 0, 0);
     expect(r.specialMeter).toBeLessThan(100);
     expect(r.hot).toBe(true);
     advance(r, 20, 0, 0);
     expect(r.hot).toBe(false);
-    double();
-    advance(r, 0.31, 0, 0);
-    expect(r.specialMeter).toBe(22);
   });
-  for (const move of airMoves) {
-    it('animates and lands ' + move.name + ' with two taps and the action key', () => {
-      const r = highAir();
-      flick(r, move.motion[0]);
-      advance(r, 0.14, 0, 0);
-      flick(r, move.motion[1]);
-      advance(r, 0.1, 0, 0);
-      press(r, move.button);
-      release(r, move.button);
-      expect(r.stunt).toEqual(move);
-      advance(r, move.duration / 2, 0, 0);
-      const mid = skatePose(r, 0);
-      if (move.name === 'McTwist') expect(mid.invert).toBeCloseTo(Math.PI);
-      if (move.name === 'Misty Flip') {
-        expect(mid.invert).toBeCloseTo(-Math.PI);
-        expect(mid.axisTilt).toBeGreaterThan(0.7);
-        expect(mid.reach).toBeCloseTo(1);
-      }
-      if (move.name === 'Ghetto Bird') {
-        expect(mid.roll).toBeGreaterThan(Math.PI);
-        expect(mid.yaw).toBeCloseTo(r.yaw);
-      }
-      advance(r, move.duration / 2 + 0.01, 0, 0);
-      expect(skatePose(r, 0).yaw - r.yaw).toBeCloseTo(
-        Math.PI * (move.name === 'The 900' ? 5 : move.name === 'Ghetto Bird' ? 1 : 3),
-      );
-      expect(r.score).toBe(0);
-      advance(r, 1.5, 0, 0);
-      expect(r.score).toBe(move.points);
-    });
-    it('keeps the normal action at the minimum height for ' + move.name, () => {
-      const r = highAir();
-      r.y = move.height;
-      flick(r, move.motion[0]);
-      flick(r, move.motion[1]);
-      press(r, move.button);
-      expect(r.stunt).toBeNull();
-      expect(r.flip ?? r.grab).toBeTruthy();
-    });
-  }
-  it('accepts a curved thumbstick sweep ending past right', () => {
-    const r = highAir();
-    setDirection(r, 0.18, -0.94);
-    setDirection(r, 0.7, -0.7);
-    setDirection(r, 0.81, -0.51);
-    setDirection(r, 0.84, 0.43);
-    press(r, 'Grab');
-    expect(r.stunt?.name).toBe('McTwist');
-  });
-  it('preserves regular diagonal tricks and rejects stale or cold motions', () => {
-    const r = highAir();
-    setDirection(r, -1, -1);
-    press(r, 'Flip');
-    expect(r.flip).toBe('Varial Kickflip');
-    for (const reason of ['cold', 'expired', 'street']) {
-      const v = highAir();
-      if (reason === 'cold') v.hot = false;
-      if (reason === 'street') v.vert = false;
-      flick(v, '→');
-      advance(v, 0.2, 0, 0);
-      flick(v, '↓');
-      if (reason === 'expired') advance(v, 0.46, 0, 0);
-      press(v, 'Grab');
-      expect(v.stunt).toBeNull();
-      expect(v.grab).toBeTruthy();
+});
+
+describe('one Special button', () => {
+  for (const d of directions)
+    for (const [taps, move] of airSpecials[d].entries()) {
+      it(`does ${move.name} from flat ground at walking pace and lands it`, () => {
+        const r = charged();
+        r.speed = 0.5;
+        aim(r, d);
+        expect(specialNow(r)?.name).toBe(airSpecials[d][0].name);
+        pressSpecial(r);
+        for (let i = 0; i < taps; i++) {
+          advance(r, 0.1, 0, 0);
+          expect(specialNow(r)?.name).toBe(airSpecials[d][i + 1].name);
+          pressSpecial(r);
+        }
+        expect(r.stunt).toEqual(move);
+        // Nothing jumps between one frame and the next.
+        let last = skatePose(r, 0);
+        while (r.stunt) {
+          advance(r, 0.01, 0, 0);
+          const now = skatePose(r, 0);
+          for (const k of ['yaw', 'invert', 'roll', 'turn', 'end', 'reach', 'shaped', 'axisTilt'] as const)
+            if (r.stunt) expect(Math.abs(now[k] - last[k]), k).toBeLessThan(0.75);
+          last = now;
+          if (r.stunt) expect(r.y).toBeGreaterThan(height(r.x, r.z));
+        }
+        expect(r.uses[move.name]).toBe(1);
+        advance(r, 1, 0, 0);
+        expect(r.mode).toBe('roll');
+        expect(r.score).toBeGreaterThanOrEqual(move.points);
+        expect(r.hot).toBe(true);
+      });
+    }
+  it('works at any height in the air, even just before the ground', () => {
+    for (const y of [0.2, 1, 4]) {
+      const r = Object.assign(charged(), { mode: 'air' as const, y, vy: -5 });
+      pressSpecial(r);
+      advance(r, 2, 0, 0);
+      expect(r.score).toBeGreaterThanOrEqual(3000);
     }
   });
-  it('can land a full 900 from the gate by releasing forward on the first bowl wall', () => {
-    const r = charged();
-    for (let i = 0; i < 550 && shortcut(r)?.name !== 'The 900'; i++) advance(r, 0.01, 0, r.z > -26 + shift.z ? 1 : 0);
-    expect(r.locked).toBe(true);
-    advance(r, 0.16, 0, 0);
-    pressSpecial(r);
-    expect(r.stunt?.name).toBe('The 900');
-    advance(r, 1.91, 0, 0);
-    expect(r.score).toBeGreaterThan(18000);
-    expect(r.hot).toBe(true);
-  });
-  it('preserves a forward transfer over the lip if push stays down', () => {
-    const r = charged(22, -22);
-    r.speed = 12;
-    advance(r, 0.88, 0, 1);
-    expect(r.locked).toBe(false);
-    expect(r.z).toBeLessThan(-28);
-  });
-  it('clears the meter and open combo when an inversion clips the ground', () => {
-    const r = highAir();
-    r.y = 3.1;
-    r.vy = -2;
-    r.base = 100;
-    pressSpecial(r);
-    expect(r.stunt?.name).toBe('McTwist');
-    advance(r, 0.65, 0, 0);
-    expect(r.mode).toBe('bail');
-    expect(r.specialMeter).toBe(0);
-    expect(r.hot).toBe(false);
-    expect(r.base).toBe(0);
-    expect(r.score).toBe(0);
-  });
-  it('turns the board upside down on rail contact and increases instability', () => {
-    function rail(special: boolean) {
-      const r = charged(22, -1);
-      r.speed = 9;
+  it('interrupts a flip or grab instead of refusing', () => {
+    for (const button of ['Flip', 'Grab'] as const) {
+      const r = charged();
       press(r, 'Jump');
       release(r, 'Jump');
-      advance(r, 0.39, 0, 0);
-      if (special) {
-        flick(r, '↑');
-        flick(r, '↓');
-      }
-      advance(r, 0.4, 0, 0);
-      return r;
+      press(r, button);
+      advance(r, 0.1, 0, 0);
+      pressSpecial(r);
+      expect(r.stunt?.name).toBe('Indy Backflip');
+      advance(r, 2, 0, 0);
+      expect(r.mode).toBe('roll');
+      expect(r.score).toBeGreaterThan(3000);
     }
-    const r = rail(true);
-    expect(r.grind).toBe(darkslide.name);
-    expect(skatePose(r, 0).roll).toBeCloseTo(Math.PI);
-    expect(r.base).toBeGreaterThan(3000);
-    expect(Math.abs(r.balance)).toBeGreaterThan(Math.abs(rail(false).balance) * 1.8);
   });
-  it('uses a flat ↑ ↓ for handstand, scores only after inversion and banks on W', () => {
+  it('stops offering the bigger trick once the first is well under way', () => {
     const r = charged();
-    r.speed = 5;
-    flick(r, '↑');
-    advance(r, 0.29, 0, 0);
-    flick(r, '↓');
-    expect(r.manual).toBe(handstand.name);
-    advance(r, 0.2, 0, 0);
-    expect(r.base).toBe(0);
-    advance(r, 0.15, 0, 0);
-    expect(skatePose(r, 0).stand).toBe(1);
-    press(r, buttons.KeyW);
-    advance(r, 0.4, 0, 0);
-    expect(r.score).toBeGreaterThanOrEqual(2500);
-    expect(r.y).toBeCloseTo(height(r.x, r.z));
+    pressSpecial(r);
+    advance(r, 0.45, 0, 0);
+    expect(specialNow(r)).toBeUndefined();
+    pressSpecial(r);
+    expect(r.stunt?.name).toBe('Indy Backflip');
+  });
+  it('lands on the bowl wall it left, and goes round again', () => {
+    const r = charged(22, -22);
+    r.speed = 12;
+    for (let i = 0; i < 200 && !r.locked; i++) advance(r, 0.01, 0, 0);
+    expect(r.locked).toBe(true);
+    aim(r, '→');
+    pressSpecial(r);
+    advance(r, 0.1, 0, 0);
+    pressSpecial(r);
+    expect(r.stunt?.name).toBe('The 900');
+    advance(r, 2.4, 0, 0);
+    expect(r.score).toBeGreaterThan(9000);
+    expect(r.mode).not.toBe('bail');
+  });
+  it('gives every rail direction its own special and changes it on the spot', () => {
+    expect(new Set(directions.map((d) => railSpecials[d].name)).size).toBe(9);
+    for (const d of directions) {
+      const r = onRail();
+      aim(r, d);
+      pressSpecial(r);
+      expect(r.grind).toBe(railSpecials[d].name);
+      expect(r.mode).toBe('rail');
+      expect(r.base).toBe(railSpecials[d].points);
+      pressSpecial(r);
+      expect(r.base).toBe(railSpecials[d].points);
+    }
+    const r = onRail();
+    pressSpecial(r);
+    advance(r, 0.3, 0, 0);
+    expect(skatePose(r, 0).roll).toBeCloseTo(Math.PI);
+  });
+  it('is harder to hold than a plain grind', () => {
+    const [plain, dark] = [onRail(), onRail()];
+    pressSpecial(dark);
+    for (const r of [plain, dark]) advance(r, 0.45, 0, 0);
+    expect(Math.abs(dark.balance)).toBeGreaterThan(Math.abs(plain.balance) * 1.5);
+  });
+  it('turns a manual into a special manual', () => {
+    for (const d of ['', '↑', '↓'] as const) {
+      const r = charged();
+      press(r, 'Manual');
+      advance(r, 0.1, 0, 0);
+      aim(r, d);
+      pressSpecial(r);
+      expect(r.manual).toBe(manualSpecials[d].name);
+      advance(r, 0.3, 0, 0);
+      press(r, 'Manual');
+      advance(r, 0.4, 0, 0);
+      expect(r.score).toBeGreaterThanOrEqual(manualSpecials[d].points);
+    }
+  });
+  it('has a special for the edge of a bowl', () => {
+    const r = charged(22, -22);
+    r.speed = 12;
+    for (let i = 0; i < 300 && r.lip === null; i++) {
+      if (canLip(r) && !r.wantsLip) press(r, 'Manual');
+      advance(r, 0.01, 0, 0);
+    }
+    expect(r.mode).toBe('lip');
+    pressSpecial(r);
+    expect(r.lip).toBe(lipSpecial.name);
+  });
+  it('pays less for the same special each time, down to a quarter', () => {
+    const r = charged();
+    const paid: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const before = r.score;
+      pressSpecial(r);
+      advance(r, 1.8, 0, 0);
+      paid.push(r.score - before);
+    }
+    expect(paid.map((n) => Math.round((n / paid[0]) * 100))).toEqual([100, 75, 50, 25, 25]);
   });
 });

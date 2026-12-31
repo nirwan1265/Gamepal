@@ -5,40 +5,45 @@ import {
   sample,
   windows,
   type Button,
-  type Grab,
-  type Grind,
   type Manual,
 } from './controls';
-import { airMoves, darkslide, handstand, meter, type AirMove } from './specials';
+import {
+  airSpecials,
+  lipSpecial,
+  manualSpecials,
+  meter,
+  railSpecials,
+  type AirMove,
+  type ManualSpecial,
+  type RailSpecial,
+} from './specials';
+import {
+  biggerFlip,
+  flips,
+  freestyle,
+  lateFlips,
+  plants,
+  secondGrab,
+  slides,
+  stalls,
+  takeoffFor,
+  takeoffs,
+  type Freestyle,
+  type Grab,
+  type Grind,
+  type Lip,
+  type Takeoff,
+  type Trick,
+} from './tricks';
 import { height, pitch, rails, court, miniRamp, rampZ, shift } from './park';
 
 export const rules = {
-  id: 'monkey-jam-v4',
+  id: 'monkey-jam-v5',
   duration: 60,
   target: 2500,
   gravity: 15,
   maxSpeed: 13,
   grace: 0.11,
-};
-// Score, duration in seconds, deck rolls, half-turns and end-over-end flips.
-export const tricks = {
-  Kickflip: [150, 0.44, 1, 0, 0],
-  Heelflip: [150, 0.44, -1, 0, 0],
-  'Double Kickflip': [380, 0.62, 2, 0, 0],
-  'Double Heelflip': [380, 0.62, -2, 0, 0],
-  'Pop Shuvit': [120, 0.38, 0, 1, 0],
-  'Tre Flip': [360, 0.63, 1, 2, 0],
-  Impossible: [340, 0.6, 0, 0, 1],
-  'Varial Kickflip': [260, 0.54, 1, 1, 0],
-  'Varial Heelflip': [260, 0.54, -1, -1, 0],
-  'Inward Heelflip': [310, 0.58, -1, 1, 0],
-  Hardflip: [300, 0.58, 1, -1, 0],
-} as const;
-export type Trick = keyof typeof tricks;
-const doubles: Partial<Record<Trick, Trick>> = {
-  Kickflip: 'Double Kickflip',
-  Heelflip: 'Double Heelflip',
-  'Varial Kickflip': 'Tre Flip',
 };
 export function rider(x = 22 + shift.x, z = 3 + shift.z, contest = false) {
   return {
@@ -48,32 +53,50 @@ export function rider(x = 22 + shift.x, z = 3 + shift.z, contest = false) {
     yaw: Math.PI,
     speed: 0,
     vy: 0,
-    mode: 'roll' as 'roll' | 'air' | 'rail' | 'manual' | 'bail',
+    mode: 'roll' as 'roll' | 'air' | 'rail' | 'manual' | 'lip' | 'wall' | 'bail',
     contest,
     remaining: rules.duration,
     elapsed: 0,
     specialMeter: 0,
     hot: false,
     idle: 0,
+    // The special in progress, the bigger ones Special can still turn it into, and the one it was.
     stunt: null as AirMove | null,
     stuntAt: 0,
-    darkUntil: -1,
+    bigger: [] as readonly AirMove[],
+    stuntFrom: null as AirMove | null,
+    biggerAt: -1,
+    // Half-turns already spun by finished specials in this jump.
+    carried: 0,
+    used: {} as Record<string, number>,
     charge: 0,
     holding: false,
     grace: 0,
     rail: -1,
     input: inputState(),
-    manual: null as Manual | typeof handstand.name | null,
+    manual: null as Manual | Freestyle | ManualSpecial | null,
     queued: null as Manual | null,
     queueUntil: 0,
-    grind: null as Grind | typeof darkslide.name | null,
+    grind: null as Grind | RailSpecial | null,
+    lip: null as Lip | typeof lipSpecial.name | null,
+    lipY: 0,
+    wantsLip: false,
+    wobble: 1,
+    moveAt: 0,
+    takeoff: null as Takeoff | null,
+    takeoffAt: -1,
+    pivotAt: -1,
     grab: null as Grab | null,
     grabAt: 0,
+    grabTap: -1,
+    lastGrab: null as Grab | null,
+    flips: 0,
+    flipTap: -1,
     releasedGrab: null as Grab | null,
     releasedAt: -1,
     landedAt: -1,
     flipAt: 0,
-    upgradeFrom: null as { roll: number; turn: number; time: number } | null,
+    upgradeFrom: null as { roll: number; turn: number; end: number; time: number } | null,
     switchAt: -1,
     spinHold: 0,
     vert: false,
@@ -120,6 +143,7 @@ function settle(r: Rider, bail = false) {
     resetInput(r);
     r.manual = null;
     r.grind = null;
+    r.lip = null;
     r.rail = -1;
     r.revertUntil = -1;
     r.held = 0;
@@ -146,15 +170,19 @@ function launch(r: Rider, vy: number, vert = false) {
   r.vert = vert;
   r.manual = null;
   r.grind = null;
+  r.lip = null;
   r.rail = -1;
   r.spinHold = 0;
   r.revertUntil = -1;
+  r.flips = 0;
+  r.carried = 0;
+  r.lastGrab = null;
 }
 export function resetInput(r: Rider) {
   r.holding = false;
   r.charge = 0;
   r.input = inputState();
-  r.darkUntil = -1;
+  r.wantsLip = false;
   r.grab = null;
   r.releasedGrab = null;
   r.queued = null;
@@ -163,50 +191,111 @@ export function resetInput(r: Rider) {
 function pop(r: Rider) {
   if (r.mode !== 'air' || r.grace > 0) {
     const slope = pitch(r.x, r.z, r.yaw);
-    launch(r, 5.1 + r.charge * 2 + Math.max(0, r.speed * Math.sin(slope)) * 0.65, r.mode === 'air' && r.vert);
-    add(r, 'Ollie', 60);
+    const kind: Takeoff =
+      r.manual === 'Nose Manual' ? 'Nollie' : (takeoffFor[direction(r.input, r.elapsed)] ?? 'Ollie');
+    const [lift, points] = takeoffs[kind];
+    launch(r, 5.1 + lift + r.charge * 2 + Math.max(0, r.speed * Math.sin(slope)) * 0.65, r.mode === 'air' && r.vert);
+    r.takeoff = kind;
+    r.takeoffAt = r.elapsed;
+    add(r, kind, points);
   }
   r.holding = false;
   r.charge = 0;
 }
-function startManual(r: Rider, kind: NonNullable<Rider['manual']>) {
-  if (r.mode === 'air' && kind !== handstand.name) {
+/** Start balancing: on two wheels, a rail or the edge of a bowl. */
+function balanceOn(r: Rider, wobble = 1) {
+  r.held = 0;
+  r.moveAt = r.elapsed;
+  r.balance *= 0.4;
+  r.wobble = wobble;
+}
+function startManual(r: Rider, kind: Manual) {
+  if (r.mode === 'air') {
     r.queued = kind;
     r.queueUntil = r.elapsed + windows.manual;
   } else if (r.mode === 'roll' && r.speed > 1) {
     r.mode = 'manual';
     r.manual = kind;
-    r.held = 0;
     r.balance = 0;
     r.bank = 0;
-    if (kind !== handstand.name) add(r, kind, 90);
+    balanceOn(r);
+    add(r, kind, 90);
   }
 }
-
 export function setDirection(r: Rider, steer: number, push: number) {
   if (r.remaining <= 0 || r.mode === 'bail') return;
-  const previous = r.input.motion;
   const manual = sample(r.input, r.elapsed, steer, push);
-  if (r.hot && r.input.motion !== previous && r.input.motion === handstand.motion) {
-    if (r.mode === 'roll' && canHandstand(r)) {
-      startManual(r, handstand.name);
-      return;
-    }
-    if (r.mode === 'air' && nearRail(r)) {
-      r.darkUntil = r.elapsed + windows.special;
-      return;
-    }
-  }
   if (manual) startManual(r, manual);
 }
+
+// ---------------------------------------------------------------------------
+// The edge of a bowl or ramp.
+const climbing = (r: Rider) =>
+  r.mode === 'roll' &&
+  r.speed > 1.5 &&
+  pitch(r.x, r.z, r.yaw) > 0.2 &&
+  (r.y < -0.1 || miniRamp(r.x, r.z) > 0.2 || r.x > court.right - 5);
+/** Riding up the side of a bowl, or in the air above it: the Manual button asks for a lip trick. */
+export const canLip = (r: Rider) => !r.stunt && ((r.mode === 'air' && r.vert && r.locked) || climbing(r));
+function stopOnLip(r: Rider) {
+  releaseGrab(r);
+  const turns = Math.round(Math.abs(r.spin) / Math.PI);
+  if (turns) add(r, turns * 180 + '°', 180 * turns);
+  r.mode = 'lip';
+  r.wantsLip = false;
+  r.spin = r.spinTarget = 0;
+  r.vy = 0;
+  r.y = r.lipY;
+  r.lip = stalls[direction(r.input, r.elapsed)];
+  r.balance = 0;
+  balanceOn(r, 0.9);
+  add(r, r.lip, 250);
+}
+function switchLip(r: Rider, next: Lip) {
+  if (r.elapsed - r.moveAt < windows.rail || next === r.lip) return;
+  r.lip = next;
+  balanceOn(r, 1);
+  add(r, next, 250);
+}
+/** Drop back into the bowl, or pop off the edge with a little height. */
+function leaveLip(r: Rider, vy: number) {
+  launch(r, vy, true);
+  r.locked = true;
+}
+
+// ---------------------------------------------------------------------------
+// The painted back wall.
+function rideWall(r: Rider) {
+  releaseGrab(r);
+  r.mode = 'wall';
+  r.held = 0;
+  r.yaw = (Math.sign(Math.sin(r.yaw)) * Math.PI) / 2;
+  r.z = court.back + 0.36;
+  r.vy = clip(r.vy, 0.6, 2.4);
+  r.spin = r.spinTarget = 0;
+  add(r, 'Wallride', 300);
+}
+/** Turn away from the wall, to `out` radians off its line. */
+function offWall(r: Rider, out: number, vy: number) {
+  r.yaw = Math.atan2(Math.sign(Math.sin(r.yaw)) * Math.cos(out), Math.sin(out));
+  launch(r, vy);
+}
+function wallie(r: Rider) {
+  offWall(r, 0.6, 5.6);
+  add(r, 'Wallie', 350);
+}
+
 export function canRevert(r: Rider) {
   return r.mode === 'roll' && r.elapsed <= r.revertUntil;
 }
 function switchGrind(r: Rider, kind: Grind) {
-  // Neutral cycles between a slide and a straight grind.
-  const next = kind === r.grind ? (kind === '50-50' ? 'Boardslide' : '50-50') : kind;
+  // Pressing for the one you are already on moves to its neighbour.
+  const neighbours: Partial<Record<string, Grind>> = { '50-50': '5-0', Boardslide: 'Lipslide', Lipslide: 'Boardslide' };
+  const next = kind === r.grind ? (neighbours[kind] ?? '50-50') : kind;
   if (r.elapsed - r.switchAt < windows.rail) return;
   r.grind = next;
+  r.wobble = 1;
+  r.moveAt = r.elapsed;
   add(r, next, 140);
   r.switchAt = r.elapsed;
 }
@@ -217,14 +306,22 @@ export function flipPhase(progress: number, upgraded: boolean) {
 }
 function upgrade(r: Rider) {
   if (!r.flip) return;
-  const next = doubles[r.flip];
+  const next = biggerFlip[r.flip];
   if (!next) return;
-  // Keep the first rotation continuous and complete the extra turn before touchdown.
-  const [, , roll, turn] = tricks[r.flip];
-  const phase = flipPhase(r.progress, false);
-  r.upgradeFrom = { roll: roll * phase, turn: turn * phase, time: r.elapsed - r.flipAt };
+  // Keep the turns made so far continuous and complete the extra one before touchdown.
+  const [, , roll, turn, end] = flips[r.flip];
+  const from = r.upgradeFrom ?? { roll: 0, turn: 0, end: 0 };
+  const phase = flipPhase(r.progress, !!r.upgradeFrom);
+  const now = (whole: number, before: number) => whole * phase + before * (1 - phase);
+  r.upgradeFrom = {
+    roll: now(roll, from.roll),
+    turn: now(turn, from.turn),
+    end: now(end, from.end),
+    time: r.elapsed - r.flipAt,
+  };
   r.progress = 0;
   r.flip = next;
+  r.flipTap = r.elapsed;
   announce(r, next);
 }
 function releaseGrab(r: Rider) {
@@ -235,54 +332,124 @@ function releaseGrab(r: Rider) {
   r.releasedAt = r.elapsed;
   r.grab = null;
 }
-function nearRail(r: Rider) {
-  return r.speed > 1 && rails.some((q) => Math.abs(q.x - r.x) < 0.65 && r.z >= q.a - 2 && r.z <= q.b + 2);
+
+// ---------------------------------------------------------------------------
+// Specials: one button. See specials.ts.
+const takesBigger = (r: Rider) => !!r.stunt && !!r.bigger.length && r.elapsed - r.biggerAt <= windows.special;
+/** What Special would do right now. Undefined while the meter is filling. */
+export function specialNow(r: Rider): { name: string; points: number } | undefined {
+  if (!r.hot || r.remaining <= 0 || r.mode === 'bail') return;
+  if (r.stunt) return takesBigger(r) ? r.bigger[0] : undefined;
+  const aim = direction(r.input, r.elapsed);
+  if (r.mode === 'rail') return railSpecials[aim];
+  if (r.mode === 'manual') return manualSpecials[aim];
+  if (r.mode === 'lip') return lipSpecial;
+  return airSpecials[aim][0];
 }
-function canHandstand(r: Rider) {
-  return r.speed > 1 && Math.abs(pitch(r.x, r.z, r.yaw)) < 0.1;
+/** The same special keeps losing a quarter of its points, so mixing them pays. */
+function addSpecial(r: Rider, { name, points }: { name: string; points: number }) {
+  const before = r.used[name] ?? 0;
+  r.used[name] = before + 1;
+  add(r, name, points * Math.max(0.25, 1 - before * 0.25));
 }
-function available(r: Rider, move: AirMove) {
-  return r.mode === 'air' && (!move.vert || r.vert) && r.y - height(r.x, r.z) > move.height;
+/** Upward speed that keeps the rider in the air until the move is finished. */
+function lift(r: Rider) {
+  if (!r.stunt) return r.vy;
+  const left = r.stunt.duration - (r.elapsed - r.stuntAt) + 0.09;
+  return Math.max(r.vy, (rules.gravity * left) / 2 - (r.y - height(r.x, r.z)) / left);
 }
-export function shortcut(r: Rider) {
-  if (!r.hot || r.remaining <= 0 || r.stunt || r.flip || r.grab) return;
-  if (r.mode === 'roll' && canHandstand(r)) return handstand;
-  if (r.mode === 'air' && r.vy <= 0 && nearRail(r)) return darkslide;
-  return airMoves.find((move) => available(r, move));
-}
-function beginStunt(r: Rider, move: AirMove) {
-  r.stunt = move;
-  r.stuntAt = r.elapsed;
-  r.input.motion = '';
-  r.spinHold = 0;
+export function pressSpecial(r: Rider) {
+  if (!specialNow(r)) return;
+  const aim = direction(r.input, r.elapsed);
+  if (r.stunt) {
+    r.stuntFrom = r.stunt;
+    [r.stunt, ...r.bigger] = r.bigger as [AirMove, ...AirMove[]];
+    r.biggerAt = r.elapsed;
+    announce(r, r.stunt.name);
+    return;
+  }
+  if (r.mode === 'rail') {
+    const move = railSpecials[aim];
+    if (r.grind === move.name) return;
+    r.grind = move.name;
+    balanceOn(r, move.wobble);
+    addSpecial(r, move);
+    return;
+  }
+  if (r.mode === 'manual') {
+    const move = manualSpecials[aim];
+    if (r.manual === move.name) return;
+    r.manual = move.name;
+    balanceOn(r, move.wobble);
+    addSpecial(r, move);
+    return;
+  }
+  if (r.mode === 'lip') {
+    if (r.lip === lipSpecial.name) return;
+    r.lip = lipSpecial.name;
+    balanceOn(r, lipSpecial.wobble);
+    addSpecial(r, lipSpecial);
+    return;
+  }
+  // Rolling, in the air or on the wall: go up as high as the trick needs.
+  releaseGrab(r);
+  r.releasedGrab = null;
+  if (r.mode === 'wall') offWall(r, 0.6, 3);
+  else if (r.mode === 'roll') launch(r, 0);
+  r.flip = null;
+  r.progress = 0;
+  r.queued = null;
+  r.wantsLip = false;
   r.holding = false;
   r.charge = 0;
   r.grace = 0;
-  announce(r, move.name);
+  r.spinHold = 0;
+  r.spinTarget = r.spin = Math.round(r.spin / Math.PI) * Math.PI;
+  [r.stunt, ...r.bigger] = airSpecials[aim] as readonly [AirMove, ...AirMove[]];
+  r.stuntFrom = null;
+  r.stuntAt = r.biggerAt = r.elapsed;
+  announce(r, r.stunt.name);
 }
-export function pressSpecial(r: Rider) {
-  const move = shortcut(r);
-  if (!move) return;
-  if (move.name === handstand.name) startManual(r, move.name);
-  else if (move.name === darkslide.name) r.darkUntil = r.elapsed + windows.special;
-  else beginStunt(r, move);
+
+// ---------------------------------------------------------------------------
+// The four buttons.
+/** What Flip would do now: the second flip of a jump is a late one. */
+export function nextFlip(r: Rider): Trick {
+  const aim = direction(r.input, r.elapsed);
+  return r.mode === 'air' && r.flips > 0 ? lateFlips[aim] : combos[aim][0];
+}
+/** Names for the pad and the hint above it: what each button does in this moment. */
+export function choices(r: Rider) {
+  const aim = direction(r.input, r.elapsed);
+  const [, grab, grind] = combos[aim];
+  if (r.mode === 'rail')
+    return { pad: ['Grind', 'Flip', 'Slide', 'Jump'], tricks: [grind, slides[aim]] };
+  if (r.mode === 'manual') return { pad: ['End', 'Flip', 'Trick', 'Jump'], tricks: [freestyle[aim]] };
+  if (r.mode === 'lip') return { pad: ['Stall', 'Flip', 'Plant', 'Drop'], tricks: [stalls[aim], plants[aim]] };
+  if (r.mode === 'wall') return { pad: ['Manual', 'Flip', 'Grab', 'Wallie'], tricks: [] };
+  const top = canRevert(r) ? 'Revert' : canLip(r) ? 'Lip' : 'Manual';
+  return { pad: [top, 'Flip', 'Grab', 'Jump'], tricks: r.holding || r.mode === 'air' ? [nextFlip(r), grab] : [] };
 }
 export function press(r: Rider, button: Button) {
   if (r.mode === 'bail' || r.remaining <= 0 || r.stunt) return;
-  if (r.hot && !r.flip && !r.grab && r.elapsed <= r.input.motionUntil) {
-    const move = airMoves.find((m) => m.motion === r.input.motion && m.button === button);
-    if (move && available(r, move)) {
-      beginStunt(r, move);
-      return;
-    }
+  const aim = direction(r.input, r.elapsed);
+  const [, grab, grind] = combos[aim];
+  if (r.mode === 'wall') {
+    if (button === 'Jump' || button === 'Flip') wallie(r);
+    if (button !== 'Flip') return;
   }
-  const [flip, grab, grind] = combos[direction(r.input, r.elapsed)];
+  if (r.mode === 'lip') {
+    if (button === 'Manual') switchLip(r, stalls[aim]);
+    else if (button === 'Grab') switchLip(r, plants[aim]);
+    else leaveLip(r, button === 'Flip' ? 6 : 1.4);
+    if (button !== 'Flip') return;
+  }
   if (button === 'Jump') {
     if (r.mode !== 'air' || r.grace > 0) r.holding = true;
     return;
   }
-  if (r.mode === 'rail' && (button === 'Manual' || button === 'Grab')) {
-    switchGrind(r, grind);
+  if (r.mode === 'rail' && button !== 'Flip') {
+    switchGrind(r, button === 'Manual' ? grind : slides[aim]);
     return;
   }
   if (button === 'Manual') {
@@ -295,33 +462,46 @@ export function press(r: Rider, button: Button) {
       r.mode = 'roll';
       r.balance = 0;
       r.manual = null;
+    } else if (canLip(r)) {
+      r.wantsLip = true;
+      r.queued = null;
     } else if (r.queued && r.elapsed <= r.queueUntil) r.queued = null;
     else startManual(r, 'Manual');
     return;
   }
   if (button === 'Grab') {
-    if (r.mode === 'air' && !r.flip && !r.grab) {
+    if (r.mode === 'manual') {
+      const next = freestyle[aim];
+      if (next === r.manual || r.elapsed - r.moveAt < windows.rail) return;
+      r.manual = next;
+      balanceOn(r, 1.1);
+      add(r, next, 200);
+    } else if (r.mode === 'air' && !r.flip && !r.grab) {
+      const twice = r.lastGrab && r.elapsed - r.grabTap <= windows.doubleTap;
+      const second = twice ? secondGrab[r.lastGrab as keyof typeof secondGrab] : undefined;
       r.releasedGrab = null;
-      r.grab = grab;
-      r.grabAt = r.elapsed;
-      announce(r, grab);
+      r.grab = second ?? grab;
+      r.lastGrab = second ? null : grab;
+      r.grabAt = r.grabTap = r.elapsed;
+      announce(r, r.grab);
     }
     return;
   }
   if (r.mode === 'air' && r.vy < 0 && r.y - height(r.x, r.z) < 0.6) return;
   if (r.flip) {
-    if (r.elapsed - r.flipAt <= windows.doubleTap) upgrade(r);
+    if (r.elapsed - r.flipTap <= windows.doubleTap) upgrade(r);
     return;
   }
   if (r.mode !== 'air') pop(r);
   releaseGrab(r);
   r.releasedGrab = null;
   r.upgradeFrom = null;
-  r.flip = flip;
-  r.flipAt = r.elapsed;
+  r.flip = nextFlip(r);
+  r.flips++;
+  r.flipAt = r.flipTap = r.elapsed;
   r.input.flipDown = true;
   r.progress = 0;
-  announce(r, flip);
+  announce(r, r.flip);
 }
 export function release(r: Rider, button: Button, cancel = false) {
   if (r.remaining <= 0 || r.mode === 'bail') return;
@@ -338,18 +518,37 @@ export function release(r: Rider, button: Button, cancel = false) {
   }
   if (button === 'Flip') r.input.flipDown = false;
 }
+function finishFlip(r: Rider) {
+  if (!r.flip) return;
+  add(r, r.flip, flips[r.flip][0]);
+  r.flip = null;
+  r.progress = 0;
+}
+function finishStunt(r: Rider) {
+  if (!r.stunt) return;
+  addSpecial(r, r.stunt);
+  r.carried += r.stunt.spin?.[2] ?? 0;
+  r.stunt = null;
+  r.bigger = [];
+}
 function land(r: Rider, rail = false) {
   releaseGrab(r);
   r.releasedGrab = null;
   r.landedAt = r.elapsed;
   const turns = Math.round(Math.abs(r.spin) / Math.PI);
   const error = Math.abs(Math.sin(r.spin));
-  const unfinished = r.stunt && r.elapsed - r.stuntAt < r.stunt.duration;
-  if (r.stunt && !unfinished) add(r, r.stunt.name, r.stunt.points);
+  // A trick that is all but finished counts.
+  if (r.progress > 0.88) finishFlip(r);
+  if (r.stunt && r.elapsed - r.stuntAt > r.stunt.duration * 0.85) finishStunt(r);
+  const unfinished = r.stunt;
   r.stunt = null;
-  r.darkUntil = -1;
+  // Landing backward: turn the rider and board round smoothly on the ground.
+  const halves = Math.round(r.spin / Math.PI) + r.carried + (r.locked ? 1 : 0);
+  if (halves % 2) r.pivotAt = r.elapsed;
+  r.carried = 0;
   const failed = !!unfinished || !!r.flip || (!rail && error > Math.sin(Math.PI / 3));
   if (!failed && Math.abs(r.spin) > 2.4) add(r, turns * 180 + '°', 180 * turns);
+  if (!r.vert && !rail && !failed && r.held > 0.4 && height(r.x, r.z) < -0.4) add(r, 'Acid Drop', 250);
   if (r.vert && !rail && !failed) r.revertUntil = r.elapsed + windows.revert;
   r.vert = false;
   r.spin = r.spinTarget = 0;
@@ -391,7 +590,6 @@ function step(r: Rider, dt: number, steer: number, push: number) {
       if (!r.specialMeter) r.hot = false;
     }
   } else r.idle = 0;
-  const previousHeld = r.held;
   r.held += dt;
   if (r.mode === 'bail') {
     r.y = height(r.x, r.z);
@@ -399,20 +597,14 @@ function step(r: Rider, dt: number, steer: number, push: number) {
     return;
   }
   if (r.holding) r.charge = Math.min(1, r.charge + dt * 1.55);
-  if (r.mode === 'manual' && r.speed < 1) {
+  if (r.mode === 'manual' && r.speed < 0.6) {
     r.mode = 'roll';
     r.balance = 0;
     r.manual = null;
   }
-  if (r.mode === 'rail' || r.mode === 'manual') {
-    const instability =
-      r.grind === darkslide.name
-        ? darkslide.instability
-        : r.manual === handstand.name
-          ? handstand.instability
-          : 1;
-    const difficulty = instability * (1 + 0.26 * Object.values(r.uses).reduce((a, b) => a + b, 0));
-    const correction = r.mode === 'rail' ? steer : push;
+  if (r.mode === 'rail' || r.mode === 'manual' || r.mode === 'lip') {
+    const difficulty = r.wobble * (1 + 0.26 * Math.min(6, Object.values(r.uses).reduce((a, b) => a + b, 0)));
+    const correction = r.mode === 'manual' ? push : steer;
     if (r.held > windows.rail)
       r.balance +=
         dt * ((r.balance * 0.88 + 0.46 * Math.sin(r.elapsed * 4) + 0.16) * difficulty + correction * 2.35);
@@ -420,13 +612,18 @@ function step(r: Rider, dt: number, steer: number, push: number) {
       settle(r, true);
       return;
     }
-    // Balance through the inversion before the handstand can score.
-    if (r.manual !== handstand.name || r.held >= handstand.duration) {
-      if (r.manual === handstand.name && previousHeld < handstand.duration)
-        add(r, handstand.name, handstand.points);
-      r.base += dt * (r.mode === 'rail' ? 80 : 36);
-    }
+    r.base += dt * (r.mode === 'rail' ? 80 : r.mode === 'lip' ? 70 : 36);
+    if (r.mode === 'lip') return;
   } else if (r.mode === 'roll') r.yaw -= steer * dt * 2.7;
+  if (r.wantsLip && r.mode === 'roll') {
+    // A little help to reach the edge once a lip trick is asked for.
+    if (pitch(r.x, r.z, r.yaw) < 0.1) r.wantsLip = false;
+    else r.speed = Math.max(r.speed, 4.8);
+  }
+  if (r.mode === 'wall') {
+    alongWall(r, dt);
+    return;
+  }
   const slope = r.mode === 'rail' || r.mode === 'air' ? 0 : pitch(r.x, r.z, r.yaw);
   if (r.mode !== 'air') {
     const accel = r.mode === 'roll' ? (push > 0 ? push * 7.6 : push * 13) : 0;
@@ -457,9 +654,16 @@ function step(r: Rider, dt: number, steer: number, push: number) {
         away = -0.86 * Math.cos(r.yaw);
       r.yaw = Math.atan2(across, away);
       r.speed *= Math.hypot(across, away);
-      if (r.mode === 'air' && r.y < 4 && away > 0.28) {
-        r.vy = Math.max(3.6, r.vy);
-        add(r, 'Wall bounce', 450);
+      const flying = r.mode === 'air' && r.y < 4 && !r.stunt;
+      if (flying && !r.flip && away > 0 && away < 0.55 && r.speed > 3.5 && r.y - height(r.x, r.z) > 0.2) {
+        rideWall(r);
+        return;
+      }
+      if (flying && away > 0.28) {
+        // Pulling back on the stick plants a foot on the wall for a bigger push.
+        const plant = direction(r.input, r.elapsed).includes('↓');
+        r.vy = Math.max(plant ? 5 : 3.6, r.vy);
+        add(r, plant ? 'Wall Plant' : 'Wall bounce', plant ? 600 : 450);
       } else announce(r, 'Wall rebound');
     } else if (z > court.front - 0.42) r.yaw = Math.PI - r.yaw;
     if (hitSide || !hitBack) r.speed *= 0.52;
@@ -489,6 +693,7 @@ function step(r: Rider, dt: number, steer: number, push: number) {
   }
   if (r.mode === 'air') {
     r.grace = Math.max(0, r.grace - dt);
+    if (r.stunt) r.vy = lift(r);
     r.vy -= rules.gravity * dt;
     r.y += r.vy * dt;
     // A quick direction tap selects a trick. Sustained left/right adds half turns.
@@ -497,32 +702,34 @@ function step(r: Rider, dt: number, steer: number, push: number) {
       r.spinTarget -= Math.sign(steer) * Math.PI;
     }
     r.spin += clip(r.spinTarget - r.spin, -dt * 9.5, dt * 9.5);
+    if (r.stunt && r.elapsed - r.stuntAt >= r.stunt.duration) finishStunt(r);
+    if (r.wantsLip && r.locked && !r.flip && !r.stunt && r.y - r.lipY < (r.vy > 0 ? 0.8 : 0.12)) {
+      stopOnLip(r);
+      return;
+    }
     if (r.flip) {
       if (r.flip === 'Varial Kickflip' && r.input.flipDown && r.elapsed - r.flipAt >= 0.22) upgrade(r);
-      const [points, duration] = tricks[r.flip];
+      const [, duration] = flips[r.flip];
       const start = r.upgradeFrom?.time ?? 0;
       r.progress = (r.elapsed - r.flipAt - start) / (duration - start);
-      if (r.progress >= 1) {
-        add(r, r.flip, points);
-        r.flip = null;
-        r.progress = 0;
-      }
+      if (r.progress >= 1) finishFlip(r);
     }
-    if (r.vy <= 0 && r.speed > 1 && !r.flip) {
+    if (r.vy <= 0 && r.speed > 1 && !r.flip && !r.stunt) {
       const index = rails.findIndex(
         (q) => Math.abs(q.x - r.x) < 0.53 && r.z >= q.a && r.z <= q.b && Math.abs(r.y - floor - q.h) < 0.24,
       );
       if (index >= 0) {
-        const dark = r.hot && r.elapsed <= r.darkUntil;
         if (!land(r, true)) return;
         r.rail = index;
-        r.grind = dark ? darkslide.name : combos[direction(r.input, r.elapsed)][2];
+        r.grind = combos[direction(r.input, r.elapsed)][2];
+        r.wobble = 1;
+        r.moveAt = r.elapsed;
         r.switchAt = -1;
         r.x = rails[index].x;
         r.y = height(r.x, r.z) + rails[index].h;
         r.mode = 'rail';
         r.yaw = Math.cos(r.yaw) > 0 ? 0 : Math.PI;
-        add(r, r.grind, dark ? darkslide.points : 200);
+        add(r, r.grind, 200);
         return;
       }
     }
@@ -539,13 +746,15 @@ function step(r: Rider, dt: number, steer: number, push: number) {
   const vert =
     (onLip || (r.y < -0.15 && slope > 0.84 && floor > -0.43) || (r.x > court.right - 0.82 && slope > 0.76)) && r.speed > 4;
   if (vert || (slope > 0.14 && after < slope - 0.045 && r.speed > 3)) {
-    r.locked = vert && (push < 0.9 || r.x > court.right - 0.82);
+    r.locked = vert && (push < 0.9 || r.wantsLip || r.x > court.right - 0.82);
     // A released push redirects momentum straight up off the coping.
     // Holding forward on a bowl still carries the rider over the lip.
     const pump = clip(r.speed - (r.x > court.right - 0.82 ? 6.5 : 8.5), 0, 3);
     const vy = r.locked ? Math.min(14.5, 1.06 * r.speed + pump * 1.25) : r.speed * Math.sin(slope);
     r.y = Math.max(r.y, floor);
     launch(r, Math.max(0, vy), vert);
+    r.lipY = r.y;
+    r.takeoff = null;
     r.grace = rules.grace;
     if (!r.locked) r.speed *= Math.cos(slope);
     add(r, vert ? 'Vert air' : 'Launch', 100);
@@ -554,4 +763,17 @@ function step(r: Rider, dt: number, steer: number, push: number) {
     r.bank += dt;
     if (r.bank > 0.28) settle(r);
   } else r.bank = 0;
+}
+/** Rolling along the back wall, slowly sinking. Jump leaves it with a wallie. */
+function alongWall(r: Rider, dt: number) {
+  r.vy -= rules.gravity * 0.34 * dt;
+  r.y += r.vy * dt;
+  r.speed = Math.max(0, r.speed - 1.1 * dt);
+  r.x += Math.sin(r.yaw) * r.speed * dt;
+  r.base += 90 * dt;
+  const floor = height(r.x, r.z);
+  const end = r.x <= court.left + 0.8 || r.x >= court.right - 0.8;
+  if (r.y > floor && r.held < 1.7 && r.speed > 2 && !end) return;
+  r.y = Math.max(r.y, floor);
+  offWall(r, 0.35, 0);
 }

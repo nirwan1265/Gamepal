@@ -65,7 +65,7 @@ A place usually has a `…Path.ts` (coordinates, walking, stops) and a mesh file
 | PLAY signs | `playSigns.ts` |
 | Phatphate, the bike shop in Ason | street front `phatphateFront.ts`, door `phatphateDoor.ts` |
 | Kathmandu Dash | rules and speed `src/games/run/engine.ts`, route `src/games/run/route.ts`, drawing `renderDash.ts`, screen `src/components/RunHud.tsx` |
-| New Skate Park | rules `src/games/skate/engine.ts`, layout `src/games/skate/park.ts`, drawing `renderSkate.ts`, screen `src/components/SkateHud.tsx` |
+| New Skate Park | rules `src/games/skate/engine.ts`, trick lists `src/games/skate/tricks.ts` and `src/games/skate/specials.ts`, how tricks look `src/games/skate/pose.ts`, how-to pages `src/components/SkateGuide.tsx`, layout `src/games/skate/park.ts`, drawing `renderSkate.ts`, screen `src/components/SkateHud.tsx` |
 
 New place: follow [Add a new place](KATHMANDU_HANDOFF.md#add-a-new-place). [KATHMANDU_HANDOFF](KATHMANDU_HANDOFF.md) and [MAPS](MAPS.md) are long, so search them for the place's name.
 

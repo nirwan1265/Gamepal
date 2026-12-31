@@ -4,17 +4,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSaveStore } from '@/src/account/AccountProvider';
 import {
   pressSpecial,
-  shortcut,
+  specialNow,
+  choices,
   press,
   release,
-  canRevert,
   resetInput,
   pending,
   rules,
   type Rider,
 } from '../games/skate/engine';
-import { direction, combos, directions, type Button, type Direction } from '../games/skate/controls';
-import { airMoves, darkslide, handstand, meter } from '../games/skate/specials';
+import type { Button } from '../games/skate/controls';
+import { SkateGuide } from './SkateGuide';
 import { GamePad } from './sports/GamePad';
 
 type Props = {
@@ -26,17 +26,6 @@ type Props = {
   pause: (value: boolean) => void;
 };
 
-const arrows: Record<Direction, string> = {
-  '': '—',
-  '↑': '↑',
-  '↓': '↓',
-  '←': '←',
-  '→': '→',
-  '↑←': '↖',
-  '↑→': '↗',
-  '↓←': '↙',
-  '↓→': '↘',
-};
 const recordKey = 'gamepal.skate.' + rules.id;
 const ink = '#181936',
   gold = '#ffca59',
@@ -56,6 +45,7 @@ export function SkateHud({ r, left, move, change, paused, pause }: Props) {
   useEffect(() => {
     store
       .getItem(recordKey)
+      .then((value) => value ?? store.getItem('gamepal.skate.monkey-jam-v4'))
       .then((value) => value ?? store.getItem('gamepal.skate.monkey-jam-v2'))
       .then((value) => value ?? store.getItem('gamepal.skate.monkey-jam-v1'))
       .then((value) => save(Number(value) || 0))
@@ -76,30 +66,22 @@ export function SkateHud({ r, left, move, change, paused, pause }: Props) {
       <Text style={[s.text, bright && { color: ink }]}>{label}</Text>
     </Pressable>
   );
-  const balancing = r.mode === 'rail' || r.mode === 'manual';
-  const [flip, grab] = combos[direction(r.input, r.elapsed)];
-  const ready = shortcut(r);
-  const trigger = () => {
-    if (!paused && !over && ready) pressSpecial(r);
-  };
-  const key = Platform.OS === 'web' ? 'SPACE' : 'TAP';
-  const prompt =
-    r.stunt || r.manual === handstand.name || r.grind === darkslide.name
-      ? 'SPECIAL ACTIVE'
-      : ready
-        ? key + ' · ' + ready.name
-        : r.hot
-          ? 'READY · GET AIR'
-          : 'SPECIAL  ' + Math.floor(r.specialMeter) + '%';
+  const balancing = r.mode === 'rail' || r.mode === 'manual' || r.mode === 'lip';
+  const across = r.mode !== 'manual'; // balance left and right, not forward and back
+  const { pad: labels, tricks } = choices(r);
+  const ready = specialNow(r);
+  const web = Platform.OS === 'web';
+  const active = r.stunt?.name;
   const note =
-    r.stunt?.name ?? r.grind ?? r.manual ?? r.grab ?? r.flip ?? (r.elapsed < r.until ? r.notice : '');
-  const link = canRevert(r) ? 'Revert' : r.grind ? 'Switch' : r.manual ? 'End' : 'Manual';
-  const pad = (button: Button, highlight: boolean, label: string = button) => ({
-    label,
-    highlight,
-    press: () => press(r, button),
-    release: (cancel: boolean) => release(r, button, cancel),
-  });
+    active ?? r.grind ?? r.lip ?? r.manual ?? r.grab ?? r.flip ?? (r.elapsed < r.until ? r.notice : '');
+  // What each button would do with the stick where it is now.
+  const keys = r.mode === 'rail' ? ['W', 'D'] : r.mode === 'manual' ? ['D'] : r.mode === 'lip' ? ['W', 'D'] : ['A', 'D'];
+  const hint =
+    paused || over || active || r.flip || r.grab
+      ? ''
+      : tricks.map((name, i) => (web ? keys[i] + ' · ' : '') + name).join(web ? '    ' : '   /   ');
+  const buttons: Button[] = ['Manual', 'Flip', 'Grab', 'Jump'];
+  const lit = [!!r.manual || r.wantsLip || labels[0] === 'Revert', !!r.flip, !!r.grab, r.holding];
   return (
     <View
       style={[
@@ -114,44 +96,10 @@ export function SkateHud({ r, left, move, change, paused, pause }: Props) {
             {r.score} <Text style={s.text}>{r.contest ? '/ ' + rules.target : 'pts'}</Text>
           </Text>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={ready ? 'Special · ' + ready.name : prompt}
-          accessibilityValue={{ min: 0, max: 100, now: Math.floor(r.specialMeter) }}
-          disabled={!ready || paused || over}
-          {...(Platform.OS === 'web'
-            ? {
-                onPointerDown: trigger,
-                onPress: (e: import('react-native').GestureResponderEvent) => {
-                  if ('detail' in e.nativeEvent && e.nativeEvent.detail === 0) trigger();
-                },
-              }
-            : { onTouchStart: trigger, onAccessibilityTap: trigger })}
-          style={[
-            s.special,
-            { width: Math.min(width * 0.36, 230) },
-            r.hot && {
-              borderColor: '#fff2ab',
-              backgroundColor: ready ? gold : '#543119',
-              boxShadow: '0px 0px ' + Math.round(13 + 6 * Math.sin(r.elapsed * 5)) + 'px #ffad26',
-            },
-          ]}
-        >
-          <Text style={[s.label, { color: ready ? ink : r.hot ? gold : '#fff6dc' }]}>{prompt}</Text>
-          <View style={s.gauge}>
-            <View
-              style={{
-                height: 6,
-                width: `${r.specialMeter}%`,
-                backgroundColor: r.hot ? '#fff5bb' : mint,
-              }}
-            />
-          </View>
-        </Pressable>
         <View style={s.row}>
           <View style={[s.panel, { paddingHorizontal: 8 }]}>
             {r.contest && <Text style={s.small}>{Math.ceil(r.remaining)} s</Text>}
-            <Text style={s.text}>{Math.round(r.speed * 3.6)} km/h</Text>
+            <Text style={s.text}>{r.mode === 'lip' ? 0 : Math.round(r.speed * 3.6)} km/h</Text>
           </View>
           {btn('Walk', () => change('walk'))}
           {btn('Pause', () => {
@@ -176,12 +124,12 @@ export function SkateHud({ r, left, move, change, paused, pause }: Props) {
           )}
           {balancing && (
             <View style={s.row}>
-              <Text style={s.text}>{r.grind ? '←' : '↓'}</Text>
+              <Text style={s.text}>{across ? '←' : '↓'}</Text>
               <View style={s.track}>
                 <View style={s.center} />
                 <View style={[s.cursor, { left: 77 + 76 * r.balance }]} />
               </View>
-              <Text style={s.text}>{r.grind ? '→' : '↑'}</Text>
+              <Text style={s.text}>{across ? '→' : '↑'}</Text>
             </View>
           )}
         </View>
@@ -193,26 +141,25 @@ export function SkateHud({ r, left, move, change, paused, pause }: Props) {
         frozen={false}
         swapped={left}
         onMove={move}
-        hint={
-          paused || over || balancing || !!r.stunt
-            ? ''
-            : (r.holding || r.mode === 'air') && !r.flip && !r.grab
-              ? Platform.OS === 'web'
-                ? 'A · ' + flip + '    D · ' + grab
-                : flip + '   /   ' + grab
-              : ''
-        }
-        actions={[
-          pad('Manual', !!r.manual || canRevert(r) || (!!r.queued && r.queueUntil >= r.elapsed), link),
-          pad('Flip', !!r.flip),
-          pad('Grab', !!r.grab),
-          pad('Jump', r.holding),
-        ]}
+        hint={hint}
+        actions={buttons.map((button, i) => ({
+          label: labels[i],
+          highlight: lit[i],
+          press: () => press(r, button),
+          release: (cancel: boolean) => release(r, button, cancel),
+        }))}
+        power={{
+          label: active && ready ? 'AGAIN' : 'SPECIAL',
+          note: active && !ready ? undefined : ready ? ready.name : Math.floor(r.specialMeter) + '%',
+          fill: r.hot ? 1 : r.specialMeter / 100,
+          ready: !!ready,
+          press: () => pressSpecial(r),
+        }}
       />
       {(paused || over) && (
         <View accessibilityViewIsModal style={s.veil}>
           <ScrollView style={s.card} contentContainerStyle={{ padding: 19, gap: 10, alignItems: 'center' }}>
-            <Text style={s.small}>MONKEY SKATE PARK</Text>
+            <Text style={s.small}>NEW SKATE PARK</Text>
             <Text style={s.big}>
               {over ? (r.score >= rules.target ? 'Jam cleared!' : 'Time’s up') : 'Run paused'}
             </Text>
@@ -225,74 +172,7 @@ export function SkateHud({ r, left, move, change, paused, pause }: Props) {
               {btn('Free skate', () => change('free'))}
               {btn('Walk', () => change('walk'))}
             </View>
-            {!over && (
-              <>
-                <Text style={s.small}>FOUR BUTTONS</Text>
-                <Text style={s.copy}>
-                  Use the stick or arrows to move. Hold S (Jump) and release to pop. Tap A (Flip) or hold D
-                  (Grab) in the air. Hold left or right to spin. Release ↑ near the bowl lip for vertical air.
-                  Keep pressing ↑ to carry forward.
-                </Text>
-                <Text style={s.copy}>
-                  Jump onto a rail to grind. Balance left or right. Tap W or D to switch grinds, or A to flip
-                  out. Tap W for a manual, then balance forward or back. Tap W again to finish.
-                </Text>
-                <Text style={s.copy}>
-                  Double-tap Flip for a double kickflip or heelflip. With down-left, hold or double-tap Flip
-                  for a Tre Flip.
-                </Text>
-                <Text style={s.small}>STICK OR ARROWS</Text>
-                <View style={{ alignSelf: 'stretch' }}>
-                  {(['header', ...directions] as const).map((d) => {
-                    const row =
-                      d === 'header' ? ['Aim', 'A · Flip', 'D · Grab', 'Grind'] : [arrows[d], ...combos[d]];
-                    return (
-                      <View key={d} style={s.line}>
-                        {row.map((cell, i) => (
-                          <Text
-                            key={i}
-                            style={[
-                              s.cell,
-                              { flex: i ? 1 : 0.67 },
-                              (i === 0 || d === 'header') && { color: mint },
-                            ]}
-                          >
-                            {cell}
-                          </Text>
-                        ))}
-                      </View>
-                    );
-                  })}
-                </View>
-                <Text style={s.copy}>
-                  Near landing, flick back then forward for Manual or forward then back for Nose Manual. Tap W
-                  as you land from vert to revert and extend your combo. Mix tricks and land clean for{' '}
-                  {rules.target} points in 60 seconds.
-                </Text>
-                <Text style={s.small}>SPECIALS</Text>
-                <Text style={s.copy}>
-                  Bank {meter.full} points to light the meter. Tap it or press Space for the displayed move.
-                  Or press arrows in order or sweep the stick, then hit the action within 650 ms.
-                  For McTwist on a high vert jump, go down, then right, then Grab (D). Finish before landing. A bail empties the meter and idle riding drains it.
-                </Text>
-                {([...airMoves, darkslide, handstand] as const).map((move) => (
-                  <View key={move.name} style={[s.line, { alignSelf: 'stretch', alignItems: 'center' }]}>
-                    <Text style={[s.cell, { flex: 1.3 }]}>{move.name}</Text>
-                    <Text style={[s.cell, { flex: 1.6, color: mint }]}>
-                      {move.motion[0]} › {move.motion[1]}
-                      {'button' in move ? (move.button === 'Flip' ? ' › Flip (A)' : ' › Grab (D)') : ''}
-                      {'\n'}
-                      {'height' in move
-                        ? (move.vert ? 'Vert ' : 'Air ') + '> ' + move.height + ' m'
-                        : move.name === darkslide.name
-                          ? 'Onto a rail'
-                          : 'Flat ground'}
-                    </Text>
-                    <Text style={[s.cell, { color: gold }]}>{move.points} pts</Text>
-                  </View>
-                ))}
-              </>
-            )}
+            {!over && <SkateGuide />}
           </ScrollView>
         </View>
       )}
@@ -300,28 +180,6 @@ export function SkateHud({ r, left, move, change, paused, pause }: Props) {
   );
 }
 const s = StyleSheet.create({
-  special: {
-    minHeight: 48,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: '#958fc4',
-    backgroundColor: '#161730f5',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    gap: 5,
-  },
-  gauge: { height: 6, backgroundColor: '#454463', width: '100%', borderRadius: 6, overflow: 'hidden' },
-  label: { fontWeight: '900', fontSize: 13, letterSpacing: 0.6, textAlign: 'center' },
-  line: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 6,
-    borderBottomColor: '#ffffff22',
-    borderBottomWidth: 1,
-  },
-  cell: { fontSize: 13, color: 'white', fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   panel: {
     paddingVertical: 7,
@@ -360,9 +218,8 @@ const s = StyleSheet.create({
     backgroundColor: ink,
     borderRadius: 20,
     width: '95%',
-    maxWidth: 520,
+    maxWidth: 620,
     maxHeight: '94%',
     flexGrow: 0,
   },
-  copy: { color: 'white', fontSize: 15, lineHeight: 20 },
 });

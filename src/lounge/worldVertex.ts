@@ -268,7 +268,8 @@ void main(){
      p.y-=drop;
      if(arm){
        vec3 shoulder=vec3(joint-side*3.,1.65*h+1.31*h*cos(fold)-drop,1.31*h*sin(fold));
-       bool holding=side==skateGrab.x;
+       // Hand 2 is one on the nose and one on the tail, 3 is both on the nose.
+       bool holding=side==skateGrab.x || skateGrab.x>1.5;
        float spread=mix(.79+.34*skating.w+.46*abs(kick),holding?0.:1.61,grip);
        mat2 swing=rotate(side*spread);
        p.xy=shoulder.xy+swing*(p.xy-shoulder.xy);
@@ -279,7 +280,9 @@ void main(){
        if((holding && grip>0.) || stand>0.){
          // Solve the elbow between the shoulder and a palm anchor on
          // the board. Keep the palm rigid while blending across the elbow.
-         vec3 target=vec3(skateGrab.z,.027+max(0.,abs(skateGrab.w)-.392)*.439,skateGrab.w)/sizing;
+         vec3 hold=vec3(skateGrab.z,.027+max(0.,abs(skateGrab.w)-.392)*.439,skateGrab.w);
+         if(skateGrab.x>2.5)hold.x*=side; else if(skateGrab.x>1.5)hold.z*=side;
+         vec3 target=hold/sizing;
          if(stand>0.)target=vec3(0.,5.59,side*.65);
          target.xz=rotate(-1.35)*target.xz;
          vec3 span=target-shoulder;

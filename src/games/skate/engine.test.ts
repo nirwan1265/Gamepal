@@ -6,12 +6,12 @@ import {
   pending,
   rider as worldRider,
   rules,
-  tricks,
   setDirection,
   canRevert,
   resetInput,
   type Rider,
 } from './engine';
+import { flips } from './tricks';
 import { combos, directions, type Direction, type Button } from './controls';
 import { skatePose } from './pose';
 import { pools, rails, height, inside, skateStop, court, shift } from './park';
@@ -90,7 +90,7 @@ describe('New Skate Park', () => {
       expect(r.y).toBeGreaterThan(1);
       advance(r, 1, 0, 0);
       expect(r.mode).toBe('roll');
-      expect(r.score).toBe((tricks[trick][0] + 60) * 2);
+      expect(r.score).toBe((flips[trick][0] + 60) * 2);
     });
     it('holds and releases ' + combos[d][1] + ' once', () => {
       const r = rider();
@@ -157,10 +157,8 @@ describe('New Skate Park', () => {
       const pose = skatePose(r, 0);
       expect(pose.bank).toBe(pose.roll);
       expect(pose.liftFeet).toBe(0);
-      if (r.grab !== 'Christ Air') {
-        expect(Math.abs(pose.hand)).toBe(1);
-        expect(Math.abs(pose.gripX) === 0.17 || Math.abs(pose.gripZ) > 0.55).toBe(true);
-      }
+      expect(Math.abs(pose.hand)).toBe(1);
+      expect(Math.abs(pose.gripX) === 0.17 || Math.abs(pose.gripZ) > 0.55).toBe(true);
       release(r, 'Grab');
       const score = pending(r);
       expect(skatePose(r, 0).reach).toBeCloseTo(1);
