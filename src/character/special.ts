@@ -333,7 +333,7 @@ function flower(m: Model, fit: Fit, y: number, a: number, size: number, petal: s
   for (let i = 0; i < 5; i++) {
     const t = (tau * i) / 5 + 0.3;
     const dx = cos(t) * size, dy = sin(t) * size;
-    m.ball(petal, c[0] + side[0] * dx + n[0] * 0.01, c[1] + dy, c[2] + side[2] * dx + n[2] * 0.01, size * 0.62, size * 0.62, size * 0.62, 0, 8, 0.3);
+    m.ball(petal, c[0] + side[0] * dx + n[0] * 0.01, c[1] + dy, c[2] + side[2] * dx + n[2] * 0.01, size * 0.62, size * 0.62, size * 0.62, 0, 6, 0.3);
   }
   m.ball(heart, c[0] + n[0] * 0.03, c[1], c[2] + n[2] * 0.03, size * 0.45, size * 0.45, size * 0.45, 0, 8, 0.35);
   // Two leaves.
@@ -382,25 +382,13 @@ export function dress(m: Model, l: Look, sp: Spec, fit: Fit, ranges: Ranges) {
   // ---------------- women: skirt
   if (sp.skirt) {
     const w = 0.728 * bulk;
-    const profile: Ring[] = [
-      [0.33, w, 0.55 * bulk],
-      [0.61, w * 0.943, 0.512 * bulk],
-      [1.2, (w * 0.943 + hip + 0.091) / 2, (0.512 * bulk + 0.4 * bulk) / 2],
-      [1.77, hip + 0.091, 0.4 * bulk],
-      [2.019, hip + 0.035, 0.37 * bulk],
-    ];
+    const profile = skirtProfile(fit);
     const skirtPaint = skirtPattern(name, sp.skirt);
     m.rings(sp.skirt, [[0.33, 0.001, 0.001], [0.33, w - 0.002, 0.55 * bulk - 0.002]], 48);
-    band(m, profile, skirtPaint, m.compact ? 64 : 160, name === 'Velvet Cholo Set' ? 0.12 : 0.1);
+    band(m, profile, skirtPaint, m.compact ? 64 : name === 'Phulbutta Shawl Set' ? 120 : 160, name === 'Velvet Cholo Set' ? 0.12 : 0.1);
     // Front overlap of the wrap, with the hem lifting slightly at the opening.
     const edge: Point[] = [];
-    for (let i = 0; i <= 8; i++) {
-      const y = 0.34 + (i / 8) * 1.66;
-      const t = (y - 0.33) / 1.69;
-      const width = w * 0.943 + (hip + 0.091 - w * 0.943) * t;
-      const dz = 0.512 * bulk + (0.4 * bulk - 0.512 * bulk) * t;
-      edge.push([width * sin(0.55), y, dz * cos(0.55) + 0.006]);
-    }
+    for (let i = 0; i <= 8; i++) edge.push(onProfile(profile, 0.34 + (i / 8) * 1.66, 0.55, 0.006));
     const edgeColor = name === 'Velvet Cholo Set' ? '#b5172b' : name === 'Dhaka Wrap Set' ? '#0a4630' : tone(sp.skirt, 0.7);
     m.stroke(edgeColor, edge.map(([x, y, z]) => [x, y, z, name === 'Velvet Cholo Set' ? 0.03 : 0.012]), 6);
     if (!m.compact) skirtMotifs(m, name, w, bulk);
@@ -462,7 +450,7 @@ export function dress(m: Model, l: Look, sp: Spec, fit: Fit, ranges: Ranges) {
         ];
     for (const [y, a, s, c] of blooms) flower(m, fit, y, a, s, c, c === '#f2c12e' ? '#d8232f' : '#f2c12e', 0.075);
     strand(m, fit, '#e9774a', m.compact ? 16 : 26, 0.36, 0.045, 3.14);
-    for (let k = 0; k < 3; k++) strand(m, fit, '#1f8a43', m.compact ? 24 : 54, 0.5 + k * 0.05, 0.02, 3.13);
+    for (let k = 0; k < 3; k++) strand(m, fit, '#1f8a43', m.compact ? 24 : 46, 0.5 + k * 0.05, 0.02, 3.13);
   }
   if (name === 'Velvet Cholo Set') {
     // Gold embroidered wrap edge, neckline and patuka.
@@ -983,21 +971,25 @@ type Kit = {
 
 function skirtProfile(fit: Fit, knee = false): Ring[] {
   const { bulk, hip } = fit;
-  if (knee)
-    return [
-      [0.92, hip + 0.16, 0.47 * bulk],
-      [1.4, hip + 0.13, 0.44 * bulk],
-      [1.85, hip + 0.1, 0.41 * bulk],
-      [2.08, hip + 0.065, 0.38 * bulk],
-    ];
   const w = 0.728 * bulk;
-  return [
-    [0.33, w, 0.55 * bulk],
-    [0.61, w * 0.943, 0.512 * bulk],
-    [1.2, (w * 0.943 + hip + 0.091) / 2, (0.512 * bulk + 0.4 * bulk) / 2],
-    [1.77, hip + 0.091, 0.4 * bulk],
-    [2.019, hip + 0.035, 0.37 * bulk],
-  ];
+  // Rows in between let the cloth follow the seat when the body is sculpted.
+  return dense(
+    knee
+      ? [
+          [0.92, hip + 0.16, 0.47 * bulk],
+          [1.4, hip + 0.13, 0.44 * bulk],
+          [1.85, hip + 0.1, 0.41 * bulk],
+          [2.08, hip + 0.065, 0.38 * bulk],
+        ]
+      : [
+          [0.33, w, 0.55 * bulk],
+          [0.61, w * 0.943, 0.512 * bulk],
+          [1.2, (w * 0.943 + hip + 0.091) / 2, (0.512 * bulk + 0.4 * bulk) / 2],
+          [1.77, hip + 0.091, 0.4 * bulk],
+          [2.019, hip + 0.035, 0.37 * bulk],
+        ],
+    3,
+  );
 }
 /** A point on the outside of a skirt profile at height y. */
 function onProfile(rows: Ring[], y: number, a: number, out = 0): Point {
@@ -1782,8 +1774,9 @@ function cape(m: Model, fit: Fit, o: { color: string; lining: string; trim: Trim
       const k = min(1, t / 0.3);
       const flare = t ** 0.85;
       const fold = 1 + 0.04 * sin(u * PI * 11) * flare;
-      const rx = (0.44 + 0.38 * flare) * fold,
-        rz = (0.36 + 0.3 * flare) * fold;
+      // Wide enough to hang outside the sash and hips of any body.
+      const rx = (max(0.44, fit.hip + 0.14) + 0.38 * flare) * fold,
+        rz = (max(0.36, 0.44 * fit.bulk + 0.03) + 0.27 * flare) * fold;
       const wide: Point = [rx * sin(ang), y, rz * cos(ang) - 0.04];
       const p: Point = [hug[0] + (wide[0] - hug[0]) * k, y, hug[2] + (wide[2] - hug[2]) * k];
       const thick = outer ? 0.012 : 0;

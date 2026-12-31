@@ -1,6 +1,7 @@
+import { bodyOf, sculpt } from './body';
 import { faceProfile } from './face';
 import type { Look } from './catalog';
-import { Model, tone, tau, type Ring } from './geometry';
+import { Model, smooth, tone, tau, type Ring } from './geometry';
 import { details, wrist } from './wardrobe';
 import { jewel } from './jewels';
 import { head } from './head';
@@ -10,7 +11,7 @@ import { special, dress, crown, shoe, cuff as cuffTrim, ankle, dense, sleeveRows
 export type Bib = { color: string; shorts: string };
 
 export type CastLook = Look & { mannequin?: boolean; evening?: 'cocktail' | 'ruffles' | 'dinner'; police?: { stick: boolean }; scrubs?: boolean; signature?: 'sari' | 'shawl' | 'guide' | 'waistcoat' | 'plume' | 'rosette' | 'satchel' | 'dhaka' | 'brocade' | 'wrap' | 'turban' | 'saffron' };
-export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?: 'idle' | 'drink' | 'card', teamBand?: string, foldedLegs = false) {
+export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?: 'idle' | 'drink' | 'card', teamBand?: string, foldedLegs = false): Model {
   const m = new Model();
   m.compact = compact;
   // A Pahiran special garment replaces the studio outfit and its colours.
@@ -36,21 +37,13 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
   const shortDress = l.evening === 'ruffles' || l.evening === 'cocktail';
   const dinner = l.evening === 'dinner';
   const skirt = patasi || robe || (gala && !male) || !!sp?.skirt;
-  const [bulk, shoulders, waist] = {
-    Petite: [0.86, 0.86, 0.85],
-    Regular: [1, 1, 1],
-    Athletic: [1.07, 1.12, 0.96],
-    Muscular: [1.25, 1.24, 1.09],
-    Full: [1.24, 1.09, 1.42],
-    Hourglass: [1.13, 1.08, 0.84],
-    Powerhouse: [1.36, 1.39, 1.13],
-  }[build];
+  const body = bodyOf(l.frame, build),
+    { bulk } = body;
   m.height = l.height / 170;
-  const muscular = build === 'Powerhouse' || build === 'Muscular';
-  const chest = (male ? 0.563 : 0.5) * shoulders + (hood ? 0.056 : 0);
-  const hip = (male ? 0.432 : 0.495) * bulk,
-    mid = (male ? 0.43 : 0.365) * waist + (hood ? 0.066 : 0);
-  const depth = 0.335 * (0.7 + 0.3 * waist) + (hood ? 0.046 : 0);
+  const chest = (male ? 0.563 : 0.5) * body.shoulders + (hood ? 0.056 : 0);
+  const hip = (male ? 0.432 : 0.495) * body.hips,
+    mid = (male ? 0.43 : 0.365) * body.waist + (hood ? 0.066 : 0);
+  const depth = 0.335 * (0.35 + 0.65 * bulk) + (hood ? 0.046 : 0);
   const pants =
       (l.police ? '#142242' : bib?.shorts) ??
       (sp?.pants === 'skin' ? skin : sp?.pants ?? (o === 'Ripped denim'
@@ -66,20 +59,28 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
     white = '#fff8ed',
     gold = '#ffbc38';
   const bottom = sp?.men ? sp.hem : daura ? 1.337 : 1.777;
-  const suit: Ring[] = [
-    [bottom, 0.001, 0.001],
-    [bottom, hip + 0.053, 0.364 * bulk],
-    [1.928, hip + 0.036, 0.36 * bulk],
-    [2.122, mid + (hip + 0.036 - mid) * 0.228, depth + 0.01],
-    [2.228, mid, depth],
-    [2.37, mid + (chest - mid) * 0.14, depth + 0.021, 0.007],
-    [2.55, (mid + chest) / 2, depth + 0.046, 0.017],
-    [2.84, chest, depth + 0.068, 0.023],
-    [3.053, chest + 0.013, depth],
-    [3.138, chest * 0.869, depth * 0.89],
-    [3.266, 0.211, 0.212],
-    [3.259, 0.01, 0.01],
-  ];
+  // Hem, hips, waist, ribs, chest, then shoulders sloping up to the neck.
+  const collar = 0.2 * body.neck;
+  const suit: Ring[] = smooth(
+    [
+      [bottom, 0.001, 0.001],
+      [bottom, hip + 0.04, 0.35 * bulk],
+      [bottom + 0.012, hip + 0.05, 0.358 * bulk],
+      [1.93, hip + 0.036, 0.355 * bulk],
+      [2.12, mid + (hip - mid) * 0.46 + 0.012, depth + 0.012],
+      [2.3, mid + 0.004, depth + 0.004, 0.003],
+      [2.46, mid + (chest - mid) * 0.25, depth + 0.028, 0.011],
+      [2.64, mid + (chest - mid) * 0.64, depth + 0.052, 0.018],
+      [2.84, chest * 0.985, depth + 0.064, 0.022],
+      [2.98, chest + 0.008, depth + 0.026, 0.01],
+      [3.07, chest * 0.93, depth * 0.94],
+      [3.15, chest * 0.68 + 0.03, depth * 0.8],
+      [3.235, collar + 0.03, collar + 0.03],
+      [3.262, collar, collar],
+      [3.259, 0.01, 0.01],
+    ],
+    m.compact || sp ? 1 : 3,
+  );
   // A loose sleeveless bib replaces the covered jersey panel in the sports mesh.
   // Keep the kit visible at the collar, sleeves, socks and boots.
   if (bib) {
@@ -113,7 +114,7 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
   } else {
     ranges.suit[0] = m.vertices.length / 11;
     m.rings(bib?.color ?? (armor ? metal : cloth), sp ? dense(suit, m.compact ? 2 : sp.men ? 7 : 5) : suit,
-      sp ? (m.compact ? 56 : 112) : 36, armor ? 0.4 : 0.09);
+      sp ? (m.compact ? 56 : 112) : 48, armor ? 0.4 : 0.09);
     ranges.suit[1] = m.vertices.length / 11;
   }
   const bibEnd = bib ? m.vertices.length : 0;
@@ -124,24 +125,27 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
     ]);
   }
   m.rings(skin, [
-    [3.091, 0.203, 0.2],
-    [3.256, 0.192, 0.188],
-    [3.32, 0.18, 0.18],
-    [3.39, 0.189, 0.19],
-    [3.5, 0.241, 0.22],
+    [3.18, 0.19 * body.neck, 0.187 * body.neck],
+    [3.256, 0.192 * body.neck, 0.188 * body.neck],
+    [3.32, 0.18 * body.neck, 0.18 * body.neck],
+    [3.39, 0.187 * body.neck, 0.19 * body.neck],
+    [3.5, 0.235, 0.22],
     [3.794, 0.256, 0.253],
   ]);
   if (!dealerProp) m.rings(sp?.collar ?? t, [
-    [3.191, 0.343, 0.312],
-    [3.263, 0.256, 0.244],
-    [3.274, 0.18, 0.18],
+    [3.196, collar + 0.082, collar + 0.075],
+    [3.262, collar + 0.045, collar + 0.042],
+    [3.278, collar + 0.022, collar + 0.02],
+    [3.268, collar - 0.03, collar - 0.03],
   ]);
   m.rings(pants, [
-    [1.46, 0.08, 0.068],
-    [1.551, hip * 0.92, 0.223],
-    [1.773, hip + 0.035, 0.326 * bulk],
-    [1.83, hip, 0.316 * bulk],
+    [1.44, 0.05, 0.05],
+    [1.49, hip * 0.45, 0.13],
+    [1.6, hip * 0.8, 0.21 * bulk],
+    [1.74, hip + 0.01, 0.315 * bulk],
+    [1.86, hip, 0.316 * bulk],
   ]);
+  let skirtRows: Ring[] = [];
   if (shortDress) {
     // Fitted knee-length skirt or three overlapping flared tiers.
     const tiers = l.evening === 'ruffles' ? 3 : 1;
@@ -155,13 +159,14 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
     }
   } else if (skirt && !foldedLegs && !sp) {
     const w = (gala ? 0.99 : 0.728) * bulk;
-    m.rings(c, [
+    skirtRows = [
       [0.33, 0.001, 0.001],
       [0.33, w, 0.55 * bulk],
       [0.61, w * 0.943, 0.512 * bulk],
       [1.77, hip + 0.091, 0.4 * bulk],
       [2.019, hip + 0.035, 0.37 * bulk],
-    ]);
+    ];
+    m.rings(c, dense(skirtRows, 4)); // rows in between, so the cloth follows the seat
     for (const y of [0.362, 0.478])
       m.rings(t, [
         [y, w + 0.004, 0.555 * bulk],
@@ -175,12 +180,15 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
     ]);
     m.ball(gold, 0, 1.986, 0.398 * bulk, 0.12, 0.099, 0.047, 0, 12, 0.5);
   }
-  if ((patasi || robe) && !foldedLegs) {
+  if ((patasi || robe) && !foldedLegs && skirtRows.length) {
+    // Woven bands that lie on the skirt whatever its shape.
+    const [, , low, high] = skirtRows,
+      on = (y: number, k: 1 | 2) => low[k] + ((high[k] - low[k]) * (y - low[0])) / (high[0] - low[0]) + 0.006;
     for (let i = 0; i < 5; i++) {
       const y = 0.65 + i * 0.133;
       m.rings(i % 2 ? t : gold, [
-        [y, 0.749 * bulk - 0.131 * bulk * (y - 0.33), 0.557 * bulk - 0.086 * bulk * (y - 0.33)],
-        [y + 0.033, 0.747 * bulk - 0.131 * bulk * (y - 0.33), 0.557 * bulk - 0.086 * bulk * (y - 0.33)],
+        [y, on(y, 1), on(y, 2)],
+        [y + 0.033, on(y + 0.033, 1), on(y + 0.033, 2)],
       ]);
     }
   }
@@ -274,12 +282,12 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
     );
   }
   if (armor) {
-    m.rings(c, [
+    m.rings(c, dense([
       [0.91, 0.015, 0.015, -0.4],
-      [0.923, hip * 1.39, 0.094, -0.408],
-      [2.39, chest, 0.12, -0.36],
-      [3.06, chest * 0.92, 0.13, -0.278],
-    ]);
+      [0.923, hip * 1.39, 0.094, -0.43],
+      [2.39, chest, 0.12, -0.38],
+      [3.06, chest * 0.92, 0.13, -0.29],
+    ], 6));
     for (let i = 0; i < 3; i++) {
       const y = 2.09 + i * 0.119;
       m.rings(
@@ -317,47 +325,57 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
       continue;
     }
     const legStart = m.vertices.length / 11;
-    const x = s * hip * 0.59,
-      leg = 0.229 * bulk,
-      boot = 0.213 * bulk;
+    // Under a long tunic or coat the thighs stay inside the cloth.
+    const tucked = bottom < 1.7 || coat || o === 'Hip hop';
+    const leg = Math.min(0.222 * body.thigh, tucked ? (hip * 0.43 + 0.01) / 1.14 : 1),
+      calf = 0.222 * body.calf,
+      x = s * Math.max(hip * 0.57, leg * 1.04),
+      boot = 0.205 * (0.5 + 0.5 * body.calf),
+      // Round legs: as deep as they are wide, a little more at the calf and the front of the thigh.
+      strong = 0.03 * body.muscle;
     if ((!skirt || shortDress) && !gown) {
       const legFirst = m.vertices.length / 11;
       m.rings(jersey || shortDress ? skin : dinner ? c : pants, fine([
         [0.145, 0.115, 0.13, 0, x],
-        [0.37, 0.14 * bulk, 0.146, 0, x],
-        [0.596, leg * 0.755, 0.183, -0.035, x],
-        [0.718, leg * 0.834, 0.207, -0.045, x + s * 0.012],
-        [0.828, leg * 0.811, 0.189, -0.024, x + s * 0.006],
-        [0.892, leg * 0.76, 0.168, 0.009, x],
-        [0.958, leg * 0.78, 0.183, 0.031, x],
-        [1.02, leg * 0.758, 0.182, 0.021, x],
-        [1.118, leg * 0.821, 0.203, 0.009, x],
+        [0.37, 0.135 * body.calf, 0.146, 0, x],
+        [0.5, calf * 0.68, calf * 0.74, -0.018, x],
+        [0.62, calf * (0.79 + strong), calf * (0.9 + strong), -0.04, x + s * 0.004],
+        [0.73, calf * (0.84 + strong * 2), calf * (0.96 + strong * 3), -0.05, x + s * 0.01],
+        [0.84, calf * 0.79, calf * 0.86, -0.03, x + s * 0.005],
+        [0.92, calf * 0.74, calf * 0.79, 0.006, x],
+        [0.98, calf * 0.76, calf * 0.82, 0.022, x],
+        [1.05, (calf + leg) * 0.39, (calf + leg) * 0.42, 0.016, x],
+        [1.13, leg * (0.86 + strong), leg * (0.93 + strong * 2), 0.012, x],
         // End bare legs inside the hem so bent hips cannot pierce the garment.
-        [1.203, leg * 0.89, 0.215, 0, x],
+        [1.203, leg * 0.92, leg * 0.98, 0.006, x],
         ...(jersey || shortDress ? [] : [
-          [1.531, leg, 0.24, 0, x],
-          [1.806, leg, 0.236, 0, x],
+          [1.42, leg * 1.02, leg * 1.08, 0.004, x],
+          [1.62, leg * 1.05, leg * 1.12, 0, x],
+          [1.806, leg, leg * 1.06, 0, x],
         ] as Ring[]),
       ]), sp ? (m.compact ? 40 : 64) : 32);
       ranges.legs.push([legFirst, m.vertices.length / 11]);
       if (sp) ankle(m, l, x, leg);
       if (jersey) {
         m.rings(pants, [
-          [1.137, leg * 1.08, 0.266, 0, x],
-          [1.775, leg * 1.12, 0.265, 0, x],
-          [1.83, leg * 0.68, 0.18, 0, x * 0.85],
+          [1.137, leg * 1.08, leg * 1.16, 0.004, x],
+          [1.4, leg * 1.1, leg * 1.2, 0.002, x],
+          [1.6, leg * 1.07, leg * 1.2, 0, x * 0.98],
+          [1.76, leg * 0.92, leg * 1.14, 0, x * 0.92],
+          [1.85, leg * 0.68, leg * 0.8, 0, x * 0.85],
         ]);
         m.rings(t, [
-          [1.145, leg * 1.092, 0.268, 0, x],
-          [1.209, leg * 1.098, 0.272, 0, x],
+          [1.139, leg * 1.1, leg * 1.18, 0.004, x],
+          [1.2, leg * 1.106, leg * 1.19, 0.004, x],
         ]);
         m.rings(white, [
-          [0.211, 0.177 * bulk, 0.176, 0, x],
-          [0.603, 0.182 * bulk, 0.22, -0.025, x],
+          [0.211, 0.158 * body.calf, 0.172, 0, x],
+          [0.42, calf * 0.71, calf * 0.77, -0.006, x],
+          [0.603, calf * 0.84 + 0.005, calf * 0.95 + 0.008, -0.036, x],
         ]);
         m.rings(c, [
-          [0.5, 0.188 * bulk, 0.216, -0.019, x],
-          [0.562, 0.188 * bulk, 0.22, -0.02, x],
+          [0.5, calf * 0.77 + 0.008, calf * 0.86 + 0.012, -0.02, x],
+          [0.562, calf * 0.82 + 0.008, calf * 0.92 + 0.012, -0.03, x],
         ]);
       }
       if (o === 'Ripped denim') {
@@ -411,55 +429,67 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
     }
     const armStart = m.vertices.length / 11;
     m.limbs.push({ first: legStart, end: armStart, side: s, arm: false, pivot: x });
-    // Arms taper from the shoulder and turn forward at the wrist.
-    const r = (muscular ? 0.204 : 0.181) * bulk,
-      arm = chest + 0.153 + Math.max(0, mid - chest);
-    const sx = s * chest,
+    // Arms taper from the shoulder and turn forward at the wrist. `u` is the upper arm, `r` the
+    // forearm; muscle rounds the shoulder, biceps and forearm and tightens the elbow.
+    const u = 0.172 * body.arm,
+      r = 0.172 * body.forearm,
+      k = body.muscle,
+      palm = body.hand;
+    // Wide hips and big thighs push the hands out so they hang beside the body.
+    const arm = Math.max(chest + 0.12 + u * 0.12, hip + (skirt ? 0.1 : 0.045) + 0.17 * palm);
+    const sx = s * (chest - 0.01),
       ax = s * arm,
-      hand = s * (arm + 0.099);
+      hand = s * (arm + 0.075),
+      along = (y: number) => sx + (ax - sx) * Math.min(1, Math.max(0, (2.93 - y) / 0.63)) ** 0.85;
     const armRows: Ring[] = [
-      [1.657, 0.104 * bulk, 0.102, 0.138, hand],
-      [1.851, r * 0.747, r * 0.765, 0.091, hand],
-      [2.04, r * 0.914, r * 0.93, 0.054, ax + s * 0.065],
-      [2.128, r * 0.936, r * 0.951, 0.024, ax + s * 0.049],
-      [2.225, r * 0.874, r * 0.884, -0.008, ax + s * 0.027],
-      [2.298, r * 0.822, r * 0.85, 0, ax],
-      [2.368, r * 0.866, r * 0.901, 0.019, ax - s * 0.007],
-      [2.466, r * (muscular ? 1.036 : 0.959), r * (muscular ? 1.075 : 0.97), 0.027, ax - s * 0.022],
-      [2.552, r * (muscular ? 1.1 : 0.99), r * (muscular && !hood ? 1.14 : 1.02), 0.024, ax - s * 0.036],
-      [2.635, r, r, 0.012, ax - s * 0.048],
-      [2.932, r, r, 0, sx],
-      [3.047, 0.08, 0.096, 0, sx],
+      [1.657, 0.1 * (0.5 + 0.5 * body.forearm), 0.1 * (0.5 + 0.5 * body.forearm), 0.138, hand],
+      [1.76, r * 0.68, r * 0.66, 0.112, hand],
+      [1.87, r * 0.76, r * 0.77, 0.086, hand - s * 0.004],
+      [1.99, r * (0.89 + 0.05 * k), r * (0.91 + 0.05 * k), 0.056, ax + s * 0.055],
+      [2.1, r * (0.95 + 0.09 * k), r * (0.96 + 0.09 * k), 0.028, ax + s * 0.036],
+      [2.2, r * (0.92 + 0.06 * k), r * (0.93 + 0.04 * k), 0.006, ax + s * 0.018],
+      [2.3, (u + r) * 0.41, (u + r) * 0.43, -0.004, ax],
+      [2.39, u * (0.86 - 0.02 * k), u * (0.9 - 0.02 * k), 0.006, along(2.39)],
+      [2.5, u * (0.92 + 0.09 * k), u * (0.95 + 0.13 * k), 0.014 + 0.012 * k, along(2.5)],
+      [2.61, u * (0.95 + 0.13 * k), u * (0.98 + 0.17 * k), 0.014 + 0.012 * k, along(2.61)],
+      [2.72, u * (0.97 + 0.04 * k), u * (0.99 + 0.07 * k), 0.006, along(2.72)],
+      [2.86, u * (1 + 0.13 * k), u * (1 + 0.1 * k), 0, along(2.86)],
+      [2.97, u * (0.93 + 0.1 * k), u * (0.94 + 0.08 * k), 0, sx],
+      [3.05, u * 0.55, u * 0.6, 0, sx - s * 0.02],
     ];
-    m.rings(skin, armRows);
+    m.rings(skin, smooth(armRows, m.compact || sp ? 1 : 2));
     const sleeve = sp ? sp.sleeve : dinner ? 1.77 : l.police ? 2.49 : dealerProp ? 2.23 : coat
       ? 1.93
       : gown || o === 'Ogre' || o === 'Ripped denim' || jersey || patasi || (gala && !male) || armor
         ? 2.67
         : 2.219;
-    const cuff = sleeve > 2.6 ? ax - s * 0.058 : ax;
+    const cuff = along(sleeve),
+      cuffR = u * (1 + 0.12 * k);
     const sleeveFirst = m.vertices.length / 11;
-    // Long special sleeves follow the bent arm so it cannot show through.
-    const fitted = sp && sp.sleeve < 2.4 ? sleeveRows(armRows, sleeve, r, sx, s) : undefined;
+    // Long sleeves follow the bent arm so it cannot show through.
+    const fitted = sleeve < 2.4 ? sleeveRows(armRows, sleeve, u * (1 + 0.08 * k), sx, s) : undefined;
     m.rings(
       sp?.sleeveColor ?? (dinner ? c : shortDress ? skin : dealerProp || l.signature === 'waistcoat' ? white : armor ? metal : cloth),
-      fitted ?? fine([
+      fitted ?? fine(smooth([
         [sleeve, 0.06, 0.06, 0, cuff],
-        [sleeve, r * 1.19, r * 1.17, 0, cuff],
-        [(sleeve + 2.954) / 2, r * 1.264, r * 1.26, 0, (cuff + sx) / 2],
-        [2.965, r * 1.26, r * 1.26, 0, sx],
-        [3.069, r * 1.115, r * 1.113, 0, sx - s * 0.03],
-        [3.136, r * 0.82, r * 0.88, 0, sx - s * 0.061],
-        [3.165, 0.034, 0.061, 0, sx - s * 0.129],
-      ]),
-      sp ? (m.compact ? 32 : 56) : 24,
+        [sleeve, cuffR * 1.13, cuffR * 1.16, 0.004, cuff],
+        [(sleeve + 2.9) / 2, u * (1.17 + 0.1 * k), u * (1.2 + 0.1 * k), 0.004, along((sleeve + 2.9) / 2)],
+        [2.9, u * (1.17 + 0.12 * k), u * (1.2 + 0.08 * k), 0, along(2.9)],
+        [3.0, u * (1.06 + 0.12 * k), u * (1.12 + 0.06 * k), 0, sx - s * 0.012],
+        [3.075, u * (0.84 + 0.12 * k), u * (0.93 + 0.05 * k), 0, sx - s * 0.04],
+        [3.128, u * 0.5, u * 0.62, 0, sx - s * 0.085],
+        [3.142, 0.02, 0.03, 0, sx - s * 0.13],
+      ], m.compact || sp ? 1 : 2)),
+      sp ? (m.compact ? 32 : 56) : 30,
       armor ? 0.4 : 0.09,
     );
     ranges.sleeves.push([sleeveFirst, m.vertices.length / 11]);
-    if (sp) cuffTrim(m, l, fitted ? fitted[1] : [sleeve, r * 1.19, r * 1.17, 0, cuff]);
+    // Where the sleeve ends: [height, width, depth, z, x].
+    const [, endW, endD, endZ = 0, endX = 0]: Ring = fitted ? fitted[1] : [sleeve, cuffR * 1.14, cuffR * 1.17, 0.004, cuff];
+    if (sp) cuffTrim(m, l, [sleeve, endW * 1.02, endD * 1.02, endZ, endX]);
     else m.rings(t, [
-      [sleeve - 0.021, r * 1.21, r * 1.19, 0, cuff],
-      [sleeve + 0.056, r * 1.23, r * 1.225, 0, cuff],
+      [sleeve - 0.012, endW * 1.02, endD * 1.02, endZ, endX],
+      [sleeve + 0.05, endW * 1.035, endD * 1.035, endZ, endX],
     ]);
     m.rings(sp ? (sp.sleeve < 2 ? cloth : skin) : armor ? metal : t, [
       [1.682, r * 0.816, r * 0.841, 0.123, hand],
@@ -467,7 +497,6 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
     ]);
     // A relaxed fist. Taper the palm at the wrist and curl each finger
     // independently around it, keeping the thumb on the inside of the grip.
-    const palm = Math.sqrt(bulk);
     m.rings(
       skin,
       [
@@ -517,8 +546,8 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
       m.ball('#b52546', hand,1.64,.35,.065,.099,.014,0,4);
     }
     if (teamBand) m.rings(teamBand, [
-      [sleeve + .06, r * 1.27, r * 1.26, 0, cuff],
-      [sleeve + .18, r * 1.31, r * 1.30, 0, cuff],
+      [sleeve + .06, endW * 1.1, endD * 1.1, endZ, endX],
+      [sleeve + .18, endW * 1.14, endD * 1.14, endZ, endX],
     ]);
     if(l.police?.stick && s===1){
       m.stroke('#83532d',[[hand+.21,.05,.54,.046],[hand,1.51,.24,.05],[hand-.04,1.85,.17,.049]],12);
@@ -622,39 +651,14 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
   else details(m, l, { bulk, hip, mid, depth, chest });
   // Gamepal Jewellery pieces go over any outfit, before the chest is shaped so they follow it.
   jewel(m, l, { depth });
-  // Keep the original trim fitted while bending the chest. Transform the
-  // normals with the same deformation so the contours catch light in profile.
+  // Curve the finished torso, clothes included. The dealer's fitted bodice has its own cups.
   const violetBodice = !!dealerProp && !male;
-
-  const fullness = violetBodice ? .32 : armor ? 0 : male ? (muscular ? 0.061 : 0) : build === 'Hourglass' ? 0.154 : 0.092;
+  sculpt(m, body, { chest, mid, hip, depth }, male, armor || violetBodice);
+  if (violetBodice) shapeBodice(m, chest, depth);
   const v = m.vertices;
   for (let i = 0; i < v.length; i += 11) {
     const x = Math.abs(v[i]) / chest;
-    const y = v[i + 1] / m.height,
-      z = v[i + 2];
-    if (fullness && x < 1 && y > 2.32 && y < 3.2 && z > 0) {
-      const a = (Math.PI * (y - 2.32)) / 0.88,
-        b = Math.PI * x;
-      const rise = Math.sin(a) ** 2;
-      // Each fitted cup has its own rounded peak and a soft outer silhouette.
-      const cupX = (x - .49) / .43;
-      const width = violetBodice ? .18 + Math.exp(-cupX * cupX) : .78 + .39 * Math.sin(b) ** 2;
-      const slope = violetBodice ? -2 * cupX * Math.exp(-cupX * cupX) / .43 : .39 * Math.PI * Math.sin(2 * b);
-      const contour = (1 - x * x) * width;
-      const d = Math.min(1, z / depth);
-      const dx = (((1 - x * x) * slope - 2 * x * width) * Math.sign(v[i])) / chest;
-      const dy = (Math.PI * Math.sin(2 * a)) / (0.88 * m.height);
-      const nz = v[i + 5] / (1 + (z < depth ? (fullness * rise * contour) / depth : 0));
-      if (violetBodice) {
-        v[i] += Math.sign(v[i]) * .11 * rise * x * d;
-        const crease = .16 * rise * Math.exp(-40 * x * x) * d;
-        for (let channel = 6; channel <= 8; channel++) v[i + channel] *= 1 - crease;
-      }
-      v[i + 2] += fullness * rise * contour * d;
-      v[i + 3] -= nz * fullness * rise * dx * d;
-      v[i + 4] -= nz * fullness * dy * contour * d;
-      v[i + 5] = nz;
-    }
+    const y = v[i + 1] / m.height;
     // Fluorescent fabric stays legible on the shaded side at midfield zoom.
     if (i < bibEnd) {
       v[i + 6] *= 1.5;
@@ -681,10 +685,20 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
     m.ball(skin, 0, -0.06, 0.02, w * 0.92, 0.8, w * 0.92 + 0.08, 0, m.compact ? 16 : 32, 0.35);
     m.rings(skin, [[-0.95, 0.2, 0.2], [-0.62, 0.24, 0.24]], 24, 0.35);
     if (l.hat !== 'None') headwear(m, l, w * 0.92 + 0.04);
-  } else head(m, l, profile);
-  if (sp) crown(m, l, profile.temple, !!l.mannequin);
-  // Meshes use 16-bit indices. A heavily accessorised special outfit can pass
-  // that in full detail; fall back to the lighter mesh rather than corrupt it.
+  } else {
+    // Meshes use 16-bit indices. Under a heavily embroidered outfit, build the head again
+    // with fewer hair strands until everything fits.
+    const undo = m.mark();
+    for (;;) {
+      head(m, l, profile);
+      if (sp) crown(m, l, profile.temple, false);
+      if (compact || m.hairSaving === 2 || m.vertices.length / 11 <= 65535) break;
+      m.hairSaving++;
+      undo();
+    }
+  }
+  if (sp && l.mannequin) crown(m, l, profile.temple, true);
+  // The last resort is the lighter mesh, rather than a corrupt one.
   if (!compact && m.vertices.length / 11 > 65535)
     return buildModel(l, true, bib, dealerProp, teamBand, foldedLegs);
   if(l.police && l.hat==='Beret'){
@@ -713,6 +727,35 @@ export function buildModel(l: CastLook, compact = false, bib?: Bib, dealerProp?:
   }
   return m;
 }
+/** The casino dealer's bodice: a rounded cup on each side. */
+function shapeBodice(m: Model, chest: number, depth: number) {
+  const v = m.vertices,
+    fullness = 0.32;
+  for (let i = 0; i < v.length; i += 11) {
+    const x = Math.abs(v[i]) / chest,
+      y = v[i + 1] / m.height,
+      z = v[i + 2];
+    if (x >= 1 || y <= 2.32 || y >= 3.2 || z <= 0) continue;
+    const a = (Math.PI * (y - 2.32)) / 0.88,
+      rise = Math.sin(a) ** 2,
+      cup = (x - 0.49) / 0.43,
+      width = 0.18 + Math.exp(-cup * cup),
+      slope = (-2 * cup * Math.exp(-cup * cup)) / 0.43,
+      contour = (1 - x * x) * width,
+      d = Math.min(1, z / depth),
+      dx = (((1 - x * x) * slope - 2 * x * width) * Math.sign(v[i])) / chest,
+      dy = (Math.PI * Math.sin(2 * a)) / (0.88 * m.height),
+      nz = v[i + 5] / (1 + (z < depth ? (fullness * rise * contour) / depth : 0)),
+      crease = 0.16 * rise * Math.exp(-40 * x * x) * d;
+    v[i] += Math.sign(v[i]) * 0.11 * rise * x * d;
+    for (let channel = 6; channel <= 8; channel++) v[i + channel] *= 1 - crease;
+    v[i + 2] += fullness * rise * contour * d;
+    v[i + 3] -= nz * fullness * rise * dx * d;
+    v[i + 4] -= nz * fullness * dy * contour * d;
+    v[i + 5] = nz;
+  }
+}
+
 function tattoo(m: Model, l: Look, x: number, r: number) {
   const ink = '#252038';
   if (l.tattoo === 'None') return;

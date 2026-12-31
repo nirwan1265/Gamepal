@@ -2,6 +2,11 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-30T12:20:00-05:00 — Claude
+
+- One exit door for every building (owner decision), taken from Rosie: `src/world/exitDoor.ts` has the sliding doors, sign, street view and walk-out check. Rosie, Pahiran, Gamepal Clothing, Gamepal Jewellery and Soltini use it; Durbar Mall keeps its elevator. The shops had no working door before. See [WORLDS](docs/WORLDS.md#the-exit-door-of-a-building).
+- Typecheck, all tests and web export passed. Rendered all five doors closed and open, and in Chrome walked out of each building with no page errors. Next: playtest on a phone.
+
 ### 2026-12-30T07:07:00-05:00 — Claude
 
 - Leaving a game now returns to the world the player came from, at the same spot, instead of always Chautari (owner decision). One helper, `src/world/wayBack.ts`, serves every game, darts, cue and the casino exit; prompts and result screens say "Back to Kathmandu" (or wherever). Chautari party games keep Chautari open underneath. See [WORLDS](docs/WORLDS.md#leaving-a-game).

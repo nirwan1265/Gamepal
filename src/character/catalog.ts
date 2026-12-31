@@ -254,6 +254,13 @@ export function buildsFor(frame: Look['frame']) {
   return choices.build.filter((build) => buildForFrame(frame, build) === build);
 }
 
+/** What the studio calls a body type. The saved names stay as they are. */
+export function buildLabel(frame: Look['frame'], build: Look['build']) {
+  if (build === 'Petite') return frame === 'Male' ? 'Lean' : 'Slim';
+  if (build === 'Full') return frame === 'Male' ? 'Heavy' : 'Plus size';
+  return build === 'Hourglass' ? 'Curvy' : build;
+}
+
 const base: Look = {
   frame: 'Female',
   face: 'Heart',

@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSaveStore } from '@/src/account/AccountProvider';
 import {
   buildForFrame,
+  buildLabel,
   buildsFor,
   characterKey,
   choices,
@@ -259,8 +260,8 @@ export default function Character() {
                 label={
                   key === 'face' && label === 'Pear'
                     ? 'Triangle (pear)'
-                    : key === 'build' && look.frame === 'Male' && label === 'Petite'
-                      ? 'Lean'
+                    : key === 'build'
+                      ? buildLabel(look.frame, label as Look['build'])
                       : label
                 }
                 selected={look[key] === label}
@@ -270,6 +271,8 @@ export default function Character() {
                     ? label
                     : key === 'face'
                       ? look.frame + label
+                      : key === 'build'
+                        ? 'build' + look.frame + label
                       : accessory || ['beard', 'eyes', 'nose', 'lips'].includes(key)
                         ? key + label
                         : undefined

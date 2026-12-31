@@ -59,6 +59,8 @@ export function renderer(gl: ExpoWebGLRenderingContext) {
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, elements);
   const camera = gl.getUniformLocation(program, 'camera'),
     detail = gl.getUniformLocation(program, 'detail'),
+    clock = gl.getUniformLocation(program, 'time'),
+    foil = gl.getUniformLocation(program, 'foil'),
     view = gl.getUniformLocation(program, 'view');
   function attribute(name: string, size: number, start: number, stride = 44) {
     const index = gl.getAttribLocation(program, name);
@@ -95,6 +97,7 @@ export function renderer(gl: ExpoWebGLRenderingContext) {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
         gl.generateMipmap(gl.TEXTURE_2D);
       }
+      gl.uniform3f(foil, ...m.foil);
       const sides = new Float32Array(m.vertices.length / 11);
       for (const limb of m.limbs) if (limb.arm) sides.fill(limb.side, limb.first, limb.end);
       gl.bindBuffer(gl.ARRAY_BUFFER, arms);
@@ -141,6 +144,7 @@ export function renderer(gl: ExpoWebGLRenderingContext) {
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.uniform3f(hostPose, dealer ? 1.48 : 0, dealer?.reacting ? .85 : dealer?.serving ? .42 * Math.sin(seconds * 6) : 0, dealer?.reacting && dealer.violet ? .98 : 0);
       gl.uniform1f(detail, Math.min(1, Math.max(0, ((h * headScale) / height - 36) / 115)));
+      gl.uniform1f(clock, seconds % 600);
       gl.uniform4f(camera, angle, wrist ? -0.14 : 0.051, center, head);
       gl.uniform4f(
         view,

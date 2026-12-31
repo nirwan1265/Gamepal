@@ -49,8 +49,17 @@ const code = esbuild.buildSync({
       const gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true });
       const scene = renderer(gl);
       window.catalog = { presets, choices };
+      // Body tiles are larger than the full view, so the shape is easy to read.
+      function body(look) {
+        const model = buildModel(look);
+        const v = model.vertices;
+        for (let i = 0; i < v.length; i += 11) {
+          v[i] *= 1.42; v[i+1] = (v[i+1] - 1.75*model.height) * 1.42 + 1.9; v[i+2] *= 1.42;
+        }
+        return model;
+      }
       window.renderPreview = ({ look, focus, angle, gear }) => {
-        scene.upload(gear ? accessory(look, gear) : buildModel(look));
+        scene.upload(gear === 'body' ? body(look) : gear ? accessory(look, gear) : buildModel(look));
         scene.draw(angle, focus, 0);
         return canvas.toDataURL();
       };
@@ -115,6 +124,13 @@ const code = esbuild.buildSync({
         await render(look.frame + face, { ...look, face, hair: 'Buzz' }, 'Face', -0.1);
       }
     }
+    for (const look of [female, male]) {
+      for (const build of choices.build) {
+        if (build === (look.frame === 'Female' ? 'Powerhouse' : 'Hourglass')) continue;
+        const plain = { ...look, build, outfit: 'Track suit', hair: 'Buzz', hat: 'None', beard: 'None', height: 170 };
+        await render('build' + look.frame + build, plain, 'Full', -0.55, 'body');
+      }
+    }
     for (const key of ['nose', 'eyes', 'lips']) {
       for (const value of choices[key]) {
         const look = { ...female, hair: 'Buzz', beard: 'None', lashes: 'Natural', [key]: value };
@@ -123,6 +139,11 @@ const code = esbuild.buildSync({
     }
     for (const key of ['glasses', 'earrings', 'necklace', 'bangles', 'hat']) {
       for (const value of choices[key].slice(1)) {
+        // The Dhaka topis keep their larger close-ups on a head.
+        if (value.startsWith('Dhaka ')) {
+          map.push("  'hat" + value + "': require('../../assets/character/" + value.toLowerCase().replace(' ', '-') + ".png'),");
+          continue;
+        }
         const look = {
           ...female,
           [key]: value,

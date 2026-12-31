@@ -72,6 +72,9 @@ New place: follow [Add a new place](KATHMANDU_HANDOFF.md#add-a-new-place). [KATH
 | To change | Open |
 | --- | --- |
 | Character studio screen | `app/character.tsx`, choices in `src/character/catalog.ts` |
+| Body types (slim, curvy, muscular...) | `src/character/body.ts`: one row of numbers each; names shown in the studio are `buildLabel` in `catalog.ts` |
+| Eye glitter, lip shimmer, hair shine | `src/character/lighting.ts` (the `STUDIO` parts) |
+| Small pictures in the studio | `tools/render-character.cjs` ([how to run](VISUAL_ASSETS.md#character-studio)) |
 | Body, face, hair, hats | `src/character/model.ts`, `head.ts`, `face.ts`, `haircuts.ts`, `hats.ts` |
 | Special outfits and shoes | `src/character/special.ts` |
 | Necklaces, earrings, bracelets | `src/character/jewels.ts`, `bracelets.ts` |

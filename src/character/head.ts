@@ -2,9 +2,9 @@ import { headwear } from './hats';
 import { coversHair } from './headwear';
 import { earring, eyewear } from './accessories';
 import { sculptFace, noseProfile, eyeShape, hairline, type faceProfile, section } from './face';
-import { haircut, partHair } from './haircuts';
+import { bun, fallingHair, haircut, partHair, ringlets, tiedHair } from './haircuts';
 import type { Look } from './catalog';
-import { Model, tone, tau, type Ring } from './geometry';
+import { Model, tone, tau, type Point, type Ring } from './geometry';
 
 const ink = '#231623',
   gold = '#ffbc38';
@@ -18,15 +18,7 @@ export function head(m: Model, l: Look, profile: ReturnType<typeof faceProfile>)
   const front = sculptFace(m, l, rows, eyeX, mouthY);
   const blush = tone(skin, 0.82);
   for (const s of [-1, 1]) {
-    m.ball(skin, s * ear, -0.135, -0.025, 0.139, 0.205, 0.132, -s * 0.33);
-    m.ball(tone(skin, 0.69), s * (ear + 0.038), -0.14, 0.077, 0.074, 0.12, 0.035, -s * 0.33);
-    if (!m.compact)
-      m.stroke(tone(skin, 0.96), [
-        [s * (ear + 0.01), -0.071, 0.097, 0.004],
-        [s * (ear + 0.069), -0.064, 0.096, 0.021],
-        [s * (ear + 0.088), -0.124, 0.094, 0.017],
-        [s * (ear + 0.034), -0.212, 0.11, 0.008],
-      ]);
+    sculptEar(m, skin, s, ear);
     earring(m, l, s * (ear + 0.034));
     const [ex, ey, tilt] = eyeShape(l);
     const x = s * eyeX,
@@ -161,15 +153,36 @@ export function head(m: Model, l: Look, profile: ReturnType<typeof faceProfile>)
     }
     m.blink = 0;
     if (l.glitter !== 'None') {
-      for (let i = 0; i < 13; i++) {
-        const a = 0.35 + i * 0.192;
-        const px = x + s * (ex + 0.042) * Math.cos(a);
-        const py = y + (ey + 0.049) * Math.sin(a) + s * (px - x) * tilt + (i % 3) * 0.011;
-        const r = i % 4 === 0 ? 0.018 : 0.01;
-        const z = front(px, py) + 0.011;
-        m.ball(l.glitter, px, py, z, r, r, 0.009, 0, 7, 0.72);
-        if (i % 4 === 0) m.ball('#fffbe3', px, py, z + 0.009, r * 0.32, r * 0.88, 0.003, 0, 6);
-      }
+      // A glitter lid: packed along the lashes, scattering out toward the brow and the outer corner.
+      const along = m.compact ? 10 : 30,
+        n = 16;
+      m.surface(
+        l.glitter,
+        along,
+        (a, i) => {
+          const u = i / along,
+            b = Math.PI * (0.035 + 0.945 * u),
+            v = a < Math.PI ? a / Math.PI : 2 - a / Math.PI;
+          const dx = -s * ex * Math.cos(b),
+            dy = opening(dx) * Math.sin(b) + dx * tilt * s;
+          const high = (0.022 + 0.082 * Math.sin(b) ** 0.7 + 0.05 * u ** 5) * v + 0.006;
+          const px = x + dx * (1 + 0.16 * v) + s * 0.035 * v * u ** 4,
+            py = y + dy + high;
+          return [px, py, front(px, py) + (a <= Math.PI ? 0.013 : -0.004)];
+        },
+        n,
+        0.6,
+        (_, a, __, [r, g, b]) => {
+          // Fades into the lid where the studio's sparkle shader is not used.
+          const v = a < Math.PI ? a / Math.PI : 2 - a / Math.PI,
+            fade = Math.min(1, v * 1.15) ** 1.6;
+          const base = l.shadow === 'None' ? tone(skin, 0.78) : l.shadow;
+          const under = [1, 3, 5].map((k) => parseInt(base.slice(k, k + 2), 16) / 255);
+          return [r + (under[0] - r) * fade, g + (under[1] - g) * fade, b + (under[2] - b) * fade];
+        },
+      );
+      m.foil = [1, 3, 5].map((k) => parseInt(l.glitter.slice(k, k + 2), 16) / 255) as Point;
+      m.sparkle('glitter', along, n, (a, i) => [i / along, a < Math.PI ? a / Math.PI : 2 - a / Math.PI]);
     }
     const thickness = male ? 0.044 : 0.027;
     const browY = y + ey + (male ? 0.084 : 0.112);
@@ -178,13 +191,28 @@ export function head(m: Model, l: Look, profile: ReturnType<typeof faceProfile>)
         py = browY + dy;
       return [px * s, py, front(px, py) + r * 0.23, r];
     };
-    m.lock(tone(h, 0.78), [
-      browPoint(-0.17, -0.032, 0.006),
-      browPoint(-0.115, -0.014, thickness),
-      browPoint(0.046, 0.023, thickness * 0.97),
-      browPoint(0.144, 0.011, thickness * 0.7),
+    // A soft base in the shape of the brow, with fine hairs combed out along it.
+    m.stroke(tone(h, 0.82), [
+      browPoint(-0.17, -0.032, 0.004),
+      browPoint(-0.115, -0.014, thickness * 0.8),
+      browPoint(0.046, 0.023, thickness * 0.8),
+      browPoint(0.144, 0.011, thickness * 0.55),
       browPoint(0.239, -0.049, 0.002),
-    ]);
+    ], 10, 0.05);
+    const hairs = m.compact ? 0 : 22;
+    for (let i = 0; i < hairs; i++) {
+      const u = i / (hairs - 1),
+        dx = -0.168 + 0.37 * u,
+        arch = 0.026 - 1.35 * (dx - 0.07) ** 2,
+        low = arch - thickness * (0.95 - 0.55 * u),
+        rise = thickness * (1.7 - 1.45 * u);
+      const up = i % 2 ? rise : rise * 0.8;
+      m.strand(tone(h, 0.8 + 0.35 * ((i * 5) % 4) / 4), [
+        browPoint(dx - 0.004, low, thickness * 0.1),
+        browPoint(dx + 0.018 + 0.02 * u, low + up * 0.6, thickness * 0.2),
+        browPoint(dx + 0.05 + 0.03 * u, low + up, 0.0008),
+      ], 5);
+    }
   }
   for (const s of [-1, 1]) {
     const x = s * nose.wingX * 0.78;
@@ -211,7 +239,7 @@ export function head(m: Model, l: Look, profile: ReturnType<typeof faceProfile>)
   }[l.lips];
   // Both lips start on the same seam. Only the outer contour rises at the bow.
   const seam = (t: number) => mouthY + corner * t * t + (l.lips === 'Uneven' ? 0.024 * t : 0);
-  const shine = { Matte: 0, Satin: 0.08, Gloss: 0.76, Shimmer: 0.47 }[l.finish];
+  const shine = { Matte: 0, Satin: 0.16, Gloss: 1, Shimmer: 0.55 }[l.finish];
   const steps = m.compact ? 18 : 36;
   for (const layer of [-1, 1]) {
     m.surface(
@@ -233,6 +261,7 @@ export function head(m: Model, l: Look, profile: ReturnType<typeof faceProfile>)
       16,
       shine,
     );
+    if (l.finish === 'Shimmer') m.sparkle('shimmer', steps, 16, (a, i) => [i / steps, a / tau]);
   }
   const join: [number, number, number, number][] = [];
   for (let k = -6; k <= 6; k++) {
@@ -241,21 +270,6 @@ export function head(m: Model, l: Look, profile: ReturnType<typeof faceProfile>)
       f = 1 - t * t,
       y = seam(t);
     join.push([x, y, front(x, y) + 0.006 + 0.03 * f, 0.002 + 0.006 * f]);
-    if (shine > 0.1 && Math.abs(k) <= 4 && (l.finish === 'Shimmer' || (k >= -2 && k <= 1))) {
-      const py = y - lower * 0.029 * f;
-      m.ball(
-        l.finish === 'Shimmer' ? '#ffd79a' : '#ffe9e5',
-        x,
-        py,
-        front(x, py) + 0.005 + f * 0.044,
-        l.finish === 'Shimmer' ? 0.005 : 0.016,
-        0.004,
-        0.003,
-        0,
-        8,
-        0.6,
-      );
-    }
   }
   m.stroke('#501f24', join, 8, 0);
   if (beard === 'Handlebar' || beard === 'Van Dyke' || beard === 'Pencil') {
@@ -379,10 +393,49 @@ export function head(m: Model, l: Look, profile: ReturnType<typeof faceProfile>)
   }
   hair(m, l, brow, rows);
 }
+/** An ear with a rolled rim, an inner fold, a hollow and a soft lobe. */
+function sculptEar(m: Model, skin: string, s: number, ear: number) {
+  // The ear leans out from the head: `back` runs from the cheek to its outer edge.
+  const back: Point = [s * 0.6, 0, -0.8],
+    out: Point = [s * 0.8, 0, 0.6];
+  // [how far from the middle, height above the ear's plane, shade]
+  const profile: [number, number, number][] = m.compact
+    ? [[0, -0.03, 0.62], [0.5, 0, 0.8], [0.86, 0.034, 1], [1, 0, 1], [0.6, -0.09, 0.9], [0, -0.1, 0.9]]
+    : [[0, -0.036, 0.52], [0.22, -0.034, 0.55], [0.4, -0.012, 0.72], [0.52, 0.018, 0.96], [0.62, 0.016, 0.94], [0.72, 0.002, 0.78], [0.8, 0.022, 0.95], [0.9, 0.04, 1.04], [0.98, 0.028, 1.02], [1, 0.002, 0.98], [0.9, -0.04, 0.9], [0.55, -0.095, 0.85], [0, -0.1, 0.85]];
+  m.surface(
+    skin,
+    profile.length - 1,
+    (a, i) => {
+      const [far, high] = profile[i],
+        up = -s * Math.sin(a),
+        along = Math.cos(a);
+      // Wide and round on top, narrower at the lobe. The fold is flat at the lobe and the cheek.
+      const lobe = Math.max(0, -up),
+        fold = Math.min(1, Math.max(0.12, 0.62 + 0.5 * along + 0.35 * up - 0.5 * lobe)),
+        wide = 0.132 * (1 - 0.3 * lobe ** 1.5) * (along < 0 ? 0.72 : 1),
+        tall = up > 0 ? 0.178 : 0.186;
+      const h = high > 0 ? high * fold : i > profile.length - 4 ? high : high * (1 - 0.75 * lobe);
+      const u = far * wide * along + 0.02 * up * far,
+        v = far * tall * up;
+      return [s * (ear + 0.028) + back[0] * u + out[0] * h, -0.128 + v, 0.012 + back[2] * u + out[2] * h];
+    },
+    m.compact ? 25 : 32,
+    0.09,
+    (_, a, i, [r, g, b]) => {
+      const [, , shade] = profile[i],
+        lobe = Math.max(0, s * Math.sin(a)),
+        k = shade + (1 - shade) * lobe * 0.8;
+      return [r * (0.18 + 0.82 * k), g * k, b * k];
+    },
+  );
+}
+
 function hair(m: Model, l: Look, w: number, rows: Ring[]) {
   const { hair, hat, hairColor: c } = l;
   const cropped = coversHair(hat);
-  const hairStart = m.vertices.length;
+  const hairStart = m.vertices.length,
+    whole = m.compact;
+  if (m.hairSaving === 2) m.compact = true;
   if (hair !== 'Bald') {
     const lift = hair === 'Buzz' || cropped ? 0.053 : 0.089;
     const buzz = hair === 'Buzz' && !cropped;
@@ -394,7 +447,7 @@ function hair(m: Model, l: Look, w: number, rows: Ring[]) {
       const phase = a + 0.87 * u * Math.sin(a) + 0.042 * Math.cos(4 * a + 2 * u);
       return 4 * phase;
     };
-    const ridge = (a: number, k: number) => (0.5 + 0.5 * Math.cos(5 * flow(a, k))) ** 2 * (1 - k / 17);
+    const ridge = (a: number, k: number) => (0.5 + 0.5 * Math.cos(9 * flow(a, k))) ** 2 * (1 - k / 17);
     m.surface(
       tone(c, 0.91),
       17,
@@ -418,7 +471,7 @@ function hair(m: Model, l: Look, w: number, rows: Ring[]) {
           ((depth + taper) * Math.cos(a) + center) * (1 - blend) + (r * rz * Math.cos(a) - 0.028) * blend,
         ];
       },
-      grooves ? 128 : buzz && !m.compact ? 96 : 48,
+      grooves ? 180 : buzz && !m.compact ? 96 : 48,
       0.125,
       (_, a, k, [r, g, b]) => {
         if (buzz) {
@@ -432,77 +485,12 @@ function hair(m: Model, l: Look, w: number, rows: Ring[]) {
       grooves ? flow : undefined,
     );
     if (!cropped || ['Waves', 'Bob', 'Braid', 'Ponytail', 'Pigtails'].includes(hair)) {
-      if (['Bob', 'Waves', 'Braid', 'Ponytail', 'Pigtails'].includes(hair)) {
-        for (let i = -6; i <= 6; i++) {
-          const a = i * 0.295,
-            x = Math.sin(a) * w,
-            z = -Math.cos(a) * 0.69;
-          const long = hair === 'Waves';
-          m.lock(
-            tone(c, 1 + 0.09 * (i % 3)),
-            [
-              [x * 0.72, 0.69, z * 0.71, 0.16],
-              [x, 0.17, z + (long ? 0.12 * Math.sin(1.3 * i) : 0), 0.187],
-              [x * (long ? 1.12 : 1.044), -0.316, z - (long ? 0.084 * Math.sin(i) : 0), 0.157],
-              [x * (long ? 0.979 : 0.91), long ? -0.92 : -0.59, z - 0.032, 0.12],
-              [
-                x * (long ? 1.14 : 0.988),
-                (long ? -1.29 : -0.69) + 0.069 * Math.cos(i * 2.7),
-                z - 0.051,
-                0.009,
-              ],
-            ],
-            12,
-          );
-        }
-      }
+      if (hair === 'Bob' || hair === 'Waves') fallingHair(m, l, w);
       if (hair === 'High bun') {
         m.ball(l.trim, 0, 0.929, -0.24, 0.344, 0.097, 0.313);
-        // One twisted chignon with swept grooves.
-        m.surface(
-          c,
-          22,
-          (a, j) => {
-            const v = (j / 22 - 0.5) * Math.PI;
-            const r = Math.cos(v) * (0.41 + 0.035 * Math.cos(8 * a));
-            return [
-              r * Math.sin(a + v * 0.82),
-              1.137 + 0.317 * Math.sin(v),
-              -0.25 + r * Math.cos(a + v * 0.82),
-            ];
-          },
-          m.compact ? 32 : 72,
-          0.18,
-          (_, a, j, [r, g, b]) => {
-            const f = 0.98 + 0.15 * Math.cos(8 * a) + 0.11 * Math.sin(j / 7);
-            return [r * f, g * f, b * f];
-          },
-          (a) => 3 * a,
-        );
+        bun(m, l);
       }
-      if (hair === 'Curls') {
-        for (let i = 0; i < 32; i++) {
-          const a = i * 2.4,
-            r = Math.sqrt(i / 32);
-          const x = w * 0.975 * r * Math.sin(a),
-            y = 0.388 + 0.655 * Math.sqrt(1 - r * r);
-          const z = 0.727 * r * Math.cos(a);
-          const twist = Math.sin(i * 13) > 0 ? 1 : -1;
-          m.lock(
-            tone(c, 1 + 0.09 * (i % 4)),
-            [
-              [x * 0.83, y - 0.1, z * 0.83, 0.123],
-              [x - 0.089 * twist, y + 0.038, z, 0.159],
-              [x, y + 0.116, z + 0.073, 0.15],
-              [x + 0.119 * twist, y + 0.012, z + 0.133, 0.126],
-              [x + 0.066 * twist, y - 0.117, z + 0.194, 0.081],
-              [x - 0.052 * twist, y - 0.12, z + 0.213, 0.036],
-              [x - 0.092 * twist, y - 0.062, z + 0.214, 0.001],
-            ],
-            10,
-          );
-        }
-      }
+      if (hair === 'Curls') ringlets(m, l, w);
       if (hair === 'Mohawk') {
         for (let i = -4; i <= 4; i++) {
           const y = 0.99 - 0.034 * i * i,
@@ -515,39 +503,8 @@ function hair(m: Model, l: Look, w: number, rows: Ring[]) {
           ]);
         }
       }
-      if (hair === 'Pigtails' || hair === 'Ponytail') {
-        for (const s of hair === 'Pigtails' ? [-1, 1] : [0]) {
-          const x = s * (w + 0.054),
-            z = s ? -0.18 : -0.789;
-          m.ball(l.trim, x, 0.34, z, 0.197, 0.203, 0.18);
-          m.lock(
-            c,
-            [
-              [x, 0.35, z, 0.135],
-              [x * 1.26, 0.32, z - 0.2, 0.212],
-              [x * 1.34, -0.27, z - 0.28, 0.184],
-              [x * 1.48, -0.744, z - 0.14, 0.121],
-              [x * 1.57, -0.81, z - 0.23, 0.004],
-            ],
-            16,
-          );
-        }
-      }
-      if (hair === 'Braid') {
-        for (let i = 0; i < 10; i++)
-          m.ball(
-            c,
-            0.052 * (i % 2 ? 1 : -1),
-            -0.212 - i * 0.144,
-            -0.79 + i * 0.024,
-            0.187 - i * 0.009,
-            0.204,
-            0.158,
-            i % 2 ? 0.68 : -0.68,
-          );
-        m.ball(l.trim, 0, -1.58, -0.54, 0.117, 0.061, 0.1);
-      }
-      if (!cropped && !haircut(m, l, w) && !['Buzz', 'Mohawk', 'Curls'].includes(hair)) {
+      if (hair === 'Pigtails' || hair === 'Ponytail' || hair === 'Braid') tiedHair(m, l, w);
+      if (!cropped && !haircut(m, l, w) && !['Buzz', 'Mohawk', 'Curls', 'Bob', 'Waves'].includes(hair)) {
         partHair(m, l, w);
       }
     }
@@ -584,5 +541,6 @@ function hair(m: Model, l: Look, w: number, rows: Ring[]) {
       m.vertices[i + 2] *= ratio;
     }
   }
+  m.compact = whole;
   headwear(m, l, w);
 }
