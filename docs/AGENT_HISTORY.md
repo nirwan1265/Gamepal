@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-30T17:52:00-05:00 — Claude
+
+- New ride physics for all five bikes in Kathmandu, Chautari and indoors: one `drive()` in `src/vehicles/`, one row of numbers per vehicle, ready for cars (owner request, first step of a New Road to Durbar Marg race). Owner decisions: arcade feel, not simulation; the race comes next, then a team shooter in Basantapur whose style is still open. See [WORLDS](docs/WORLDS.md#vehicles-riding-and-driving).
+- Fixed a crash when opening Places in Kathmandu: ten stops added with New Road and Kanti Path had no label on the square map.
+- Typecheck, all tests and web export passed. In Chrome: rode with speed-up, coasting, braking, reversing, drifting, kerbs and a guided ride on New Road, plus Chautari, the showroom, Gamepal Clothing and Soltini, with no page errors. Stick and Drift worked together with two simulated touches at phone size; not tried on a real phone. Next: check the whole race route is rideable, then build the race.
+
 ### 2026-12-30T12:20:00-05:00 — Claude
 
 - One exit door for every building (owner decision), taken from Rosie: `src/world/exitDoor.ts` has the sliding doors, sign, street view and walk-out check. Rosie, Pahiran, Gamepal Clothing, Gamepal Jewellery and Soltini use it; Durbar Mall keeps its elevator. The shops had no working door before. See [WORLDS](docs/WORLDS.md#the-exit-door-of-a-building).

@@ -22,6 +22,7 @@ import { marketWalk, copperware, indra } from '@/src/kathmandu/gangaPath';
 import { bhairavWalk, garuda, binayak } from '@/src/kathmandu/northCourt';
 import { templeWalk } from '@/src/kathmandu/maruCourt';
 import { tourFrom, type WalkPoint } from '@/src/kathmandu/courtWalk';
+import { phatphateStop } from '@/src/kathmandu/phatphateDoor';
 import { stairAt, stairPath } from '@/src/kathmandu/ascent';
 import { CityMap, hillStop } from '@/src/kathmandu/CityMap';
 import { streetStops, streetAt } from '@/src/kathmandu/dallu';
@@ -74,6 +75,7 @@ import { useWorld } from '@/src/world/useWorld';
 import { vehicles } from '@/src/vehicles/garage';
 import { useGarage } from '@/src/vehicles/useGarage';
 import { chase, controls as pedalling, cruise, drive, parked, speedOf } from '@/src/vehicles/drive';
+import { ridingOut } from '@/src/vehicles/rideOut';
 import { DriftButton, pedals, rideHint } from '@/src/vehicles/DriftButton';
 import { specs } from '@/src/vehicles/specs';
 import {
@@ -255,6 +257,7 @@ const marketViews = [
   { key: 'janbahal', site: janbahal, tilt: -0.23 },
   { key: 'balkumari', site: balkumariView, tilt: -0.055 },
   { key: 'ason', site: ason, tilt: -0.18 },
+  { key: 'phatphate', site: heritageStops.find((s) => s.name === phatphateStop.name)!, tilt: -0.1 },
   { key: 'annapurna', site: annapurnaView, tilt: -0.16 },
 ];
 
@@ -1242,6 +1245,15 @@ export default function Kathmandu() {
     }
     setOverview(false);
   };
+  // Leaving the bike shop on a bike: start outside its door, facing the square.
+  useEffect(() => {
+    if (!focused || !ridingOut()) return;
+    const door = boutiqueDoors.find((d) => d.route === '/phatphate')!,
+      yaw = door.yaw + Math.PI;
+    Object.assign(player.current, { x: door.x + 2.4, z: door.z, yaw, deck: false, stride: 0 });
+    Object.assign(view.current, { angle: yaw - Math.PI, tilt: 0.05 });
+    toggleRide(true);
+  }, [focused]);
   const motorRestricted = mine && vehicles[mine.model].motor && status.footpath;
   const world = useWorld({
     place: placeName.current,

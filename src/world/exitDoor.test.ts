@@ -4,11 +4,12 @@ import { gamepalStore } from '../pasal/gamepal';
 import { jewelleryStore } from '../pasal/jewellery';
 import { pahiranStore } from '../pasal/room';
 import { pangraStore } from '../pasal/pangra';
+import { phatphateStore } from '../pasal/phatphate';
 import { entrance, exit as rosieExit, openFloor } from '../rosie/room';
 import { atExit, cameraWall, clearOfDoor, exitDoor, slideOf, throughExit } from './exitDoor';
 
 const buildings = [
-  ...[pahiranStore, gamepalStore, jewelleryStore, pangraStore].map((s) => ({ name: s.title, exit: s.exit, start: s.spawn, clear: s.clear })),
+  ...[pahiranStore, gamepalStore, jewelleryStore, pangraStore, phatphateStore].map((s) => ({ name: s.title, exit: s.exit, start: s.spawn, clear: s.clear })),
   { name: 'Rosie', exit: rosieExit, start: entrance, clear: openFloor },
   { name: 'Soltini Casino', exit: casinoExit, start: casinoSpawn, clear: casinoClear },
 ];

@@ -48,7 +48,9 @@ function Card({ bike, selected, onPress, wide }: { bike: Vehicle; selected: bool
 export function GaragePanel({ mount, riding, footpath = false }: Props) {
   const wide = useWindowDimensions().width >= 650;
   const { wallet } = useWallet(),
-    { mine } = useGarage();
+    { mine, rides } = useGarage();
+  // Yours first, in the order they had when the list opened so nothing jumps under your finger.
+  const [listed] = useState(() => [...new Set([...rides.map((r) => r.model), ...vehicleNames])]);
   const [chosen, choose] = useState<Vehicle>(mine?.model ?? 'rani'),
     [ending, confirmEnd] = useState(false),
     [failed, fail] = useState(false);
@@ -69,7 +71,7 @@ export function GaragePanel({ mount, riding, footpath = false }: Props) {
       </Text>
       <ScrollView>
         <View style={{ gap: 6, flexDirection: 'row', flexWrap: 'wrap' }}>
-          {vehicleNames.map((bike) => (
+          {listed.map((bike) => (
             <Card
               key={bike}
               bike={bike}
@@ -87,7 +89,7 @@ export function GaragePanel({ mount, riding, footpath = false }: Props) {
       {failed && <Text style={ui.note}>Couldn’t save that. Try again.</Text>}
       {!deal.owned && (
         <Text style={ui.text}>
-          Buy it for {v.price.toLocaleString('en-US')} coins at {deal.shop} in Chautari and it is yours for good.
+          Buy it for {v.price.toLocaleString('en-US')} coins at {deal.shop} and it is yours for good.
         </Text>
       )}
       {ending && deal.end.ok ? (

@@ -19,7 +19,7 @@ import {
 import { shawls, shoeRack, utensils } from './yogbirShops';
 
 type Mesh = () => Float32Array;
-export type Shop = (x: number, z: number, yaw: number, style: number, display: Mesh, rail?: Mesh) => void;
+export type Shop = (x: number, z: number, yaw: number, style: number, display?: Mesh, rail?: Mesh) => void;
 
 export function addAson(put: Place, shop: Shop, pans: Mesh, shirts: Mesh, sari: Mesh, brocade: Mesh) {
   const left = Math.PI,
@@ -54,7 +54,8 @@ export function addAson(put: Place, shop: Shop, pans: Mesh, shirts: Mesh, sari: 
   shop(-253, -64.84, -across, 4, shawls);
   shop(-253, -77.5, -across, 1, utensils);
   for (const [i, x] of [-256, -262, -268, -274, -280].entries()) {
-    shop(x, -57.5, left, [3, 2, 5, 1, 0][i], [shawls, bags, shoeRack, pans, utensils][i]);
+    // The last house on this side is the window of Phatphate, the bike shop (phatphateFront.ts).
+    shop(x, -57.5, left, [3, 2, 5, 1, 0][i], [shawls, bags, shoeRack, pans, undefined][i]);
     shop(x, -84.5, 0, [1, 5, 3, 2, 4][i], [shoeRack, utensils, shawls, bags, pans][i]);
   }
   addJamal(put, shop, pans, shirts, sari, brocade);

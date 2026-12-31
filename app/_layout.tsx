@@ -42,6 +42,7 @@ function GameStack() {
         <Stack.Screen name="showroom" options={{ headerShown: false }} />
         <Stack.Screen name="pahiran" options={{ headerShown: false }} />
         <Stack.Screen name="pangra" options={{ headerShown: false }} />
+        <Stack.Screen name="phatphate" options={{ headerShown: false }} />
         <Stack.Screen name="gamepal" options={{ headerShown: false }} />
         <Stack.Screen name="jewellery" options={{ headerShown: false }} />
         <Stack.Screen name="rosie" options={{ headerShown: false }} />

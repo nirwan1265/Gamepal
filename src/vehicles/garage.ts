@@ -4,10 +4,10 @@
 import type { Wallet } from '../arcade/shop';
 
 export const rentalTime = 6 * 60 * 60 * 1000;
-/** At most three brands (owner decision). The third is free for the Ason bicycle shop. */
-export const brands = { phirphire: 'Phirphire', gaida: 'Gaida' } as const;
+/** At most three brands (owner decision), so there is no room for another. */
+export const brands = { phirphire: 'Phirphire', gaida: 'Gaida', cheel: 'Cheel' } as const;
 /** Where each bike is sold. */
-export const bikeShops = { pangra: 'Pangra Cycles' } as const;
+export const bikeShops = { pangra: 'Pangra Cycles in Chautari', phatphate: 'Phatphate in Ason' } as const;
 
 export const vehicles = {
   rani: {
@@ -49,6 +49,58 @@ export const vehicles = {
     shop: 'pangra',
     color: '#c8202c',
     detail: 'Strong and heavy. Pulls hard, slides far in a drift, and shrugs off a bump. Roads only, not footpaths.',
+  },
+  bijuli: {
+    name: 'Cheel Bijuli',
+    brand: 'cheel',
+    kind: 'Electric bicycle',
+    motor: false,
+    speed: 12.5,
+    kilos: 32,
+    rent: 40,
+    price: 8000,
+    shop: 'phatphate',
+    color: '#b9ef3f',
+    detail: 'The motor pulls you away at once. Fat tyres hold the road, so drifts are short and charge quickly.',
+  },
+  aandhi: {
+    name: 'Cheel Aandhi',
+    brand: 'cheel',
+    kind: 'Racing bicycle',
+    motor: false,
+    speed: 14,
+    kilos: 7,
+    rent: 50,
+    price: 10000,
+    shop: 'phatphate',
+    color: '#5a35d6',
+    detail: 'The fastest bicycle in the valley. Light as a feather, with sweeping drifts and the longest boost.',
+  },
+  jhilke: {
+    name: 'Gaida Jhilke',
+    brand: 'gaida',
+    kind: 'Street motorbike',
+    motor: true,
+    speed: 17,
+    kilos: 137,
+    rent: 80,
+    price: 30000,
+    shop: 'phatphate',
+    color: '#2545cf',
+    detail: 'Made for the city. Jumps off the line, turns in quickly for a motorbike, and stays easy in a drift. Roads only.',
+  },
+  gaida220: {
+    name: 'Gaida 220',
+    brand: 'gaida',
+    kind: 'Sport motorbike',
+    motor: true,
+    speed: 19,
+    kilos: 155,
+    rent: 80,
+    price: 30000,
+    shop: 'phatphate',
+    color: '#d9a441',
+    detail: 'The fastest of them all. Heavy and stable, happiest on a long open road, with long slides and a big boost. Roads only.',
   },
 } as const;
 export type Vehicle = keyof typeof vehicles;

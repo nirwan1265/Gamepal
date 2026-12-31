@@ -12,7 +12,7 @@ import { item, jewelKind, jewelSlot, setHats, type GarmentName, type JewelName, 
 import { bikeModel } from '../vehicles/models';
 import { rideDrawer } from '../vehicles/drawRide';
 import { cameraWall, exitDoor } from '../world/exitDoor';
-import type { Vehicle } from '../vehicles/garage';
+import { vehicles, type Vehicle } from '../vehicles/garage';
 import type { Clothing, Store } from './room';
 
 const fragment = `
@@ -21,6 +21,7 @@ varying vec3 col,world,surfaceNormal;
 varying vec4 cloth;
 uniform vec3 camera,walker;
 uniform float mode,style,glint;
+uniform vec3 pools[4]; // light on the floor under each bike: x, z and how narrow it is
 void main(){
   vec3 c=col;
   vec2 p=world.xz;
@@ -34,6 +35,20 @@ void main(){
     return;
   }
   bool parquet=abs(style-1.)<.5;
+  float lit=0.;
+  if(mode<.5&&style>1.5)for(int i=0;i<4;i++){vec2 q=(p-pools[i].xy)*vec2(.6,pools[i].z);lit+=exp(-dot(q,q));}
+  if(mode<.5&&style>2.5){
+    // Old clay tiles, laid corner to corner, each fired a little differently.
+    vec2 q=vec2(p.x+p.y,p.x-p.y)*1.25,tile=abs(fract(q)-.5);
+    float tone=fract(sin(dot(floor(q),vec2(12.98,78.2)))*43758.5);
+    float wear=.5+.5*sin(p.x*9.+2.*sin(p.y*7.))*sin(p.y*11.+2.*sin(p.x*5.));
+    c=mix(vec3(.47,.24,.17),vec3(.60,.33,.23),tone)-.03*wear;
+    c*=1.-.42*smoothstep(.465,.485,max(tile.x,tile.y));
+    c*=.8+.42*lit;
+    if(walker.y<.5)c*=.5+.5*smoothstep(.1,.5,length(p-walker.xz));
+    gl_FragColor=vec4(c*(1.-.3*smoothstep(10.,24.,d)),1.);
+    return;
+  }
   if(mode<.5&&style>1.5){
     // Polished workshop floor: large pale slabs, soft pools of light, a few scuffs.
     vec2 slab=abs(fract(p/2.2)-.5);
@@ -41,8 +56,7 @@ void main(){
     float scuff=.5+.5*sin(p.x*7.+3.*sin(p.y*5.))*sin(p.y*9.+2.*sin(p.x*4.));
     c=mix(vec3(.50,.52,.53),vec3(.57,.585,.59),tone)-.025*scuff;
     c*=1.-.28*smoothstep(.488,.497,max(slab.x,slab.y));
-    vec2 left=(p-vec2(-4.1,-3.6))*vec2(.6,.8),lower=(p-vec2(-4.1,-7.6))*vec2(.6,.8),right=(p-vec2(3.7,-5.8))*.6;
-    c*=.84+.34*(exp(-dot(left,left))+exp(-dot(lower,lower))+exp(-dot(right,right)));
+    c*=.84+.34*lit;
     if(walker.y<.5)c*=.5+.5*smoothstep(.1,.5,length(p-walker.xz));
     gl_FragColor=vec4(c*(1.-.3*smoothstep(10.,24.,d)),1.);
     return;
@@ -164,10 +178,15 @@ export function pahiran(gl: GL, look: Look, store: Store) {
     shader.attr('joint', 1, 11, 10),
   ];
   const u = Object.fromEntries(
-    ['aspect', 'camera', 'walker', 'mode', 'style', 'glint', 'mirror', 'lens', 'orbit', 'tilt', 'origin', 'yaw', 'sizing', 'stride', 'riding', 'motion', 'dive', 'body'].map(
+    ['aspect', 'camera', 'walker', 'mode', 'style', 'pools', 'glint', 'mirror', 'lens', 'orbit', 'tilt', 'origin', 'yaw', 'sizing', 'stride', 'riding', 'motion', 'dive', 'body'].map(
       (k) => [k, shader.loc(k)],
     ),
   );
+  // At most four bikes are lit; spare lights are parked far away.
+  const pools = new Float32Array([0, 1, 2, 3].flatMap((i) => {
+    const d = displays[i];
+    return d?.kind === 'bike' ? [d.x, d.z, vehicles[d.name].motor ? 0.6 : 0.8] : [999, 999, 1];
+  }));
   const parts: Part[] = [];
   function upload(data: Float32Array) {
     const buffer = gl.createBuffer();
@@ -318,6 +337,7 @@ export function pahiran(gl: GL, look: Look, store: Store) {
     gl.uniform1f(u.aspect, aspect);
     gl.uniform1f(u.mirror, 1);
     gl.uniform1f(u.style, store.style);
+    gl.uniform3fv(u.pools, pools);
     gl.uniform1f(u.glint, (Date.now() % 600000) / 1000);
     gl.uniform1f(u.lens, target ? Math.min(shoeView ? 2.1 : 1.9, aspect * 1.05) * p.zoom : 1.45);
     if (target) {

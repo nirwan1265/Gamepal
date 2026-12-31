@@ -1,5 +1,5 @@
 import { GLView, type ExpoWebGLRenderingContext as GL } from 'expo-gl';
-import { useRouter, useIsFocused } from 'expo-router';
+import { useRouter, useIsFocused, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Platform, Pressable, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -47,6 +47,9 @@ export type Wares = {
   buttons: (d: Display) => React.ReactNode;
 };
 
+/** The street outside each shop, for when it was opened from a link. */
+const streets: Record<string, Href> = { 'Durbar Marg': '/kathmandu?arrival=mall', Ason: '/kathmandu?arrival=phatphate' };
+
 /** A walk-in shop: walk around, look closely, try, buy. `useWares` says what is for sale. */
 export function StoreScreen({ store, useWares }: { store: Store; useWares: (target: Display | undefined, floor: ShopFloor) => Wares }) {
   const { clear, displays, keeper, nearest, spawn } = store;
@@ -68,7 +71,7 @@ export function StoreScreen({ store, useWares }: { store: Store; useWares: (targ
   const pos = useRef<Pose>({ ...spawn, angle: 0, tilt: 0.2, stride: 0, focus: -1, trying: false, zoom: 1 });
   const leave = useCallback(() => {
     if (router.canGoBack()) router.back();
-    else router.replace(store.exit.to === 'Chautari' ? '/lounge' : '/kathmandu?arrival=mall');
+    else router.replace(streets[store.exit.to] ?? '/lounge');
   }, [router, store]);
   const indoor = useIndoor(pos, 0.2, { place: store.title, places: { label: store.title, open: () => inspect(0) }, exit: store.exit, leave });
   const scene = useRef<ReturnType<typeof pahiran>>(undefined);

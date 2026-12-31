@@ -57,8 +57,9 @@ export function onBody(slices: Slice[], z: number, a: number, off = 0): V {
   return [(mix('w') + off) * round(c), mix('y') + (s > 0 ? mix('up') + off : mix('down') + off) * round(s), z];
 }
 
-/** For `word`: writing along a tube, on one side (s = 1 left, -1 right). `middle` is 0 to 1 along it. */
-export function onTube(path: V[], radius: number, s: number, middle: number, letter: number) {
+/** For `word`: writing along a tube, on one side (s = 1 left, -1 right). `middle` is 0 to 1 along it. Give the
+ *  tube's `flat` too when it is wing-shaped. */
+export function onTube(path: V[], radius: number, s: number, middle: number, letter: number, flat = 1) {
   const lengths = path.slice(1).map((p, i) => Math.hypot(...sub(p, path[i])));
   const total = lengths.reduce((a, b) => a + b, 0);
   // Text reads left to right from either side, so it runs forward on the right and backward on the left.
@@ -70,7 +71,8 @@ export function onTube(path: V[], radius: number, s: number, middle: number, let
     const along = unit(sub(path[i + 1], path[i])),
       p = add(path[i], along, d),
       off = (v - letter * 0.5) * forward;
-    return [s * Math.sqrt(Math.max(0, radius * radius - off * off)), p[1] + along[2] * off, p[2] - along[1] * off];
+    const out = Math.sqrt(Math.max(0, radius * radius - off * off));
+    return [s * (flat < 1 ? out * flat + 0.0015 : out), p[1] + along[2] * off, p[2] - along[1] * off];
   };
 }
 
@@ -102,8 +104,9 @@ export function workshop() {
     quad(at(-1, 0, -1), at(1, 0, -1), at(1, 0, 1), at(-1, 0, 1), color, finish);
   }
 
-  /** A round tube along a path. The thickness can change along the way. */
-  function tube(path: V[], radius: number | number[], color: string, finish = shine.paint, sides = 8) {
+  /** A round tube along a path. The thickness can change along the way. `flat` below 1 makes it
+   *  narrow from the side to the other, like the tubes of a racing bicycle. */
+  function tube(path: V[], radius: number | number[], color: string, finish = shine.paint, sides = 8, flat = 1) {
     const size = (i: number) => (typeof radius === 'number' ? radius : radius[Math.min(radius.length - 1, Math.round((i / (path.length - 1)) * (radius.length - 1)))]);
     let side: V | undefined;
     const rings = path.map((p, i) => {
@@ -115,8 +118,8 @@ export function workshop() {
       return Array.from({ length: sides + 1 }, (_, k) => {
         const c = Math.cos((k / sides) * tau),
           s = Math.sin((k / sides) * tau);
-        const n: V = [c * side![0] + s * up[0], c * side![1] + s * up[1], c * side![2] + s * up[2]];
-        return { n, p: add(p, n, size(i)) };
+        const mix = (across: number, tall: number): V => [across * side![0] + tall * up[0], across * side![1] + tall * up[1], across * side![2] + tall * up[2]];
+        return { n: unit(mix(c / flat, s)), p: add(p, mix(c * flat, s), size(i)) };
       });
     });
     for (let i = 0; i < rings.length - 1; i++)
@@ -192,7 +195,11 @@ export function workshop() {
     for (let i = 0; i < fine.length - 1; i++) {
       const [z, a, w] = fine[i],
         [z2, a2, w2] = fine[i + 1];
-      quad(onBody(on, z, a - w, off), onBody(on, z2, a2 - w2, off), onBody(on, z2, a2 + w2, off), onBody(on, z, a + w, off), color, finish);
+      // A wide stripe is laid in narrow strips, so it follows the curve instead of cutting through it.
+      const n = Math.max(w, w2) > 0.028 ? 6 : 1,
+        at = (k: number) => (k / n) * 2 - 1;
+      for (let k = 0; k < n; k++)
+        quad(onBody(on, z, a + w * at(k), off), onBody(on, z2, a2 + w2 * at(k), off), onBody(on, z2, a2 + w2 * at(k + 1), off), onBody(on, z, a + w * at(k + 1), off), color, finish);
     }
   }
 

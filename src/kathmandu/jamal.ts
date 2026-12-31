@@ -23,6 +23,7 @@ import {
   sports,
   bookshop,
 } from './jamalMarket';
+import { addPhatphate } from './phatphateFront';
 import { whiteHall, skybridge, bridgeSign, divider, roadway } from './jamalJunction';
 
 type Mesh = () => Float32Array;
@@ -33,7 +34,9 @@ export function addJamal(put: Place, shop: Shop, pans: Mesh, shirts: Mesh, sari:
   put(cables, 0, 0, 53, 0, 0, 57, -322, -76);
   // Two pairs of houses frame the narrow flagged galli and the wider right exit.
   put(tallShop, -285, -54.5, 8, across);
-  shop(-285, -60.5, across, 0, utensils);
+  // The corner house: Phatphate, the bike shop. The other half of the corner is in ason.ts.
+  shop(-285, -60.5, across, 0);
+  addPhatphate(put);
 
   put(forkHouses, -286, -71.9, 9, across);
   put(policePost, police.x, police.z, 3, across);

@@ -255,11 +255,11 @@ export function addJanbahal(put: Place, pans: () => Float32Array) {
     z: number,
     yaw: number,
     style: number,
-    display: () => Float32Array,
+    display?: () => Float32Array,
     rail?: () => Float32Array,
   ) {
     if (style >= 0) put(shells[style], x, z, 7, yaw, 0, 91);
-    put(display, x, z, 4, yaw, 0, 38);
+    if (display) put(display, x, z, 4, yaw, 0, 38);
     if (rail) put(rail, x, z, 4, yaw, 0, 53);
   }
   put(court, 0, 0, 57, 0, 0, 89, -153, -69);

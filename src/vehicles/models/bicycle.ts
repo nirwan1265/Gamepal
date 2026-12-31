@@ -5,30 +5,41 @@ import { crank, curve, hubs, joints, shine, type Workshop } from './parts';
 const tyre = '#1d1b20',
   chain = '#6f6a64';
 
-export function bicycleWheel({ lathe, tube, box, moving }: Workshop, front: boolean, look: { half: number; wall: string; rim: string; spoke: string }) {
+export function bicycleWheel({ lathe, tube, box, moving }: Workshop, front: boolean, look: { half: number; wall: string; rim: string; spoke: string; deep?: number; knobs?: boolean }) {
+  // `deep` makes a tall racing rim, `knobs` a chunky tread.
   const z = front ? hubs.front : hubs.rear,
-    { half } = look;
+    { half, deep = 0 } = look,
+    inner = 0.253 - deep;
   moving(front ? joints.front : joints.rear, () => {
     lathe(hubs.y, z, [
       { from: [0.32, 0], to: [0.314, half * 0.6], color: tyre, finish: shine.rubber },
       { from: [0.314, half * 0.6], to: [0.304, half], color: tyre, finish: shine.rubber },
       { from: [0.304, half], to: [0.281, half * 0.8], color: look.wall, finish: shine.satin },
       { from: [0.281, half * 0.8], to: [0.277, half * 0.62], color: tyre, finish: shine.rubber },
-      { from: [0.278, half * 0.62], to: [0.255, half * 0.55], color: look.rim, finish: shine.paint },
-      { from: [0.255, half * 0.55], to: [0.253, 0], color: look.rim, finish: shine.paint },
+      { from: [0.278, half * 0.62], to: [0.255 - deep, half * 0.55], color: look.rim, finish: shine.paint },
+      { from: [0.255 - deep, half * 0.55], to: [inner, 0], color: look.rim, finish: shine.paint },
     ]);
+    if (look.knobs)
+      for (let i = 0; i < 40; i++) {
+        const a = (i / 40) * Math.PI * 2;
+        for (const s of [-1, 1]) {
+          const at = (r: number, x: number, k: number): V => [s * x, hubs.y + r * Math.sin(a + k), z + r * Math.cos(a + k)];
+          tube([at(0.3165, half * 0.12, i % 2 ? 0.03 : 0), at(0.3125, half * 0.56, 0.02)], 0.0034, '#2b292f', shine.rubber, 4);
+          tube([at(0.311, half * 0.78, 0.05), at(0.3, half * 1.0, 0.05)], 0.004, '#2b292f', shine.rubber, 4);
+        }
+      }
     // Crossed spokes from each side of the hub to the rim.
     for (let i = 0; i < 28; i++) {
       const a = (i / 28) * Math.PI * 2,
         s = i % 2 ? 1 : -1,
         b = a + (i % 4 < 2 ? 0.95 : -0.95);
-      tube([[s * 0.026, hubs.y + 0.021 * Math.sin(b), z + 0.021 * Math.cos(b)], [0, hubs.y + 0.256 * Math.sin(a), z + 0.256 * Math.cos(a)]], 0.0022, look.spoke, shine.metal, 4);
+      tube([[s * 0.026, hubs.y + 0.021 * Math.sin(b), z + 0.021 * Math.cos(b)], [0, hubs.y + (inner + 0.003) * Math.sin(a), z + (inner + 0.003) * Math.cos(a)]], 0.0022, look.spoke, shine.metal, 4);
     }
     tube([[-0.03, hubs.y, z], [0.03, hubs.y, z]], 0.017, look.spoke, shine.metal, 12);
     for (const s of [-1, 1]) tube([[s * 0.024, hubs.y, z], [s * 0.03, hubs.y, z]], 0.026, look.spoke, shine.metal, 14);
     // One valve and two reflectors make the turning easy to see.
-    tube([[0, hubs.y - 0.255, z], [0, hubs.y - 0.225, z]], 0.004, tyre, shine.rubber, 5);
-    for (const a of [1.2, 1.2 + Math.PI]) box(0, hubs.y + 0.17 * Math.sin(a) - 0.012, z + 0.17 * Math.cos(a), 0.012, 0.024, 0.07, '#f3efe4', shine.paint);
+    tube([[0, hubs.y - 0.002 - inner, z], [0, hubs.y - inner + 0.028, z]], 0.004, tyre, shine.rubber, 5);
+    for (const a of deep ? [] : [1.2, 1.2 + Math.PI]) box(0, hubs.y + 0.17 * Math.sin(a) - 0.012, z + 0.17 * Math.cos(a), 0.012, 0.024, 0.07, '#f3efe4', shine.paint);
   });
   for (const s of [-1, 1]) tube([[s * 0.045, hubs.y, z], [s * 0.074, hubs.y, z]], 0.011, '#c9ced3', shine.metal, 6);
 }

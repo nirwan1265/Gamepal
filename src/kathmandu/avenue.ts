@@ -15,6 +15,7 @@ import {
   oldTownLabel,
 } from './oldTown';
 import { along, roadLength, roadRoute, streetAt, streetStops, bridge } from './dallu';
+import { phatphateDoor } from './phatphateDoor';
 import type { Point } from './hill';
 
 // Looking towards increasing Z, the right pavement is on negative X.
@@ -34,17 +35,19 @@ export const mallDoor = { x: margX + 12, z: mallZ - 4, yaw: Math.PI/2 };
 export const mallApproach = {x:margX + 8.85, z:mallDoor.z};
 export const enteringMall = (p: Point, dx: number) =>
   dx > .25 && p.x >= margX + 12.65 && p.x <= margX + 13.35 && Math.abs(p.z - mallDoor.z) < 2.6;
-// The Gamepal boutiques' glass doors are at their facade centres, on the west side by the statue.
+// Shops you walk into toward -x: the Gamepal boutiques' glass doors, on the west side by the statue,
+// and the bike shop in Ason.
 export const gamepalZ = 214;
 export const jewelleryZ = 234;
 export const boutiqueDoors = [
   { name: 'Gamepal Clothing', route: '/gamepal', x: margX - 12, z: gamepalZ, yaw: -Math.PI / 2 },
   { name: 'Gamepal Jewellery', route: '/jewellery', x: margX - 12, z: jewelleryZ, yaw: -Math.PI / 2 },
+  { name: 'Phatphate', route: '/phatphate', x: squareX + phatphateDoor.x, z: squareZ + phatphateDoor.z, yaw: -Math.PI / 2 },
 ] as const;
 export type BoutiqueRoute = (typeof boutiqueDoors)[number]['route'];
-/** The boutique whose door the player is walking into, if any. */
+/** The shop whose door the player is walking into, if any. */
 export const enteringBoutique = (p: Point, dx: number) =>
-  dx < -0.25 && p.x <= margX - 12.65 && p.x >= margX - 13.35 ? boutiqueDoors.find((d) => Math.abs(p.z - d.z) < 1.5) : undefined;
+  dx < -0.25 ? boutiqueDoors.find((d) => p.x <= d.x - 0.65 && p.x >= d.x - 1.35 && Math.abs(p.z - d.z) < 1.5) : undefined;
 export const inMarg = ({ x, z }: Point) => Math.abs(x - margX) <= 50 && z >= margStart && z <= palaceZ;
 export const crossings = [158, 186, 210, 230, 250, 270, 290, 310, 330, 350, 370, gateZ - 4];
 export const lamps = [154, 174, ...Array.from({ length: 8 }, (_, i) => 220 + 20 * i)];

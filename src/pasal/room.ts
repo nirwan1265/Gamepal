@@ -21,11 +21,12 @@ type Spot = { x: number; z: number; yaw: number; y: number };
 export type Clothing = Spot & { kind: 'garment' | 'shoe' | 'jewel'; name: ItemName };
 export type Display = Clothing | (Spot & { kind: 'bike'; name: Vehicle });
 export type Store = {
-  key: 'pahiran' | 'gamepal' | 'jewellery' | 'pangra';
+  key: 'pahiran' | 'gamepal' | 'jewellery' | 'pangra' | 'phatphate';
   title: string;
   kicker: string;
   exit: Exit;
-  /** 0 pine and grey planks, 1 dark parquet under chandeliers, 2 a workshop's polished floor. */
+  /** 0 pine and grey planks, 1 dark parquet under chandeliers, 2 a workshop's polished floor,
+   *  3 clay tiles. */
   style: number;
   bounds: typeof bounds;
   spawn: typeof spawn;
@@ -116,6 +117,12 @@ const glyphs: Record<string, string> = {
   C: '01111100001000010000100001000001111',
   W: '10001100011000110101101011101110001',
   Y: '10001100010101000100001000010000100',
+  B: '11110100011000111110100011000111110',
+  J: '00111000100001000010000101001001100',
+  K: '10001100101010011000101001001010001',
+  U: '10001100011000110001100011000101110',
+  '0': '01110100011001110101110011000101110',
+  '2': '01110100010000100010001000100011111',
 };
 export function letters(m: ReturnType<typeof villageMesh>, text: string, x: number, y: number, z: number, cell: number, color: string, axis: 'x' | 'z' = 'x') {
   const width = text.length * 6 * cell - cell;

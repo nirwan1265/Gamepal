@@ -3,20 +3,28 @@ import { initialWallet, readWallet, type Wallet } from '../arcade/shop';
 import { arrival, blocked, nearby, places } from '../lounge/life';
 import { windowBikes } from '../lounge/pangraFront';
 import { travel } from '../lounge/terrain';
+import { boutiqueDoors, canRide, enteringBoutique } from '../kathmandu/avenue';
+import { canWalk } from '../kathmandu/hill';
 import { pangraStore } from '../pasal/pangra';
+import { phatphateStore } from '../pasal/phatphate';
 import { brands, buyVehicle, cancelRental, chooseRide, currentRide, rentalTime, rentVehicle, rides, timeLeft, vehicleNames, vehicles, type Vehicle } from './garage';
 import { bikeModel } from './models';
 
 const rich: Wallet = { ...initialWallet, coins: 20000 };
 const models = (w: Wallet, now: number) => rides(w, now).map((r) => r.model);
 
-it('has the owner’s prices, two brands, and no real maker’s name', () => {
-  expect(vehicleNames.map((v) => [vehicles[v].rent, vehicles[v].price])).toEqual([[10, 2500], [15, 3000], [40, 10000]]);
+it('has the owner’s prices, three brands, and no real maker’s name', () => {
+  expect(vehicleNames.map((v) => [vehicles[v].rent, vehicles[v].price])).toEqual([[10, 2500], [15, 3000], [40, 10000], [40, 8000], [50, 10000], [80, 30000], [80, 30000]]);
   expect(rentalTime).toBe(6 * 3600000);
   expect(vehicles.rani.brand).toBe(vehicles.hawa.brand);
   expect(Object.keys(brands).length).toBeLessThanOrEqual(3);
+  // Ason sells faster bikes than Chautari, of each kind.
+  for (const motor of [true, false]) {
+    const speeds = (shop: string) => vehicleNames.filter((v) => vehicles[v].shop === shop && vehicles[v].motor === motor).map((v) => vehicles[v].speed);
+    expect(Math.min(...speeds('phatphate'))).toBeGreaterThan(Math.max(...speeds('pangra')));
+  }
   const words = vehicleNames.map((v) => vehicles[v].name + vehicles[v].detail).join(' ');
-  expect(words).not.toMatch(/hero|honda|shine|splendor|state|yamaha|bajaj|giant|trek/i);
+  expect(words).not.toMatch(/hero|honda|shine|splendor|state|yamaha|bajaj|giant|trek|pulsar|fz|aventon/i);
 });
 
 it('rents one bicycle and one motorbike for six hours each', () => {
@@ -100,23 +108,36 @@ it('builds whole models with their wheels on the ground', () => {
   }
 });
 
-it('shows all three in the shop, with room to walk up to each', () => {
-  const { displays, nearest, clear, spawn } = pangraStore;
-  expect(displays.map((d) => d.name)).toEqual(vehicleNames);
-  expect(new Set(windowBikes.map((b) => b.bike)).size).toBe(3);
-  // Walk everywhere from the door and see which bikes can be reached.
+it.each([pangraStore, phatphateStore])('shows every bike it sells in $title, with room to walk up to each', (store) => {
+  const { displays, nearest, clear, spawn, keeper } = store;
+  expect(displays.map((d) => d.name)).toEqual(vehicleNames.filter((v) => vehicles[v].shop === store.key));
+  // Walk everywhere from the door and see which bikes can be reached, and the keeper.
   const seen = new Set<string>(),
     found = new Set<number>(),
     queue = [[0, Math.round(spawn.z * 5)]];
+  let greeted = false;
   while (queue.length) {
     const [i, k] = queue.pop()!;
     if (seen.has(i + ',' + k) || !clear(i / 5, k / 5)) continue;
     seen.add(i + ',' + k);
     found.add(nearest(i / 5, k / 5));
+    greeted ||= Math.hypot(i / 5 - keeper.x, k / 5 - keeper.z - 1.4) < 1.9;
     queue.push([i + 1, k], [i - 1, k], [i, k + 1], [i, k - 1]);
   }
   for (const i of displays.keys()) expect(found.has(i)).toBe(true);
-  expect(seen.has('17,-54'), 'the counter').toBe(true);
+  expect(greeted, 'the counter').toBe(true);
+});
+
+it('has a street window with bikes from Pangra Cycles', () => {
+  expect(new Set(windowBikes.map((b) => b.bike)).size).toBe(3);
+});
+
+it('has a door in Ason that you can walk into, and ride away from on a motorbike', () => {
+  const door = boutiqueDoors.find((d) => d.route === '/phatphate')!;
+  for (let x = door.x + 2.4; x > door.x - 0.8; x -= 0.1) expect(canWalk(x, door.z), 'x ' + x).toBe(true);
+  expect(enteringBoutique({ x: door.x - 0.8, z: door.z }, -1)).toBe(door);
+  expect(enteringBoutique({ x: door.x + 1, z: door.z }, -1)).toBeUndefined();
+  expect(canRide(door.z, door.x + 2.4, false, true)).toBe(true);
 });
 
 it('stands in the Chautari market with a door you can reach', () => {

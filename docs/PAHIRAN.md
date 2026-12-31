@@ -1,6 +1,6 @@
-# Shops: Pahiran, Gamepal Clothing, Gamepal Jewellery and Pangra Cycles
+# Shops: Pahiran, Gamepal Clothing, Gamepal Jewellery, Pangra Cycles and Phatphate
 
-Three walk-in shops sell special sets and jewellery, and one sells and rents bikes. They share one screen and renderer (`src/pasal/StoreScreen.tsx`, `src/pasal/renderer.ts`); each shop is a `Store` with its own room, displays and collision, plus a hook that says what is sold (`useClothes` or `useBikes`).
+Three walk-in shops sell special sets and jewellery, and two sell and rent bikes. They share one screen and renderer (`src/pasal/StoreScreen.tsx`, `src/pasal/renderer.ts`); each shop is a `Store` with its own room, displays and collision, plus a hook that says what is sold (`useClothes` or `useBikes`).
 
 | Shop | Where | Room file | Route |
 | --- | --- | --- | --- |
@@ -8,6 +8,7 @@ Three walk-in shops sell special sets and jewellery, and one sells and rents bik
 | Gamepal Clothing | Durbar Marg, west side by the statue (z 214) | `src/pasal/gamepal.ts` | `app/gamepal.tsx` |
 | Gamepal Jewellery | Durbar Marg, next door (z 234) | `src/pasal/jewellery.ts` | `app/jewellery.tsx` |
 | Pangra Cycles | Chautari, next to Pahiran | `src/pasal/pangra.ts` | `app/pangra.tsx` |
+| Phatphate | Ason Chowk, the old brass shop corner | `src/pasal/phatphate.ts` | `app/phatphate.tsx` |
 
 ## Pahiran
 
@@ -110,7 +111,7 @@ The clothing boutique's shell (walls, paintings, chandeliers, counter; `shell()`
 
 - The necklaces are built in `src/character/jewels.ts` on the avatar's neckline, so they fit every body and go over any outfit, special sets included. `Look.jewel`, `Look.earJewel` and `Look.wristJewel` hold the worn pieces (`jewelSlot` maps a kind to its field). Each replaces its studio counterpart: earrings at both lobes (drawn 1.75 times larger to suit the cartoon head), bracelets on the left wrist inside the arm so they move with it. Choosing a studio necklace, earrings or bangles takes the piece off. Owned pieces appear under the matching gear tab in the studio. Stacked bead strands are one tube whose radius swells per bead (`strandRing`), which keeps them light.
 - Stones and glass use a finish of 0.885 or more; the shop shader gives those a sweeping highlight and twinkling facets (`glint`). Elsewhere they are simply glossy.
-- Durbar Marg doors: `boutiqueDoors` and `enteringBoutique` in `src/kathmandu/avenue.ts`. Each door gets a VISIT sign and an "Enter" button. Add the next boutique there.
+- Durbar Marg doors: `boutiqueDoors` and `enteringBoutique` in `src/kathmandu/avenue.ts`. Each door gets a VISIT sign and an "Enter" button. The Ason bike shop's door is in the same list. Add the next shop there.
 
 ## Pangra Cycles
 
@@ -122,9 +123,23 @@ The bike shop in Chautari, in place of the old rental stand (owner request). *Pa
 | Phirphire Hawa | Road bicycle | 15 | 3,000 | Faster, wider corners, long drifts and boosts |
 | Gaida 125 | Motorbike | 40 | 10,000 | Strong, heavy, the longest drifts |
 
-- Prices are the owner's. The names are invented: *phirphire* is a paper pinwheel and *gaida* a rhino. At most three brands in the whole game (owner decision), so one is left. Never use a real maker's name, logo or model name.
-- A second shop with slightly stronger bicycles is planned for Ason. Give it a key in `bikeShops`, and add its bikes as [WORLDS](WORLDS.md#vehicles-riding-and-driving) explains.
-- `src/vehicles/garage.ts` has the names, prices and rules, `Wallet.garage` the bought bikes. The street front is `src/lounge/pangraFront.ts`.
+- Prices are the owner's. The names are invented: *phirphire* is a paper pinwheel and *gaida* a rhino. At most three brands in the whole game (owner decision), and all three are taken: Phirphire, Gaida and Cheel. Never use a real maker's name, logo or model name.
+- To add a bike, see [WORLDS](WORLDS.md#vehicles-riding-and-driving).
+- `src/vehicles/garage.ts` has the names, prices and rules, `Wallet.garage` the bought bikes. The street front is `src/lounge/pangraFront.ts`. Furniture both bike shops use (stages, price cards, helmet rack, workbench) is in `src/pasal/bikeShop.ts`.
+
+## Phatphate
+
+The faster bike shop, in the corner of Ason Chowk where the brass shop was (owner request). *Phatphate* is the sound of a motorbike. Inside is an old brick and timber house.
+
+| Bike | Kind | Top speed | Rent, 6 hours | Buy | Feel |
+| --- | --- | --- | --- | --- | --- |
+| Cheel Bijuli | Electric bicycle | 45 km/h | 40 | 8,000 | Quickest bicycle off the line, grippy, short drifts that charge fast |
+| Cheel Aandhi | Racing bicycle | 50 km/h | 50 | 10,000 | Fastest bicycle, light, long drifts and the longest boost |
+| Gaida Jhilke | Street motorbike | 61 km/h | 80 | 30,000 | Hardest pull, quick to turn, easy drifts |
+| Gaida 220 | Sport motorbike | 68 km/h | 80 | 30,000 | Highest top speed, wide turns, the longest slides |
+
+- Prices and rents are the owner's. The owner asked for two real motorbikes and sent photos of two real bicycles; these are our own designs of the same kinds, with invented names. *Cheel* is a kite (the bird), *bijuli* electricity, *aandhi* a storm and *jhilke* flashy.
+- The street front (a door and a window with real bikes) is `src/kathmandu/phatphateFront.ts`; the door's place is in `src/kathmandu/phatphateDoor.ts`, used by walking, the VISIT sign and Places. "Ride out" starts you outside the door.
 
 ## How it works
 

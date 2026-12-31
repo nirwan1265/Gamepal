@@ -34,6 +34,7 @@ import {
   jamalLabel,
   jamalStops,
 } from './jamalPath';
+import { phatphateDoor, phatphateStop } from './phatphateDoor';
 import { annapurnaStop, asonBlocked, asonBounds, asonStop, balkumariStop } from './asonPath';
 import { janbahalBlocked, janbahalBounds, janbahalStop, tailorStop } from './janbahalPath';
 import { inNewRoadArea, newRoadBlocked, newRoadBounds, newRoadLabel, newRoadLevel, newRoadStops } from './newRoadPath';
@@ -79,6 +80,7 @@ const sites = [
   ...lakeStops,
   { name: 'Sukra Path', local: 'शुक्रपथ', x: 63, z: -63, lookX: 20, lookZ: -63 },
   ...newRoadStops,
+  phatphateStop,
 ];
 // The existing square keeps its own coordinates for its models and steps.
 export const squareX = yatkhaEnd - 34,
@@ -199,6 +201,7 @@ export function oldTownLabel(p: Point) {
   if (inNewRoadArea(x, z)) return newRoadLabel(x, z);
   if (shortcut(x, z) || (x < -384 && (!onSpan(x, z) || underSpan(x)))) return lakeLabel(x, z);
   if (z < -52 && x < 96) {
+    if (Math.hypot(x - phatphateDoor.x, z - phatphateDoor.z) < 2.6) return phatphateStop.name;
     if (x < -282) return jamalLabel(x, z);
     if (x <= -253) return asonStop.name;
     if (Math.abs(x - balkumariStop.lookX) < 4) return balkumariStop.name;
