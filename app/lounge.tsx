@@ -1,14 +1,14 @@
 import { rideHint } from '@/src/vehicles/DriftButton';
 import { Speedometer, useSpeed } from '@/src/lounge/Speedometer';
 import { DerbyScreen } from '@/src/lounge/DerbyScreen';
-import { vehicles } from '@/src/lounge/rentals';
-import { useRental } from '@/src/lounge/useRental';
-import { RentalPanel } from '@/src/lounge/RentalPanel';
+import { timeLeft, vehicles } from '@/src/vehicles/garage';
+import { ridingOut } from '@/src/vehicles/rideOut';
+import { useGarage } from '@/src/vehicles/useGarage';
 
 import { ChallengeHud, RecordBoard, useLaneRecords } from '@/src/lounge/ChallengeHud';
 import { challenges, isChallenge, makeRound, type Round } from '@/src/lounge/challenges';
 import { useWallet } from '@/src/arcade/WalletProvider';
-import { gestures, placeNames, stores, type Action, type Gesture, type Place } from '@/src/lounge/life';
+import { gestures, isStore, placeNames, stores, type StoreName, type Action, type Gesture, type Place } from '@/src/lounge/life';
 import { useEffect, useRef, useState } from 'react';
 import { Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,6 +26,8 @@ import { ValleyStage, type Visit } from '@/src/lounge/ValleyStage';
 import { districtNames, houses } from '@/src/lounge/village';
 
 const districts = ['Outdoor', 'Card', 'Board'] as const;
+/** The walk-in shops and their screens. */
+const shopRoutes = { Pahiran: '/pahiran', 'Pangra Cycles': '/pangra' } as const satisfies Record<StoreName, string>;
 const nameOf = (game: Game) => game.name.split(' / ')[0];
 const findGame = (slug: string) => games.find(g => g.slug === slug)!;
 type Message = { who: string; text: string };
@@ -88,18 +90,22 @@ export default function Lounge() {
   }
   const [mounted,mount]=useState(false);
   const sampleSpeed = useSpeed();
-  const {rental,remaining}=useRental();
-  const bike=mounted?rental?.model:undefined;
+  const {mine,now}=useGarage();
+  const bike=mounted?mine?.model:undefined;
   useEffect(()=>{
-    if(!rental && mounted){mount(false);setNotice('Rental ended.');}
-  },[rental,mounted]);
-  function toggleRide(on:boolean, model=rental?.model){
+    if(!mine && mounted){mount(false);setNotice('Rental ended.');}
+  },[mine,mounted]);
+  function toggleRide(on:boolean){
     saddle(false);mount(on);setPanel(undefined);
     if(on)setNotice(rideHint);
-    else if(model && model!==rental?.model)setNotice(vehicles[model].name+' · Hold the cycle for rentals');
-    else if(rental)setNotice((on?vehicles[rental.model].name:'Walking')+' · '+remaining+' left');
-    else setNotice('Ride with the movement controls · Tap the cycle to dismount');
+    else if(mine)setNotice('Walking · '+vehicles[mine.model].name+(mine.expires?' · '+timeLeft(mine,now):' is yours'));
   }
+  // Leaving the bike shop on a bike: start along the path, clear of the shop.
+  useEffect(()=>{
+    if(!focused || !ridingOut())return;
+    setVisit({place:'Pangra Cycles',turn:Math.PI/2});
+    toggleRide(true);
+  },[focused]);
   const board=useLaneRecords();
   const [records,setRecords]=useState(false);
   const [turn,setTurn]=useState<{round:Round;id:number}>();
@@ -137,9 +143,7 @@ export default function Lounge() {
       if(!board.loaded){setNotice('Loading records…');return;}
       setChat(false);setNotice('');setTurn({id:1,round:makeRound(name)});
     }
-    else if(name==='Pahiran'){
-      router.push('/pahiran');
-    }
+    else if(isStore(name))router.push(shopRoutes[name]);
     else setPanel(name);
   }
   async function treat(name:string){
@@ -274,9 +278,8 @@ export default function Lounge() {
     </View>}
     {!!notice && <Text pointerEvents="none" style={s.notice}>{notice}</Text>}
     {world.overlays}
-    {panel && <View style={overlay}><ScrollView contentContainerStyle={s.modalWrap}><View style={[s.panel,panel==='Cycle rental'&&{maxWidth:870}]}>
+    {panel && <View style={overlay}><ScrollView contentContainerStyle={s.modalWrap}><View style={s.panel}>
       <Text style={s.heading}>{panel}</Text>
-      {panel==='Cycle rental' && <RentalPanel rental={rental} remaining={remaining} riding={!!bike} mount={toggleRide}/>}
       {panel==='Health centre' && <Button label="Greet the team" onPress={()=>pose('Namaste')}/>}
       {panel==='Chiya Pasal' && <>
         <Button label="Sit together" onPress={()=>pose('Tea')}/>
@@ -323,7 +326,7 @@ export default function Lounge() {
           onPress={()=>{setDirectory(false);setChat(!compact && chat);setVisit({house:h});}}/>)}</View></View>)}
       <Text style={s.author}>Around Chautari</Text>
       <View style={s.houseList}>
-        {placeNames.filter(name=>!['Bus stop','Mountain gate','Terraces','Bishnu Baba','Chiya Pasal'].includes(name)&&!isChallenge(name)&&!stores.includes(name)).map(name=><Button key={name} label={name} onPress={()=>{setDirectory(false);setVisit({place:name});}}/>)}
+        {placeNames.filter(name=>!['Bus stop','Mountain gate','Terraces','Bishnu Baba','Chiya Pasal'].includes(name)&&!isChallenge(name)&&!isStore(name)).map(name=><Button key={name} label={name} onPress={()=>{setDirectory(false);setVisit({place:name});}}/>)}
         <Button label="Police station" onPress={()=>{setDirectory(false);setVisit('station');}}/>
       </View>
       <Button label="Back to Chautari" onPress={()=>setDirectory(false)}/>

@@ -4,7 +4,7 @@ import { gait, withMoves } from '../character/moves';
 import { rideDrawer } from '../vehicles/drawRide';
 import { chase, controls, drive, parked, type Drive } from '../vehicles/drive';
 import { specs } from '../vehicles/specs';
-import type { Vehicle } from './rentals';
+import type { Vehicle } from '../vehicles/garage';
 
 export type IndoorPose = {
   x: number;

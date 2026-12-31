@@ -6,8 +6,9 @@ import type { Look } from '../character/catalog';
 import type { Runner } from '../games/run/engine';
 import type { Rider } from '../games/skate/engine';
 import type { StreetContact } from '../games/streetContact';
-import type { Vehicle } from '../lounge/rentals';
+import type { TrafficBike } from '../lounge/cycles';
 import type { Drive } from '../vehicles/drive';
+import type { Vehicle } from '../vehicles/garage';
 import type { Point } from './hill';
 import type { Fleet } from './renderTraffic';
 
@@ -50,7 +51,7 @@ export type Scene = {
   look: Look;
   draw: Draw;
   upload: (data: Float32Array, indices?: Uint16Array) => Part;
-  bikeMesh: (kind: Vehicle) => Part;
+  bikeMesh: (kind: TrafficBike) => Part;
   trim: (motor: boolean, x: number, y: number, z: number, size: number, yaw: number) => void;
   contact: StreetContact;
   cast: { player: Part; people: Part[]; locals: Part[]; residents: Part[]; pilgrims: Part[] };

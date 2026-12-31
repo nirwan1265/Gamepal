@@ -6,7 +6,7 @@ Every walkable world (Chautari, Kathmandu, the showroom, Soltini Casino, the clo
 | --- | --- | --- |
 | Top bar | Profile badge, Shop, Phone, Settings, Game list | `src/world/WorldTop.tsx` |
 | Dock | Places, bike, Emotes, camera | `useWorld().dock()` |
-| Popups | Friends' calls, Phone (Friends, Taxi, Camera, Gallery), Shop, bike rental, Emotes, photo preview | `useWorld().overlays` |
+| Popups | Friends' calls, Phone (Friends, Taxi, Camera, Gallery), Shop, Bikes, Emotes, photo preview | `useWorld().overlays` |
 | Phone | Handset, friends, taxi list, gallery | `src/phone/` |
 
 ## Add a new world
@@ -19,7 +19,7 @@ const world = useWorld({
   pause: () => stopWalking(),             // optional: stop moving when a popup opens
   places: { open: () => showMap(true) },  // optional: the map button (label defaults to "Places")
   emote: (name) => playEmote(name),       // optional: the Emotes button (default list Namaste, Wave, Salute, Dance)
-  ride: { riding, toggle: (on) => mount(on) }, // optional: the bike button and rental panel
+  ride: { riding, toggle: (on) => mount(on) }, // optional: the bike button and its panel
   noCalls: racing,                        // optional: true while a friend's call would interrupt
   snap: () => (capture.current = true),   // optional: the camera; then call world.photo(uri)
 });
@@ -41,8 +41,9 @@ Indoor worlds use `useIndoor` (`src/lounge/IndoorControls.tsx`), which adds walk
 
 Every vehicle in every world moves by one function, `drive()` in `src/vehicles/drive.ts`: gas, brakes, coasting, reverse, wider turns at speed, grip, drifting with a three-step boost, and sliding along walls. A vehicle is only a row of numbers in `src/vehicles/specs.ts`, where each number is explained. The tests already run a car through the same code.
 
-- To change how a bike feels, edit its row in `specs.ts`. Top speed is `speed` in `src/lounge/rentals.ts`.
-- To add a car: add a row in `specs.ts` (`lean` just below 0, because cars roll outward), an entry in `rentals.ts` if people can rent it, and its mesh. `src/vehicles/drawRide.ts` seats the rider like a bike's, so a car needs its own drawing there.
+- To change how a bike feels, edit its row in `specs.ts`: pick-up, brakes, turning, grip, drift length (`slide`), drift charge, boost time and strength. Top speed and weight are `speed` and `kilos` in `src/vehicles/garage.ts`. The bars in the shop are worked out from the same numbers.
+- To add a bike to rent or buy: a row in `garage.ts`, a row in `specs.ts`, a model in `src/vehicles/models/`, a picture in `BikePicture.tsx` and a display in its shop. Models use the joint codes in `parts.ts`: wheels turn, pedals go round, and everything on the fork steers.
+- To add a car: add a row in `specs.ts` (`lean` just below 0, because cars roll outward), an entry in `garage.ts` if people can rent or buy it, and its mesh. `src/vehicles/drawRide.ts` seats the rider like a bike's, so a car needs its own drawing there.
 - To let people ride in a new world: call `drive(p, state, spec, controls(...), dt, { open })` each frame, where `open(x, z)` says if the ground is free, then `chase()` for the camera, and draw with `rideDrawer`. Indoor worlds get all of this from `useIndoor`.
 - `DriftButton.tsx` is the Drift button and the Space key. `aim()` steers a vehicle to a spot by itself; computer racers can use it.
 

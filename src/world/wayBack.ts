@@ -11,6 +11,7 @@ export const worldNames: Record<string, string> = {
   casino: 'Soltini Casino',
   showroom: 'Durbar Mall',
   pahiran: 'Pahiran',
+  pangra: 'Pangra Cycles',
   gamepal: 'Gamepal Clothing',
   jewellery: 'Gamepal Jewellery',
   rosie: 'Rosie',

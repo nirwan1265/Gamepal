@@ -11,8 +11,7 @@ import { guardian } from './guardians';
 import { sleepingDog,microbus,fronts,streetscape } from './streetscape';
 import { pasal } from './pasal';
 import { squareX,squareZ,inSquare } from './oldTown';
-import { cycleMesh,cycleTrim } from '../lounge/cycles';
-import type { Vehicle } from '../lounge/rentals';
+import { cycleMesh, cycleTrim, type TrafficBike } from '../lounge/cycles';
 import { rideDrawer } from '../vehicles/drawRide';
 import { weather } from '../lounge/life';
 import {
@@ -168,8 +167,8 @@ export function cityRenderer(gl: GL, look: Look) {
     if (!trims.has(motor)) trims.set(motor,upload(cycleTrim(motor)));
     draw(trims.get(motor)!,x,y,z,size,yaw);
   }
-  const bikes = new Map<Vehicle, Part>();
-  const bikeMesh = (kind: Vehicle) => {
+  const bikes = new Map<TrafficBike, Part>();
+  const bikeMesh = (kind: TrafficBike) => {
     if (!bikes.has(kind)) bikes.set(kind, upload(cycleMesh(kind)));
     return bikes.get(kind)!;
   };

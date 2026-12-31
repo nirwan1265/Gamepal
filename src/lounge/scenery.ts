@@ -1,7 +1,6 @@
 import {mountainGate,bunting} from './mountainGate';
 import {homesteads} from './foothills';
 import {valleyTerrain} from './valleyTerrain';
-import { rentalShop } from './cycles';
 import { laneGround } from './playLane';
 import { healthCentre } from './healthCentre';
 import { market } from './market';
@@ -205,7 +204,6 @@ export function courtyard() {
   crown(x-.2,6.3,z,2.25,'#83ac50');
   for(const table of gatherings)dressTable(mesh,table);
   market(mesh);
-  rentalShop(mesh);
   drawStation(mesh);
   dressSports(mesh);
   return mesh.vertices();

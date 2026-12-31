@@ -4,7 +4,9 @@ import { picnicMesh } from './highlandMesh';
 import {staff, roundsAt} from './healthCentre';
 
 import { animalMesh, type Breed } from './livestock';
-import type { Vehicle } from './rentals';
+import type { Vehicle } from '../vehicles/garage';
+import { bikeModel } from '../vehicles/models';
+import { windowBikes } from './pangraFront';
 import type { Drive } from '../vehicles/drive';
 import { rideDrawer } from '../vehicles/drawRide';
 import { mountainFloor, shepherds } from './foothills';
@@ -155,6 +157,16 @@ export function stageRenderer(gl:GL, spectators:Look[]) {
     if('elements' in part){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,part.elements);gl.drawElements(gl.TRIANGLES,part.count,gl.UNSIGNED_SHORT,0);}
     else gl.drawArrays(gl.TRIANGLES,0,part.count);
   });
+  // The bikes on show at Pangra Cycles.
+  const onShow=new Map<Vehicle,ReturnType<typeof upload>>();
+  function drawShowBikes(viewer:Position){
+    for(const p of windowBikes){
+      if(Math.hypot(viewer.x-p.x,viewer.z-p.z)>34)continue;
+      if(!onShow.has(p.bike))onShow.set(p.bike,upload(bikeModel(p.bike)));
+      const part=onShow.get(p.bike)!;
+      mesh(part.buffer);place(p,1,p.yaw);gl.drawArrays(gl.TRIANGLES,0,part.count);
+    }
+  }
   function place(p:Position,size:number,angle=0,walk=0,material=0,grounded=false){
     if(grounded && p.z<1){
       const {x,z}=p;
@@ -296,6 +308,7 @@ export function stageRenderer(gl:GL, spectators:Look[]) {
       }
       gl.uniform1f(uniform.surfaceDetail,0);
       const viewer=figures[0];
+      drawShowBikes(viewer);
       if(ride.visible){gl.uniform1f(uniform.rigidGrade,1);mesh(bus.buffer);place({...ride,y:mountainFloor(ride.x,ride.z)},1,ride.yaw,0,0,true);gl.drawArrays(gl.TRIANGLES,0,bus.count);gl.uniform1f(uniform.rigidGrade,0);}
       mesh(moving.buffer);
       if(dt>=1/30){

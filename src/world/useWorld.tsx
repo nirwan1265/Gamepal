@@ -1,5 +1,5 @@
 // Everything every world shares: the top bar, the bottom dock (places, bike, emotes, camera)
-// and their popups (phone, shop, bike rental, emotes, photo). A world calls useWorld once,
+// and their popups (phone, shop, bikes, emotes, photo). A world calls useWorld once,
 // tells it what is special about the place, and renders `top`, `dock` and `overlays`.
 // See docs/WORLDS.md.
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -10,15 +10,15 @@ import { Shop } from '@/src/arcade/ShopModal';
 import { Button, ui } from '@/src/casino/controls';
 import type { Game } from '@/src/data/games';
 import { Shortcut } from '@/src/lounge/Dusk';
-import { RentalPanel } from '@/src/lounge/RentalPanel';
-import { vehicles, type Vehicle } from '@/src/lounge/rentals';
-import { useRental } from '@/src/lounge/useRental';
 import type { Go } from '@/src/phone/ErrandActions';
 import { FriendCalls } from '@/src/phone/FriendCalls';
 import type { FriendName } from '@/src/phone/friends';
 import { Phone, TaxiRide, type App, type TaxiOption } from '@/src/phone/Phone';
 import { shrink, usePhotos } from '@/src/phone/photos';
 import { rideTime, taxiStops, type TaxiKey } from '@/src/phone/taxi';
+import { vehicles, type Vehicle } from '@/src/vehicles/garage';
+import { GaragePanel } from '@/src/vehicles/GaragePanel';
+import { useGarage } from '@/src/vehicles/useGarage';
 import { WorldHeader } from './WorldTop';
 
 export const basicEmotes = ['Namaste', 'Wave', 'Salute', 'Dance'] as const;
@@ -36,13 +36,13 @@ export type WorldOptions = {
   /** The bike button. Leave out for a world without bikes. */
   ride?: {
     riding: boolean;
-    /** Get on or off; the model is set when the rental panel picks a new bike. */
+    /** Get on or off; the model is set when the bike panel picks another bike. */
     toggle: (on: boolean, model?: Vehicle) => void;
-    /** False when the current rental can't be ridden here (tapping opens the rental panel instead). */
+    /** False when the current bike can't be ridden here (tapping opens the bike panel instead). */
     can?: boolean;
-    /** Show motorbikes as footpath-restricted in the rental panel. */
+    /** True where motorbikes are not allowed; the bike panel then says so. */
     footpath?: boolean;
-    /** Text shown in the rental panel instead of rentals, e.g. "Walk back to the street". */
+    /** Text shown in the bike panel instead of the bikes, e.g. "Walk back to the street". */
     blocked?: string;
   };
   /** Take a photo now (the camera button and the phone's Camera app). Leave out for no camera.
@@ -62,7 +62,7 @@ export function useWorld(o: WorldOptions) {
   const { width } = useWindowDimensions();
   const { wallet, spend } = useWallet();
   const router = useRouter();
-  const { rental, remaining } = useRental();
+  const { mine } = useGarage();
   const gallery = usePhotos();
   const [panel, open] = useState<'phone' | 'rent' | 'emote' | 'photo'>();
   const [shop, setShop] = useState<Game | 'all'>();
@@ -117,9 +117,9 @@ export function useWorld(o: WorldOptions) {
       {cycle && (
         <Shortcut
           icon="cycle"
-          label={cycle.riding ? 'Dismount' : rental ? 'Ride ' + vehicles[rental.model].name : 'Cycle rental'}
+          label={cycle.riding ? 'Dismount' : mine ? 'Ride ' + vehicles[mine.model].name : 'Get a bike'}
           onLongPress={() => show('rent')}
-          onPress={() => (rental && cycle.can !== false ? cycle.toggle(!cycle.riding) : show('rent'))}
+          onPress={() => (mine && cycle.can !== false ? cycle.toggle(!cycle.riding) : show('rent'))}
         />
       )}
       {o.emote && <Shortcut icon="emote" label="Emotes" onPress={() => show('emote')} />}
@@ -180,15 +180,12 @@ export function useWorld(o: WorldOptions) {
       {panel === 'rent' &&
         cycle &&
         card(
-          'Cycle rental',
+          'Bikes',
           cycle.blocked ? (
             <Text style={ui.text}>{cycle.blocked}</Text>
           ) : (
-            <RentalPanel
-              scroll
+            <GaragePanel
               footpath={cycle.footpath}
-              rental={rental}
-              remaining={remaining}
               riding={cycle.riding}
               mount={(on, model) => {
                 cycle.toggle(on, model);

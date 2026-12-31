@@ -1,12 +1,13 @@
-# Shops: Pahiran, Gamepal Clothing and Gamepal Jewellery
+# Shops: Pahiran, Gamepal Clothing, Gamepal Jewellery and Pangra Cycles
 
-Three walk-in shops sell special sets and jewellery. They share one screen and renderer (`src/pasal/StoreScreen.tsx`, `src/pasal/renderer.ts`); each shop is a `Store` with its own room, displays and collision.
+Three walk-in shops sell special sets and jewellery, and one sells and rents bikes. They share one screen and renderer (`src/pasal/StoreScreen.tsx`, `src/pasal/renderer.ts`); each shop is a `Store` with its own room, displays and collision, plus a hook that says what is sold (`useClothes` or `useBikes`).
 
 | Shop | Where | Room file | Route |
 | --- | --- | --- | --- |
 | Pahiran | Chautari | `src/pasal/room.ts` | `app/pahiran.tsx` |
 | Gamepal Clothing | Durbar Marg, west side by the statue (z 214) | `src/pasal/gamepal.ts` | `app/gamepal.tsx` |
 | Gamepal Jewellery | Durbar Marg, next door (z 234) | `src/pasal/jewellery.ts` | `app/jewellery.tsx` |
+| Pangra Cycles | Chautari, next to Pahiran | `src/pasal/pangra.ts` | `app/pangra.tsx` |
 
 ## Pahiran
 
@@ -111,6 +112,20 @@ The clothing boutique's shell (walls, paintings, chandeliers, counter; `shell()`
 - Stones and glass use a finish of 0.885 or more; the shop shader gives those a sweeping highlight and twinkling facets (`glint`). Elsewhere they are simply glossy.
 - Durbar Marg doors: `boutiqueDoors` and `enteringBoutique` in `src/kathmandu/avenue.ts`. Each door gets a VISIT sign and an "Enter" button. Add the next boutique there.
 
+## Pangra Cycles
+
+The bike shop in Chautari, in place of the old rental stand (owner request). *Pangra* means wheel. Look closely at a bike, sit on it, rent it for 6 hours or buy it, then ride straight out.
+
+| Bike | Kind | Rent, 6 hours | Buy | Feel |
+| --- | --- | --- | --- | --- |
+| Phirphire Rani | City bicycle | 10 | 2,500 | Quick start, tight turns, short drifts that charge fast |
+| Phirphire Hawa | Road bicycle | 15 | 3,000 | Faster, wider corners, long drifts and boosts |
+| Gaida 125 | Motorbike | 40 | 10,000 | Strong, heavy, the longest drifts |
+
+- Prices are the owner's. The names are invented: *phirphire* is a paper pinwheel and *gaida* a rhino. At most three brands in the whole game (owner decision), so one is left. Never use a real maker's name, logo or model name.
+- A second shop with slightly stronger bicycles is planned for Ason. Give it a key in `bikeShops`, and add its bikes as [WORLDS](WORLDS.md#vehicles-riding-and-driving) explains.
+- `src/vehicles/garage.ts` has the names, prices and rules, `Wallet.garage` the bought bikes. The street front is `src/lounge/pangraFront.ts`.
+
 ## How it works
 
 - `src/pasal/catalog.ts`: names, prices, descriptions, the `store` each garment belongs to, and the hats that come with a set (black topi, dhaka topi).
@@ -118,7 +133,7 @@ The clothing boutique's shell (walls, paintings, chandeliers, counter; `shell()`
 - `src/character/model.ts`: `Look.special` replaces the studio outfit; `Look.shoes` replaces the default trainer. A `mannequin` cast look draws a smooth display head. If a heavily accessorised look passes 65,535 vertices, the model falls back to the lighter mesh.
 - `src/arcade/shop.ts`: `Wallet.wardrobe` lists owned items; `buyItem` spends coins once per item.
 - `src/pasal/room.ts`: the interior, after the owner's reference photo, plus collision and the display the player stands at. `src/pasal/renderer.ts` draws either shop; `src/pasal/StoreScreen.tsx` is the screen.
-- `src/lounge/market.ts`: the Chautari storefront. `src/lounge/life.ts` places it at (36, 10) with `storeHalf` 6.6.
+- `src/lounge/market.ts`: the Chautari storefront. `src/lounge/life.ts` places it at (36, 10) and `storeHalf` gives each shop's width.
 - `app/character.tsx`: owned special sets and shoes appear under Style. Choosing a studio outfit takes off a special set.
 
 ## Add an item

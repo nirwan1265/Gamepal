@@ -9,8 +9,8 @@ import { WorldZoom } from '../components/WorldZoom';
 import { capture as snap } from '../phone/photos';
 import { atExit, clearOfDoor, throughExit, type Exit } from '../world/exitDoor';
 import { useWorld } from '../world/useWorld';
-import { vehicles } from './rentals';
-import { useRental } from './useRental';
+import { vehicles } from '../vehicles/garage';
+import { useGarage } from '../vehicles/useGarage';
 import { indoorStep, type IndoorPose } from './indoor';
 
 export function useIndoor(
@@ -20,14 +20,14 @@ export function useIndoor(
 ) {
   const lock = useCameraLock(),
     zoom = useRef(1);
-  const { rental } = useRental();
+  const { mine } = useGarage();
   const [mounted, mount] = useState(false);
   const capture = useRef(false);
   // The exit door: show its button when close, and leave when walking through.
   const [byExit, setByExit] = useState(false);
   const left = useRef(false);
-  const pedal = rental && !vehicles[rental.model].motor;
-  const bike = mounted && pedal ? rental.model : undefined;
+  const pedal = mine && !vehicles[mine.model].motor;
+  const bike = mounted && pedal ? mine.model : undefined;
   const active = useRef(bike);
   useEffect(() => {
     active.current = bike;

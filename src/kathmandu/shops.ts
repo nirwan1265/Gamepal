@@ -6,7 +6,7 @@ const cream = '#fff4bf',
   metal = '#bd8d4f',
   ink = '#162633';
 // Stroke lettering stays attached to the fascia, including in native GL views.
-const alphabet: Record<string, string> = {
+export const alphabet: Record<string, string> = {
   A: '002640 1232',
   U: '060110304146',
   V: '062046',

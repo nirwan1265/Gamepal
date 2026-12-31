@@ -1,4 +1,5 @@
 import { focal } from './terrain';
+import { steering } from '../vehicles/models/steering';
 
 // Shared by Chautari and Nepville. Farm-only uniforms are compiled out for the village.
 export const vertex = `
@@ -28,7 +29,9 @@ varying float verticalFace, windowGlass;
 #ifdef FARM
 uniform float breeze, shadowPlane, tending, emerging;
 #endif
-uniform vec3 riding; // rider mode (1 cycle, 2 motor), wheel angle and crank angle
+// Drawing a rider: mode (1 cycle, 2 motor, 3 horse), how far the handlebar is turned, crank angle.
+// Drawing a vehicle: how far the front wheel is turned, wheel angle, crank angle.
+uniform vec3 riding;
 uniform vec4 motion; // palms, wave, salute, leaning over
 uniform float dive; // a vehicle's nose going down under braking
 // A pose from character/moves.ts, left then right: thighs and knees; arms and elbows; legs and
@@ -84,7 +87,7 @@ void main(){
    n.yz=rotate(1.18*bend)*n.yz;
  }
 #endif
- if(joint>=24.){
+ if(joint==24. || joint==25.){
    float swing=stride*(joint==24.?1.:-1.);
    p.yz=rotate(swing)*(p.yz-vec2(.94,sign(p.z)*.48))+vec2(.94,sign(p.z)*.48);
    p.y+=.09*abs(swing);
@@ -92,21 +95,36 @@ void main(){
    bool wheel=joint<22.;
    vec2 pivot=wheel?vec2(.32,joint==20.?.61:-.49):vec2(.405,.06);
    mat2 spin=rotate(wheel?riding.y:riding.z);
-   p.yz=pivot+spin*(p.yz-pivot);
-   n.yz=spin*n.yz;
+   if(joint<30.){
+     p.yz=pivot+spin*(p.yz-pivot);
+     n.yz=spin*n.yz;
+   }
+   // The front wheel, fork and handlebar turn together about the sloping head tube.
+   if(joint==20. || joint==30.){
+     vec2 axis=vec2(${steering.y},${steering.z});
+     mat2 slope=rotate(${steering.rake});
+     p.yz=slope*(p.yz-axis); n.yz=slope*n.yz;
+     p.xz=rotate(-riding.x)*p.xz; n.xz=rotate(-riding.x)*n.xz;
+     slope=rotate(-${steering.rake});
+     p.yz=slope*p.yz+axis; n.yz=slope*n.yz;
+   }
  }else if(riding.x>.5){
    // The saddle is at .79 m. Match the hands to the grips and flex each
    // knee to follow its opposite crank, keeping the shoe sole level.
    float side=sign(joint);
+   float bike=step(riding.x,2.5); // on a bike rather than a horse
    if(joint==0. || joint==10.){
      float lean=joint==10.?.075:.18;
      p.yz=rotate(lean)*(p.yz-vec2(1.65,0.))+vec2(1.65,0.);
      if(joint==10.)p.z+=.19;
+     p.z-=.2*bike; // back onto the saddle
    }else if(abs(joint)>3.){
      float reach=clamp((2.96-pos.y)/1.47,0.,1.);
-     p.y+=1.0*reach-.24*sin(reach*3.14159);
-     p.z+=.23+.68*reach;
+     p.y+=(1.-.42*bike)*reach-.24*sin(reach*3.14159);
+     p.z+=.23+.68*reach-.2*bike*(1.-reach);
      p.x+=reach*(side*.76-(joint-side*3.));
+     // The hands stay on the grips as the bar turns.
+     p.xz=vec2(0.,1.)+rotate(-riding.y*reach)*(p.xz-vec2(0.,1.));
    }else{
      vec2 pedal=vec2(-1.21,.17);
      if(riding.x<1.5)pedal+=side*.264*vec2(cos(riding.z),sin(riding.z));
@@ -115,6 +133,7 @@ void main(){
      float upper=clamp((1.65-pos.y)/.70,0.,1.);
      float lower=clamp((.95-pos.y)/.9,0.,1.);
      p.yz+=upper*(knee+vec2(.70,0.))+lower*(ankle-knee+vec2(.9,0.));
+     p.z-=.2*bike*(1.-upper);
      p.x+=upper*(side*(riding.x>2.5?1.22:.45)-(joint-side));
    }
  }else if(joint!=0. && joint!=10.){

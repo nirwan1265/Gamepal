@@ -150,6 +150,7 @@ export const jewelleryStore: Store = {
   bounds,
   spawn,
   keeper,
+  keeperName: 'STYLIST · GAMEPAL JEWELLERY',
   displays,
   nearest,
   clear,

@@ -1,4 +1,3 @@
-import { rentalStand } from './rentals';
 import { spawn, terraceView, stopZ, roadCenter, tunnelZ, clinic, teaHouse } from './foothills';
 export const places = {
   'Dandi Biyo': {x:-46,z:18},
@@ -7,26 +6,28 @@ export const places = {
   'Mountain gate':spawn,
   'Terraces':terraceView,
   'Chiya Pasal':teaHouse,
-  'Cycle rental':rentalStand,
   'Bus stop': {x:roadCenter+4.6,z:stopZ-3.6},
   'Bishnu Baba': {x:-11.38,z:15.61},
-  // One walk-in shop for special clothes and shoes. See src/pasal.
+  // The two walk-in shops: special clothes and shoes, and bikes. See src/pasal.
   'Pahiran': {x:36,z:10},
+  'Pangra Cycles': {x:49,z:10},
   'Health centre':clinic,
 } as const;
 export type Place=keyof typeof places;
 export const placeNames=Object.keys(places) as Place[];
-export const stores:Place[]=['Pahiran'];
-/** Half the width of the Pahiran storefront. */
-export const storeHalf=6.6;
+/** Half the width of each shop's front. */
+export const storeHalf={'Pahiran':6.6,'Pangra Cycles':4.6};
+export type StoreName=keyof typeof storeHalf;
+export const stores=Object.keys(storeHalf) as StoreName[];
+export const isStore=(name:string):name is StoreName=>Object.hasOwn(storeHalf,name);
 export const gestures=['Namaste','Wave','Dance','Laugh','Sit','Clap','Group selfie'] as const;
 export type Gesture=typeof gestures[number] | 'Picnic' | 'Salute' | 'Swing' | 'Tea';
 export type Action={name:Gesture; id:number};
 export type Point={x:number;z:number};
 export function blocked(x:number,z:number,margin:number){
   const inside=(p:Point,w:number,d:number)=>Math.abs(x-p.x)<w+margin&&Math.abs(z-p.z)<d+margin;
-  return stores.some(name=>inside(places[name],storeHalf,1.6)) ||
-    inside(clinic,6,3) || inside(rentalStand,3.25,1.1) || inside(teaHouse,3,1.15) ||
+  return stores.some(name=>inside(places[name],storeHalf[name],1.6)) ||
+    inside(clinic,6,3) || inside(teaHouse,3,1.15) ||
     inside(places['Bus stop'],2.2,.65);
 }
 export function arrival(place:Place){
@@ -36,9 +37,10 @@ export function arrival(place:Place){
   if(place==='Guchha')return {x:p.x-2.9,z:p.z+2.95,angle:-.66};
   if(place==='Chungi')return {x:p.x-1,z:p.z+4.7,angle:-.17};
   if(place==='Terraces')return {...terraceView,angle:1.2};
-  if(stores.includes(place))return {x:p.x,z:p.z-4.6,angle:Math.PI};
+  // The bike shop's other side has a house close behind the camera.
+  if(place==='Pangra Cycles')return {x:p.x,z:p.z+4.6,angle:0};
+  if(isStore(place))return {x:p.x,z:p.z-4.6,angle:Math.PI};
   if(place==='Bus stop')return {x:p.x-3.5,z:p.z+.45,angle:Math.PI+.6};
-  if(place==='Cycle rental')return {x:p.x,z:p.z-2.9,angle:Math.PI-.47};
   if(place==='Bishnu Baba')return {x:p.x+.8,z:p.z+3.4,angle:0};
   if(place==='Health centre')return {x:p.x,z:p.z-5.1,angle:Math.PI};
   return {x:p.x,z:p.z+3.6,angle:0};

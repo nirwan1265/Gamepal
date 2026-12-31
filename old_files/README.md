@@ -12,3 +12,4 @@ Copies of code from before it was split up, kept for reference. The game does no
 - `kathmandu/renderDash.ts.txt`: Kathmandu Dash drawing with the first, flat slide.
 - `rosie/mesh.ts.txt`: Rosie's meshes with its own exit door, before that door moved to `src/world/exitDoor.ts` for every building.
 - `lounge/indoor.ts.txt`: indoor walking from when a bicycle was only a faster walk, before `src/vehicles/`.
+- `lounge/rentals.ts.txt`, `lounge/RentalPanel.tsx.txt`, `lounge/cycles.ts.txt`: the five rental bikes, their panel and the rental stand in Chautari, before Pangra Cycles and `src/vehicles/garage.ts`.

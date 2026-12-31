@@ -529,6 +529,7 @@ export const gamepalStore: Store = {
   bounds,
   spawn,
   keeper: receptionist,
+  keeperName: 'STYLIST · GAMEPAL CLOTHING',
   displays,
   nearest,
   clear,

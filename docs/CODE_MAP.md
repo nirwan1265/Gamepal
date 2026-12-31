@@ -18,7 +18,8 @@ Find the file for a change here, then open only that file. For anything not list
 | Taxi stops and fare | `src/phone/taxi.ts` |
 | Phone camera and gallery | `src/phone/photos.ts`, `src/phone/PhotoMode.tsx` |
 | How bikes ride, and cars later (`src/vehicles/`) | feel and top numbers `src/vehicles/specs.ts`, physics `src/vehicles/drive.ts`, drawing `src/vehicles/drawRide.ts` ([guide](WORLDS.md#vehicles-riding-and-driving)) |
-| Bike rental prices and top speeds | `src/lounge/rentals.ts`, meshes in `src/lounge/cycles.ts` |
+| Bikes to rent or buy: names, prices, rental rules | `src/vehicles/garage.ts`, the button's panel `src/vehicles/GaragePanel.tsx` ([shop](PAHIRAN.md#pangra-cycles)) |
+| What bikes look like | one file each in `src/vehicles/models/`, built with `src/vehicles/models/parts.ts`; light traffic bikes in `src/lounge/cycles.ts` |
 | Coins, cash, owned items | `src/arcade/WalletProvider.tsx`, `src/arcade/shop.ts` |
 | Stars, wins, quests | `src/arcade/ProgressProvider.tsx`, `src/arcade/progress.ts` |
 
@@ -32,7 +33,7 @@ Find the file for a change here, then open only that file. For anything not list
 | Showroom (Durbar Mall) | `app/showroom.tsx` | `src/showroom/gallery.ts` | `src/showroom/renderer.ts` |
 | Rosie | `app/rosie.tsx` | `src/rosie/room.ts` | `src/rosie/renderer.ts` |
 | Nepville | `app/nepville.tsx` | `src/nepville/FarmStage.tsx`, crops and prices in `src/nepville/farm.ts` | `src/nepville/renderer.ts` |
-| Pahiran, Gamepal Clothing, Jewellery | `src/pasal/StoreScreen.tsx` | rooms in `src/pasal/room.ts`, `src/pasal/gamepal.ts`, `src/pasal/jewellery.ts` | `src/pasal/renderer.ts` |
+| Pahiran, Gamepal Clothing, Jewellery, Pangra Cycles | `src/pasal/StoreScreen.tsx`, goods in `src/pasal/useClothes.tsx` and `src/pasal/useBikes.tsx` | rooms in `src/pasal/room.ts`, `src/pasal/gamepal.ts`, `src/pasal/jewellery.ts`, `src/pasal/pangra.ts` | `src/pasal/renderer.ts` |
 
 Indoor walking, camera and zoom: `src/lounge/IndoorControls.tsx` and `src/lounge/indoor.ts`. Casino game rules: `src/casino/round.ts`; tables: `src/casino/Salon.tsx`; slots: `src/casino/SlotMachine.tsx`. Chautari mini-games: `src/lounge/challenges.ts`, `src/lounge/gallop.ts`, `src/lounge/derby.ts`, `src/lounge/fishing.ts`.
 

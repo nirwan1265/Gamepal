@@ -1,4 +1,5 @@
 import { currencyOf, item, itemNames, type ItemName } from '../pasal/catalog';
+import { readGarage, type Rental, type Vehicle } from '../vehicles/garage';
 import { validFarm, type Farm } from '../nepville/farm';
 import { addFish, type CatchBook, earnings, fishing, remaining, rodMove, type Cast, type RodAction } from '../lounge/fishing';
 import { kits, shots, type Shot } from '../games/football/shots';
@@ -41,8 +42,11 @@ export type Wallet = {
   casinoChips?: number;
   cashCredit?: number;
   coinCredit?: number;
-  spareRental?: import('../lounge/rentals').Rental;
-  rental?: import('../lounge/rentals').Rental;
+  /** Bikes: up to two rentals, the ones you bought, and the one you ride. See vehicles/garage.ts. */
+  rental?: Rental;
+  spareRental?: Rental;
+  garage?: Vehicle[];
+  ride?: Vehicle;
   cast?: Cast;
   rodBook?: CatchBook;
   blessingDay?: string;
@@ -76,6 +80,7 @@ export function readWallet(raw: string | null): Wallet {
       !w.owned.includes(w.back) || !w.owned.includes(w.board)) throw Error('Invalid wallet');
   if (w.wardrobe !== undefined)
     w.wardrobe = Array.isArray(w.wardrobe) ? [...new Set(w.wardrobe.filter((n: unknown) => itemNames.includes(n as ItemName)))] : [];
+  readGarage(w);
   // Old cash remainders used ten-thousandths. New returns need millionths.
   if (w.cashCredit === undefined && Number.isSafeInteger(w.chipCredit) && w.chipCredit < 10000)
     w.cashCredit = w.chipCredit * 100;

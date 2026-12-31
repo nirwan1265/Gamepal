@@ -5,16 +5,15 @@ import { View, Text, StyleSheet, Platform, Pressable, useWindowDimensions } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSaveStore } from '@/src/account/AccountProvider';
 import { characterKey, readLook, type Look } from '@/src/character/catalog';
-import { useWallet } from '@/src/arcade/WalletProvider';
 import { useIndoor } from '@/src/lounge/IndoorControls';
 import { CameraLock } from '@/src/components/CameraLock';
 import { Stick } from '@/src/components/sports/Stick';
 import { useJoystick } from '@/src/hooks/useJoystick';
-import { currencyOf, garmentNames, item, jewelKind, jewelSlot, priceLabel, setHats, type GarmentName, type ItemName, type ShoeName } from '@/src/pasal/catalog';
-import type { Store } from '@/src/pasal/room';
+import type { Display, Store } from '@/src/pasal/room';
 import { pahiran, type Pose } from '@/src/pasal/renderer';
 
-function action(label: string, onPress: () => void, active = false, hint?: string, disabled = false) {
+/** The shop's button. */
+export function action(label: string, onPress: () => void, active = false, hint?: string, disabled = false) {
   return (
     <Pressable
       accessibilityLabel={hint ?? label}
@@ -28,15 +27,32 @@ function action(label: string, onPress: () => void, active = false, hint?: strin
     </Pressable>
   );
 }
-const coins = (n: number) => n.toLocaleString('en-US') + ' coins';
+/** What a shop's goods can do to the player and the screen. */
+export type ShopFloor = {
+  look?: Look;
+  /** Change what the avatar wears, save it and say so. */
+  wear: (next: Look, message: string) => void;
+  say: (message: string) => void;
+  leave: () => void;
+};
+/** What a shop sells: words for each display and its buttons. See useClothes and useBikes. */
+export type Wares = {
+  kicker: (d: Display) => string;
+  name: (d: Display) => string;
+  detail: (d: Display) => string;
+  /** Price, or that you have it. */
+  status: (d: Display) => string;
+  tryOn: { on: string; off: string; hint: string };
+  extra?: (d: Display) => React.ReactNode;
+  buttons: (d: Display) => React.ReactNode;
+};
 
-/** A walk-in clothes shop: Pahiran in Chautari or Gamepal Clothing on Durbar Marg. */
-export function StoreScreen({ store }: { store: Store }) {
+/** A walk-in shop: walk around, look closely, try, buy. `useWares` says what is for sale. */
+export function StoreScreen({ store, useWares }: { store: Store; useWares: (target: Display | undefined, floor: ShopFloor) => Wares }) {
   const { clear, displays, keeper, nearest, spawn } = store;
   const router = useRouter(),
     focused = useIsFocused(),
     saves = useSaveStore(),
-    account = useWallet(),
     [left] = useJoystick();
   const [gl, setGL] = useState<GL>(),
     [ready, setReady] = useState(false),
@@ -47,7 +63,7 @@ export function StoreScreen({ store }: { store: Store }) {
     [trying, setTrying] = useState(false),
     [notice, setNotice] = useState('');
   const [look, setLook] = useState<Look>();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const compact = width < 740;
   const pos = useRef<Pose>({ ...spawn, angle: 0, tilt: 0.2, stride: 0, focus: -1, trying: false, zoom: 1 });
   const leave = useCallback(() => {
@@ -74,7 +90,7 @@ export function StoreScreen({ store }: { store: Store }) {
   function inspect(i: number) {
     const p = pos.current;
     if (p.focus < 0) view.current = { angle: p.angle, tilt: p.tilt };
-    Object.assign(p, i >= 0 ? { angle: displays[i].kind === 'jewel' ? 0.25 : 0.35, tilt: displays[i].kind === 'shoe' ? 0.35 : displays[i].kind === 'jewel' ? 0.14 : 0.08 } : view.current, {
+    Object.assign(p, i >= 0 ? { angle: displays[i].kind === 'jewel' ? 0.25 : 0.35, tilt: displays[i].kind === 'shoe' ? 0.35 : displays[i].kind === 'bike' ? 0.16 : displays[i].kind === 'jewel' ? 0.14 : 0.08 } : view.current, {
       focus: i,
       zoom: 1,
       trying: false,
@@ -98,31 +114,11 @@ export function StoreScreen({ store }: { store: Store }) {
       setNotice('Could not save your look.');
     }
   }
-  function wearItem(name: ItemName) {
-    if (!look) return;
-    if ((garmentNames as string[]).includes(name)) wear({ ...look, special: name as GarmentName, ...(setHats[name as GarmentName] as Partial<Look> | undefined) }, 'Wearing ' + name);
-    else if (jewelKind(name)) wear({ ...look, [jewelSlot[jewelKind(name)!]]: name } as Look, 'Wearing ' + name);
-    else wear({ ...look, shoes: name as ShoeName }, 'Wearing ' + name);
-  }
-  function takeOff(name: ItemName) {
-    if (!look) return;
-    if (look.special === name) wear({ ...look, special: 'None' }, 'Back to your studio outfit');
-    else if (look.shoes === name) wear({ ...look, shoes: 'Default' }, 'Back to your studio shoes');
-    else if (jewelKind(name)) wear({ ...look, [jewelSlot[jewelKind(name)!]]: 'None' } as Look, 'Took off ' + name);
-  }
-  async function buy(name: ItemName) {
-    const price = item(name).price;
-    const purse = currencyOf(name);
-    if (account.wallet[purse] < price) {
-      const short = price - account.wallet[purse];
-      setNotice('You need ' + (purse === 'cash' ? short.toLocaleString('en-US') + ' more cash.' : coins(short) + ' more.'));
-      return;
-    }
-    if (await account.buy(name)) {
-      setNotice('Dhanyabad! ' + name + ' is yours.');
-      wearItem(name);
-    } else setNotice('Could not complete the purchase.');
-  }
+  // On a phone held sideways the card covers half the picture.
+  const narrow = width < 560;
+  const short = height < 500 && width > height;
+  pos.current.aside = short ? 1.15 : 0;
+  const wares = useWares(displays[focus], { look, wear, say: setNotice, leave });
   useEffect(() => {
     if (!gl || !focused) return;
     let live = true,
@@ -171,8 +167,9 @@ export function StoreScreen({ store }: { store: Store }) {
         indoor.capture.current ||
         p.emote ||
         previous.emote ||
+        (p.trying && displays[p.focus]?.kind === 'bike') || // wheels turning
         ms - lastDraw > 500 ||
-        (['x', 'z', 'stride', 'angle', 'tilt', 'focus', 'zoom', 'trying', 'bike', 'distanceScale'] as const).some((k) => p[k] !== previous![k])
+        (['x', 'z', 'stride', 'angle', 'tilt', 'focus', 'zoom', 'trying', 'aside', 'bike', 'distanceScale'] as const).some((k) => p[k] !== previous![k])
       ) {
         sc.render(p, wearing.current!);
         indoor.captureFrame(gl!);
@@ -218,15 +215,10 @@ export function StoreScreen({ store }: { store: Store }) {
   }, [gl, focused, saves, move]);
 
   const target = displays[focus];
-  const info = target && item(target.name);
-  const owned = (name: ItemName) => (account.wallet.wardrobe ?? []).includes(name);
-  const worn = (name: ItemName) =>
-    look?.special === name || look?.shoes === name || look?.jewel === name || look?.earJewel === name || look?.wristJewel === name;
-  const status = (name: ItemName) => (worn(name) ? 'WEARING' : owned(name) ? 'OWNED' : priceLabel(name).toUpperCase());
   const title = (
-    <View style={[s.card, { flexShrink: 1 }]} pointerEvents="none">
-      <Text style={s.gold}>{info ? (target.kind === 'jewel' ? (jewelKind(target.name) ?? '').toUpperCase() + ' · GAMEPAL JEWELLERY' : (target.kind === 'shoe' ? 'SHOES · ' : 'SPECIAL SET · ') + info.who.toUpperCase()) : store.kicker}</Text>
-      <Text style={s.name}>{info ? info.name : store.title}</Text>
+    <View style={[s.card, { flexShrink: narrow ? 0 : 1 }]} pointerEvents="none">
+      <Text style={s.gold}>{target ? wares.kicker(target) : store.kicker}</Text>
+      <Text style={s.name}>{target ? wares.name(target) : store.title}</Text>
     </View>
   );
   return (
@@ -253,14 +245,14 @@ export function StoreScreen({ store }: { store: Store }) {
       <SafeAreaView style={s.content} pointerEvents="box-none">
         <View style={{ width: '100%', gap: 7 }} pointerEvents="box-none">
           {!target && indoor.top(!compact && title, width - 24)}
-          <View style={[s.row, !compact && !target && { justifyContent: 'flex-end' }]} pointerEvents="box-none">
+          <View style={[s.row, narrow && { flexWrap: 'wrap' }, !compact && !target && { justifyContent: 'flex-end' }]} pointerEvents="box-none">
             {(target || compact) && title}
             <View style={s.controls}>
               {target ? (
                 <>
                   {action('−', () => (pos.current.zoom = Math.max(0.68, pos.current.zoom - 0.14)), false, 'Zoom out')}
                   {action('+', () => (pos.current.zoom = Math.min(2, pos.current.zoom + 0.14)), false, 'Zoom in')}
-                  {action(trying ? 'Display' : 'Try on', () => tryOn(!trying), trying, trying ? 'Show the display' : 'Try it on your avatar')}
+                  {action(trying ? wares.tryOn.off : wares.tryOn.on, () => tryOn(!trying), trying, trying ? 'Show the display' : wares.tryOn.hint)}
                   {action('Walk', () => inspect(-1), true)}
                 </>
               ) : (
@@ -276,18 +268,13 @@ export function StoreScreen({ store }: { store: Store }) {
             {notice}
           </Text>
         )}
-        {target && info ? (
+        {target ? (
           <View style={[s.row, { alignItems: 'flex-end' }]}>
-            <View style={[s.card, { flexShrink: 1, maxWidth: 420 }]}>
-              <Text style={s.gold}>{status(target.name)}</Text>
-              <Text style={s.text}>{info.detail}</Text>
-              <View style={[s.controls, { marginTop: 6, flexWrap: 'wrap' }]}>
-                {!owned(target.name)
-                  ? action('Buy · ' + priceLabel(target.name), () => buy(target.name), true, undefined, !account.ready || account.busy)
-                  : worn(target.name)
-                    ? action('Take off', () => takeOff(target.name))
-                    : action('Wear', () => wearItem(target.name), true)}
-              </View>
+            <View style={[s.card, { flexShrink: 1, maxWidth: short ? 390 : 420 }]}>
+              <Text style={s.gold}>{wares.status(target)}</Text>
+              <Text style={s.text}>{wares.detail(target)}</Text>
+              {wares.extra?.(target)}
+              <View style={[s.controls, { marginTop: 6, flexWrap: 'wrap' }]}>{wares.buttons(target)}</View>
             </View>
             <View style={s.controls}>
               {action('‹', () => inspect((focus + displays.length - 1) % displays.length), false, 'Previous item')}
@@ -302,7 +289,7 @@ export function StoreScreen({ store }: { store: Store }) {
             <View style={{ gap: 6, flexShrink: 1 }}>
               {greeting ? (
                 <View style={s.card}>
-                  <Text style={s.gold}>{store.key === 'pahiran' ? 'DIDI · PAHIRAN' : 'STYLIST · GAMEPAL CLOTHING'}</Text>
+                  <Text style={s.gold}>{store.keeperName}</Text>
                   <Text style={s.text}>{store.greeting}</Text>
                   {action('Show me the collection', () => inspect(0), true)}
                 </View>
@@ -310,8 +297,8 @@ export function StoreScreen({ store }: { store: Store }) {
                 action('Exit to ' + store.exit.to, leave, true)
               ) : near >= 0 ? (
                 <View style={s.card}>
-                  <Text style={s.gold}>{status(displays[near].name)}</Text>
-                  {action('Look at ' + displays[near].name, () => inspect(near), true)}
+                  <Text style={s.gold}>{wares.status(displays[near])}</Text>
+                  {action('Look at ' + wares.name(displays[near]), () => inspect(near), true)}
                 </View>
               ) : (
                 <Text pointerEvents="none" style={[s.card, s.text]}>

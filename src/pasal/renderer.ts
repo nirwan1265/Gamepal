@@ -9,8 +9,11 @@ import { shoePair } from '../character/special';
 import { jewelDisplay } from '../character/jewels';
 import { tableCast } from '../character/tableCast';
 import { item, jewelKind, jewelSlot, setHats, type GarmentName, type JewelName, type ShoeName } from './catalog';
+import { bikeModel } from '../vehicles/models';
+import { rideDrawer } from '../vehicles/drawRide';
 import { cameraWall, exitDoor } from '../world/exitDoor';
-import type { Store } from './room';
+import type { Vehicle } from '../vehicles/garage';
+import type { Clothing, Store } from './room';
 
 const fragment = `
 precision highp float;
@@ -30,7 +33,21 @@ void main(){
     gl_FragColor=vec4(vec3(.24,.17,.12)+glow*vec3(.42,.31,.2),1.);
     return;
   }
-  if(mode<.5&&style>.5){
+  bool parquet=abs(style-1.)<.5;
+  if(mode<.5&&style>1.5){
+    // Polished workshop floor: large pale slabs, soft pools of light, a few scuffs.
+    vec2 slab=abs(fract(p/2.2)-.5);
+    float tone=fract(sin(dot(floor(p/2.2),vec2(12.98,78.2)))*43758.5);
+    float scuff=.5+.5*sin(p.x*7.+3.*sin(p.y*5.))*sin(p.y*9.+2.*sin(p.x*4.));
+    c=mix(vec3(.50,.52,.53),vec3(.57,.585,.59),tone)-.025*scuff;
+    c*=1.-.28*smoothstep(.488,.497,max(slab.x,slab.y));
+    vec2 left=(p-vec2(-4.1,-3.6))*vec2(.6,.8),lower=(p-vec2(-4.1,-7.6))*vec2(.6,.8),right=(p-vec2(3.7,-5.8))*.6;
+    c*=.84+.34*(exp(-dot(left,left))+exp(-dot(lower,lower))+exp(-dot(right,right)));
+    if(walker.y<.5)c*=.5+.5*smoothstep(.1,.5,length(p-walker.xz));
+    gl_FragColor=vec4(c*(1.-.3*smoothstep(10.,24.,d)),1.);
+    return;
+  }
+  if(mode<.5&&parquet){
     // Dark herringbone parquet under warm chandelier pools.
     vec2 q=p*2.2;
     float row=floor(q.y),k=mod(row,2.);
@@ -63,11 +80,11 @@ void main(){
   if(dot(n,v)<0.)n=-n;
   if(world.y>3.55&&col.b>.735&&abs(col.r-col.b)<.02){gl_FragColor=vec4(1.,.98,.92,1.);return;}
   // Chandelier bulbs and crystals glow.
-  if(style>.5&&world.y>2.7&&col.r>.8&&col.g>.7&&col.b>.5&&mode<1.5){gl_FragColor=vec4(1.,.93,.72,1.);return;}
+  if(parquet&&world.y>2.7&&col.r>.8&&col.g>.7&&col.b>.5&&mode<1.5){gl_FragColor=vec4(1.,.93,.72,1.);return;}
   if(mode<1.5){
     // Warm interior bounce from the pine, or candle-warm light in the boutique.
-    c*=style>.5?1.08+.1*smoothstep(0.,4.,world.y):1.06+.12*smoothstep(0.,3.5,world.y);
-    c+=(style>.5?vec3(.07,.035,.0):vec3(.05,.03,.01))*max(0.,n.y);
+    c*=parquet?1.08+.1*smoothstep(0.,4.,world.y):1.06+.12*smoothstep(0.,3.5,world.y);
+    c+=(parquet?vec3(.07,.035,.0):vec3(.05,.03,.01))*max(0.,n.y);
   }else{
     float key=max(dot(n,normalize(vec3(.35,.82,.45))),0.);
     float rim=pow(1.-max(dot(n,v),0.),3.);
@@ -85,7 +102,8 @@ void main(){
   gl_FragColor=vec4(c*(1.-.3*smoothstep(10.,24.,d)),1.);
 }`;
 
-export type Pose = IndoorPose & { focus: number; trying: boolean; zoom: number };
+/** `aside` moves a close-up to the right, in metres, clear of the card on short screens. */
+export type Pose = IndoorPose & { focus: number; trying: boolean; zoom: number; aside?: number };
 type Part = { buffer: ReturnType<GL['createBuffer']>; elements?: ReturnType<GL['createBuffer']>; count: number };
 
 /** The mannequin look for a garment: a smooth white figure in the set. */
@@ -174,7 +192,10 @@ export function pahiran(gl: GL, look: Look, store: Store) {
   const floor = upload(floorMesh.vertices());
   const surround = villageMesh();
   surround.box(0, -0.05, 0, 30, 0.05, 30, '#3a2c22');
-  surround.box(0, 0, -8, 30, 14, 0.2, '#2a2018');
+  for (const s of [-1, 1]) {
+    surround.box(0, 0, s * 12, 30, 45, 0.2, '#2a2018');
+    surround.box(s * 12, 0, 0, 0.2, 45, 30, '#2a2018');
+  }
   const studio = upload(surround.vertices());
   const disc = villageMesh();
   for (let i = 0; i < 40; i++) {
@@ -184,7 +205,7 @@ export function pahiran(gl: GL, look: Look, store: Store) {
     disc.tri([0, 0.04, 0], [r * Math.sin(a), 0.04, r * Math.cos(a)], [r * Math.sin(b), 0.04, r * Math.cos(b)], '#b07b45');
   }
   const plinth = upload(disc.vertices());
-  const shopkeeper = athlete(gl, { ...tableCast[2].look, hat: 'Dhaka Topi', outfit: 'Daura', fabric: '#2a4d6e', trim: '#efe3c6', height: 168 }, true, undefined, undefined, false, 'idle');
+  const shopkeeper = athlete(gl, { ...tableCast[2].look, hat: 'Dhaka Topi', outfit: 'Daura', fabric: '#2a4d6e', trim: '#efe3c6', height: 168, ...store.keeperLook }, true, undefined, undefined, false, 'idle');
   let player = athlete(gl, look, true);
   parts.push(shopkeeper, player);
   // Mannequins, shoes and try-on avatars are built when first seen.
@@ -193,7 +214,7 @@ export function pahiran(gl: GL, look: Look, store: Store) {
     fittings = new Map<string, Part>();
   function figure(i: number) {
     if (!figures.has(i)) {
-      const d = displays[i];
+      const d = displays[i] as Clothing;
       const who = item(d.name).who === 'Men' ? 'Male' : 'Female';
       const part = athlete(gl, mannequin(d.name as GarmentName, who, look), false);
       parts.push(part);
@@ -212,7 +233,7 @@ export function pahiran(gl: GL, look: Look, store: Store) {
     return pairs.get(i)!;
   }
   function fitting(i: number, base: Look) {
-    const d = displays[i];
+    const d = displays[i] as Clothing;
     const worn: Look =
       d.kind === 'garment'
         ? { ...base, special: d.name as GarmentName, ...(setHats[d.name as GarmentName] as Partial<Look> | undefined) }
@@ -227,6 +248,13 @@ export function pahiran(gl: GL, look: Look, store: Store) {
     }
     return fittings.get(key)!;
   }
+  const bikes = new Map<number, Part>();
+  function bike(i: number) {
+    if (!bikes.has(i)) bikes.set(i, upload(bikeModel(displays[i].name as Vehicle)));
+    return bikes.get(i)!;
+  }
+  // Sitting on a bike in a close-up, with the wheels turning on the spot.
+  const sit = rideDrawer<Part>(gl, u, upload, (part, x, y, z, size, yaw) => draw(part, x, z, yaw, size, 0, y));
   const rider = indoorRider<Part>(gl, u, upload, (part, x, y, z, size, yaw, stride) => draw(part, x, z, yaw, size, stride, y));
   function draw(part: Part, x = 0, z = 0, yaw = 0, size = 1, stride = 0, y = 0) {
     gl.bindBuffer(gl.ARRAY_BUFFER, part.buffer);
@@ -247,13 +275,14 @@ export function pahiran(gl: GL, look: Look, store: Store) {
       cos = Math.cos(p.angle);
     const shoeView = target?.kind === 'shoe' && !p.trying;
     const jewelView = target?.kind === 'jewel' && !p.trying;
+    const bikeView = target?.kind === 'bike';
     // Close-up framing for each kind of jewellery: [display range, display aim, try-on range, try-on aim].
     const frame = { Necklace: [0.64, 0.2, 1.45, 1.12], Earrings: [0.46, 0.2, 0.95, 1.38], Bracelet: [0.5, 0.16, 1.0, 0.72] }[
       (target?.kind === 'jewel' && jewelKind(target.name)) || 'Necklace'
     ];
     const centre = target ? { x: target.x, z: target.z } : p;
     const range = target
-      ? (shoeView ? 0.9 : jewelView ? frame[0] : target.kind === 'jewel' ? frame[2] : target.kind === 'shoe' ? 1.5 : 2.6) * Math.cos(p.tilt)
+      ? (bikeView ? (p.trying ? (p.aside ? 3.2 : 2.75) : 2.15) : shoeView ? 0.9 : jewelView ? frame[0] : target.kind === 'jewel' ? frame[2] : target.kind === 'shoe' ? 1.5 : 2.6) * Math.cos(p.tilt)
       : Math.max(0.05, Math.min(
           4 * (p.distanceScale ?? 1),
           3.6 / Math.max(0.001, Math.tan(p.tilt)),
@@ -261,7 +290,9 @@ export function pahiran(gl: GL, look: Look, store: Store) {
           cos > 0 ? (cameraWall(store.exit) - centre.z) / cos : cos < 0 ? (bounds.back + 0.4 - centre.z) / cos : Infinity,
         ));
     const lookY = target
-      ? shoeView
+      ? bikeView
+        ? p.trying ? 0.92 : 0.54
+        : shoeView
         ? target.y + 0.035
         : jewelView
           ? target.y + frame[1]
@@ -271,8 +302,9 @@ export function pahiran(gl: GL, look: Look, store: Store) {
               ? 0.32
               : 0.8
       : 1.15;
-    const cx = centre.x + sin * range,
-      cz = centre.z + cos * range,
+    const aside = bikeView ? (p.aside ?? 0) : 0;
+    const cx = centre.x + sin * range - cos * aside,
+      cz = centre.z + cos * range + sin * aside,
       cy = lookY + Math.tan(p.tilt) * range;
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.enable(gl.DEPTH_TEST);
@@ -293,8 +325,12 @@ export function pahiran(gl: GL, look: Look, store: Store) {
       gl.uniform1f(u.mode, 6);
       draw(studio, centre.x, centre.z);
       gl.uniform1f(u.mode, 2);
-      draw(plinth, centre.x, centre.z, 0, jewelView ? 0.42 : 1, 0, shoeView ? target.y - 0.065 : jewelView ? target.y - 0.04 : 0);
-      if (p.trying) draw(fitting(p.focus, wearing), centre.x, centre.z, 0, 0.37);
+      draw(plinth, centre.x, centre.z, 0, jewelView ? 0.42 : bikeView ? 1.4 : 1, 0, shoeView ? target.y - 0.065 : jewelView ? target.y - 0.04 : 0);
+      if (target.kind === 'bike') {
+        const turn = Date.now() % 600000 / 1000;
+        if (p.trying) sit({ ...centre, yaw: Math.PI / 2, bike: target.name, travel: turn * 2.4 }, 0.055, player, 0.36, turn);
+        else draw(bike(p.focus), centre.x, centre.z, Math.PI / 2, 1, 0, 0.055);
+      } else if (p.trying) draw(fitting(p.focus, wearing), centre.x, centre.z, 0, 0.37);
       else if (target.kind === 'garment') draw(figure(p.focus), centre.x, centre.z, 0, 0.37);
       else if (target.kind === 'jewel') draw(bust(p.focus), centre.x, centre.z, 0, displaySize(target.name), 0, target.y - 2.3 * displaySize(target.name));
       else draw(pair(p.focus), centre.x, centre.z, 0.5, 0.42, 0, target.y - 0.02);
@@ -310,7 +346,8 @@ export function pahiran(gl: GL, look: Look, store: Store) {
     displays.forEach((d, i) => {
       const ahead = (cx - d.x) * sin + (cz - d.z) * cos;
       if (ahead < -2.5) return;
-      if (d.kind === 'garment') draw(figure(i), d.x, d.z, d.yaw, 0.37, 0, d.y);
+      if (d.kind === 'bike') draw(bike(i), d.x, d.z, d.yaw, 1, 0, d.y);
+      else if (d.kind === 'garment') draw(figure(i), d.x, d.z, d.yaw, 0.37, 0, d.y);
       else if (d.kind === 'jewel') draw(bust(i), d.x, d.z, d.yaw, displaySize(d.name), 0, d.y - 2.3 * displaySize(d.name));
       else draw(pair(i), d.x, d.z, d.yaw, 0.42, 0, d.y);
     });

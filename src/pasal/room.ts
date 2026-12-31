@@ -3,6 +3,8 @@
 // wooden counter, black and pine slats, square ceiling panels and a grey wood
 // floor. Women's sets stand on the left, men's on the right, shoes on the table.
 import { villageMesh, type V } from '../lounge/mesh';
+import type { Look } from '../character/catalog';
+import type { Vehicle } from '../vehicles/garage';
 import { gap, type Exit } from '../world/exitDoor';
 import { garments, footwear, type GarmentName, type ItemName, type ShoeName } from './catalog';
 
@@ -14,18 +16,23 @@ export const keeper = { x: 0.7, z: -13.15, yaw: 0 };
 export const rail = { x: 3.7, z: 0.95, w: 3.6 };
 export const spawn = { x: 0, z: -1.4, yaw: Math.PI };
 
-/** A shop: its room, layout and displays. Pahiran and Gamepal Clothing share the screen and renderer. */
-export type Display = { kind: 'garment' | 'shoe' | 'jewel'; name: ItemName; x: number; z: number; yaw: number; y: number };
+/** A shop: its room, layout and displays. All of them share one screen and one renderer. */
+type Spot = { x: number; z: number; yaw: number; y: number };
+export type Clothing = Spot & { kind: 'garment' | 'shoe' | 'jewel'; name: ItemName };
+export type Display = Clothing | (Spot & { kind: 'bike'; name: Vehicle });
 export type Store = {
-  key: 'pahiran' | 'gamepal' | 'jewellery';
+  key: 'pahiran' | 'gamepal' | 'jewellery' | 'pangra';
   title: string;
   kicker: string;
   exit: Exit;
-  /** 0 pine and grey planks, 1 dark parquet under chandeliers. */
+  /** 0 pine and grey planks, 1 dark parquet under chandeliers, 2 a workshop's polished floor. */
   style: number;
   bounds: typeof bounds;
   spawn: typeof spawn;
   keeper: typeof keeper;
+  /** Who stands behind the counter, and what they wear when it is not the usual daura. */
+  keeperName: string;
+  keeperLook?: Partial<Look>;
   displays: Display[];
   nearest: (x: number, z: number) => number;
   clear: (x: number, z: number) => boolean;
@@ -105,6 +112,10 @@ const glyphs: Record<string, string> = {
   M: '10001110111010110101100011000110001',
   E: '11111100001000011110100001000011111',
   L: '10000100001000010000100001000011111',
+  D: '11110100011000110001100011000111110',
+  C: '01111100001000010000100001000001111',
+  W: '10001100011000110101101011101110001',
+  Y: '10001100010101000100001000010000100',
 };
 export function letters(m: ReturnType<typeof villageMesh>, text: string, x: number, y: number, z: number, cell: number, color: string, axis: 'x' | 'z' = 'x') {
   const width = text.length * 6 * cell - cell;
@@ -310,6 +321,7 @@ export const pahiranStore: Store = {
   bounds,
   spawn,
   keeper,
+  keeperName: 'DIDI · PAHIRAN',
   displays,
   nearest,
   clear,

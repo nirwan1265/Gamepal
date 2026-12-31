@@ -3,7 +3,7 @@ import { runnerAt, type Race } from './gallop';
 import { StreetContact } from '../games/streetContact';
 import { medicAt, staff } from './healthCentre';
 import { elevation } from './highlands';
-import { vehicles,type Vehicle } from './rentals';
+import { vehicles,type Vehicle } from '../vehicles/garage';
 import { aim, chase, controls, drive, parked, settle, speedOf } from '../vehicles/drive';
 import { DriftButton, pedals } from '../vehicles/DriftButton';
 import { specs } from '../vehicles/specs';
@@ -13,7 +13,7 @@ import {gate, landing, spawn, gradeFactor} from './foothills';
 import { biyoView, challenges, isChallenge, type Round } from './challenges';
 import { laneActors } from './playLane';
 import { useGameFeedback } from '../components/GameFeedback';
-import { arrival, driveBus, initialTraffic, busAt, nearby, patrol, places, placeNames, stores, storeHalf, weather, type Action, type Gesture, type Place } from './life';
+import { arrival, driveBus, initialTraffic, busAt, nearby, patrol, places, placeNames, stores, storeHalf, isStore, weather, type Action, type Gesture, type Place } from './life';
 import { residents } from './ambient';
 import { station, stationView } from './station';
 import { art } from '@/src/arcade/art';
@@ -45,7 +45,7 @@ function ActivityBadge({game,door=false}:{game:boolean;door?:boolean}) {
 
 const playable = (name:string) => isChallenge(name) || name==='Horse race' || name==='Fishing pier';
 
-export type Visit={house:VillageHouse}|{place:Place;reverse?:boolean}|'station';
+export type Visit={house:VillageHouse}|{place:Place;reverse?:boolean;/** Face this much to one side, in radians. */turn?:number}|'station';
 type Props={sampleSpeed:(meters:number,dt:number)=>void;holdBus:boolean;onBusDoors:(open:boolean)=>void;race?:Race;horse:boolean;bike?:Vehicle;round?:Round;left:boolean;speech?:{who:string;text:string};teaGuests:string[];action?:Action;onPhoto:(uri:string)=>void;onGame:(g:Game|undefined)=>void;onNear:(p:Place|undefined)=>void;onPlace:(p:Place)=>void;active:boolean;onEnter:(game:Game)=>void;guests:string[];members:string[];host?:string;partyLabel:string;visit?:Visit;paused:boolean;onDoor:(g:Game)=>void;onPerson:(name:string)=>void};
 type Label={key:string;text:string;x:number;y:number;door?:Game;person?:string;gold?:boolean;scale?:number;compact?:boolean};
 const homes=[[-17,9],[-7,15],[-17,20],[27,6],[36,14],[31,18]];
@@ -92,7 +92,8 @@ export function ValleyStage(props:Props){
     const house=props.visit!=='station' && 'house' in props.visit?props.visit.house:null;
     const point=props.visit!=='station' && 'place' in props.visit?arrival(props.visit.place):stationView;
     const turn=props.visit!=='station' && 'reverse' in props.visit && props.visit.reverse;
-    const {x,z,angle}=turn?{...player.current,angle:camera.current.angle+Math.PI}:house?houseView(house):point;
+    const aside=props.visit!=='station' && 'turn' in props.visit && props.visit.turn || 0;
+    const {x,z,angle}=turn?{...player.current,angle:camera.current.angle+Math.PI}:house?houseView(house):{...point,angle:point.angle+aside};
     player.current = { ...(turn?{x,z}:freeSpot({x,z},Array.from(npcs.values()))), yaw: Math.PI+angle };
     camera.current = { x:x+7.8*Math.sin(angle), y:floorHeight(x,z)+4.2, z:z+7.8*Math.cos(angle), angle, tilt:pitch };
     destination.current = null;
@@ -293,10 +294,10 @@ export function ValleyStage(props:Props){
       else if(lock.enabled.current && !lock.dragging.current && !gesture && !c.paused) follow(cam,p.yaw,dt);
       const sx=Math.sin(cam.angle), sz=Math.cos(cam.angle);
       const vista=clamp((gate.foot+5-p.z)/8,0,1)*clamp((sz-.3)/.58,0,1);
-      let reach=(7.8+2.7*vista)*zoom.current*(bike?1+.14*Math.min(1.2,speedOf(wheels)/specs[bike].top):1);
+      let reach=(7.8+2.7*vista)*zoom.current*(bike?1+.14*Math.min(1.2,speedOf(wheels)/specs[bike].top)+.16*wheels.rush:1);
       for(let d=.65;d<=reach;d+=.35){
         const x=p.x+sx*d,z=p.z+sz*d;
-        const underAwning=stores.some(name=>Math.abs(x-places[name].x)<storeHalf+.25 && Math.abs(z-places[name].z)<2.8);
+        const underAwning=stores.some(name=>Math.abs(x-places[name].x)<storeHalf[name]+.25 && Math.abs(z-places[name].z)<2.8);
         if(underAwning || onBuilding(x,z,.12) || (d>3.8 && Math.hypot(p.x+sx*d-tree.x,p.z+sz*d-tree.z)<4.8)){reach=Math.max(.8,d-.4);break;}
       }
       cam.x+=(p.x+reach*sx-cam.x)*blend;cam.z+=(p.z+reach*sz-cam.z)*blend;
@@ -419,13 +420,13 @@ export function ValleyStage(props:Props){
           if(name==='Mountain gate'||name==='Terraces')continue;
           if(isChallenge(name) && p.z<4.5)continue;
           const target=places[name];
-          const store=stores.includes(name);
+          const store=isStore(name);
 
           if(Math.hypot(target.x-p.x,target.z-p.z)>(store?16:12))continue;
-          add({key:name,text:name},{...target,z:target.z+(store?Math.sign(cam.z-target.z)*1.74:0)},floorHeight(target.x,target.z)+(store?3.42:name==='Cycle rental'?4.22:name==='Bishnu Baba'?1.61:3.12));
+          add({key:name,text:name},{...target,z:target.z+(store?Math.sign(cam.z-target.z)*1.74:0)},floorHeight(target.x,target.z)+(store?3.42:name==='Bishnu Baba'?1.61:3.12));
         }
         // Keep adjacent signs and their tap targets distinct on small screens.
-        const signs=tags.filter(tag=>stores.includes(tag.key as Place));
+        const signs=tags.filter(tag=>isStore(tag.key));
         for(const sign of signs){
           sign.compact=signs.some(other=>other!==sign && Math.abs(other.x-sign.x)<116);
         }
@@ -485,7 +486,7 @@ export function ValleyStage(props:Props){
             <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.boardName,{fontSize:11}]}>{tag.text}</Text>
           </View></>:
           // Places get the same board as game houses, so VISIT reads as clearly as PLAY.
-          <View style={[styles.board,stores.includes(tag.key as Place)&&{backgroundColor:dusk.ink}]}>
+          <View style={[styles.board,isStore(tag.key)&&{backgroundColor:dusk.ink}]}>
             <ActivityBadge game={playable(tag.key)} door/>
             <Text style={styles.placeMark}>{playable(tag.key)?'▶':'✦'}</Text>
             <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.boardName,tag.text.length>13 && {fontSize:12}]}>{tag.text}</Text>

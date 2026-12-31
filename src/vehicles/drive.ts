@@ -28,9 +28,13 @@ export const parked = () => ({
   boost: 0,
   hop: 0,
   wait: 0,
-  /** For drawing: leaning right, and nose down. */
+  /** For drawing: leaning right, nose down, how far the front wheel points left (radians), how
+   *  squashed it is after landing (0 to 1), and the feeling of speed during a boost (0 to 1). */
   lean: 0,
   pitch: 0,
+  wheel: 0,
+  squash: 0,
+  rush: 0,
   /** Seconds the player keeps looking around before the camera returns. */
   look: 0,
   x: NaN,
@@ -40,6 +44,7 @@ export type Drive = ReturnType<typeof parked>;
 
 const step = 1 / 120,
   hopTime = 0.16,
+  rider = 70,
   maxSlip = 0.62;
 /** Drift for this long to earn each boost: blue, orange, purple. */
 export const tiers = [
@@ -102,7 +107,7 @@ function tick(p: Spot, d: Drive, spec: Spec, c: Controls, h: number, ground: Gro
     d.hop = hopTime;
     d.charge = 0;
   } else if (d.drift && !c.drift) {
-    d.boost = Math.max(d.boost, tiers[tierOf(d) - 1]?.boost ?? 0);
+    d.boost = Math.max(d.boost, (tiers[tierOf(d) - 1]?.boost ?? 0) * spec.boostTime);
     d.drift = d.charge = 0;
   } else if (d.drift && fwd < slowest * 0.7) d.drift = d.charge = 0;
 
@@ -114,7 +119,7 @@ function tick(p: Spot, d: Drive, spec: Spec, c: Controls, h: number, ground: Gro
   const turn = d.drift ? d.drift * 0.85 * (1 + (inward > 0 ? 0.5 : 0.6) * inward) : d.steer * (fwd < -0.1 ? -1 : 1);
   const spin = -turn * spec.turn * bite;
   p.yaw += spin * h;
-  if (d.drift) d.charge += h * (0.75 + 0.5 * Math.max(0, inward));
+  if (d.drift) d.charge += h * spec.charge * (0.75 + 0.5 * Math.max(0, inward));
 
   // 3. Grip. Hard braking at speed uses up some of it, so the back steps out a little.
   ({ fwd, side } = split(d, p.yaw));
@@ -127,11 +132,17 @@ function tick(p: Spot, d: Drive, spec: Spec, c: Controls, h: number, ground: Gro
   join(d, p.yaw, fwd * keep, side);
 
   // 4. Move.
-  travel(p, d, h, ground);
+  travel(p, d, spec, h, ground);
 
   d.boost = Math.max(0, d.boost - h);
+  if (d.hop > 0 && d.hop <= h) d.squash = 1; // the wheels touch down after the drift hop
   d.hop = Math.max(0, d.hop - h);
   d.lean += (0.6 * Math.tanh(((-spin * fwd) / 9.8) * spec.lean * 0.6) - d.lean) * ease(9, h);
+  // The front wheel follows the steering, and points out of a drift (counter-steering).
+  const slip = fwd > 1 ? Math.atan2(side, fwd) : 0;
+  d.wheel += (clamp(d.drift ? -slip * 0.9 - d.steer * 0.12 : -d.steer * (0.42 - 0.24 * Math.min(1, pace)), -0.5, 0.5) - d.wheel) * ease(12, h);
+  d.squash = Math.max(0, d.squash - 7 * h);
+  d.rush += ((d.boost > 0 ? 1 : 0) - d.rush) * ease(d.boost > 0 ? 7 : 2.5, h);
   d.pitch += (clamp(-pull / 130, -0.1, 0.08) - d.pitch) * ease(8, h);
 }
 
@@ -147,7 +158,7 @@ function join(d: Drive, yaw: number, fwd: number, side: number) {
   d.vz = fwd * c + side * s;
 }
 
-function travel(p: Spot, d: Drive, h: number, ground: Ground) {
+function travel(p: Spot, d: Drive, spec: Spec, h: number, ground: Ground) {
   const go = (x: number, z: number) => {
     if (!ground.open(x, z)) return false;
     p.x = x;
@@ -177,9 +188,11 @@ function travel(p: Spot, d: Drive, h: number, ground: Ground) {
   const into = -(d.vx * nx + d.vz * nz);
   if (into > 0) {
     // A graze costs almost nothing; straight on costs nearly all of it, with a small bounce.
-    const keep = 1 - 0.3 * (into / speed);
-    d.vx = (d.vx + nx * into) * keep + nx * into * 0.12;
-    d.vz = (d.vz + nz * into) * keep + nz * into * 0.12;
+    // Light bikes lose more and bounce more than heavy ones.
+    const light = Math.sqrt(85 / (spec.kilos + rider));
+    const keep = 1 - 0.3 * light * (into / speed);
+    d.vx = (d.vx + nx * into) * keep + nx * into * 0.12 * light;
+    d.vz = (d.vz + nz * into) * keep + nz * into * 0.12 * light;
     if (into > 3) d.drift = d.charge = d.boost = 0;
     // Swing the front along the wall so holding the gas does not pin you to it.
     if (into < speed * 0.8 && d.vx * Math.sin(p.yaw) + d.vz * Math.cos(p.yaw) > 0)

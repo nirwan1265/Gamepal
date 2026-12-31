@@ -1,5 +1,6 @@
 import { villageMesh,type VillageMesh,type V } from './mesh';
-import { places, stores, storeHalf } from './life';
+import { places, storeHalf } from './life';
+import { pangraFront } from './pangraFront';
 import { letters } from '../pasal/room';
 
 const timber='#70412b', cream='#ffe4ae', brass='#efb444', dark='#302c33';
@@ -8,8 +9,8 @@ export function market(m:VillageMesh){
   const {box,branch,crown,tri}=m;
   // Pahiran: one pine storefront for special clothes and shoes. Women's sets fill
   // the left windows and men's the right, as inside. The door opens src/pasal.
-  for(const name of stores){
-    const {x,z}=places[name],w=storeHalf*2,accent='#1d4d3a';
+  {
+    const {x,z}=places.Pahiran,w=storeHalf.Pahiran*2,accent='#1d4d3a';
     box(x,0,z,w,3.75,3.2,'#d7aa70');
     box(x,0,z,w+.06,.42,3.24,'#8a7a68');
     for(const side of [-1,1])for(let k=0;k<14;k++)
@@ -72,6 +73,7 @@ export function market(m:VillageMesh){
     }
     for(let j=0;j<n;j++)box(x-w/2+.25+j*.5,2.65,z-2,.5,.25,1.18,j%2?cream:'#b94736');
   }
+  pangraFront(m);
   teaCounter(m);
   for(const [z,posts] of lanternRows){
     for(const x of posts){

@@ -23,7 +23,7 @@ it('keeps unlocked walking camera-relative', () => {
 
 it('rides a bicycle by the shared physics, at a careful speed and never through a wall', () => {
   const p = spawn();
-  p.bike = 'city';
+  p.bike = 'rani';
   for (let i = 0; i < 200; i++) indoorStep(p, 0, -1, 0.05, 4, (_, z) => z > -30, false, false, 0.17);
   expect(p.z).toBeGreaterThan(-30);
   expect(p.z).toBeLessThan(-28);

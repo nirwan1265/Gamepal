@@ -71,8 +71,8 @@ import { Stick } from '@/src/components/sports/Stick';
 import { useJoystick } from '@/src/hooks/useJoystick';
 import { dusk } from '@/src/lounge/Dusk';
 import { useWorld } from '@/src/world/useWorld';
-import { useRental } from '@/src/lounge/useRental';
-import { vehicles } from '@/src/lounge/rentals';
+import { vehicles } from '@/src/vehicles/garage';
+import { useGarage } from '@/src/vehicles/useGarage';
 import { chase, controls as pedalling, cruise, drive, parked, speedOf } from '@/src/vehicles/drive';
 import { DriftButton, pedals, rideHint } from '@/src/vehicles/DriftButton';
 import { specs } from '@/src/vehicles/specs';
@@ -326,15 +326,15 @@ export default function Kathmandu() {
   const [views, showViews] = useState(false);
   const [mounted, mount] = useState(false);
   const sampleSpeed = useSpeed();
-  const { rental, remaining } = useRental();
-  const bike = mounted ? rental?.model : undefined;
+  const { mine } = useGarage();
+  const bike = mounted ? mine?.model : undefined;
   const riding = useRef(bike);
   riding.current = bike;
   /** How the bike is moving; the physics are in src/vehicles/drive.ts. */
   const ride = useRef(parked());
   useEffect(() => {
-    if (!rental) mount(false);
-  }, [rental]);
+    if (!mine) mount(false);
+  }, [!mine]);
   const store = useSaveStore(),
     { walk } = useProgress();
   const [gl, setGL] = useState<GL>();
@@ -1017,7 +1017,7 @@ export default function Kathmandu() {
       const storefrontView = inMarg(p) && p.z < gateZ ? clamp((-(p.x - margX) * sin) / 3, 0, 1) : 0;
       const scale = zoom.current;
       // Hang back a little as the bike gets faster.
-      const rush = model ? 1 + 0.16 * Math.min(1.2, speedOf(d) / specs[model].top) : 1;
+      const rush = model ? 1 + 0.16 * Math.min(1.2, speedOf(d) / specs[model].top) + 0.18 * d.rush : 1;
       let range = scale * rush * (p.deck ? 4.6 : 5.9 + 4.05 * storefrontView);
       // Shorten the boom when a shrine, wall or the dome would hide the avatar.
       {
@@ -1227,7 +1227,7 @@ export default function Kathmandu() {
     stop();
     showDirectory(true);
   };
-  const toggleRide = (on: boolean, model = rental?.model) => {
+  const toggleRide = (on: boolean, model = mine?.model) => {
     const p = player.current;
     const motor = !!model && vehicles[model].motor;
     const allowed = canRide(p.z, p.x, p.deck, motor);
@@ -1242,7 +1242,7 @@ export default function Kathmandu() {
     }
     setOverview(false);
   };
-  const motorRestricted = rental && vehicles[rental.model].motor && status.footpath;
+  const motorRestricted = mine && vehicles[mine.model].motor && status.footpath;
   const world = useWorld({
     place: placeName.current,
     pause: () => {
