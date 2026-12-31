@@ -1,259 +1,415 @@
-import {useAccount} from '@/src/account/AccountProvider';
-import {accountApi} from '@/src/account/client';
-import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+// Nepville, the farm. This screen joins the 3D farm (FarmStage) to its menus (nepville/ui).
+// The rules are in nepville/farm.ts; this file only asks for moves and says what happened.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useLocalSearchParams,useRouter } from 'expo-router';
-import { useWallet } from '@/src/arcade/WalletProvider';
-import { catalog, fencePrice, fences, goods, newFarm, nextLand, recipes, type FarmAction } from '@/src/nepville/farm';
+import { useAccount } from '@/src/account/AccountProvider';
+import { accountApi } from '@/src/account/client';
 import { FishingPier } from '@/src/lounge/FishingPier';
-import {sites,requiredLevel,level,layout,bedPrice} from '@/src/nepville/land';
-import {previews} from '@/src/nepville/previews';
+import { buildings, type BuildingId } from '@/src/nepville/buildings';
+import { crops, type CropId } from '@/src/nepville/crops';
+import { countOf, level, limit, nameOf, priceOf, roomFor, wants, waterRoom, type Farm, type FarmAction, type Thing } from '@/src/nepville/farm';
 import { FarmStage } from '@/src/nepville/FarmStage';
+import { goods } from '@/src/nepville/goods';
+import { fits, land, nearestFree, tileAt, touching, type Spot } from '@/src/nepville/grid';
+import { homes, type HomeId } from '@/src/nepville/homes';
+import { neighbourFarm } from '@/src/nepville/neighbour';
+import type { Point } from '@/src/nepville/plot';
+import { AnimalHome } from '@/src/nepville/ui/AnimalHome';
+import { Chips, Dock, LevelBadge } from '@/src/nepville/ui/Hud';
+import { LevelUp } from '@/src/nepville/ui/LevelUp';
+import { Orders } from '@/src/nepville/ui/Orders';
+import { Btn, Coins, Window, s } from '@/src/nepville/ui/parts';
+import { Shop, type ShopPick, type ShopTab } from '@/src/nepville/ui/Shop';
+import { Station } from '@/src/nepville/ui/Station';
+import { Storage } from '@/src/nepville/ui/Storage';
+import { StylePicker } from '@/src/nepville/ui/StylePicker';
+import { PlaceBar, ThingBar, ThingTools } from '@/src/nepville/ui/ThingBar';
+import { useFarm } from '@/src/nepville/useFarm';
 import { useWorld } from '@/src/world/useWorld';
-import { growth, stageNames } from '@/src/nepville/plot';
-import { Sprite, timeLabel, produceSprite } from '@/src/nepville/Field';
 
-type Panel='Seeds'|'Trees'|'Animals'|'Barn'|'Bus'|'Fences'|'Mills'|'Expand';
-const hints:Record<Panel,string>={
-  Seeds:'Choose a crop for this soil patch.',
-  Trees:'Buy once. Pick the fruit and the tree grows another crop.',
-  Animals:'Buy once. Collect each product to start the next batch.',
-  Barn:'Sell your harvest for coins or process crops at the mills.',
-  Bus:'Choose your destination.', Fences:'Choose a fence for your farm.', Mills:'Process harvested crops and sell the goods from your barn.',
-  Expand:'New beds are permanent. Your planted crops stay in place.',
-};
-const wood='#552B19',paper='#FFF3D0',gold='#FFCD4C',ink='#432312';
-function Button({title,icon,action,bright=false,disabled=false,label}:{title:string;icon?:number;action:()=>void;bright?:boolean;disabled?:boolean;label?:string}){
-  return <Pressable accessibilityLabel={label??title} accessibilityRole="button" disabled={disabled} onPress={action}
-    style={({pressed})=>[s.button,bright&&s.bright,disabled&&s.disabled,pressed&&s.down]}>
-    {icon!==undefined&&<Sprite size={33} id={icon}/>}
-    <Text style={[s.buttonText,bright&&s.dark]}>{title}</Text>
-  </Pressable>;
-}
-function Coin({amount}:{amount:number}){
-  return <View style={s.row}><Sprite id={52} size={25}/><Text style={s.title}>{amount.toLocaleString()}</Text></View>;
-}
+type Panel =
+  | { is: 'shop'; tab?: ShopTab }
+  | { is: 'thing'; id: number }
+  | { is: 'style'; building: BuildingId; id?: number }
+  | { is: 'storage'; store: 'silo' | 'barn' }
+  | { is: 'orders'; id?: number }
+  | { is: 'land'; plot: number }
+  | { is: 'level'; level: number }
+  | { is: 'bus' };
+/** Something in hand: new from the shop, or an old thing being moved. */
+type Hand = { kind: string; what?: string; at: Spot; moving?: number };
+/** These are put down one after another. */
+const inRows = ['field', 'path', 'tree', 'flowers'];
 
-export default function Nepville(){
-  const router=useRouter();
-  const {wallet,ready,busy,failed,farm}=useWallet();
-  const [seed,setSeed]=useState(0);
-  const [panel,show]=useState<Panel>();
-  const [now,setNow]=useState(Date.now);
-  const [notice,setNotice]=useState('');
-  const [focus,setFocus]=useState<number>();
-  const fade=useRef(new Animated.Value(0)).current;
-  const [starter]=useState(newFarm);
-  const {guest:localGuest,friend}=useLocalSearchParams<{guest?:string;friend?:string}>();
-  const {session}=useAccount();
-  const [visit,setVisit]=useState<{name:string;farm:ReturnType<typeof newFarm>}>();
-  const [visitError,setVisitError]=useState('');
-  useEffect(()=>{
-    if(!friend)return;
-    let live=true;
-    setVisit(undefined);setVisitError('');
-    if(!session){setVisitError('Sign in to visit this farm.');return;}
-    accountApi<{name:string;farm:ReturnType<typeof newFarm>}>(session.user,{action:'visitFarm',other:friend})
-      .then(result=>{if(live)setVisit(result);}).catch(()=>{if(live)setVisitError('Friend’s farm unavailable.');});
-    return ()=>{live=false;};
-  },[session,friend]);
-  const guest=friend?(visit?.name||friend):localGuest;
-  const [guestFarm]=useState(()=>{const f=newFarm();const n=Array.from(guest??'').reduce((v,c)=>v*31+c.charCodeAt(0),0)>>>0;
-    f.beds=f.beds.map((_,i)=>({id:(n%25+i*7)%25,readyAt:0}));f.fence=n%fences.length;f.barnLevel=1+n%4;return f;});
-  const data=visit?.farm??(guest?guestFarm:wallet.farm??starter);
-  const [preview,choose]=useState<number>();
-  const [fishing,setFishing]=useState(false);
-  const locations=layout(data);
-  const available=(id:number)=>!locations.includes(id)&&requiredLevel(sites[id])<=level(data.xp);
-  function startPlacement(){const id=sites.findIndex((_,i)=>available(i));if(id<0)return tell('Next field unlocks at a higher level');open();choose(id);}
-  async function confirm(){if(preview===undefined||busy||!available(preview))return;
-    if(await act({type:'place',site:preview},'Bed placed')){
-      const next=sites.map((_,id)=>id).filter(id=>id!==preview&&available(id)).sort((a,b)=>Math.hypot(sites[a].x-sites[preview].x,sites[a].z-sites[preview].z)-Math.hypot(sites[b].x-sites[preview].x,sites[b].z-sites[preview].z))[0];
-      choose(next);
+export default function Nepville() {
+  const router = useRouter();
+  const { guest: guestName, friend } = useLocalSearchParams<{ guest?: string; friend?: string }>();
+  const mine = useFarm();
+  const { coins, move, now, ready, failed } = mine;
+  const visit = useVisit(friend, guestName);
+  const visiting = !!visit;
+  const farm = visit?.farm ?? mine.farm;
+
+  const [panel, show] = useState<Panel>();
+  const [hand, setHand] = useState<Hand>();
+  const [selected, select] = useState<number>();
+  const [seed, setSeed] = useState<CropId>();
+  const [sparkle, setSparkle] = useState<{ ids: number[]; no: number }>({ ids: [], no: 0 });
+  const [fishing, setFishing] = useState(false);
+  const centre = useRef<Point>({ x: 0, z: 0 });
+  const { notice, fade, say } = useNotice();
+  const { width, height } = useWindowDimensions();
+  const inset = useSafeAreaInsets();
+  const room = width - inset.left - inset.right - 16,
+    low = height < 480,
+    narrow = width < 500;
+  const world = useWorld({ place: 'Nepville', noCalls: visiting || !!hand || !!panel });
+  const close = () => show(undefined);
+  const lv = level(farm.xp);
+  useLevelUp(ready && !visiting ? lv : undefined, (to) => show({ is: 'level', level: to }));
+
+  // -------------------------------------------------------------------------
+  // Moves. Each says what came of it, or why it could not be done.
+  async function act(action: FarmAction, message: string, ids: number[] = []) {
+    if (visiting) return false;
+    if (!(await move(action))) {
+      say('That did not work. Try again');
+      return false;
     }
-  }
-  const count=data.stock.reduce((a,b)=>a+b,0);
-  const {width,height}=useWindowDimensions();
-  const inset=useSafeAreaInsets();
-  const w=width-inset.left-inset.right-16, h=height-inset.top-inset.bottom;
-  // Shared top bar: profile, shop, phone, settings and game list.
-  const world=useWorld({place:'Nepville',noCalls:!!panel||fishing});
-  const narrow=w<630;
-  const short=h<410;
-  const [watch,watchBed]=useState<number>();
-  const watched=watch===undefined?null:data.beds[watch];
-  useEffect(()=>{
-    const tick=setInterval(()=>setNow(Date.now()),1000);
-    return ()=>clearInterval(tick);
-  },[]);
-  function tell(message:string) {
-    setNotice(message);
-    fade.setValue(1);
-    Animated.sequence([Animated.delay(1700),Animated.timing(fade,{toValue:0,duration:360,useNativeDriver:true})]).start();
-  }
-  function open(p?:Panel,id?:number){setFocus(id);show(p);fade.setValue(0);}
-  async function act(a:FarmAction,message:string,close=false){
-    if(guest||busy||!ready)return;
-    if(!await farm(a)){tell('Could not save. Try again.');return;}
-    setNow(Date.now());
-    if(close)open();
-    tell(message);
+    if (message) say(message);
+    if (ids.length) setSparkle((was) => ({ ids, no: was.no + 1 }));
     return true;
   }
-  async function tap(area:'beds'|'yard',index:number){
-    if(guest)return;
-    const p=data[area][index];
-    watchBed(area==='beds'?index:undefined);
-    if(!p){
-      if(area==='yard')return open(index<4?'Trees':'Animals',25+index);
-      return open('Seeds',index);
+  const things = (ids: number[]) => farm.things.filter((t) => ids.includes(t.id));
+  function collect(ids: number[]) {
+    const list = things(ids).filter((t) => wants(t, Date.now()) === 'collect' || t.kind === 'well');
+    const fits = (t: Thing) => (t.kind === 'well' ? farm.water < waterRoom(farm) : roomFor(farm, t.plant || t.kind === 'tree' ? 'silo' : 'barn') > 0);
+    if (!list.some(fits)) return say(list[0]?.kind === 'well' ? 'The water tank is full' : 'The ' + (list[0]?.plant || list[0]?.kind === 'tree' ? 'silo' : 'barn') + ' is full. Sell some or make more room');
+    const one = list.length === 1 ? list[0] : undefined;
+    const name = one && (one.kind === 'well' ? 'Water' : goods[one.plant?.what ?? one.what ?? (one.animals ? homes[one.kind as HomeId].gives : one.jobs![0].what)].name);
+    void act({ type: 'collect', ids: list.map((t) => t.id) }, name ? name + ' collected' : 'Collected', list.map((t) => t.id));
+  }
+  function water(ids: number[]) {
+    if (farm.water < 1) return say('No water left. Collect some from the well');
+    void act({ type: 'water', ids }, ids.length > farm.water ? 'Watered ' + farm.water + '. The water ran out' : 'Watered', ids.slice(0, farm.water));
+  }
+  function feed(ids: number[]) {
+    void act({ type: 'feed', ids }, 'Fed. Thank you!', ids);
+  }
+  function sow(what: CropId, ids: number[]) {
+    if (coins < crops[what].cost) return say('You need ' + crops[what].cost + ' coins for ' + crops[what].name.toLowerCase());
+    void act({ type: 'sow', ids, what }, crops[what].name + ' sown. Now water it', ids);
+  }
+  function tapThing(t: Thing) {
+    if (visiting) return say(t.plant ? crops[t.plant.what].name : nameOf(t));
+    select(t.id);
+    const need = wants(t, Date.now());
+    if (need === 'collect') return collect([t.id]);
+    if (need === 'water') return water([t.id]);
+    if (need === 'sow') return seed ? sow(seed, [t.id]) : show({ is: 'shop', tab: 'crops' });
+    if (need === 'feed' && farm.stock[homes[t.kind as HomeId].eats]) return feed([t.id]);
+    if (t.kind === 'board') return show({ is: 'orders', id: t.id });
+    if (t.kind === 'silo' || t.kind === 'barn') return show({ is: 'storage', store: t.kind });
+    if (t.kind in buildings && 'styles' in buildings[t.kind as BuildingId]) return show({ is: 'style', building: t.kind as BuildingId, id: t.id });
+    if (t.animals || t.jobs) show({ is: 'thing', id: t.id });
+  }
+
+  // -------------------------------------------------------------------------
+  // The shop, and putting things down.
+  /** A free place near the middle of the view, or beside the last bed or tree if that is close by. */
+  function nearView(kind: string) {
+    const here = tileAt(centre.current.x, centre.current.z);
+    const last = inRows.includes(kind) ? farm.things.filter((t) => t.kind === kind).at(-1) : undefined;
+    return nearestFree(farm.things, farm.land, kind, last && Math.hypot(last.x - here.x, last.z - here.z) < 12 ? { x: last.x, z: last.z } : here);
+  }
+  function pick(p: ShopPick) {
+    if (p.kind === 'fence') return void act({ type: 'fence', style: p.style }, 'New fence');
+    if (p.kind === 'seed') {
+      setSeed(p.what);
+      close();
+      const t = farm.things.find((q) => q.id === selected);
+      if (t?.kind === 'field' && !t.plant) return sow(p.what, [t.id]);
+      return say(farm.things.some((q) => q.kind === 'field' && !q.plant) ? 'Tap the empty soil to sow ' + crops[p.what].name.toLowerCase() : 'No empty soil. Put down a soil bed first');
     }
-    const info=catalog[p.id];
-    if(Date.now()<p.readyAt)return tell(info.produce+' ready in '+timeLabel(Math.ceil((p.readyAt-now)/1000)));
-    return act({type:'collect',area,index},info.produce+' in barn   +'+info.xp+' XP');
+    const at = nearView(p.thing);
+    if (!at) return say('No room for it. Move something or buy land');
+    close();
+    select(undefined);
+    setHand({ kind: p.thing, what: p.what, at });
   }
-  function shop(source:'Seeds'|'Trees'|'Animals'){
-    return catalog.map((item,id)=>{
-      if(item.source!==source)return null;
-      const seedItem=source==='Seeds',owned=!seedItem&&!!data.yard[id-25];
-      const canBuy=wallet.coins>=item.cost;
-      return <View key={id} style={[s.card,(id===focus||id===seed)&&s.chosen]}>
-        <Sprite id={id} size={short?55:76}/>
-        <Text style={s.name}>{item.name}</Text>
-        <Text style={s.note}>{timeLabel(item.seconds)} · {item.xp} XP</Text>
-        <Text style={s.note}>{seedItem?'Sells for':item.produce+' ·'} {item.sell} coins</Text>
-        {owned?<Button bright disabled={busy||data.yard[id-25]!.readyAt>now}
-          title={data.yard[id-25]!.readyAt>now?timeLabel(Math.ceil((data.yard[id-25]!.readyAt-now)/1000)):'Collect'}
-          action={()=>{open();void tap('yard',id-25);}}/>:
-        <Button bright disabled={busy||!canBuy} label={(seedItem?'Select ':'Buy ')+item.name}
-          title={!canBuy?'Need '+item.cost:(seedItem?'Select':'Buy')+' · '+item.cost}
-          action={()=>seedItem?(focus!==undefined&&act({type:'plant',bed:focus,id},item.name+' planted',true)):
-            act({type:'buy',id},item.name+' added',true)}/>}
-      </View>;
-    });
+  const pickUp = (t: Thing) => {
+    close();
+    select(undefined);
+    setHand({ kind: t.kind, what: t.what, at: { x: t.x, z: t.z, turn: t.turn ?? 0 }, moving: t.id });
+  };
+  const handFits = !!hand && fits(farm.things, farm.land, hand.kind, hand.at, hand.moving);
+  async function putDown() {
+    if (!hand) return;
+    const { kind, what, at, moving } = hand;
+    if (moving !== undefined) {
+      if (await act({ type: 'move', id: moving, at }, '')) setHand(undefined);
+      return;
+    }
+    if (!(await act({ type: 'place', kind, what, at }, nameOf(hand) + ' placed'))) return;
+    // Beds, paths and trees: the next one is ready beside it.
+    const id = 1 + Math.max(...farm.things.map((t) => t.id));
+    const next = nearestFree([...farm.things, { id, kind, ...at }], farm.land, kind, at);
+    const more = inRows.includes(kind) && next && countOf(farm, kind) + 1 < limit(kind, lv) && coins >= 2 * priceOf(kind, what);
+    setHand(more ? { kind, what, at: next } : undefined);
+    if (!more && !inRows.includes(kind) && !(kind in buildings)) select(id);
   }
-  const exit=()=>router.canGoBack()?router.back():router.replace('/lounge');
-  if(friend&&!visit)return <View style={[s.screen,{justifyContent:"center",alignItems:"center"}]}><Text style={s.title}>{visitError||"Visiting farm…"}</Text><Button title="Back" action={exit}/></View>;
-  return <View style={s.screen}>
-    <FarmStage preview={preview} choose={choose} fish={()=>!guest&&setFishing(true)} data={data} seed={seed} onTap={tap} open={p=>{if(!guest||p==='Bus')open(p);}} paused={!!panel||fishing||!ready||world.busy}/>
-    <View pointerEvents="box-none" style={[s.bar,{width:w,top:inset.top+7,left:inset.left+8,flexDirection:'column',alignItems:'stretch',gap:6}]}>
-          {world.top(<View style={[s.panel,short&&s.row]}>
-            <Text style={s.title}>{guest?guest+'’s farm':'Nepville'}</Text>
-            <Text style={s.xp}>Lv {1+Math.floor(data.xp/100)} · {data.xp} XP</Text>
-            {!short&&<View style={s.track}><View style={{width:(data.xp%100)+'%' as `${number}%`,height:4,backgroundColor:gold}}/></View>}
-          </View>,w)}
-          <View pointerEvents="box-none" style={{flexDirection:'row'}}><Button title={guest?'Leave visit':'Bus stop'} action={()=>guest?exit():open('Bus')}/></View>
-        </View>
-    {!guest&&<View style={{position:'absolute',bottom:inset.bottom+6,alignSelf:'center',maxWidth:narrow?w:w-190,alignItems:'center'}}>
-      {watched&&<Pressable accessibilityRole="button" accessibilityLabel="Dismiss growth details" onPress={()=>watchBed(undefined)} style={s.stage}>
-        <Text style={s.xp}>{catalog[watched.id].name} · {stageNames[growth(watched,now)]} · {now>=watched.readyAt?'Tap plant to harvest':timeLabel(Math.ceil((watched.readyAt-now)/1000))+' left'}  ×</Text>
-        <View style={s.row}>{stageNames.map((name,i)=><View key={name} style={[s.segment,{backgroundColor:i<=growth(watched,now)?gold:'#8a6240'}]}/>)}</View>
-      </Pressable>}
-      {preview!==undefined?<View style={s.row}><Button title={locations.includes(preview)?'Occupied':!available(preview)?'Level '+requiredLevel(sites[preview]):'✓ Place · '+bedPrice} bright disabled={!available(preview)||busy||wallet.coins<bedPrice} action={confirm}/><Button title="Done" action={()=>choose(undefined)}/></View>:<ScrollView horizontal contentContainerStyle={s.dock} showsHorizontalScrollIndicator={false}>
-          <Button icon={w<820?undefined:35} title={narrow?'Barn':'Barn · '+count} label="Barn" action={()=>open('Barn')}/>
-          <Button title="Mills" action={()=>open('Mills')}/><Button title="Fences" action={()=>open('Fences')}/>
-          <Button icon={w<820?undefined:55} title='Add soil' action={()=>open('Expand')}/>
-        </ScrollView>}
-    </View>}
-    {fishing&&<View style={[StyleSheet.absoluteFill,{zIndex:100}]}><FishingPier returnLabel="Back to Nepville" close={()=>setFishing(false)}/></View>}
-    {(panel==='Fences'||panel==='Mills')&&<View style={[s.shelf,{paddingBottom:inset.bottom+4}]}>
-      <View style={s.panelBar}><Text style={s.title}>{panel==='Fences'?'Fences':'Farm buildings'}</Text><Coin amount={wallet.coins}/><Button title="✕" label="Close" action={()=>open()}/></View>
-      <ScrollView horizontal contentContainerStyle={s.dock}>
-        {panel==='Fences'?fences.map((name,id)=>{
-          const price=fencePrice(data,id),selected=(data.fence??0)===id;
-          return <Pressable key={id} accessibilityRole="button" accessibilityLabel={name} disabled={busy||selected||price>wallet.coins}
-            style={[s.card,{width:140},selected&&s.chosen]} onPress={()=>act({type:'fence',style:id},name+' installed')}>
-            <Image source={previews[id]} resizeMode="contain" style={{width:115,height:62}}/>
-            <Text style={s.name}>{name}</Text><Text style={s.note}>{selected?'Installed':price?price+' coins':'Owned · Equip'}</Text>
-          </Pressable>;
-        }):['Juice house','Grinder mill'].map((name,building)=><View key={name} style={[s.card,{width:building?300:200}]}>
-          <Image source={previews[25+building]} resizeMode="contain" style={{width:106,height:60}}/>
-          <Text style={s.name}>{name}</Text><View style={s.row}>{(building?[8,9]:[7]).map(recipe=>{
-            const r=recipes[recipe],id=r.needs[0];
-            return <View key={id} style={{alignItems:'center'}}><Text style={s.note}>{catalog[id].produce} · {data.stock[id]} available</Text>
-              <Button title={r.produce} disabled={busy||!data.stock[id]} action={()=>act({type:'make',recipe},r.produce+' in barn · +10 XP')}/></View>;
-          })}</View></View>)}
-      </ScrollView></View>}
-    {panel&&panel!=='Mills'&&panel!=='Fences'&&<View style={[s.shade,{paddingTop:inset.top+6,paddingBottom:inset.bottom+6}]}>
-      <View style={[s.window,{width:Math.min(946,w)}]}>
-        <View style={s.panelBar}>
-          <Text style={s.title}>{panel}</Text><Coin amount={wallet.coins}/>
-          <Button title="✕" label="Close" action={()=>open()}/>
-        </View>
-        <View style={{maxHeight:54}}>
-          <ScrollView horizontal contentContainerStyle={s.tabs}>
-            {((panel==='Bus'||panel==='Seeds'?[]:['Trees','Animals','Barn','Mills','Fences','Expand']) as Panel[]).map(tab=>
-              <Button key={tab} bright={tab===panel} title={tab} label={tab+' tab'} action={()=>open(tab)}/>)}
-          </ScrollView>
-        </View>
-        <ScrollView key={panel} contentContainerStyle={s.contents}>
-          <Text style={s.hint}>{hints[panel]}</Text>
-          <View style={s.grid}>
-            {panel==='Bus'&&!guest&&<Button bright title="Board bus to Kathmandu" action={()=>router.dismissTo('/kathmandu')}/>}
-            {panel==='Bus'&&<Button bright title="Board bus to Chautari" action={()=>{if(guest)exit();else router.replace({pathname:'/lounge',params:{arrival:'bus'}});}}/>}
+  const sellThing = (t: Thing) => {
+    close();
+    select(undefined);
+    void act({ type: 'remove', id: t.id }, nameOf(t) + ' sold');
+  };
+  const toolsFor = (t: Thing) => <ThingTools thing={t} move={() => pickUp(t)} sell={() => sellThing(t)} />;
 
-            {panel==='Barn'&&<View style={s.card}><Text style={s.name}>Storage house · Level {data.barnLevel??1}</Text>{(data.barnLevel??1)<4&&<Button title={'Upgrade · '+100*(data.barnLevel??1)} disabled={wallet.coins<100*(data.barnLevel??1)} action={()=>act({type:'upgrade'},'Storage house upgraded')}/>}</View>}
-            {(panel==='Seeds'||panel==='Trees'||panel==='Animals')&&shop(panel)}
-            {panel==='Expand'&&<View style={[s.card,{width:'92%'}]}>
-              <Text style={s.name}>Drag the soil into position, then confirm</Text>
-              <Text style={s.note}>New fields at levels 5, 15 and 30 · Riverside fishing at level 10</Text>
-              <Button bright disabled={wallet.coins<bedPrice} title={'Place soil · '+bedPrice+' coins each'} action={startPlacement}/>
-            </View>}
-            {panel==='Barn'&&!count&&<View style={s.empty}>
-              <Sprite id={35} size={89}/><Text style={s.name}>Your barn is empty</Text>
-              <Text style={s.note}>Tap ripe crops, fruit trees or animals to collect produce.</Text>
-            </View>}
-            {panel==='Barn'&&data.stock.map((amount,id)=>{
-              if(!amount)return null;
-              const {produce,sell}=goods[id];
-              return <View key={id} style={s.card}>
-                <Sprite id={produceSprite(id)} size={66}/>
-                <Text style={s.name}>{produce} ×{amount}</Text>
-                <Button bright title={'Sell · '+sell} disabled={busy} label={'Sell '+produce}
-                  action={()=>act({type:'sell',id,amount:1},'+'+sell+' coins')}/>
-                {amount>1&&<Button title={'Sell all · '+sell*amount} disabled={busy}
-                  action={()=>act({type:'sell',id,amount},'+'+sell*amount+' coins')}/>}
-              </View>;
-            })}
-
-          </View>
-        </ScrollView>
+  // -------------------------------------------------------------------------
+  const exit = () => (router.canGoBack() ? router.back() : router.replace('/lounge'));
+  if (visit && !visit.farm)
+    return (
+      <View style={[css.screen, { alignItems: 'center', justifyContent: 'center', gap: 12 }]}>
+        <Text style={s.title}>{visit.error || 'Visiting farm…'}</Text>
+        <Btn title="Back" onPress={exit} />
       </View>
-    </View>}
-    <Animated.View pointerEvents="none" style={[s.toast,{opacity:!ready||failed?1:fade,top:panel?'44%':'21%'}]}>
-      <Text accessibilityLiveRegion="polite" style={s.buttonText}>{failed?'Farm save unavailable':!ready?'Opening farm…':notice}</Text>
-    </Animated.View>
-    {world.overlays}
-  </View>;
+    );
+
+  const chosen = farm.things.find((t) => t.id === selected);
+  const open = panel?.is === 'thing' ? farm.things.find((t) => t.id === panel.id) : undefined;
+  const styled = panel?.is === 'style' ? farm.things.find((t) => t.kind === panel.building) : undefined;
+  const board = panel?.is === 'orders' ? farm.things.find((t) => t.kind === 'board') : undefined;
+  const quiet = !panel && !hand;
+  const badge = <LevelBadge farm={farm} name={visit ? visit.name + '’s farm' : 'Nepville'} low={low || narrow} />;
+  // Messages start under the bars at the top, which take one row more on an upright phone.
+  const under = inset.top + (low ? 100 : narrow ? 158 : 112);
+  return (
+    <View style={css.screen}>
+      <FarmStage
+        farm={farm}
+        visiting={visiting}
+        paused={(!!panel && panel.is !== 'shop' && panel.is !== 'style') || fishing || (!ready && !visiting) || world.busy}
+        sparkle={sparkle}
+        selected={hand ? undefined : selected}
+        ghost={hand && { ...hand, ok: handFits }}
+        moveGhost={(at) => setHand((h) => h && { ...h, at })}
+        centre={centre}
+        tapThing={(t) => (panel ? close() : tapThing(t))}
+        tapLand={(plot) => (panel ? close() : visiting ? undefined : show({ is: 'land', plot }))}
+        tapGround={() => {
+          close();
+          select(undefined);
+        }}
+        tapBus={() => show({ is: 'bus' })}
+        fish={() => !visiting && setFishing(true)}
+      />
+
+      <View pointerEvents="box-none" style={[css.top, { top: inset.top + 7, left: inset.left + 8, width: room }]}>
+        {world.top(narrow ? undefined : badge, room)}
+        {quiet && (
+          <View pointerEvents="box-none" style={css.chips}>
+            {narrow && <View style={{ width: '100%', alignItems: 'flex-start' }}>{badge}</View>}
+            {!visiting && <Chips farm={farm} open={(store) => show({ is: 'storage', store })} water={() => say('Water: tap the well to collect more')} />}
+            <Btn small title={visiting ? 'Leave visit' : 'Bus stop'} onPress={() => (visiting ? exit() : show({ is: 'bus' }))} />
+          </View>
+        )}
+      </View>
+
+      {!visiting && !panel && (
+        <View pointerEvents="box-none" style={[css.bottom, { bottom: inset.bottom + 7, left: inset.left + (narrow ? 6 : 104), right: inset.right + (narrow ? 6 : 104) }]}>
+          {hand ? (
+            <PlaceBar
+              name={nameOf(hand)}
+              price={hand.moving === undefined ? priceOf(hand.kind, hand.what) : undefined}
+              ok={handFits}
+              why="It does not fit here"
+              place={putDown}
+              turn={hand.kind === 'field' || hand.kind === 'tree' || hand.kind === 'path' ? undefined : () => setHand({ ...hand, at: { ...hand.at, turn: ((hand.at.turn ?? 0) + 1) % 4 } })}
+              cancel={() => setHand(undefined)}
+            />
+          ) : (
+            <>
+              {chosen && <ThingBar thing={chosen} farm={farm} now={now} move={() => pickUp(chosen)} sell={() => sellThing(chosen)} close={() => select(undefined)} />}
+              <Dock
+                farm={farm}
+                now={now}
+                seed={seed}
+                dropSeed={() => setSeed(undefined)}
+                shop={() => show({ is: 'shop' })}
+                storage={() => show({ is: 'storage', store: 'silo' })}
+                orders={() => show({ is: 'orders' })}
+                all={(type, ids) => (type === 'water' ? water(ids) : type === 'collect' ? collect(ids) : type === 'feed' ? feed(ids) : sow(seed!, ids))}
+                narrow={narrow}
+              />
+            </>
+          )}
+        </View>
+      )}
+
+      {panel?.is === 'shop' && <Shop farm={farm} coins={coins} seed={seed} first={panel.tab} pick={pick} say={say} close={close} />}
+      {styled && panel?.is === 'style' && (
+        <StylePicker
+          kind={panel.building}
+          farm={farm}
+          coins={coins}
+          choose={(style) => void act({ type: 'style', building: panel.building, style }, 'Looking good!', [styled.id])}
+          say={say}
+          move={() => pickUp(styled)}
+          close={close}
+        />
+      )}
+      {open?.jobs && (
+        <Station
+          thing={open}
+          farm={farm}
+          now={now}
+          cook={(what) => void act({ type: 'cook', id: open.id, what }, goods[what].name + ' started')}
+          collect={() => collect([open.id])}
+          tools={toolsFor(open)}
+          close={close}
+        />
+      )}
+      {open?.animals && (
+        <AnimalHome
+          thing={open}
+          farm={farm}
+          coins={coins}
+          now={now}
+          buy={() => void act({ type: 'animal', id: open.id }, 'Welcome home! Feed it to get started')}
+          feed={() => feed([open.id])}
+          collect={() => collect([open.id])}
+          tools={toolsFor(open)}
+          close={close}
+        />
+      )}
+      {panel?.is === 'storage' && (
+        <Storage
+          store={panel.store}
+          farm={farm}
+          coins={coins}
+          show={(store) => show({ is: 'storage', store })}
+          sell={(what, amount) => void act({ type: 'sell', what, amount }, '+' + goods[what].sell * amount + ' coins')}
+          upgrade={() => void act({ type: 'upgrade', store: panel.store }, 'More room!')}
+          looks={() => show({ is: 'style', building: panel.store })}
+          close={close}
+        />
+      )}
+      {panel?.is === 'orders' && (
+        <Orders
+          farm={farm}
+          now={now}
+          deliver={(order) => void act({ type: 'deliver', order }, 'Delivered!')}
+          decline={(order) => void act({ type: 'decline', order }, '')}
+          tools={board && <Btn small title="Move the board" onPress={() => pickUp(board)} />}
+          close={close}
+        />
+      )}
+      {panel?.is === 'land' && <LandWindow plot={panel.plot} farm={farm} coins={coins} buy={() => void act({ type: 'land', plot: panel.plot }, 'This land is yours!').then((ok) => ok && close())} close={close} />}
+      {panel?.is === 'level' && <LevelUp level={panel.level} close={close} />}
+      {panel?.is === 'bus' && (
+        <Window title="Bus stop" close={close}>
+          <Text style={s.text}>Where to?</Text>
+          {!visiting && <Btn bright title="Kathmandu" label="Board bus to Kathmandu" onPress={() => router.dismissTo('/kathmandu')} />}
+          <Btn bright title="Chautari" label="Board bus to Chautari" onPress={() => (visiting ? exit() : router.replace({ pathname: '/lounge', params: { arrival: 'bus' } }))} />
+        </Window>
+      )}
+      {fishing && (
+        <View style={[StyleSheet.absoluteFill, { zIndex: 100 }]}>
+          <FishingPier returnLabel="Back to Nepville" close={() => setFishing(false)} />
+        </View>
+      )}
+
+      <Animated.View pointerEvents="none" style={[css.notice, { top: under, opacity: failed || (!ready && !visiting) ? 1 : fade }]}>
+        <Text accessibilityLiveRegion="polite" style={s.btnText}>{failed ? 'The farm could not be saved' : !ready && !visiting ? 'Opening the farm…' : notice}</Text>
+      </Animated.View>
+      {quiet && !visiting && lv < 3 && <FirstSteps farm={farm} now={now} top={under + 46} hidden={!!chosen} />}
+      {world.overlays}
+    </View>
+  );
 }
-const s=StyleSheet.create({
-  stage:{backgroundColor:wood,borderRadius:12,alignItems:'center',justifyContent:'center',minHeight:44,gap:5,paddingHorizontal:10},
-  segment:{width:38,height:5,borderRadius:4},
-  screen:{flex:1,backgroundColor:'#302118'},
-  bar:{position:'absolute',flexDirection:'row',alignItems:'flex-start',justifyContent:'space-between',zIndex:2},
-  panel:{backgroundColor:wood,borderColor:'#F7C979',borderWidth:2,borderRadius:18,paddingHorizontal:15,paddingVertical:6,alignItems:'center',minHeight:44,justifyContent:'center'},
-  title:{color:paper,fontFamily:'Lilita',fontSize:21},
-  xp:{fontSize:12,fontWeight:'800',color:'#FFDE86'},
-  track:{width:'100%',height:4,marginTop:3,backgroundColor:'#301910',borderRadius:4,overflow:'hidden'},
-  row:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:4},
-  dock:{alignItems:'center',gap:6,paddingHorizontal:4,paddingVertical:2},
-  button:{backgroundColor:wood,paddingHorizontal:12,minWidth:44,minHeight:45,borderColor:'#E8AF60',borderWidth:2,borderBottomWidth:4,borderRadius:15,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:5},
-  bright:{backgroundColor:gold,borderColor:'#B55D15'},
-  buttonText:{fontSize:16,fontFamily:'Lilita',color:paper,textAlign:'center'},
-  dark:{color:ink},disabled:{opacity:.65},down:{transform:[{translateY:2}]},
-  shelf:{position:'absolute',bottom:0,left:0,right:0,zIndex:4,backgroundColor:'#E7BB78',borderTopLeftRadius:16,borderTopRightRadius:16,overflow:'hidden'},
-  shade:{...StyleSheet.absoluteFill,zIndex:4,alignItems:'center',justifyContent:'center',backgroundColor:'#22153097'},
-  window:{maxHeight:'100%',backgroundColor:'#E7BB78',borderColor:wood,borderWidth:4,borderRadius:19,overflow:'hidden'},
-  panelBar:{backgroundColor:wood,paddingHorizontal:12,paddingVertical:4,flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
-  tabs:{gap:5,paddingHorizontal:8,paddingVertical:4,flexGrow:1,justifyContent:'center'},
-  contents:{padding:9,alignItems:'center',gap:10},
-  hint:{color:ink,fontSize:14,fontWeight:'700',textAlign:'center'},
-  grid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:9,width:'100%'},
-  card:{alignItems:'center',justifyContent:'center',gap:5,width:156,borderRadius:15,padding:8,borderColor:'#B37237',borderWidth:2,backgroundColor:paper},
-  chosen:{borderColor:'#567320',backgroundColor:'#F4FFBE'},
-  empty:{alignItems:'center',paddingVertical:9,gap:6},
-  name:{fontFamily:'Lilita',fontSize:18,color:ink,textAlign:'center'},
-  note:{fontSize:13,fontWeight:'700',color:wood,textAlign:'center'},
-  toast:{position:'absolute',zIndex:5,alignSelf:'center',backgroundColor:wood,padding:10,borderRadius:14,borderColor:gold,borderWidth:2},
+
+// ---------------------------------------------------------------------------
+function LandWindow({ plot, farm, coins, buy, close }: { plot: number; farm: Farm; coins: number; buy: () => void; close: () => void }) {
+  const p = land[plot];
+  const closed = p.level > level(farm.xp),
+    away = !touching(farm.land, plot);
+  return (
+    <Window title={closed ? 'Locked land' : 'New land'} icon="field" right={<Coins amount={coins} />} close={close}>
+      <Text style={s.text}>
+        {closed ? 'This land opens at level ' + p.level + '. You are level ' + level(farm.xp) + '.' : away ? 'Buy the land next to yours first.' : 'Clear this land and make it part of your farm.'}
+      </Text>
+      {!closed && !away && <Btn bright icon="coin" title={'Buy for ' + p.cost} disabled={coins < p.cost} onPress={buy} />}
+      {closed && <Text style={s.note}>Pick crops, cook and deliver orders to level up.</Text>}
+    </Window>
+  );
+}
+/** One line of help for new farmers, about whatever can be done next. */
+function FirstSteps({ farm, now, top, hidden }: { farm: Farm; now: number; top: number; hidden: boolean }) {
+  const wanted = new Set(farm.things.filter((t) => t.kind === 'field').map((t) => wants(t, now)));
+  const tip = wanted.has('collect')
+    ? 'Tap the ripe crops to pick them'
+    : wanted.has('water')
+      ? farm.water ? 'Tap the water drops to water your crops' : 'Tap the well to collect water'
+      : wanted.has('sow')
+        ? 'Tap the empty soil to sow seeds'
+        : 'Your crops are growing. Try the shop, or an order';
+  if (hidden) return null;
+  return (
+    <View pointerEvents="none" style={[css.tip, { top }]}>
+      <Text style={{ color: '#FFF4CD', fontWeight: '800', fontSize: 13 }}>{tip}</Text>
+    </View>
+  );
+}
+
+/** A short message that fades away. */
+function useNotice() {
+  const [notice, setNotice] = useState('');
+  const fade = useRef(new Animated.Value(0)).current;
+  function say(text: string) {
+    setNotice(text);
+    fade.setValue(1);
+    Animated.sequence([Animated.delay(1700), Animated.timing(fade, { toValue: 0, duration: 360, useNativeDriver: true })]).start();
+  }
+  return { notice, fade, say };
+}
+function useLevelUp(level: number | undefined, up: (level: number) => void) {
+  const before = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (level === undefined) return;
+    if (before.current !== undefined && level > before.current) up(level);
+    before.current = level;
+  }, [level]);
+}
+/** Someone else's farm: a friend's real one from the account server, or a made-up one by name. */
+function useVisit(friend?: string, guest?: string) {
+  const { session } = useAccount();
+  const [found, setFound] = useState<{ name: string; farm: Farm }>();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!friend) return;
+    let live = true;
+    setFound(undefined);
+    setError(session ? '' : 'Sign in to visit this farm.');
+    if (session)
+      accountApi<{ name: string; farm: Farm }>(session.user, { action: 'visitFarm', other: friend })
+        .then((result) => live && setFound(result))
+        .catch(() => live && setError('This farm is not available right now.'));
+    return () => {
+      live = false;
+    };
+  }, [session, friend]);
+  const made = useMemo(() => (guest ? neighbourFarm(guest) : undefined), [guest]);
+  if (friend) return { name: found?.name ?? friend, farm: found?.farm, error };
+  if (guest) return { name: guest, farm: made, error };
+}
+
+const css = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#302118' },
+  top: { position: 'absolute', zIndex: 2, gap: 6 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
+  bottom: { position: 'absolute', zIndex: 2, alignItems: 'center', gap: 7 },
+  notice: { position: 'absolute', zIndex: 8, alignSelf: 'center', maxWidth: '84%', backgroundColor: '#552B19', borderColor: '#FFCD4C', borderWidth: 2, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 7 },
+  tip: { position: 'absolute', zIndex: 1, alignSelf: 'center', backgroundColor: '#2C1B10D6', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 },
 });

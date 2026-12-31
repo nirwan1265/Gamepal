@@ -1,5 +1,6 @@
 // Loopback-only emulator referee. Never accept unsigned emulator tokens on a public host.
-import { newFarm,validFarm } from '../../src/nepville/farm';
+import { newFarm } from '../../src/nepville/farm';
+import { readFarm } from '../../src/nepville/oldFarm';
 import { createServer } from 'node:http';
 import { randomInt, randomUUID } from 'node:crypto';
 import { initializeApp } from 'firebase-admin/app';
@@ -109,11 +110,11 @@ async function account(uid: string, body: AccountRequest) {
     if(action==='visitFarm'){
       const peer=(await tx.get(ids.doc(other))).get('uid');
       const player=(await tx.get(users.doc(peer))).data() as Player;
-      const saved=JSON.parse(player.data['gamepal.wallet.v1']??'{}').farm??newFarm();
-      check(validFarm(saved),'Farm unavailable.');
-      const {beds,yard,xp,locations,fence,barnLevel}=saved;
-      const plant=(p:{id:number;readyAt:number}|null)=>p&&({id:p.id,readyAt:p.readyAt});
-      return {name:profileName(player.data),farm:{...newFarm(),beds:beds.map(plant),yard:yard.map(plant),xp,locations,fence,barnLevel}};
+      const saved=JSON.parse(player.data['gamepal.wallet.v1']??'{}').farm;
+      let farm=newFarm();
+      try{if(saved)farm=readFarm(saved);}catch{check(false,'Farm unavailable.');}
+      // Visitors see the farm, not what is in storage or on the order board.
+      return {name:profileName(player.data),farm:{...farm,stock:{},orders:[],owned:[],water:0}};
     }
     if (action === 'invite') {
       check(!edge.invite && (!edge.match || edge.match.game.result));

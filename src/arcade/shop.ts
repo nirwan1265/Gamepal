@@ -1,6 +1,7 @@
 import { currencyOf, item, itemNames, type ItemName } from '../pasal/catalog';
 import { readGarage, type Rental, type Vehicle } from '../vehicles/garage';
-import { validFarm, type Farm } from '../nepville/farm';
+import type { Farm } from '../nepville/farm';
+import { readFarm } from '../nepville/oldFarm';
 import { addFish, type CatchBook, earnings, fishing, remaining, rodMove, type Cast, type RodAction } from '../lounge/fishing';
 import { kits, shots, type Shot } from '../games/football/shots';
 import { spikes, type Spike } from '../games/volleyball/spikes';
@@ -71,7 +72,8 @@ export const initialWallet: Wallet = {
 export function readWallet(raw: string | null): Wallet {
   if (raw === null) return initialWallet;
   const w = JSON.parse(raw);
-  if ((w?.farm !== undefined && !validFarm(w.farm)) || !Number.isSafeInteger(w?.coins) || w.coins < 0 || !Number.isSafeInteger(w.cash) || w.cash < 0 ||
+  if (w?.farm !== undefined) w.farm = readFarm(w.farm);
+  if (!Number.isSafeInteger(w?.coins) || w.coins < 0 || !Number.isSafeInteger(w.cash) || w.cash < 0 ||
       (w.tipRemaining !== undefined && (!Number.isSafeInteger(w.tipRemaining) || w.tipRemaining < 10 || w.tipRemaining > 100000 || w.tipRemaining % 10 !== 0)) ||
       (w.purchasedStars !== undefined && (!Number.isSafeInteger(w.purchasedStars) || w.purchasedStars < 0)) ||
       (w.credited !== undefined && (!Number.isSafeInteger(w.credited) || w.credited < 0)) ||

@@ -1,143 +1,446 @@
+// The farm itself: what is saved, and every move the player can make.
+// Lists of what can be grown, built and cooked are in crops.ts, homes.ts, stations.ts and
+// buildings.ts. Time is the device's clock, so everything carries on while the game is closed.
 import type { Wallet } from '../arcade/shop';
+import { buildings, decor, type BuildingId } from './buildings';
+import { crops, trees, yields, type CropId, type TreeId } from './crops';
+import { fencePrice, fences } from './fences';
+import { goods, recipes, recipeXP } from './goods';
+import { firstLand, fits, land, sizeOf, touching, type Placed, type Spot } from './grid';
+import { homes, type HomeId } from './homes';
+import { boardSize, canMake, newOrderAfter, writeOrder, type Order } from './orders';
+import { slots, stations, type StationId } from './stations';
 
-import {sites,layout,level,requiredLevel,bedPrice} from './land';
-
-// Nepville v1. IDs follow the two sprite sheets and are part of the save format.
-type Source = 'Seeds' | 'Trees' | 'Animals';
-function item(name:string, cost:number, sell:number, seconds:number, xp:number, source:Source='Seeds', produce=name) {
-  return {name, cost, sell, seconds, xp, source, produce};
-}
-export const catalog = [
-  item('Tomato',10,12,30,2), item('Carrot',10,13,45,3), item('Potato',12,16,60,4),
-  item('Wheat',10,14,60,4), item('Maize',15,21,90,5), item('Eggplant',16,23,120,6),
-  item('Chilli',18,26,150,7), item('Cabbage',20,29,180,8), item('Cauliflower',22,32,210,9),
-  item('Pumpkin',35,56,480,16), item('Strawberry',24,35,240,10), item('Watermelon',44,72,720,20),
-  item('Cucumber',14,19,75,4), item('Onion',16,22,90,5), item('Garlic',18,25,120,6),
-  item('Peas',12,15,45,3), item('Radish',10,12,30,2), item('Broccoli',25,38,300,12),
-  item('Bell pepper',20,30,210,9), item('Banana',36,60,600,18), item('Rice',22,34,270,11),
-  item('Beetroot',18,27,180,8), item('Spinach',10,13,45,3), item('Ginger',28,44,360,14),
-  item('Pineapple',50,85,900,25),
-  item('Apple tree',85,12,180,5,'Trees','Apple'), item('Orange tree',110,17,240,7,'Trees','Orange'),
-  item('Lemon tree',130,20,300,9,'Trees','Lemon'), item('Mango tree',195,32,480,12,'Trees','Mango'),
-  item('Hen',75,10,120,4,'Animals','Egg'), item('Cow',145,20,240,8,'Animals','Milk'),
-  item('Goat',185,28,360,10,'Animals','Goat cheese'), item('Yak',255,40,540,15,'Animals','Yak butter'),
-];
-export const fences=['Timber rails','Double gate','Pointed palisade','Hanging mesh','Braced gate','Arched gate','Stone posts','Rubble wall','Stone blocks','Cross gate','Stone and rail','Boulder rail','Low rails','Pickets','Diagonal rail','Split rail','Rope','White rails','Woven willow','Stake fence','Lattice','Crossbucks','Lashed poles','Plank fence','Cable'] as const;
-export function fencePrice(f:Farm,id:number){
-  return id===0||id===f.fence||f.ownedFences?.includes(id)?0:10+5*Math.floor(id/3);
-}
-export const recipes = [
-  {produce:'Tomato achar',needs:[0,6],sell:51},
-  {produce:'Aloo paratha',needs:[2,3],sell:42},
-  {produce:'Egg fried rice',needs:[29,20],sell:59},
-  {produce:'Apple kheer',needs:[25,30,20],sell:91},
-  {produce:'Mango lassi',needs:[28,30],sell:72},
-  {produce:'Butter roti',needs:[32,3],sell:73},
-  {produce:'Cheese toast',needs:[31,3],sell:58},
-  {produce:'Apple juice',needs:[25],sell:19},{produce:'Wheat flour',needs:[3],sell:21},
-  {produce:'Rice flour',needs:[20],sell:42},
-];
-export const goods = [...catalog,...recipes];
-export const land = [
-  {beds:6,cost:0}, {beds:9,cost:65}, {beds:12,cost:150}, {beds:16,cost:320},
-  {beds:20,cost:560}, {beds:25,cost:900},
-];
-export type Plant = {id:number; readyAt:number};
-export type Farm = {
-  ownedFences?:number[]; fence?:number; barnLevel?:number; locations?:number[]; version:1; xp:number; beds:(Plant|null)[]; yard:(Plant|null)[]; stock:number[];
+/** A crop: how often it has been watered, and when the growing from the last watering is done. */
+export type Plant = { what: CropId; drinks: number; until: number };
+export type Job = { what: string; until: number };
+export type Thing = Placed & {
+  /** A field's crop. */
+  plant?: Plant;
+  /** Which fruit tree, and when its fruit is ripe. No time means it wants water. */
+  what?: TreeId;
+  until?: number;
+  /** One number for each animal: 0 is hungry, otherwise when it has something to give. */
+  animals?: number[];
+  /** What a station is making, in order. */
+  jobs?: Job[];
+  /** When a well was last emptied. */
+  since?: number;
 };
-const ripe=(id:number)=>({id,readyAt:0});
-export function newFarm():Farm {
-  return {version:1,xp:0,beds:[ripe(0),ripe(1),null,ripe(9),null,ripe(3)],
-    yard:[ripe(25),null,null,null,ripe(29),null,null,null],stock:goods.map(()=>0)};
-}
-export const nextLand=(farm:Farm)=>land.find(l=>l.beds>farm.beds.length);
-const natural=(n:number)=>Number.isSafeInteger(n)&&n>=0;
-export function validFarm(f:Farm) {
-  const valid=(p:Plant|null,id?:number)=>p===null || (p && natural(p.id) && natural(p.readyAt) &&
-    (id===undefined ? catalog[p.id]?.source==='Seeds' : p.id===id));
-  return f?.version===1 && natural(f.xp) && Array.isArray(f.beds) && (f.locations===undefined?land.some(l=>l.beds===f.beds.length):Array.isArray(f.locations)&&f.locations.length===f.beds.length&&new Set(f.locations).size===f.locations.length&&f.locations.every(i=>natural(i)&&!!sites[i]&&requiredLevel(sites[i])<=level(f.xp))) &&
-    f.beds.every(p=>valid(p)) && Array.isArray(f.yard) && f.yard.length===8 && f.yard.every((p,i)=>valid(p,25+i)) &&
-    Array.isArray(f.stock) && (f.stock.length===goods.length||f.stock.length===goods.length-3) && f.stock.every(natural) && (f.ownedFences===undefined||Array.isArray(f.ownedFences)&&f.ownedFences.every(i=>natural(i)&&!!fences[i])) && (f.fence===undefined||natural(f.fence)&&!!fences[f.fence]) && (f.barnLevel===undefined||natural(f.barnLevel)&&f.barnLevel>=1&&f.barnLevel<=4);
-}
-export type FarmAction =
-  | {type:'fence';style:number} | {type:'upgrade'}
-  | {type:'plant';bed:number; id:number}
-  | {type:'buy';id:number}
-  | {type:'collect';area:'beds'|'yard';index:number}
-  | {type:'expand'} | {type:'place';site:number}
-  | {type:'make';recipe:number}
-  | {type:'sell';id:number;amount:number};
+export type Farm = {
+  version: 2;
+  xp: number;
+  water: number;
+  things: Thing[];
+  land: number[];
+  stock: Record<string, number>;
+  /** Sizes of the silo and barn, from 1. */
+  silo: number;
+  barn: number;
+  style: Partial<Record<BuildingId, string>>;
+  /** Styles bought, as 'house.newari'. */
+  owned: string[];
+  fence: number;
+  ownedFences: number[];
+  orders: Order[];
+  /** Counts up with every order, so each one is different. */
+  orderNo: number;
+};
 
-// The wallet and farm are committed together. Timers continue off-screen without writes.
-export function farmMove(wallet:Wallet,a:FarmAction,now:number):Wallet {
-  if(!natural(now))return wallet;
-  const old=wallet.farm??newFarm();
-  const f:Farm={...old,beds:[...old.beds],yard:[...old.yard],stock:goods.map((_,i)=>old.stock[i]??0)};
-  let coins=wallet.coins;
-  switch(a.type) {
-    case 'fence':
-      if(!natural(a.style)||!fences[a.style])return wallet;
-      const price=fencePrice(f,a.style);
-      if(coins<price)return wallet;
-      coins-=price;f.ownedFences=[...new Set([0,f.fence??0,...(f.ownedFences??[]),a.style])];
-      f.fence=a.style;break;
-    case 'upgrade': {
-      const tier=f.barnLevel??1,cost=tier*100;
-      if(tier>=4||coins<cost)return wallet;
-      coins-=cost;f.barnLevel=tier+1;break;
-    }
-    case 'plant':
-    case 'buy': {
-      const info=catalog[a.id];
-      if(!info || coins<info.cost)return wallet;
-      const plant={id:a.id,readyAt:now+info.seconds*1000};
-      if(a.type==='plant'){
-        if(info.source!=='Seeds'||f.beds[a.bed]!==null)return wallet;
-        f.beds[a.bed]=plant;
-      }else{
-        if(f.yard[a.id-25]!==null)return wallet;
-        f.yard[a.id-25]=plant;
-      }
-      coins-=info.cost;
-      break;
-    }
-    case 'collect': {
-      const p=f[a.area][a.index];
-      if(!p || now<p.readyAt)return wallet;
-      const info=catalog[p.id];
-      f.stock[p.id]++;
-      f.xp+=info.xp;
-      f[a.area][a.index]=a.area==='beds'?null:{id:p.id,readyAt:now+info.seconds*1000};
-      break;
-    }
-    case 'place': {
-      const locations=layout(f);
-      if(!natural(a.site)||!sites[a.site]||locations.includes(a.site)||requiredLevel(sites[a.site])>level(f.xp)||coins<bedPrice)return wallet;
-      f.locations=[...locations,a.site]; f.beds.push(null); coins-=bedPrice;
-      break;
-    }
-    case 'expand': {
-      if(f.locations)return wallet;
-      const next=nextLand(f);
-      if(!next || coins<next.cost)return wallet;
-      coins-=next.cost;
-      while(f.beds.length<next.beds)f.beds.push(null);
-      break;
-    }
-    case 'make': {
-      const recipe=recipes[a.recipe];
-      if(!recipe || !recipe.needs.every(id=>f.stock[id]>0))return wallet;
-      for(const id of recipe.needs)f.stock[id]--;
-      f.stock[catalog.length+a.recipe]++;
-      f.xp+=10;
-      break;
-    }
-    case 'sell':
-      if(!goods[a.id] || !natural(a.amount) || !a.amount || a.amount>f.stock[a.id])return wallet;
-      f.stock[a.id]-=a.amount;
-      coins+=goods[a.id].sell*a.amount;
-      break;
-  }
-  return natural(coins) && validFarm(f) ? {...wallet,coins,farm:f} : wallet;
+// ---------------------------------------------------------------------------
+// Levels, room and limits.
+export const xpFor = (level: number) => 20 * (level - 1) * (level + 3);
+export function level(xp: number) {
+  let n = 1;
+  while (n < 99 && xp >= xpFor(n + 1)) n++;
+  return n;
 }
+export const fieldPrice = 10;
+export const biggest = 12;
+export const capacity = (f: Farm, store: 'silo' | 'barn') => (store === 'silo' ? 80 + 40 * (f.silo - 1) : 60 + 30 * (f.barn - 1));
+export const upgradePrice = (size: number) => 150 * size * size;
+export const stored = (f: Farm, store: 'silo' | 'barn') =>
+  Object.entries(f.stock).reduce((sum, [id, n]) => sum + (goods[id].store === store ? n : 0), 0);
+export const roomFor = (f: Farm, store: 'silo' | 'barn') => Math.max(0, capacity(f, store) - stored(f, store));
+/** Seconds for a well to draw one bucket, how much it holds, and what a tank adds. */
+export const well = { seconds: 10, holds: 15 };
+export const waterRoom = (f: Farm) => 10 + 30 * f.things.filter((t) => t.kind === 'tank').length;
+export const inWell = (t: Thing, now: number) => Math.max(0, Math.min(well.holds, Math.floor((now - (t.since ?? 0)) / 1000 / well.seconds)));
+
+/** How many of a kind the farm may have at a level. */
+export function limit(kind: string, lv: number): number {
+  if (kind === 'field') return Math.min(80, 8 + 3 * (lv - 1));
+  if (kind === 'tree') return 3 + lv;
+  if (kind === 'well' || kind === 'tank') return lv >= 20 ? 4 : lv >= 12 ? 3 : lv >= 5 ? 2 : 1;
+  if (Object.hasOwn(buildings, kind)) return 1;
+  if (Object.hasOwn(homes, kind)) return Math.min(4, 1 + Math.floor((lv - homes[kind as HomeId].level) / 6));
+  if (Object.hasOwn(stations, kind)) return lv >= stations[kind as StationId].level + 10 ? 2 : 1;
+  return kind === 'path' ? 200 : 12;
+}
+export const countOf = (f: Farm, kind: string) => f.things.filter((t) => t.kind === kind).length;
+export function levelOf(kind: string, what?: string) {
+  if (kind === 'field') return 1;
+  if (kind === 'tree') return trees[what as TreeId]?.level ?? Infinity;
+  return ({ ...buildings, ...homes, ...stations, ...decor } as Record<string, { level: number }>)[kind]?.level ?? Infinity;
+}
+export function priceOf(kind: string, what?: string) {
+  if (kind === 'field') return fieldPrice;
+  if (kind === 'tree') return trees[what as TreeId].cost;
+  return ({ ...buildings, ...homes, ...stations, ...decor } as Record<string, { cost: number }>)[kind].cost;
+}
+export function nameOf({ kind, what }: { kind: string; what?: string }): string {
+  if (kind === 'field') return 'Soil bed';
+  if (kind === 'tree') return trees[what as TreeId].name;
+  return ({ ...buildings, ...homes, ...stations, ...decor } as Record<string, { name: string }>)[kind].name;
+}
+/** These stay on the farm: they can be moved, not sold. */
+export const fixed = (kind: string) => ['house', 'barn', 'silo', 'board'].includes(kind);
+
+// ---------------------------------------------------------------------------
+// How things are doing.
+/** From 0 to 1, and whether the crop has stopped to wait for water. */
+export function growth(p: Plant, now: number) {
+  const { drinks, seconds } = crops[p.what];
+  if (!p.drinks) return { done: 0, thirsty: true, left: seconds };
+  const stretch = seconds / drinks;
+  const part = Math.max(0, Math.min(1, 1 - (p.until - now) / 1000 / stretch));
+  const done = (p.drinks - 1 + part) / drinks;
+  return { done, thirsty: part >= 1 && p.drinks < drinks, left: Math.ceil((1 - done) * seconds) };
+}
+export const stageNames = ['Sown', 'Sprouting', 'Growing', 'Ripe'] as const;
+export const stage = (done: number) => (done >= 1 ? 3 : done > 0.5 ? 2 : done > 0.15 ? 1 : 0);
+
+export type Need = 'sow' | 'water' | 'feed' | 'collect' | undefined;
+/** What a thing wants from the farmer right now. */
+export function wants(t: Thing, now: number): Need {
+  if (t.kind === 'field') {
+    if (!t.plant) return 'sow';
+    const g = growth(t.plant, now);
+    return g.done >= 1 ? 'collect' : g.thirsty ? 'water' : undefined;
+  }
+  if (t.kind === 'tree') return t.until === undefined ? 'water' : now >= t.until ? 'collect' : undefined;
+  if (t.animals) return t.animals.some((a) => a && now >= a) ? 'collect' : t.animals.includes(0) ? 'feed' : undefined;
+  if (t.jobs) return t.jobs[0] && now >= t.jobs[0].until ? 'collect' : undefined;
+  if (t.kind === 'well') return inWell(t, now) >= 5 ? 'collect' : undefined;
+}
+
+// ---------------------------------------------------------------------------
+// A new farm by the gate.
+const ripe = (what: CropId): Plant => ({ what, drinks: crops[what].drinks, until: 0 });
+export function newFarm(): Farm {
+  const things: Omit<Thing, 'id'>[] = [
+    { kind: 'house', x: 1, z: 1 },
+    { kind: 'silo', x: 6, z: 1 },
+    { kind: 'barn', x: 10, z: 0 },
+    { kind: 'well', x: 1, z: 7, since: 0 },
+    { kind: 'tank', x: 4, z: 7 },
+    { kind: 'board', x: 7, z: 8 },
+    { kind: 'coop', x: 12, z: 6, animals: [1] },
+    { kind: 'tree', x: 10, z: 6, what: 'apple', until: 0 },
+    { kind: 'field', x: 2, z: 12, plant: ripe('tomato') },
+    { kind: 'field', x: 4, z: 12, plant: ripe('radish') },
+    { kind: 'field', x: 6, z: 12, plant: { what: 'maize', drinks: 0, until: 0 } },
+    { kind: 'field', x: 2, z: 14, plant: ripe('wheat') },
+    { kind: 'field', x: 4, z: 14, plant: { what: 'radish', drinks: 0, until: 0 } },
+    { kind: 'field', x: 6, z: 14 },
+    { kind: 'scarecrow', x: 9, z: 13 },
+    ...Array.from({ length: 12 }, (_, x) => ({ kind: 'path', x, z: 11 })),
+  ];
+  return {
+    version: 2,
+    xp: 0,
+    water: 15,
+    things: things.map((t, id) => ({ ...t, id })),
+    land: [...firstLand],
+    stock: { maize: 2 },
+    silo: 1,
+    barn: 1,
+    style: {},
+    owned: [],
+    fence: 0,
+    ownedFences: [],
+    orders: [],
+    orderNo: 0,
+  };
+}
+
+// ---------------------------------------------------------------------------
+export type FarmAction =
+  | { type: 'place'; kind: string; what?: string; at: Spot }
+  | { type: 'move'; id: number; at: Spot }
+  | { type: 'remove'; id: number }
+  | { type: 'sow'; ids: number[]; what: string }
+  | { type: 'water'; ids: number[] }
+  | { type: 'feed'; ids: number[] }
+  | { type: 'collect'; ids: number[] }
+  | { type: 'animal'; id: number }
+  | { type: 'cook'; id: number; what: string }
+  | { type: 'land'; plot: number }
+  | { type: 'style'; building: BuildingId; style: string }
+  | { type: 'fence'; style: number }
+  | { type: 'upgrade'; store: 'silo' | 'barn' }
+  | { type: 'sell'; what: string; amount: number }
+  | { type: 'deliver'; order: number }
+  | { type: 'decline'; order: number };
+
+const natural = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
+
+/** Orders on the board, with any gaps filled. */
+export function boardOf(f: Farm, now: number): { orders: Order[]; orderNo: number } {
+  let { orderNo } = f;
+  const orders = [...f.orders];
+  const lv = level(f.xp);
+  while (orders.length < boardSize) {
+    const can = canMake(lv, new Set(f.things.map((t) => t.kind)), new Set(f.things.flatMap((t) => t.what ?? [])));
+    orders.push(writeOrder(orderNo++, lv, can, now));
+  }
+  return { orders, orderNo };
+}
+
+/** The wallet and the farm change together. A move that is not allowed gives the same wallet back. */
+export function farmMove(wallet: Wallet, a: FarmAction, now: number): Wallet {
+  if (!natural(now)) return wallet;
+  const old = wallet.farm ?? newFarm();
+  const f: Farm = { ...old, things: [...old.things], stock: { ...old.stock } };
+  const lv = level(f.xp);
+  let coins = wallet.coins,
+    changed = false;
+  const pay = (cost: number) => {
+    if (coins < cost) return false;
+    coins -= cost;
+    return true;
+  };
+  const store = (id: string, n: number) => {
+    f.stock[id] = (f.stock[id] ?? 0) + n;
+    if (!f.stock[id]) delete f.stock[id];
+  };
+  const has = (needs: Record<string, number>) => Object.entries(needs).every(([id, n]) => (f.stock[id] ?? 0) >= n);
+  const use = (needs: Record<string, number>) => Object.entries(needs).forEach(([id, n]) => store(id, -n));
+  /** Change one thing without touching the saved farm. */
+  const edit = (id: number, change: (t: Thing) => Partial<Thing> | undefined) => {
+    const i = f.things.findIndex((t) => t.id === id);
+    if (i < 0) return;
+    const next = change(f.things[i]);
+    if (!next) return;
+    f.things[i] = { ...f.things[i], ...next };
+    changed = true;
+  };
+
+  switch (a.type) {
+    case 'place': {
+      const { kind, what, at } = a;
+      if (levelOf(kind, what) > lv || countOf(f, kind) >= limit(kind, lv)) return wallet;
+      if (!fits(f.things, f.land, kind, at) || !pay(priceOf(kind, what))) return wallet;
+      const id = 1 + Math.max(-1, ...f.things.map((t) => t.id));
+      f.things.push({
+        id,
+        kind,
+        x: at.x,
+        z: at.z,
+        ...(at.turn ? { turn: at.turn % 4 } : {}),
+        ...(kind === 'tree' ? { what: what as TreeId } : {}),
+        ...(Object.hasOwn(homes, kind) ? { animals: [] } : {}),
+        ...(Object.hasOwn(stations, kind) ? { jobs: [] } : {}),
+        ...(kind === 'well' ? { since: now } : {}),
+      });
+      f.xp += Math.min(60, Math.floor(priceOf(kind, what) / 25));
+      changed = true;
+      break;
+    }
+    case 'move':
+      edit(a.id, (t) => (fits(f.things, f.land, t.kind, a.at, t.id) ? { x: a.at.x, z: a.at.z, turn: (a.at.turn ?? 0) % 4 } : undefined));
+      break;
+    case 'remove': {
+      const t = f.things.find((q) => q.id === a.id);
+      if (!t || fixed(t.kind) || t.plant || t.animals?.length || t.jobs?.length) return wallet;
+      coins += Math.floor(priceOf(t.kind, t.what) / 2);
+      f.things = f.things.filter((q) => q !== t);
+      changed = true;
+      break;
+    }
+    case 'sow': {
+      const crop = Object.hasOwn(crops, a.what) ? crops[a.what as CropId] : undefined;
+      if (!crop || crop.level > lv) return wallet;
+      for (const id of a.ids)
+        edit(id, (t) => (t.kind === 'field' && !t.plant && pay(crop.cost) ? { plant: { what: a.what as CropId, drinks: 0, until: 0 } } : undefined));
+      break;
+    }
+    case 'water':
+      for (const id of a.ids)
+        edit(id, (t) => {
+          if (f.water < 1 || wants(t, now) !== 'water') return;
+          f.water--;
+          if (t.plant) {
+            const { seconds, drinks } = crops[t.plant.what];
+            return { plant: { ...t.plant, drinks: t.plant.drinks + 1, until: now + (seconds / drinks) * 1000 } };
+          }
+          return { until: now + trees[t.what!].seconds * 1000 };
+        });
+      break;
+    case 'feed':
+      for (const id of a.ids)
+        edit(id, (t) => {
+          if (!t.animals?.includes(0)) return;
+          const { eats, seconds } = homes[t.kind as HomeId];
+          let fed = false;
+          const animals = t.animals.map((when) => {
+            if (when || !has({ [eats]: 1 })) return when;
+            store(eats, -1);
+            fed = true;
+            return now + seconds * 1000;
+          });
+          return fed ? { animals } : undefined;
+        });
+      break;
+    case 'collect':
+      for (const id of a.ids) edit(id, (t) => gather(f, t, now, store));
+      break;
+    case 'animal':
+      edit(a.id, (t) => {
+        const home = Object.hasOwn(homes, t.kind) ? homes[t.kind as HomeId] : undefined;
+        if (!home || t.animals!.length >= home.room || !pay(home.price)) return;
+        f.xp += 5;
+        return { animals: [...t.animals!, 0] };
+      });
+      break;
+    case 'cook':
+      edit(a.id, (t) => {
+        const r = Object.hasOwn(recipes, a.what) ? recipes[a.what] : undefined;
+        if (!r || r.station !== t.kind || r.level > lv || t.jobs!.length >= slots || !has(r.needs)) return;
+        use(r.needs);
+        const start = Math.max(now, t.jobs!.at(-1)?.until ?? 0);
+        return { jobs: [...t.jobs!, { what: a.what, until: start + r.seconds * 1000 }] };
+      });
+      break;
+    case 'land': {
+      const plot = land[a.plot];
+      if (!plot || f.land.includes(a.plot) || plot.level > lv || !touching(f.land, a.plot) || !pay(plot.cost)) return wallet;
+      f.land = [...f.land, a.plot];
+      f.xp += 20;
+      changed = true;
+      break;
+    }
+    case 'style': {
+      const styles = (buildings[a.building] as { styles?: Record<string, { cost: number }> } | undefined)?.styles;
+      if (!styles || !Object.hasOwn(styles, a.style)) return wallet;
+      const name = a.building + '.' + a.style;
+      if (styles[a.style].cost && !f.owned.includes(name)) {
+        if (!pay(styles[a.style].cost)) return wallet;
+        f.owned = [...f.owned, name];
+      }
+      f.style = { ...f.style, [a.building]: a.style };
+      changed = true;
+      break;
+    }
+    case 'fence':
+      if (!natural(a.style) || !fences[a.style] || !pay(fencePrice(f, a.style))) return wallet;
+      f.ownedFences = [...new Set([...f.ownedFences, f.fence, a.style])];
+      f.fence = a.style;
+      changed = true;
+      break;
+    case 'upgrade':
+      if (f[a.store] >= biggest || !pay(upgradePrice(f[a.store]))) return wallet;
+      f[a.store]++;
+      changed = true;
+      break;
+    case 'sell':
+      if (!Object.hasOwn(goods, a.what) || !natural(a.amount) || !a.amount || !has({ [a.what]: a.amount })) return wallet;
+      store(a.what, -a.amount);
+      coins += goods[a.what].sell * a.amount;
+      changed = true;
+      break;
+    case 'deliver':
+    case 'decline': {
+      Object.assign(f, boardOf(f, now));
+      const order = f.orders[a.order];
+      if (!order || order.at > now) return wallet;
+      if (a.type === 'deliver') {
+        if (!has(order.wants)) return wallet;
+        use(order.wants);
+        coins += order.coins;
+        f.xp += order.xp;
+      }
+      f.orders = f.orders.filter((o) => o !== order);
+      const next = boardOf(f, a.type === 'decline' ? now + newOrderAfter * 1000 : now);
+      // The new one takes the old one's place on the board.
+      const [fresh] = next.orders.splice(-1);
+      next.orders.splice(a.order, 0, fresh);
+      Object.assign(f, next);
+      changed = true;
+      break;
+    }
+  }
+  return changed && natural(coins) ? { ...wallet, coins, farm: f } : wallet;
+}
+
+/** Take what is ready, as far as there is room for it. */
+function gather(f: Farm, t: Thing, now: number, store: (id: string, n: number) => void): Partial<Thing> | undefined {
+  if (wants(t, now) !== 'collect' && t.kind !== 'well') return;
+  if (t.plant) {
+    if (roomFor(f, 'silo') < yields.field) return;
+    store(t.plant.what, yields.field);
+    f.xp += crops[t.plant.what].xp;
+    return { plant: undefined };
+  }
+  if (t.kind === 'tree') {
+    if (roomFor(f, 'silo') < yields.tree) return;
+    store(t.what!, yields.tree);
+    f.xp += trees[t.what!].xp;
+    return { until: undefined };
+  }
+  if (t.animals) {
+    const home = homes[t.kind as HomeId];
+    let took = 0;
+    const animals = t.animals.map((when) => {
+      if (!when || now < when || roomFor(f, 'barn') < yields.animal) return when;
+      store(home.gives, yields.animal);
+      took++;
+      return 0;
+    });
+    f.xp += took * home.xp;
+    return took ? { animals } : undefined;
+  }
+  if (t.jobs) {
+    let jobs = t.jobs;
+    while (jobs[0] && now >= jobs[0].until && roomFor(f, 'barn') > 0) {
+      store(jobs[0].what, 1);
+      f.xp += recipeXP(jobs[0].what);
+      jobs = jobs.slice(1);
+    }
+    return jobs === t.jobs ? undefined : { jobs };
+  }
+  if (t.kind === 'well') {
+    const take = Math.min(inWell(t, now), waterRoom(f) - f.water);
+    if (take < 1) return;
+    f.water += take;
+    // Whatever does not fit in the tank stays in the well.
+    return { since: now - (inWell(t, now) - take) * well.seconds * 1000 };
+  }
+}
+
+// ---------------------------------------------------------------------------
+/** Whether a saved farm can be trusted. Old farms go through readFarm in oldFarm.ts first. */
+export function validFarm(f: Farm): boolean {
+  if (f?.version !== 2 || !natural(f.xp) || !natural(f.water) || !Array.isArray(f.things) || !Array.isArray(f.land)) return false;
+  const known = (kind: string) => kind === 'field' || kind === 'tree' || [buildings, homes, stations, decor].some((list) => Object.hasOwn(list, kind));
+  const ids = new Set<number>();
+  for (const t of f.things) {
+    if (!t || !natural(t.id) || ids.has(t.id) || typeof t.kind !== 'string' || !known(t.kind)) return false;
+    ids.add(t.id);
+    if (![t.x, t.z, t.turn ?? 0].every(natural) || (t.turn ?? 0) > 3) return false;
+    if (t.plant && (!Object.hasOwn(crops, t.plant.what) || !natural(t.plant.drinks) || t.plant.drinks > crops[t.plant.what].drinks || !Number.isFinite(t.plant.until))) return false;
+    if (t.kind === 'tree' && (!t.what || !Object.hasOwn(trees, t.what) || (t.until !== undefined && !Number.isFinite(t.until)))) return false;
+    if (Object.hasOwn(homes, t.kind) && (!Array.isArray(t.animals) || t.animals.length > homes[t.kind as HomeId].room || !t.animals.every(Number.isFinite))) return false;
+    if (Object.hasOwn(stations, t.kind) && (!Array.isArray(t.jobs) || t.jobs.length > slots || !t.jobs.every((j) => recipes[j?.what]?.station === t.kind && Number.isFinite(j.until)))) return false;
+  }
+  return (
+    f.land.every((p) => natural(p) && !!land[p]) &&
+    !!f.stock && Object.entries(f.stock).every(([id, n]) => Object.hasOwn(goods, id) && natural(n)) &&
+    [f.silo, f.barn].every((n) => natural(n) && n >= 1 && n <= biggest) &&
+    natural(f.fence) && !!fences[f.fence] && Array.isArray(f.ownedFences) && Array.isArray(f.owned) &&
+    typeof f.style === 'object' && natural(f.orderNo) && Array.isArray(f.orders) &&
+    f.orders.every((o) => natural(o?.coins) && natural(o.xp) && Number.isFinite(o.at) && Object.entries(o.wants ?? {}).every(([id, n]) => Object.hasOwn(goods, id) && natural(n)))
+  );
+}
+/** Tiles taken by a thing, for the map and for walking. */
+export const footprint = (t: Placed) => sizeOf(t.kind, t.turn);

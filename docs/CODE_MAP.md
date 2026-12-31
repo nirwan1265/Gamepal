@@ -32,10 +32,23 @@ Find the file for a change here, then open only that file. For anything not list
 | Soltini Casino | `app/casino/index.tsx` | `src/casino/floor.ts` | `src/casino/renderer.ts` |
 | Showroom (Durbar Mall) | `app/showroom.tsx` | `src/showroom/gallery.ts` | `src/showroom/renderer.ts` |
 | Rosie | `app/rosie.tsx` | `src/rosie/room.ts` | `src/rosie/renderer.ts` |
-| Nepville | `app/nepville.tsx` | `src/nepville/FarmStage.tsx`, crops and prices in `src/nepville/farm.ts` | `src/nepville/renderer.ts` |
+| Nepville | `app/nepville.tsx` | see below | `src/nepville/renderer.ts` |
 | Pahiran, Gamepal Clothing, Jewellery, Pangra Cycles, Phatphate | `src/pasal/StoreScreen.tsx`, goods in `src/pasal/useClothes.tsx` and `src/pasal/useBikes.tsx` | rooms in `src/pasal/room.ts`, `src/pasal/gamepal.ts`, `src/pasal/jewellery.ts`, `src/pasal/pangra.ts`, `src/pasal/phatphate.ts` | `src/pasal/renderer.ts` |
 
 Indoor walking, camera and zoom: `src/lounge/IndoorControls.tsx` and `src/lounge/indoor.ts`. Casino game rules: `src/casino/round.ts`; tables: `src/casino/Salon.tsx`; slots: `src/casino/SlotMachine.tsx`. Chautari mini-games: `src/lounge/challenges.ts`, `src/lounge/gallop.ts`, `src/lounge/derby.ts`, `src/lounge/fishing.ts`.
+
+## Nepville (`src/nepville/`)
+
+| Thing | File |
+| --- | --- |
+| Every move and what it does, levels, storage, saving | `src/nepville/farm.ts`; old saves `src/nepville/oldFarm.ts` |
+| Lists to add to, with prices, times and levels | crops and trees `src/nepville/crops.ts`, animal homes `src/nepville/homes.ts`, mills and food `src/nepville/stations.ts`, house styles and decorations `src/nepville/buildings.ts`, fences `src/nepville/fences.ts` |
+| Land, tiles, what fits where | `src/nepville/grid.ts` |
+| Orders | `src/nepville/orders.ts` |
+| Camera, walking, taps | `src/nepville/FarmStage.tsx`, `src/nepville/plot.ts` |
+| Menus | `src/nepville/ui/` (shared look `src/nepville/ui/parts.tsx`) |
+| Models and pictures | [NEPVILLE_ART](NEPVILLE_ART.md) |
+| Farms of players who are not on this device | `src/nepville/neighbour.ts` |
 
 ## Kathmandu (`src/kathmandu/`)
 

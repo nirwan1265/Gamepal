@@ -24,6 +24,4 @@ export const previews=[
   require('../../assets/nepville/previews/22.png'),
   require('../../assets/nepville/previews/23.png'),
   require('../../assets/nepville/previews/24.png'),
-  require('../../assets/nepville/previews/25.png'),
-  require('../../assets/nepville/previews/26.png'),
 ];

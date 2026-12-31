@@ -39,6 +39,12 @@ Guest profiles are device-local. The loopback-only Firebase account and Chess pi
 
 Add one newest-first entry per substantial session: ISO timestamp, what changed, verification, open decisions, next action. Keep only the three newest here and move older entries to the top of [docs/AGENT_HISTORY.md](docs/AGENT_HISTORY.md).
 
+### 2026-12-31T16:58:00-05:00 — Claude
+
+- Nepville rebuilt as a proper farm game (owner request, with farm game screenshots as reference only; all art and names are our own). Things now stand on a tile grid and can be placed, turned, moved and sold: beds, 12 kinds of tree, 9 animal homes, 7 mills, 11 food stations, a well, water tanks, a silo, a barn, a house with six styles and 13 decorations. 42 crops, mostly Nepali, which only grow once watered. Grey land opens by level and coins. New: order board, storage limits, bubbles over whatever needs something, "all" buttons, level-up window. See [GAME_RULES](docs/GAME_RULES.md) and [NEPVILLE_ART](docs/NEPVILLE_ART.md).
+- Old saves are moved over with nothing lost. Menu pictures are drawn from the 3D models. The old code and painted pictures are in `old_files/nepville/`.
+- Typecheck, all 1,206 tests and web export passed. In Chrome: sowed, watered, collected, fed, cooked, levelled up, bought land, placed and moved buildings, changed the house, opened an old save and visited a made-up farm; menus at desktop and at phone size both ways up; no page errors. Not tried on a real phone: a full farm at level 30 draws a lot, so check its speed there. Prices, times and levels are a first guess and need the owner's feel. A signed-in friend's farm was checked by tests only. Next: more maps from the owner, then the New Road to Durbar Marg race.
+
 ### 2026-12-31T15:04:00-05:00 — Claude
 
 - Skateboard tricks and specials (owner request, before more maps and the race). Specials are now one gold SPECIAL button beside the other four, reachable with the same thumb, and work anywhere with no height rule; the stick picks the trick and tapping again makes it bigger. The top meter and the stick sequences are gone.
@@ -50,9 +56,3 @@ Add one newest-first entry per substantial session: ISO timestamp, what changed,
 - Two roundabouts (owner request, before the race). Mayalu has a planted island in front of the long brick house, which is rebuilt with brickwork, shutters and a rusty tin roof; nothing drives toward you beside the house any more, only away to the left or right. The palace end of Durbar Marg has a round traffic police post with an officer signalling, in place of the end of the hoop fence, and turquoise flag poles behind the railing.
 - Durbar Marg traffic is now part of the Jamal lane instead of a separate crossing loop, at the city speed of 6 m/s (it was 8.46). Lanes, positions and collision are in `src/kathmandu/roundabouts.ts`. See [KATHMANDU_HANDOFF](docs/KATHMANDU_HANDOFF.md).
 - Typecheck, all 1,149 tests and web export passed. In Chrome: guided walks from Mayalu past the statue and round the police post into the palace garden, with live traffic, at desktop size, and the palace end at phone size, no page errors. Riding was only checked by tests, and nothing was tried on a real phone. Next, when the owner says so: the New Road to Durbar Marg race.
-
-### 2026-12-30T23:09:00-05:00 — Claude
-
-- Phatphate, a second walk-in bike shop, replaces the brass shop corner in Ason Chowk (owner request): the Cheel Bijuli electric bicycle and Cheel Aandhi racing bicycle, the Gaida Jhilke and Gaida 220 motorbikes, all faster than Chautari's of the same kind. Prices and rents are the owner's; designs and names are our own, and all three bike brands are now used. See [PAHIRAN](docs/PAHIRAN.md#phatphate).
-- Both bike shops share `src/pasal/bikeShop.ts`, and motorbikes share `src/vehicles/models/motorbike.ts`. The older bikes and Pangra Cycles came out identical, triangle for triangle.
-- Typecheck, all 1,145 tests and web export passed. In Chrome: walked in from Ason, rented, bought, sat on the bikes, rode out and rode in the city, with the shop and bike list at desktop and phone size, no page errors. Not tried on a real phone. Names had only a quick web search. No engine or tyre sounds yet. Next: check the New Road to Durbar Marg route is rideable, then build the race.

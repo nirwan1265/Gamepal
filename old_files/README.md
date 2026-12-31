@@ -16,3 +16,4 @@ Copies of code from before it was split up, kept for reference. The game does no
 - `character/model.ts.txt`, `head.ts.txt`, `haircuts.ts.txt`: the characters before body types moved to `src/character/body.ts` and hair was made of fine strands, with the dotted eye glitter and shimmer lipstick.
 - `kathmandu/jamalPath.twoWay.ts.txt`: Jamal's layout with the separate Durbar Marg traffic loop (`margTraffic`) and the Mayalu lanes, before `roundabouts.ts` put them in order.
 - `games/skate/`: skateboarding with 11 flips, nine grabs, and specials that needed a height and a stick sequence, before `tricks.ts` and the one SPECIAL button.
+- `nepville/`: the first Nepville, with numbered beds, one animal of each kind, no watering and painted menu pictures (`art/`), before land, homes, mills and food stations stood on the farm.
