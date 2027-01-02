@@ -1,3 +1,7 @@
+import { useTutorial } from '../tutorial/TutorialProvider';
+import { target as mark } from '../tutorial/targets';
+import { wayTo } from '../tutorial/way';
+import { GuideArrow, type Arrow } from '../tutorial/GuideArrow';
 import { gait, type Steps } from '../character/moves';
 import { runnerAt, type Race } from './gallop';
 import { StreetContact } from '../games/streetContact';
@@ -46,7 +50,7 @@ function ActivityBadge({game,door=false}:{game:boolean;door?:boolean}) {
 const playable = (name:string) => isChallenge(name) || name==='Horse race' || name==='Fishing pier';
 
 export type Visit={house:VillageHouse}|{place:Place;reverse?:boolean;/** Face this much to one side, in radians. */turn?:number}|'station';
-type Props={sampleSpeed:(meters:number,dt:number)=>void;holdBus:boolean;onBusDoors:(open:boolean)=>void;race?:Race;horse:boolean;bike?:Vehicle;round?:Round;left:boolean;speech?:{who:string;text:string};teaGuests:string[];action?:Action;onPhoto:(uri:string)=>void;onGame:(g:Game|undefined)=>void;onNear:(p:Place|undefined)=>void;onPlace:(p:Place)=>void;active:boolean;onEnter:(game:Game)=>void;guests:string[];members:string[];host?:string;partyLabel:string;visit?:Visit;paused:boolean;onDoor:(g:Game)=>void;onPerson:(name:string)=>void};
+type Props={/** Where the tutorial's arrow leads. */guide?:GroundPoint;sampleSpeed:(meters:number,dt:number)=>void;holdBus:boolean;onBusDoors:(open:boolean)=>void;race?:Race;horse:boolean;bike?:Vehicle;round?:Round;left:boolean;speech?:{who:string;text:string};teaGuests:string[];action?:Action;onPhoto:(uri:string)=>void;onGame:(g:Game|undefined)=>void;onNear:(p:Place|undefined)=>void;onPlace:(p:Place)=>void;active:boolean;onEnter:(game:Game)=>void;guests:string[];members:string[];host?:string;partyLabel:string;visit?:Visit;paused:boolean;onDoor:(g:Game)=>void;onPerson:(name:string)=>void};
 type Label={key:string;text:string;x:number;y:number;door?:Game;person?:string;gold?:boolean;scale?:number;compact?:boolean};
 const homes=[[-17,9],[-7,15],[-17,20],[27,6],[36,14],[31,18]];
 const tau=2*Math.PI;
@@ -54,6 +58,8 @@ const tau=2*Math.PI;
 export function ValleyStage(props:Props){
   const {walk}=useProgress();
   const {cue}=useGameFeedback();
+  const {did,active:learning}=useTutorial();
+  const [arrow,setArrow]=useState<Arrow>();
   const sound=useRef(cue);
   sound.current=cue;
   const distance=useRef(0);
@@ -130,6 +136,7 @@ export function ValleyStage(props:Props){
     const villageContact=new StreetContact();
     let traffic=initialTraffic,hornUntil=0;
     const walker:Steps={stride:0};
+    let way:ReturnType<typeof wayTo>|undefined,wayFor:GroundPoint|undefined,nextWay=0;
     let last=0,clock=0,nextLabels=0,lastImpact=-5,contact=false,frame=0;
     let leaves:(Leaf & {vx:number;vz:number;age:number})[]=[];
     function draw(now:number){
@@ -286,6 +293,7 @@ export function ValleyStage(props:Props){
         }
       }
       contact=runner.bumped;
+      if(!bike && moved){did('walked',moved);if(fast)did('ran',moved);}
       if(target && (dx||dz) && !moved)destination.current=null;
       p.x=runner.x;p.z=runner.z;gait(walker,bike||c.horse?0:moved,dt);
       const ground=floorHeight(p.x,p.z);
@@ -449,6 +457,12 @@ export function ValleyStage(props:Props){
           visible.push(tag);
         }
         setLabels(visible);
+        if(c.guide){
+          if(c.guide!==wayFor || clock>=nextWay){wayFor=c.guide;nextWay=clock+.5;way=wayTo(p,c.guide);}
+          const feet=project(p,ground+.1,cam,v.width/v.height),gx=way!.point.x-p.x,gz=way!.point.z-p.z;
+          setArrow(way!.metres<2.5?undefined:{x:feet.x*v.width,y:Math.min(feet.y*v.height,v.height-118),metres:way!.metres,
+            turn:Math.atan2(gx*Math.cos(cam.angle)-gz*Math.sin(cam.angle),-gx*Math.sin(cam.angle)-gz*Math.cos(cam.angle))});
+        }else setArrow(undefined);
       }
       frame=requestAnimationFrame(draw);
     }
@@ -474,12 +488,12 @@ export function ValleyStage(props:Props){
       onStartShouldSetResponder={()=>!props.paused}
       onResponderGrant={e=>{lock.dragging.current=true;const x=e.nativeEvent.pageX;drag.current={start:x,last:x,moved:false};}}
       onResponderMove={e=>{const x=e.nativeEvent.pageX,d=drag.current;if(Math.abs(x-d.start)>5)d.moved=true;
-        if(d.moved)camera.current.angle-=(x-d.last)*.006;d.last=x;}}
+        if(d.moved){camera.current.angle-=(x-d.last)*.006;did('looked',Math.abs(x-d.last)*.006);}d.last=x;}}
       onResponderTerminate={()=>{lock.dragging.current=false;}}
       onResponderRelease={e=>{lock.dragging.current=false;if(!drag.current.moved)walkTo(e.nativeEvent.locationX,e.nativeEvent.locationY);}}/>
     {!props.round && !props.race && <>
     {labels.map(tag=>placeNames.includes(tag.key as Place)?
-      <Pressable accessibilityRole="button" key={tag.key} accessibilityLabel={(playable(tag.key)?'Play ':'Visit ')+tag.text} style={[styles.label,{width:tag.compact?70:160,left:tag.x-(tag.compact?35:80),top:tag.y-22}]} onPress={()=>props.onPlace(tag.key as Place)}>
+      <Pressable ref={mark('sign '+tag.key)} accessibilityRole="button" key={tag.key} accessibilityLabel={(playable(tag.key)?'Play ':'Visit ')+tag.text} style={[styles.label,{width:tag.compact?70:160,left:tag.x-(tag.compact?35:80),top:tag.y-22}]} onPress={()=>props.onPlace(tag.key as Place)}>
         {tag.compact?<>
           <ActivityBadge game={playable(tag.key)}/>
           <View style={[styles.board,{backgroundColor:dusk.ink,paddingHorizontal:2,paddingVertical:4}]}>
@@ -496,7 +510,7 @@ export function ValleyStage(props:Props){
         <Text style={[styles.tag,styles.gold]}>{tag.text}</Text>
       </View>:tag.key==='police'?
       <Text key={tag.key} pointerEvents="none" style={{position:'absolute',left:tag.x-41,top:tag.y-9,width:82,textAlign:'center',fontSize:12,fontWeight:'bold',color:'#ffdf80',backgroundColor:'#142951',borderRadius:3}}>{tag.text}</Text>
-      :<Pressable key={tag.key} accessibilityRole="button" accessibilityLabel={tag.door?'Play '+tag.text:tag.text}
+      :<Pressable ref={tag.door?mark('sign '+tag.key):undefined} key={tag.key} accessibilityRole="button" accessibilityLabel={tag.door?'Play '+tag.text:tag.text}
       style={[styles.label,{width:tag.gold?182:tag.door?160:124,left:tag.x-(tag.gold?91:tag.door?80:62),top:tag.y-22}]} onPress={()=>tag.door?props.onDoor(tag.door):props.onPerson(tag.person!)}>
       {tag.door ? <View style={[styles.board,{transform:[{scale:tag.scale || 1}]}]}>
         <ActivityBadge game door/>
@@ -507,10 +521,11 @@ export function ValleyStage(props:Props){
       <View pointerEvents="none" key={'speech'+tag.key} style={{position:'absolute',bottom:viewport.current.height-tag.y+16,left:clamp(tag.x-85,4,viewport.current.width-174),width:170,alignItems:'center'}}>
         <Text numberOfLines={3} style={styles.speech}>{props.speech?.text}</Text>
       </View>)}
-    <WorldZoom zoom={zoom} reset={()=>{camera.current.angle=player.current.yaw-Math.PI;}}/>
-    <View style={[styles.stick,{bottom:insets.bottom+10},left?{left:insets.left+10}:{right:insets.right+10}]}><CameraLock {...lock}/><Stick size={82} sprinting={sprinting} disabled={props.paused} onMove={onMove}/></View>
+    {arrow && <GuideArrow {...arrow}/>}
+    <WorldZoom zoom={zoom} onZoom={()=>did('zoomed')} reset={()=>{camera.current.angle=player.current.yaw-Math.PI;}}/>
+    <View style={[styles.stick,{bottom:insets.bottom+10},left?{left:insets.left+10}:{right:insets.right+10}]}><CameraLock {...lock}/><View ref={mark('stick')} collapsable={false}><Stick size={82} sprinting={sprinting} disabled={props.paused} onMove={onMove}/></View></View>
     {props.bike && <View style={{position:'absolute',bottom:insets.bottom+74,...(left?{right:insets.right+14}:{left:insets.left+14})}}><DriftButton paused={props.paused}/></View>}
-    {(failed||help) && <Text pointerEvents="none" style={[styles.help,{top:insets.top+20}]}>{failed?'3D graphics unavailable':Platform.OS==='web'?'Arrows to walk · Drag to look':'Stick to walk · Drag to look'}</Text>}
+    {(failed||(help&&!learning)) && <Text pointerEvents="none" style={[styles.help,{top:insets.top+20}]}>{failed?'3D graphics unavailable':Platform.OS==='web'?'Arrows to walk · Drag to look':'Stick to walk · Drag to look'}</Text>}
     </>}
   </View>;
 }

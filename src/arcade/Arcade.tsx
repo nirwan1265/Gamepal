@@ -1,12 +1,14 @@
+import { target } from '../tutorial/targets';
 import type { ReactNode, Ref, ComponentRef } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { gloss } from './art';
 
-export function Raised({ children, label, onPress, color, style, selected }: {
+export function Raised({ children, label, onPress, color, style, selected, mark }: {
   children: ReactNode; label: string; onPress: () => void; color: string; style?: StyleProp<ViewStyle>; selected?: boolean;
+  /** Its name for the tutorial's ring. */ mark?: string;
 }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} onPress={onPress}
+  return <Pressable ref={target(mark)} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} onPress={onPress}
     style={({ pressed }) => [s.edge, style, pressed && s.pressed]}>
     <View style={[s.face, { backgroundColor: color }]}>
       <Image source={gloss} resizeMode="stretch" style={s.fill} />

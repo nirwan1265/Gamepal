@@ -19,6 +19,7 @@ import { rideTime, taxiStops, type TaxiKey } from '@/src/phone/taxi';
 import { vehicles, type Vehicle } from '@/src/vehicles/garage';
 import { GaragePanel } from '@/src/vehicles/GaragePanel';
 import { useGarage } from '@/src/vehicles/useGarage';
+import { useTutorial } from '@/src/tutorial/TutorialProvider';
 import { WorldHeader } from './WorldTop';
 
 export const basicEmotes = ['Namaste', 'Wave', 'Salute', 'Dance'] as const;
@@ -64,6 +65,7 @@ export function useWorld(o: WorldOptions) {
   const router = useRouter();
   const { mine } = useGarage();
   const gallery = usePhotos();
+  const tutorial = useTutorial();
   const [panel, open] = useState<'phone' | 'rent' | 'emote' | 'photo'>();
   const [shop, setShop] = useState<Game | 'all'>();
   const [picture, setPicture] = useState('');
@@ -74,9 +76,13 @@ export function useWorld(o: WorldOptions) {
     o.pause?.();
     open(p);
   };
-  const close = () => open(undefined);
+  const close = () => {
+    if (panel === 'phone') tutorial.did('phone closed');
+    open(undefined);
+  };
   const openPhone = (first: App = 'home') => {
     setApp(first);
+    tutorial.did('phone opened');
     show('phone');
   };
 
@@ -113,7 +119,7 @@ export function useWorld(o: WorldOptions) {
   const cycle = o.ride;
   const dock = (extra?: React.ReactNode) => (
     <>
-      {o.places && <Shortcut icon="map" label={o.places.label ?? 'Places'} onPress={o.places.open} />}
+      {o.places && <Shortcut mark="places" icon="map" label={o.places.label ?? 'Places'} onPress={o.places.open} />}
       {cycle && (
         <Shortcut
           icon="cycle"
@@ -147,7 +153,7 @@ export function useWorld(o: WorldOptions) {
     <>
       <FriendCalls
         place={o.place}
-        hold={!!panel || !!shop || !!ride || !!o.noCalls}
+        hold={!!panel || !!shop || !!ride || !!o.noCalls || tutorial.active}
         go={o.go}
         dial={dial}
         dialled={dialled}

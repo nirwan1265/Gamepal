@@ -2,6 +2,12 @@
 
 Older entries retained verbatim; current status is in `AGENTS.md`.
 
+### 2026-12-31T13:41:00-05:00 — Claude
+
+- Two roundabouts (owner request, before the race). Mayalu has a planted island in front of the long brick house, which is rebuilt with brickwork, shutters and a rusty tin roof; nothing drives toward you beside the house any more, only away to the left or right. The palace end of Durbar Marg has a round traffic police post with an officer signalling, in place of the end of the hoop fence, and turquoise flag poles behind the railing.
+- Durbar Marg traffic is now part of the Jamal lane instead of a separate crossing loop, at the city speed of 6 m/s (it was 8.46). Lanes, positions and collision are in `src/kathmandu/roundabouts.ts`. See [KATHMANDU_HANDOFF](docs/KATHMANDU_HANDOFF.md).
+- Typecheck, all 1,149 tests and web export passed. In Chrome: guided walks from Mayalu past the statue and round the police post into the palace garden, with live traffic, at desktop size, and the palace end at phone size, no page errors. Riding was only checked by tests, and nothing was tried on a real phone. Next, when the owner says so: the New Road to Durbar Marg race.
+
 ### 2026-12-30T23:09:00-05:00 — Claude
 
 - Phatphate, a second walk-in bike shop, replaces the brass shop corner in Ason Chowk (owner request): the Cheel Bijuli electric bicycle and Cheel Aandhi racing bicycle, the Gaida Jhilke and Gaida 220 motorbikes, all faster than Chautari's of the same kind. Prices and rents are the owner's; designs and names are our own, and all three bike brands are now used. See [PAHIRAN](docs/PAHIRAN.md#phatphate).

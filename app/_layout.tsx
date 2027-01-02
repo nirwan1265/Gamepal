@@ -1,6 +1,8 @@
 import { AccountProvider } from '@/src/account/AccountProvider';
 import { WalletProvider } from '@/src/arcade/WalletProvider';
 import { FriendsProvider } from '@/src/phone/FriendsProvider';
+import { Coach } from '@/src/tutorial/Coach';
+import { TutorialProvider } from '@/src/tutorial/TutorialProvider';
 import { useFonts } from 'expo-font';
 import { LilitaOne_400Regular } from '@expo-google-fonts/lilita-one';
 import { ProgressProvider } from '@/src/arcade/ProgressProvider';
@@ -14,7 +16,7 @@ import { StatusBar } from 'expo-status-bar';
 export default function RootLayout() {
   const [loaded, error] = useFonts({ Lilita: LilitaOne_400Regular });
   if (!loaded && !error) return null;
-  return <GameFeedback><AccountProvider><TableSceneryProvider><AvatarProvider><ProgressProvider><WalletProvider><FriendsProvider><GameStack /></FriendsProvider></WalletProvider></ProgressProvider></AvatarProvider></TableSceneryProvider></AccountProvider></GameFeedback>;
+  return <GameFeedback><AccountProvider><TableSceneryProvider><AvatarProvider><ProgressProvider><WalletProvider><FriendsProvider><TutorialProvider><GameStack /></TutorialProvider></FriendsProvider></WalletProvider></ProgressProvider></AvatarProvider></TableSceneryProvider></AccountProvider></GameFeedback>;
 }
 
 // Use the short edge so rotating a phone never changes its device category.
@@ -74,6 +76,7 @@ function GameStack() {
         <Stack.Screen name="play/carrom" options={{ orientation: boardOrientation, title: 'Carrom board' }} />
         <Stack.Screen name="play/snakes-and-ladders" options={{ orientation: boardOrientation, title: 'Snakes & Ladders' }} />
       </Stack>
+      <Coach />
     </>
   );
 }

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated } from 'react-native';
+import { target } from '@/src/tutorial/targets';
 import { PlayingCard } from '@/src/components/PlayingCard';
 import type { FlashCard } from '@/src/games/flash/engine';
 
-export function FlashPeekCard({ card, position, onPeek, seat }: { seat: number; card?: FlashCard; position: number; onPeek?: () => void }) {
+export function FlashPeekCard({ card, position, onPeek, seat, mark }: { mark?: string; seat: number; card?: FlashCard; position: number; onPeek?: () => void }) {
   const [faceUp, setFaceUp] = useState(!!card);
   const [turn] = useState(() => new Animated.Value(card ? 1 : 0));
 
@@ -38,7 +39,7 @@ export function FlashPeekCard({ card, position, onPeek, seat }: { seat: number; 
   }, [card, turn]);
 
   const visible = card && faceUp ? card : undefined;
-  return <Animated.View style={{ transform: [
+  return <Animated.View ref={target(mark)} collapsable={false} style={{ transform: [
     { perspective: 500 },
     { rotateY: turn.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '90deg', '0deg'] }) },
   ] }}>

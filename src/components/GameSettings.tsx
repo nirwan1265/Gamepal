@@ -1,3 +1,4 @@
+import { WelcomeAgain } from '@/src/tutorial/WelcomeAgain';
 import { DealerCharacter } from './DealerCharacter';
 import { useJoystick } from '@/src/hooks/useJoystick';
 import type { Game } from '@/src/data/games';
@@ -277,6 +278,7 @@ export default function GameSettings({ children, kind }: { children?: ReactNode;
             <Text style={styles.detail}>
               Applies to Volleyball, Table Tennis and Football. The action buttons move to the opposite side.
             </Text>
+            <WelcomeAgain style={styles.preview} text={styles.previewText} />
           </View>
         )}
       </View>

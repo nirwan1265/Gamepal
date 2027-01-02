@@ -1,5 +1,6 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { target } from '@/src/tutorial/targets';
 import { shopIcon } from '@/src/arcade/shopArt';
 
 export const dusk = { ink:'#191838', plum:'#38316C', gold:'#FFC552', coral:'#FF6576', paper:'#FFF9ED' };
@@ -16,10 +17,10 @@ const symbols = {
   send: <Path fill={gold} d="M3 3L30 16L3 29L6 18L20 16L6 14Z"/>,
   close: <Rect x={6} y={15} width={20} height={3} rx={1.5} fill={gold}/>,
 };
-export function Shortcut({icon,label,onPress,onLongPress,count=0,counting='unread messages',caption}:{
-  icon:keyof typeof symbols|'shop';label:string;onPress:()=>void;onLongPress?:()=>void;count?:number;counting?:string;caption?:string;
+export function Shortcut({icon,label,onPress,onLongPress,count=0,counting='unread messages',caption,mark}:{
+  icon:keyof typeof symbols|'shop';label:string;onPress:()=>void;onLongPress?:()=>void;count?:number;counting?:string;caption?:string;/** Its name for the tutorial's ring. */mark?:string;
 }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} onLongPress={onLongPress} accessibilityHint={onLongPress?'Hold for rental options':count?count+' '+counting:undefined}
+  return <Pressable ref={target(mark)} accessibilityRole="button" accessibilityLabel={label} onLongPress={onLongPress} accessibilityHint={onLongPress?'Hold for rental options':count?count+' '+counting:undefined}
     onPress={onPress} style={({pressed})=>[s.key,(icon==='send'||icon==='close')&&s.flat,pressed&&s.down]}>
     {icon==='shop'?<Image source={shopIcon} style={{width:34,height:34}} resizeMode="contain"/>:
       <Svg width={30} height={30} viewBox="0 0 32 32">{symbols[icon]}</Svg>}

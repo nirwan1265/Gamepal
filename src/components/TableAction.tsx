@@ -1,3 +1,4 @@
+import { target } from '../tutorial/targets';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 export function useTableButtonHeight() {
@@ -6,7 +7,7 @@ export function useTableButtonHeight() {
 }
 
 export function TableAction({ icon, label, hint, disabled, active, emphasized, expanded, iconOnly, rail, onPress,
-  danger, stretch, amount, checked, numeric }: {
+  danger, stretch, amount, checked, numeric, mark }: {
   icon?: string;
   label: string;
   hint?: string;
@@ -21,13 +22,15 @@ export function TableAction({ icon, label, hint, disabled, active, emphasized, e
   amount?: number;
   checked?: boolean;
   numeric?: boolean;
+  /** Its name for the tutorial's ring. */
+  mark?: string;
   onPress: () => void;
 }) {
   const buttonHeight = useTableButtonHeight();
   const roomy = buttonHeight >= 50;
   const large = buttonHeight >= 58;
   const highlight = active || emphasized;
-  return <Pressable accessibilityRole={checked === undefined ? 'button' : 'checkbox'} accessibilityLabel={hint ?? label}
+  return <Pressable ref={target(mark)} accessibilityRole={checked === undefined ? 'button' : 'checkbox'} accessibilityLabel={hint ?? label}
     accessibilityState={{ disabled, selected: active, expanded, checked }} disabled={disabled} onPress={onPress}
     style={({ pressed }) => [styles.button, iconOnly && styles.iconButton, rail && [
       styles.railButton, numeric && styles.numberButton, roomy && styles.roomy, large && styles.large,

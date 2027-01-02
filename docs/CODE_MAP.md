@@ -20,6 +20,7 @@ Find the file for a change here, then open only that file. For anything not list
 | How bikes ride, and cars later (`src/vehicles/`) | feel and top numbers `src/vehicles/specs.ts`, physics `src/vehicles/drive.ts`, drawing `src/vehicles/drawRide.ts` ([guide](WORLDS.md#vehicles-riding-and-driving)) |
 | Bikes to rent or buy: names, prices, rental rules | `src/vehicles/garage.ts`, the button's panel `src/vehicles/GaragePanel.tsx` (shops: [Pangra Cycles](PAHIRAN.md#pangra-cycles), [Phatphate](PAHIRAN.md#phatphate)) |
 | What bikes look like | one file each in `src/vehicles/models/`, built with `src/vehicles/models/parts.ts`, `bicycle.ts` and `motorbike.ts`; small pictures in `src/vehicles/BikePicture.tsx`; light traffic bikes in `src/lounge/cycles.ts` |
+| Welcome tutorial, guide, ring and hand | `src/tutorial/lessons.ts` for steps and words ([TUTORIALS](TUTORIALS.md)) |
 | Coins, cash, owned items | `src/arcade/WalletProvider.tsx`, `src/arcade/shop.ts` |
 | Stars, wins, quests | `src/arcade/ProgressProvider.tsx`, `src/arcade/progress.ts` |
 
@@ -127,7 +128,7 @@ Every game has a screen in `app/play/`, rules in `src/games/<folder>/engine.ts` 
 | Shuffle, cut, deal | `src/games/deckPrep.ts`, `src/components/DeckPrep.tsx` ([DECK_PREPARATION](DECK_PREPARATION.md)) |
 | Dealers and tips | `src/components/DealerCharacter.tsx`, `TableScenery.tsx` |
 | Settings | `src/components/GameSettings.tsx`, `app/settings.tsx` |
-| Tutorials | `src/data/tutorials.ts`, `src/data/pictureGuides.ts` |
+| Tutorial and How to play pages of each game | `src/data/tutorials.ts`, `src/data/pictureGuides.ts` |
 | Sports stick and buttons | `src/components/sports/Stick.tsx`, `src/components/sports/GamePad.tsx`, `src/hooks/useJoystick.ts` |
 | Shop and star training | `src/arcade/ShopModal.tsx`, `src/arcade/GameShop.tsx`, `src/arcade/training.ts` |
 

@@ -35,7 +35,7 @@ export function WorldHeader({
       {children}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: width < 400 ? 4 : 8 }}>
         <Shortcut icon="shop" label="Shop" onPress={openShop} />
-        {openPhone && <Shortcut icon="phone" label="Phone" count={missed.length} counting="missed calls" onPress={openPhone} />}
+        {openPhone && <Shortcut mark="phone" icon="phone" label="Phone" count={missed.length} counting="missed calls" onPress={openPhone} />}
         <Shortcut icon="settings" label="Settings" onPress={() => router.push('/settings')} />
         <Shortcut
           icon="games"

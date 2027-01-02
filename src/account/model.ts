@@ -14,6 +14,7 @@ export const saveKeys = [
   'gamepal.table.background',
   'gamepal.table.cardSize',
   'gamepal.ludo.look.v1',
+  'gamepal.tutorial.v1',
 ];
 export type Snapshot = Record<string, string>;
 export type Save = { id: string; revision: number; data: Snapshot };

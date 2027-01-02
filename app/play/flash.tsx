@@ -1,3 +1,5 @@
+import { lessonDeck, lessonMove, lessonPlayers } from '@/src/tutorial/flashLesson';
+import { useTutorial } from '@/src/tutorial/TutorialProvider';
 import { useLoungeCount } from '@/src/lounge/useLoungeMatch';
 import { useComputerTimer } from '@/src/hooks/matchClock';
 import { useAvatars } from '@/src/components/AvatarProfile';
@@ -23,8 +25,8 @@ import { CardTable } from '@/src/components/CardTable';
 import { ResultDetails, ResultPanel, TurnPanel } from '@/src/components/GamePanels';
 import { useGameFeedback } from '@/src/components/GameFeedback';
 import { useInitialSolo } from '@/src/hooks/useInitialSolo';
-import { Stack, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -54,6 +56,9 @@ export default function FlashPlayScreen() {
   const [message, setMessage] = useState<string>();
   const [sideReview, setSideReview] = useState<PrivateReview>();
 
+  // The practice hand of the welcome: dealt at once, and not counted in the stats.
+  const [lesson, setLesson] = useState(useLocalSearchParams<{ lesson?: string }>().lesson === '1');
+  const { did, allows } = useTutorial();
   const initialSolo = useInitialSolo();
   const { cue } = useGameFeedback();
   const [solo,setSolo]=useState(initialSolo),[difficulty,setDifficulty]=useState<Difficulty>('easy');
@@ -72,7 +77,7 @@ export default function FlashPlayScreen() {
   const { source: draggedAmount, position: dragPosition, move: moveChip, drop: dropChip, cancel: cancelChipDrag } =
     useTableDrag<number>(round, () => tableRef.current ?? undefined, potRef, FLASH_CHIP_SIZE);
   const moving = !!playback;
-  useCompletedGame('flash', solo, round?.result && { won: round.winnerId === 0,
+  useCompletedGame('flash', solo, lesson ? undefined : round?.result && { won: round.winnerId === 0,
     change: round.result[0].change, wagered: round.result[0].contribution });
   const botTurn=!!round&&!round.result&&solo&&round.currentPlayer!==0;
 
@@ -117,7 +122,9 @@ export default function FlashPlayScreen() {
 
   const accept = useCallback((before: FlashRound, action: FlashAction, release?: Wager['release']) => {
     if (dealRef.current || activePlayback.current || lastAccepted.current === before) return;
+    if (lesson && before.currentPlayer === 0 && !allows(action.type)) return;
     const after = playFlash(before, action, sequenceRule);
+    if (lesson && before.currentPlayer === 0) did(action.type === 'see' ? 'peeked' : action.type);
     lastAccepted.current = before;
     cancelChipDrag();
     setMessage(undefined);
@@ -139,16 +146,24 @@ export default function FlashPlayScreen() {
         if (seats.length) setSideReview({ seats, opened: solo });
       }
     }
-  }, [cancelChipDrag, commit, sequenceRule, cue, solo]);
+  }, [cancelChipDrag, commit, sequenceRule, cue, solo, lesson, did, allows]);
 
   const computerTimer = useComputerTimer(Boolean(botTurn) && !menu.paused);
   useFocusEffect(useCallback(()=>{
     if (menu.paused || !round||!botTurn||dealing||moving||botError||sideReview)return;
     const timer = computerTimer(()=>{try{
-      accept(round, chooseFlashAction(observeFlash(round,sequenceRule),difficulty));
-    }catch(e){setBotError((e as Error).message);}},650);
+      accept(round, lesson ? lessonMove(round) : chooseFlashAction(observeFlash(round,sequenceRule),difficulty));
+    }catch(e){setBotError((e as Error).message);}},lesson?1500:650);
     return ()=>clearTimeout(timer);
-  },[menu.paused, round,botTurn,difficulty,sequenceRule,retry,accept,dealing,moving,botError,sideReview]));
+  },[menu.paused, round,botTurn,difficulty,sequenceRule,retry,accept,dealing,moving,botError,sideReview,lesson]));
+
+  // Tell the tutorial when the turn comes round again, and when the hand is won.
+  const playing = lesson && round;
+  useEffect(() => {
+    if (!playing) return;
+    if (playing.result) did('won');
+    else if (playing.turns > 0 && playing.currentPlayer === 0 && playing.turnReady && !moving) did('my turn');
+  }, [playing, moving, did]);
 
   const activePlayer = round?.players[round.currentPlayer];
   const viewer = solo ? round?.players[0] : activePlayer;
@@ -169,6 +184,7 @@ export default function FlashPlayScreen() {
 
   function beginRound(preserveWallets = false, requestedDealer = playerCount - 1) {
     if (dealRef.current || activePlayback.current) return;
+    setLesson(false);
     const boot = Math.max(1, Math.floor(Number(bootInput) || 10));
     if(!Number.isSafeInteger(boot)){setMessage('Choose a finite whole-number boot.');return;}
     const balances = preserveWallets ? wallets.slice(0, playerCount) : Array.from({ length: playerCount }, () => 0);
@@ -188,6 +204,20 @@ export default function FlashPlayScreen() {
       setMessage(undefined);
     });
   }
+
+  // The practice hand needs no set-up and no shuffling.
+  const dealt = useRef(false);
+  useEffect(() => {
+    if (!lesson || dealt.current) return;
+    dealt.current = true;
+    const seats = Array.from({ length: lessonPlayers }, (_, i) => (i ? avatarForSeat(i).label : 'You'));
+    const next = createFlashRound(seats, 10, seats.map(() => 0), lessonPlayers - 1, lessonDeck());
+    setPlayerCount(lessonPlayers);
+    setWallets(seats.map(() => 0));
+    dealRef.current = next;
+    setDealing(next);
+    setBetInput('10');
+  }, [lesson, avatarForSeat]);
 
   function beginTurn() {
     if (!round || !activePlayer) return;
@@ -246,6 +276,7 @@ export default function FlashPlayScreen() {
   }
 
   if (!round && dealerPrep.screen) return dealerPrep.opening;
+  if (!round && lesson) return <SafeAreaView style={styles.safeArea}><TableScenery /></SafeAreaView>;
   if (!round) return <GameSetup title="Flash table" solo={solo} setSolo={setSolo}
     start="Pay boot &amp; deal" onStart={() => beginRound(false)} error={message}>
     <SetupPlayers solo={solo} count={playerCount} max={17} onChange={changePlayerCount} names={names} setNames={setNames} />
@@ -261,7 +292,7 @@ export default function FlashPlayScreen() {
   if (round.result) {
     const winner = round.result.find(row => row.id === round.winnerId)!;
     const showdown = round.result.filter(row => row.status === 'blind' || row.status === 'seen').length === 2;
-    resultOverlay = <TableResult leave={menu.requestHome} castWinner={solo} summary={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`} pickup={startNextDeal} winnerSeat={winner.id}>
+    resultOverlay = <TableResult leave={lesson ? menu.leave : menu.requestHome} castWinner={solo} summary={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`} pickup={startNextDeal} winnerSeat={winner.id}>
         <ResultPanel title={solo && winner.id === 0 ? 'You win!' : `${winner.name} wins!`}
           detail={showdown ? `${winner.handLabel} · ${formatChips(round.pot)} pot. ${round.endReason ?? ''}` : `${round.endReason ?? ''} Pot ${formatChips(round.pot)}.`}
           score={`${formatSigned(winner.change)} chips this deal`}>
@@ -315,12 +346,12 @@ export default function FlashPlayScreen() {
   const betControls = turnReady && betRange && <WagerDock label="Bet amount" min={callAmount}
     max={Math.floor(betRange.max)} value={betInput} onChange={changeBetInput} disabled={moving}>
     <TableAction rail stretch danger label="Fold" hint="Pack / fold" disabled={moving} onPress={fold} />
-    <TableAction rail stretch label="Call" amount={callAmount} hint={`Call ${formatChips(callAmount)}`}
+    <TableAction mark="flash call" rail stretch label="Call" amount={callAmount} hint={`Call ${formatChips(callAmount)}`}
       disabled={moving} onPress={() => act({ type: 'bet', amount: callAmount })} />
     <TableAction rail stretch emphasized label="Raise" amount={validBetAmount && betAmount > callAmount ? betAmount : undefined}
       hint="Put chips in" disabled={moving || !validBetAmount || betAmount <= callAmount} onPress={placeBet} />
   </WagerDock>;
-  const showControl = activePlayers.length === 2 && <TableAction rail label={`Show · ${showCost}`}
+  const showControl = activePlayers.length === 2 && <TableAction mark="flash show" rail label={`Show · ${showCost}`}
     hint={canRequestShow ? `Pay ${formatChips(showCost)} for show` : 'Cannot show a blind player'}
     disabled={moving || !canRequestShow} onPress={requestShow} />;
   let sideOverlay;
@@ -384,7 +415,7 @@ export default function FlashPlayScreen() {
           } : undefined}>
           {seated && handOrder.ordered.map((card, index) => {
             const visible = handVisible && revealedIds.includes(card.id);
-            return <FlashPeekCard seat={seat.id} key={card.id} card={visible ? card : undefined} position={index + 1}
+            return <FlashPeekCard mark={lesson && card === handOrder.ordered.find(c => !revealedIds.includes(c.id)) ? 'flash card' : undefined} seat={seat.id} key={card.id} card={visible ? card : undefined} position={index + 1}
               onPeek={turnReady && !moving && !visible ? () => seeCard(card.id) : undefined} />;
           })}
         </TableHand>

@@ -39,6 +39,12 @@ Guest profiles are device-local. The loopback-only Firebase account and Chess pi
 
 Add one newest-first entry per substantial session: ISO timestamp, what changed, verification, open decisions, next action. Keep only the three newest here and move older entries to the top of [docs/AGENT_HISTORY.md](docs/AGENT_HISTORY.md).
 
+### 2027-01-02T01:10:00-05:00 — Claude
+
+- Welcome tutorial for new players (owner request and order). Dolma teaches walking, running, looking and zooming, then a VISIT (tea at her shop), then a PLAY (a hand of Flash that is always won), the phone, the map, and gives 500 coins. Each step waits for the player to do it. Shared code in `src/tutorial/`, made so that other games only add steps; see [TUTORIALS](docs/TUTORIALS.md).
+- It can be skipped at any step and replayed from Settings. Existing players do not see it. The save key is added to `saveKeys` for accounts.
+- Typecheck, all tests and web export passed. In Chrome at phone size: the whole welcome in two runs (gate to tea, tea to gift), skip, replay, an old save, and upright layout for the first card, the stick and the phone. Not tried on a real phone. Next: the same for Nepville, then Kathmandu and the sports.
+
 ### 2026-12-31T16:58:00-05:00 — Claude
 
 - Nepville rebuilt as a proper farm game (owner request, with farm game screenshots as reference only; all art and names are our own). Things now stand on a tile grid and can be placed, turned, moved and sold: beds, 12 kinds of tree, 9 animal homes, 7 mills, 11 food stations, a well, water tanks, a silo, a barn, a house with six styles and 13 decorations. 42 crops, mostly Nepali, which only grow once watered. Grey land opens by level and coins. New: order board, storage limits, bubbles over whatever needs something, "all" buttons, level-up window. See [GAME_RULES](docs/GAME_RULES.md) and [NEPVILLE_ART](docs/NEPVILLE_ART.md).
@@ -50,9 +56,3 @@ Add one newest-first entry per substantial session: ISO timestamp, what changed,
 - Skateboard tricks and specials (owner request, before more maps and the race). Specials are now one gold SPECIAL button beside the other four, reachable with the same thumb, and work anywhere with no height rule; the stick picks the trick and tapping again makes it bigger. The top meter and the stick sequences are gone.
 - 36 flips, 18 grabs, 13 grinds and slides, 9 freestyle manuals, 18 bowl-edge tricks, wallrides, 4 new ways of jumping, and 20 air, 9 rail, 3 manual and 1 bowl-edge special, each with its own look. Lists in `src/games/skate/tricks.ts` and `specials.ts`; see [GAME_RULES](docs/GAME_RULES.md). Skitching is left out: no vehicles enter the park.
 - Typecheck, all 1,177 tests (every trick is performed) and web export passed. Pictures of every trick were checked. In Chrome at phone size, both ways up: filled the meter, special by tap and by Space, bigger special, manual, bowl-edge stall and plant, how-to pages, and the other sports that share the pad still open, no page errors. Not tried on a real phone. Next: the owner has more maps in mind, then the New Road to Durbar Marg race.
-
-### 2026-12-31T13:41:00-05:00 — Claude
-
-- Two roundabouts (owner request, before the race). Mayalu has a planted island in front of the long brick house, which is rebuilt with brickwork, shutters and a rusty tin roof; nothing drives toward you beside the house any more, only away to the left or right. The palace end of Durbar Marg has a round traffic police post with an officer signalling, in place of the end of the hoop fence, and turquoise flag poles behind the railing.
-- Durbar Marg traffic is now part of the Jamal lane instead of a separate crossing loop, at the city speed of 6 m/s (it was 8.46). Lanes, positions and collision are in `src/kathmandu/roundabouts.ts`. See [KATHMANDU_HANDOFF](docs/KATHMANDU_HANDOFF.md).
-- Typecheck, all 1,149 tests and web export passed. In Chrome: guided walks from Mayalu past the statue and round the police post into the palace garden, with live traffic, at desktop size, and the palace end at phone size, no page errors. Riding was only checked by tests, and nothing was tried on a real phone. Next, when the owner says so: the New Road to Durbar Marg race.

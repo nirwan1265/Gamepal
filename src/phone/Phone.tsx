@@ -1,5 +1,6 @@
 // The player's phone: a simple handset with a home screen of apps.
 // Apps: Friends (calls and requests), Taxi (ride anywhere in Kathmandu for coins), Camera and Gallery.
+import { target } from "../tutorial/targets";
 import { useEffect, useState } from "react";
 import {
   Image,
@@ -273,6 +274,7 @@ export function Phone({
           <View style={s.status}>
             <Text style={s.statusText}>{clock}</Text>
             <Pressable
+              ref={target('phone close')}
               accessibilityRole="button"
               accessibilityLabel="Put the phone away"
               onPress={close}

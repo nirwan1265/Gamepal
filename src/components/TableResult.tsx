@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
+import { target } from '../tutorial/targets';
 import { CardBackArt } from './CardBackArt';
 import { celebrations } from '../character/tableCast';
 import { useAvatars } from './AvatarProfile';
@@ -70,7 +71,7 @@ export function TableResult({ children, leave, pickup, summary, winnerHand, winn
     };
   }, [celebrate, played, progress]);
 
-  const back = leave && <Pressable accessibilityRole="button" onPress={leave} style={[styles.button, styles.leave]}>
+  const back = leave && <Pressable ref={target('result back')} accessibilityRole="button" onPress={leave} style={[styles.button, styles.leave]}>
     <Text style={[styles.buttonText, { color: '#fff9ec' }]}>Back to {place}</Text>
   </Pressable>;
 

@@ -1,3 +1,4 @@
+import { useTutorial } from '@/src/tutorial/TutorialProvider';
 import { PictureGuide } from '@/src/components/PictureGuide';
 import { GameTutorial } from '@/src/components/GameTutorial';
 import { TrainingPanel } from '@/src/arcade/TrainingPanel';
@@ -68,6 +69,7 @@ type Panel = 'Tutorial' | 'How to play' | 'Play' | 'Shop' | 'Stats' | 'Rules' | 
 
 export default function GameScreen() {
   const router = useRouter();
+  const { step } = useTutorial();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const panelScroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [panel, setPanel] = useState<Panel>();
@@ -105,9 +107,11 @@ export default function GameScreen() {
         </View>
         <View style={[styles.actions, wide && styles.grow, short && styles.smallGap]}>
           {(['Play', 'Shop', 'Stats'] as const).map((item, index) =>
-            <Raised key={item} label={item} color={['#eb393a', '#7130cf', '#1965d9'][index]}
+            <Raised key={item} mark={item === 'Play' ? 'game play' : undefined} label={item} color={['#eb393a', '#7130cf', '#1965d9'][index]}
               style={[styles.button, !index && styles.play, short && styles.short]}
-              onPress={() => item === 'Play' && game.kind === 'Outdoor'
+              onPress={() => item === 'Play' && step?.id === 'press-play'
+                ? router.push({ pathname: '/play/flash', params: { mode: 'solo', lesson: '1', guests: 'Gaurav,Subhash' } })
+                : item === 'Play' && game.kind === 'Outdoor'
                 ? router.push({ pathname: `/play/${game.slug}`, params: { mode: 'solo' } })
                 : setPanel(item)}>
               <Lettering size={short ? (index ? 24 : 33) : (index ? 30 : 42)}>{item}</Lettering>

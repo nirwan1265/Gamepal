@@ -8,11 +8,13 @@ import { useGarage } from '@/src/vehicles/useGarage';
 import { ChallengeHud, RecordBoard, useLaneRecords } from '@/src/lounge/ChallengeHud';
 import { challenges, isChallenge, makeRound, type Round } from '@/src/lounge/challenges';
 import { useWallet } from '@/src/arcade/WalletProvider';
-import { gestures, isStore, placeNames, stores, type StoreName, type Action, type Gesture, type Place } from '@/src/lounge/life';
+import { arrival, gestures, isStore, placeNames, stores, type StoreName, type Action, type Gesture, type Place } from '@/src/lounge/life';
 import { useEffect, useRef, useState } from 'react';
 import { Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Shortcut, dusk } from '@/src/lounge/Dusk';
+import { useTutorial } from '@/src/tutorial/TutorialProvider';
+import { target } from '@/src/tutorial/targets';
 import { useWorld } from '@/src/world/useWorld';
 import { art } from '@/src/arcade/art';
 import { useJoystick } from '@/src/hooks/useJoystick';
@@ -23,22 +25,26 @@ import { shuffled } from '@/src/character/roster';
 import { acceptInvite, partySizes, type Party } from '@/src/lounge/party';
 import { babaName } from '@/src/lounge/terrain';
 import { ValleyStage, type Visit } from '@/src/lounge/ValleyStage';
-import { districtNames, houses } from '@/src/lounge/village';
+import { districtNames, houses, houseView } from '@/src/lounge/village';
 
 const districts = ['Outdoor', 'Card', 'Board'] as const;
 /** The walk-in shops and their screens. */
 const shopRoutes = { Pahiran: '/pahiran', 'Pangra Cycles': '/pangra' } as const satisfies Record<StoreName, string>;
 const nameOf = (game: Game) => game.name.split(' / ')[0];
 const findGame = (slug: string) => games.find(g => g.slug === slug)!;
+/** Where the tutorial's arrow leads. */
+const guides = { 'Chiya Pasal': arrival('Chiya Pasal'), flash: houseView(houses.find(h => h.game.slug === 'flash')!) };
 type Message = { who: string; text: string };
-function Button({ label, onPress, gold = false }: {label:string; onPress:()=>void; gold?:boolean}) {
-  return <Pressable accessibilityRole="button" onPress={onPress} style={({pressed})=>[s.button,gold && s.gold,pressed && {opacity:.8}]}>
+function Button({ label, onPress, gold = false, mark }: {label:string; onPress:()=>void; gold?:boolean; /** Its name for the tutorial's ring. */mark?:string}) {
+  return <Pressable ref={target(mark)} accessibilityRole="button" onPress={onPress} style={({pressed})=>[s.button,gold && s.gold,pressed && {opacity:.8}]}>
     <Text style={[s.buttonText,gold && s.ink]}>{label}</Text>
   </Pressable>;
 }
 export default function Lounge() {
   const router=useRouter();
   const focused=useIsFocused();
+  const {step,did,active:learning}=useTutorial();
+  const guide=step?.go && guides[step.go];
   const {width,height}=useWindowDimensions();
   const insets=useSafeAreaInsets();
   const overlay=[s.scrim,{paddingTop:insets.top,paddingBottom:insets.bottom,paddingLeft:insets.left,paddingRight:insets.right}];
@@ -75,6 +81,8 @@ export default function Lounge() {
   const [directory,setDirectory]=useState(false);
   const {arrival:arrivalMode}=useLocalSearchParams<{arrival?:string}>();
   const [visit,setVisit]=useState<Visit|undefined>(arrivalMode==='bus'?{place:'Bus stop'}:undefined);
+  // The welcome starts at the gate, looking down into the village, with room to run.
+  useEffect(()=>{if(step?.id==='walk'){mount(false);saddle(false);setVisit({place:'Mountain gate',turn:Math.PI});}},[step?.id]);
   const [near,setNear]=useState<Place>();
   const [doors,setDoors]=useState(false);
   const [boarded,setBoarded]=useState(false);
@@ -112,7 +120,7 @@ export default function Lounge() {
   // Shared world controls: top bar, phone, shop, bike, emotes and the camera (a group selfie).
   const world=useWorld({
     place:'Chautari',
-    places:{open:()=>setDirectory(true)},
+    places:{open:()=>{setDirectory(true);did('places opened');}},
     emote:name=>pose(name as Gesture),
     emotes:gestures,
     ride:horse?undefined:{riding:!!bike,toggle:toggleRide},
@@ -131,6 +139,10 @@ export default function Lounge() {
     setAction(old=>({name,id:(old?.id??0)+1}));
     setPanel(undefined);
   }
+  // Going somewhere from the list closes it too, so the tutorial listens to the list itself.
+  const listed=useRef(false);
+  useEffect(()=>{if(listed.current && !directory)did('places closed');listed.current=directory;},[directory,did]);
+  const closePlaces=()=>setDirectory(false);
   function openPlace(name:Place){
     setDirectory(false);
     if(compact)setChat(false);
@@ -144,7 +156,7 @@ export default function Lounge() {
       setChat(false);setNotice('');setTurn({id:1,round:makeRound(name)});
     }
     else if(isStore(name))router.push(shopRoutes[name]);
-    else setPanel(name);
+    else {setPanel(name);did('visit '+name);}
   }
   async function treat(name:string){
     if(!account.ready || account.busy)return;
@@ -228,7 +240,7 @@ export default function Lounge() {
   const partyLabel=party ? nameOf(findGame(party.slug))+' · '+party.members.length+'/'+party.capacity : '';
   return <View style={s.screen}>
     <View style={[s.grow,{marginRight:chat&&!cover?chatWidth:0}]}>
-        <ValleyStage sampleSpeed={sampleSpeed} holdBus={panel==='Bus stop'} onBusDoors={setDoors} horse={horse} bike={bike} round={turn?.round} speech={speech} left={left} teaGuests={locals.slice(-2)} action={action} onNear={setNear} onGame={setPlayHere} onPlace={openPlace} onPhoto={uri=>world.photo(uri)} active={focused && !race} onEnter={game=>router.push(`/game/${game.slug}`)} guests={visible} members={party?.members || []} host={host} partyLabel={partyLabel} visit={visit}
+        <ValleyStage guide={panel?undefined:guide} sampleSpeed={sampleSpeed} holdBus={panel==='Bus stop'} onBusDoors={setDoors} horse={horse} bike={bike} round={turn?.round} speech={speech} left={left} teaGuests={learning?[locals.filter(id=>id!=='Dolma').at(-1)!,'Dolma']:locals.slice(-2)} action={action} onNear={setNear} onGame={setPlayHere} onPlace={openPlace} onPhoto={uri=>world.photo(uri)} active={focused && !race} onEnter={game=>router.push(`/game/${game.slug}`)} guests={visible} members={party?.members || []} host={host} partyLabel={partyLabel} visit={visit}
           paused={!focused || interacting || directory || !!inspect || invitation || (cover && chat)} onDoor={game=>router.push(`/game/${game.slug}`)} onPerson={name=>{
             if(name===host || (name==='You' && joined)){setInspect(null);showInvitation(true);}
             else if(name!=='You')say(name,'Namaste! See you in the village.');
@@ -242,7 +254,7 @@ export default function Lounge() {
       {world.dock(horse && <Button label="Dismount" onPress={()=>saddle(false)}/>)}
     </View>}
     {(near||playHere) && (!cover || !chat) && <View style={{position:'absolute',bottom:worldWidth<640?bottom+65:bottom,alignSelf:'center'}}>
-      {playHere?<Button gold label={'Play '+nameOf(playHere)} onPress={()=>router.push(('/game/'+playHere.slug) as `/game/${Game['slug']}`)}/>:near&&<Button gold label={near==='Mountain gate'?'Turn around':isChallenge(near)?'Play '+near:near} onPress={()=>openPlace(near)}/>}
+      {playHere?<Button mark={'here '+playHere.slug} gold label={'Play '+nameOf(playHere)} onPress={()=>router.push(('/game/'+playHere.slug) as `/game/${Game['slug']}`)}/>:near&&<Button mark={'here '+near} gold label={near==='Mountain gate'?'Turn around':isChallenge(near)?'Play '+near:near} onPress={()=>openPlace(near)}/>}
     </View>}
     </>}
     </View>
@@ -282,7 +294,7 @@ export default function Lounge() {
       <Text style={s.heading}>{panel}</Text>
       {panel==='Health centre' && <Button label="Greet the team" onPress={()=>pose('Namaste')}/>}
       {panel==='Chiya Pasal' && <>
-        <Button label="Sit together" onPress={()=>pose('Tea')}/>
+        <Button mark="sit together" label="Sit together" onPress={()=>{pose('Tea');did('tea');}}/>
         <Text style={s.copy}>Buy a guest tea · {account.wallet.coins} coins left</Text>
         {locals.slice(-2).map(name=><Button key={name} label={'Tea for '+name+' · 5 coins'} onPress={()=>treat(name)}/>)}
       </>}
@@ -304,7 +316,8 @@ export default function Lounge() {
     {records && <View style={overlay}><RecordBoard board={board} close={()=>setRecords(false)}
       visit={place=>{setRecords(false);setVisit({place});}}/></View>}
     {directory && <View style={overlay}><ScrollView contentContainerStyle={s.modalWrap}><View style={s.panel}>
-      <Text style={s.heading}>Explore Chautari</Text>
+      <View style={s.row}><Text style={[s.heading,s.grow]}>Explore Chautari</Text>
+        <Button mark="places close" label="✕" onPress={closePlaces}/></View>
       <View style={s.houseList}>
         <Button gold label="Bus station · Kathmandu & Nepville" onPress={()=>{setDirectory(false);setChat(false);setVisit({place:'Bus stop'});}}/>
       </View>
@@ -329,7 +342,7 @@ export default function Lounge() {
         {placeNames.filter(name=>!['Bus stop','Mountain gate','Terraces','Bishnu Baba','Chiya Pasal'].includes(name)&&!isChallenge(name)&&!isStore(name)).map(name=><Button key={name} label={name} onPress={()=>{setDirectory(false);setVisit({place:name});}}/>)}
         <Button label="Police station" onPress={()=>{setDirectory(false);setVisit('station');}}/>
       </View>
-      <Button label="Back to Chautari" onPress={()=>setDirectory(false)}/>
+      <Button label="Back to Chautari" onPress={closePlaces}/>
     </View></ScrollView></View>}
     {(inspect || (invitation && party)) && <View style={overlay}><ScrollView contentContainerStyle={s.modalWrap}><View style={s.panel}>
       {inspect ? <><Text style={s.author}>Host a game</Text><Text style={s.heading}>{nameOf(inspect)}</Text>

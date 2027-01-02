@@ -1,5 +1,6 @@
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { target } from '../tutorial/targets';
 import type { RefObject } from 'react';
 
 export function WorldZoom({
@@ -16,6 +17,8 @@ export function WorldZoom({
   const compact = height - inset.top - inset.bottom < 480;
   return (
     <View
+      ref={target('zoom')}
+      collapsable={false}
       style={{
         position: 'absolute',
         left: inset.left + 12,
